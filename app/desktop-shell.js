@@ -265,7 +265,8 @@ var ModernoDesktopShell=(()=>{
   if(!sidebar)return;
   sidebar.classList.add('reui-app-shell');usePart(sidebar,'sidebar');
   for(const item of originals())usePart(item,'row');
-  const oldBrand=sidebar.querySelector('.sb-head .logo');if(oldBrand)oldBrand.replaceWith(logo());
+  const [oldBrand,oldCompactBrand]=sidebar.querySelectorAll('.sb-head :is(.logo,.logo-mini)');
+  oldBrand?.replaceWith(logo());oldCompactBrand?.remove();
   const syncDrawer=()=>trigger.setAttribute('aria-expanded',String(document.body.classList.contains('sbopen')));
   trigger.setAttribute('aria-controls','mobile-sidebar');sidebar.id='mobile-sidebar';
   new MutationObserver(syncDrawer).observe(document.body,{attributes:true,attributeFilter:['class']});syncDrawer();

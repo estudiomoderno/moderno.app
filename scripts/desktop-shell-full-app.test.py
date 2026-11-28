@@ -161,7 +161,7 @@ def check_finances(page,width):
  page.evaluate("myAccessLevel=financeOriginalAccess;_accessRole='admin';state.myRole='admin';go('home')")
  # Explicit rollback restores the original native Finance group and leaves its handlers usable.
  page.evaluate('ModernoPageBreadcrumbs.setEnabled(false)')
- assert page.locator('#ngFin>.nav-head').inner_text().strip().startswith('Empresa')
+ assert page.locator('#ngFin>.nav-head').text_content().strip().startswith('Empresa')
  assert page.locator('#ngFin>.nav-head').get_attribute('aria-expanded') is not None
  expanded=page.locator('#ngFin>.nav-head').get_attribute('aria-expanded')
  page.locator('#ngFin>.nav-head').evaluate('(e)=>e.click()')

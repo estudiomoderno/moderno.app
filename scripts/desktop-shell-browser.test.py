@@ -90,6 +90,7 @@ with sync_playwright() as p:
   if width<1100:
    assert page.locator('#desktop-header').count()==0
    assert page.locator('aside.sidebar .desktop-brand-symbol [data-theme=light]').count()==1
+   assert page.locator('aside.sidebar .sb-head :is(.logo,.logo-mini)').count()==0
    if width<=810:
     trigger=page.get_by_role('button',name='Abrir menú',exact=True)
     assert trigger.get_attribute('data-slot')=='button'
