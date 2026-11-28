@@ -5,9 +5,20 @@ on:
     branches: [main]
     paths:
       - app/index.html
+      - app/studio-login.css
+      - app/studio-login.js
+      - scripts/studio-login-browser.test.py
       - app/brand/project-ui.css
       - scripts/projects-minimal-browser.test.py
+      - scripts/browser_failure_capture.py
+      - scripts/dev-server.mjs
       - .github/workflows/projects-views-browser.yml
+  workflow_dispatch:
+    inputs:
+      diagnostico_visual:
+        description: Adjuntar una captura si falla la prueba de navegador
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,13 +50,19 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Validar grid unico, estados, tareas y navegacion sin escrituras
-        run: python scripts/projects-minimal-browser.test.py "${{ runner.temp }}/proyectos-capturas"
+        id: browser_checks
+        env:
+          MODERNO_BROWSER_FAILURE_CAPTURE_DIR: ${{ inputs.diagnostico_visual && format('{0}/proyectos-diagnostico', runner.temp) || '' }}
+        run: python scripts/projects-minimal-browser.test.py
 
-      - name: Guardar capturas sinteticas de UI
-        if: always()
+      - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
+        run: python scripts/studio-login-browser.test.py
+
+      - name: Guardar diagnóstico visual solicitado
+        if: ${{ failure() && inputs.diagnostico_visual && steps.browser_checks.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: moderno-proyectos-cuadricula-fixtures
-          path: ${{ runner.temp }}/proyectos-capturas/*.png
+          name: moderno-proyectos-diagnostico
+          path: ${{ runner.temp }}/proyectos-diagnostico/proyectos-fallo.png
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1

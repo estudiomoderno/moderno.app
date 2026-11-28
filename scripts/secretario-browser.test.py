@@ -15,6 +15,7 @@ import time
 import urllib.request
 
 from playwright.sync_api import expect, sync_playwright
+from browser_failure_capture import capture_browser_failure
 
 repo = Path(__file__).resolve().parents[1]
 output = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -224,7 +225,7 @@ try:
     else:
         raise AssertionError("Official isolated server unavailable")
 
-    with sync_playwright() as playwright:
+    with sync_playwright() as playwright, capture_browser_failure(lambda: globals().get('page'), 'secretario-fallo.png'):
         executable = os.environ.get("CHROMIUM_EXECUTABLE")
         if not executable and Path("/usr/bin/chromium").exists():
             executable = "/usr/bin/chromium"

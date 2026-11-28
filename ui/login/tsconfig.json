@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "module": "ESNext",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@/components/*": [
+        "./vendor/components/*"
+      ],
+      "@/lib/*": [
+        "./vendor/lib/*"
+      ],
+      "@/*": [
+        "./*"
+      ]
+    }
+  },
+  "include": [
+    "vendor",
+    "render.tsx"
+  ]
+}
