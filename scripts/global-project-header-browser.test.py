@@ -55,57 +55,76 @@ try:
     page.evaluate('document.querySelector(".main").scrollTop=120')
     assert abs(page.locator('.project-tabs').first.bounding_box()['y']-toolbar['y'])<1
     page.evaluate('document.querySelector(".main").scrollTop=0')
-    assert page.locator('.desktop-row').bounding_box()['width']==64
+    assert page.locator('.desktop-row').bounding_box()['width']==248
+    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
+    page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===48')
    if width<1100:
     expect(page.locator('#project-window-bar')).to_have_count(0)
     expect(page.locator('#desktop-header')).to_have_count(0)
+    if width>810:
+     sidebar=page.locator('aside.sidebar')
+     toggle=sidebar.locator('.sb-toggle')
+     settled_width="async e=>{await Promise.all(e.getAnimations().map(a=>a.finished));return e.getBoundingClientRect().width}"
+     compact_width=sidebar.evaluate(settled_width)
+     toggle.click()
+     expanded_width=sidebar.evaluate(settled_width)
+     assert compact_width<expanded_width<width/2,(compact_width,expanded_width)
+     toggle.click()
+     assert sidebar.evaluate(settled_width)==compact_width
     page.evaluate("go('agenda');go('facturas')")
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors;assert not writes,writes
     print(width,'PASS existing tablet/mobile navigation preserved',flush=True);page.close();continue
    page.evaluate("projectOpen(9002);projTab('tareas');openRoom(9001,9101)")
    tabs=page.locator('#project-window-bar [role=tab]');expect(tabs).to_have_count(2)
-   profile=page.locator('[data-profile-trigger]');expect(profile).to_be_visible()
+   heading=page.locator('#desktop-header .desktop-inset-header');expect(heading).to_be_visible()
+   expect(heading.locator('[data-profile-trigger],.ha-team-group,.ha-notification-host')).to_have_count(0)
    bar=page.locator('#project-window-bar');rail=page.locator('#desktop-header .desktop-row')
    expected_tabs=tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')
    routes=['proyectos','workspace','agenda','calendario','informes','facturas','presupuestos','contabilidad','prevision','catalogo','biblioteca','plantillas','tutoriales','soporte','utilidades','automatizaciones','integraciones','plugins','mail','conversaciones','ajustes','admin']
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view);assert page.evaluate('state.view')==view
-    expect(bar).to_have_count(1);expect(bar).to_be_visible()
-    expect(tabs).to_have_count(2);assert tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')==expected_tabs
-    assert bar.bounding_box()['x']==12 and bar.bounding_box()['y']==10,(view,bar.bounding_box())
-    assert rail.bounding_box()['y']==64 and rail.bounding_box()['height']==928
-    expect(page.locator('.desktop-brand')).to_be_hidden()
+    if view=='proyectos':
+     expect(bar).to_be_visible()
+     expect(tabs).to_have_count(2)
+     assert tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')==expected_tabs
+     assert bar.bounding_box()['x']>=heading.bounding_box()['x']
+    else:
+     expect(bar).to_have_count(0)
+    assert rail.bounding_box()['y']==0 and rail.bounding_box()['height']==1000
+    expect(page.locator('#desktop-header .desktop-brand-symbol')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
     if view=='proyectos':
      expect(page.locator('#page-route-bar')).to_have_count(0)
-     assert page.locator('.main').evaluate('(e)=>getComputedStyle(e).paddingTop')=='80px'
+     assert page.locator('#view').bounding_box()['y']>=heading.bounding_box()['y']+heading.bounding_box()['height']
     if page.locator('#page-route-bar').count():
      route=page.locator('#page-route-bar').bounding_box();assert route['y']>=56,(view,route)
-     assert float(page.locator('.main').evaluate('(e)=>getComputedStyle(e).paddingTop').removesuffix('px'))>=route['y']+route['height']
+     assert route['y']>=heading.bounding_box()['y']+heading.bounding_box()['height'],route
     if view in ['home','agenda','contabilidad','ajustes'] and output:page.screenshot(path=str(output/f'global-header-{view}-{width}.png'),full_page=True)
    page.evaluate('presOpen(9001,9201,false)');assert page.evaluate('state.view')=='presedit'
-   expect(bar).to_be_visible();expect(profile).to_be_visible();assert bar.bounding_box()['y']==10
+   expect(bar).to_have_count(0);expect(heading).to_be_visible()
    assert page.locator('#view').bounding_box()['y']>=56
    if output:page.screenshot(path=str(output/f'global-header-editor-{width}.png'),full_page=True)
    page.evaluate("go('agenda')")
-   # Actual sidebar navigation keeps the project windows mounted and restores their saved room/section.
-   page.locator('#desktop-header [data-desktop-view=agenda]').click();expect(tabs).to_have_count(2)
+   # Revisiting Projects restores its open windows and their saved room and section.
+   page.locator('.desktop-projects-all').click();expect(tabs).to_have_count(2)
    page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
    page.locator('#project-window-9002').click();assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002&&state.projTab==='tareas'")
    page.locator('#desktop-header [data-desktop-view=agenda]').click()
-   assert rail.bounding_box()['width']==64,'The navigation must remain collapsed after changing views'
+   expect(bar).to_have_count(0)
+   page.locator('.desktop-projects-all').click();expect(tabs).to_have_count(2)
+   assert rail.bounding_box()['width']==48,'The navigation must remain collapsed after changing views'
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
-   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===256')
+   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===248')
    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click();page.wait_for_function('!document.querySelector(".desktop-row").classList.contains("is-toggling")')
-   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===64')
-   assert rail.bounding_box()['width']==64 and bar.bounding_box()['x']==12
+   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===48')
+   assert rail.bounding_box()['width']==48 and bar.bounding_box()['x']>=heading.bounding_box()['x']
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click();page.wait_for_function('!document.querySelector(".desktop-row").classList.contains("is-toggling")')
-   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===256')
-   assert rail.bounding_box()['width']==256 and bar.bounding_box()['x']==12
+   page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===248')
+   assert rail.bounding_box()['width']==248 and bar.bounding_box()['x']>=heading.bounding_box()['x']
    if output:page.screenshot(path=str(output/f'global-header-sidebar-expanded-{width}.png'),full_page=True)
-   page.evaluate('(()=>{document.querySelector(".main").scrollTop=1000})()');assert bar.bounding_box()['y']==10
+   page.evaluate('(()=>{document.querySelector(".main").scrollTop=1000})()');assert bar.bounding_box()['y']>=heading.bounding_box()['y']
    # An open form blocks both the tabs and the home button.
    page.locator('#project-window-9001').click();page.evaluate('roomMenu(9001,9101)')
    page.locator('#rmName').fill('Borrador ficticio')
@@ -115,16 +134,16 @@ try:
    page.evaluate('closeModal()')
    assert page.evaluate('records()===baseline')
    # The layout fallback keeps the same navigation when the enhanced component is unavailable.
-   page.evaluate("ModernoProjectWorkspace.setEnabled(false);window.savedProfileComponent=ModernoProfileComponent;ModernoProfileComponent={...savedProfileComponent,mountProjectWindows:null};ModernoProjectWorkspace.setEnabled(true);go('agenda')")
+   page.evaluate("ModernoProjectWorkspace.setEnabled(false);window.savedProfileComponent=ModernoProfileComponent;ModernoProfileComponent={...savedProfileComponent,mountProjectWindows:null};ModernoProjectWorkspace.setEnabled(true);go('proyectos')")
    expect(bar).to_have_count(1);page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
    field=page.get_by_role('searchbox',name='Buscar proyecto para abrir');field.fill('9002');page.locator('.pw-project-choice').first.click()
    assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002")
    page.evaluate("ModernoProfileComponent=savedProfileComponent;_accessLoading=true;render()")
    expect(bar).to_have_count(0)
-   page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('agenda')")
+   page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('proyectos')")
    expect(bar).to_have_count(1);expect(page.locator('#project-window-bar [role=tab]')).to_have_count(0)
    assert not writes,writes;assert not errors,errors
-   print(width,'PASS permanent header across internal views, sidebar below, preserved project context, collapse, draft guards, component fallback and role reset; no remote writes',flush=True)
+   print(width,'PASS shared header, preserved project context, collapse, draft guards, component fallback and role reset; no remote writes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

@@ -5,8 +5,30 @@ var ModernoDesktopShell=(()=>{
  const ENABLED=true;
  // The approved ReUI shell starts expanded. Collapse remains a session-only view choice.
  let enabled=ENABLED,header=null,collapsed=false,foldTimer=null;
- const moved=[],decorations=[],media=window.matchMedia('(min-width:1100px)');
+ const moved=[],media=window.matchMedia('(min-width:1100px)');
  const $=s=>document.querySelector(s);
+ // The licensed block's Base Nova elements are rendered at build time.
+ function usePart(element,name){
+  const part=window.ModernoReuiShell?.[name];
+  if(!part)return element;
+  for(const [attribute,value] of Object.entries(part.attributes)){
+   if(attribute==='class')element.classList.add(...value.split(' '));
+   else element.setAttribute(attribute,value);
+  }
+  if(part.content)element.insertAdjacentHTML('afterbegin',part.content);
+  return element;
+ }
+ function logo(){
+  const symbol=usePart(document.createElement('span'),'brandSymbol');
+  symbol.classList.add('desktop-brand-symbol');
+  symbol.setAttribute('aria-hidden','true');
+  for(const [mode,file] of [['light','negro'],['dark','blanco']]){
+   const img=document.createElement('img');img.dataset.theme=mode;img.alt='';
+   img.src='/brand/moderno_app_simbolo_'+file+'.svg?v=36747';
+   symbol.append(img);
+  }
+  return symbol;
+ }
  const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
  const navigation=[['Finanzas',finance,'contabilidad'],'agenda','mail','calendario','workspace','biblioteca','catalogo'];
  const menuIcons={contabilidad:'finanzas',agenda:'agenda',mail:'mail',calendario:'calendario',workspace:'tareas',biblioteca:'productos',catalogo:'servicios',proyectos:'ver-todos',soporte:'soporte'};
@@ -27,14 +49,14 @@ var ModernoDesktopShell=(()=>{
  function label(node,text){const span=document.createElement('span');span.className='desktop-label';span.textContent=text;node.append(span);node.setAttribute('aria-label',text);node.title=text;}
  function button(view,compact=false){
   const source=original(view);if(!source)return null;
-  const b=document.createElement('button');b.type='button';b.className='desktop-link'+(compact?' desktop-icon-only':'');b.dataset.desktopView=view;
+  const b=document.createElement('button');b.type='button';b.className='desktop-link'+(compact?' desktop-icon-only':'');b.dataset.desktopView=view;usePart(b,'row');
   const copy=icon(view);if(copy)b.append(copy);
   const label=document.createElement('span');label.className='desktop-label';label.textContent=view==='agenda'?'Agenda':source.textContent.trim();b.append(label);
   b.setAttribute('aria-label',label.textContent);b.title=label.textContent;return b;
  }
  function discoveryButton(){
   const source=document.querySelector('aside.sidebar [data-discover="documentation"]');if(!source)return null;
-  const b=source.cloneNode(true);b.className='desktop-link desktop-icon-only';
+  const b=source.cloneNode(true);b.className='desktop-link desktop-icon-only';usePart(b,'row');
   for(const child of [...b.childNodes])if(child.nodeType===Node.TEXT_NODE)child.remove();
   const icon=b.querySelector('.ico');if(icon){icon.classList.add('desktop-mask');icon.style.setProperty('--desktop-icon',"url('/brand/menu-icons/documentation.svg?v=200')");}
   label(b,'Documentación');return b;
@@ -58,7 +80,7 @@ var ModernoDesktopShell=(()=>{
   return [...projects].sort((a,b)=>{const ai=recent.indexOf(a.id),bi=recent.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);}).slice(0,4);
  }
  function projectButton(project){
-  const b=document.createElement('button');b.type='button';b.className='desktop-link desktop-icon-only desktop-recent-project';b.dataset.projectId=String(project.id);
+  const b=document.createElement('button');b.type='button';b.className='desktop-link desktop-icon-only desktop-recent-project';b.dataset.projectId=String(project.id);usePart(b,'row');
   b.append(assetIcon('proyectos-recientes'));
   const text=document.createElement('span');text.className='desktop-label desktop-project-copy';
   const name=document.createElement('strong');name.textContent=project.name||project.num||'Proyecto';text.append(name);
@@ -97,8 +119,8 @@ var ModernoDesktopShell=(()=>{
  function projectSearchWidget(){
   const root=document.createElement('div');root.className='desktop-project-search';
   const control=document.createElement('div');control.className='desktop-project-search-control';
-  const input=document.createElement('input');input.type='search';input.autocomplete='off';input.placeholder='Buscar proyecto';input.setAttribute('aria-label','Buscar proyecto');input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls','desktop-project-search-results');input.setAttribute('aria-expanded','false');
-  const clear=document.createElement('button');clear.type='button';clear.className='desktop-project-search-clear';clear.setAttribute('aria-label','Borrar búsqueda de proyectos');clear.textContent='×';clear.hidden=true;control.append(input,clear);root.append(control);
+  const input=document.createElement('input');usePart(input,'input');input.type='search';input.autocomplete='off';input.placeholder='Buscar proyecto';input.setAttribute('aria-label','Buscar proyecto');input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-controls','desktop-project-search-results');input.setAttribute('aria-expanded','false');
+  const clear=document.createElement('button');clear.type='button';clear.className='desktop-project-search-clear';clear.setAttribute('aria-label','Borrar búsqueda de proyectos');usePart(clear,'clear');clear.hidden=true;control.append(input,clear);root.append(control);
   const content=document.createElement('div');content.id='desktop-project-search-results';content.className='desktop-project-search-content';content.setAttribute('role','listbox');content.setAttribute('aria-label','Proyectos encontrados');
   const empty=document.createElement('p');empty.className='desktop-project-search-empty';empty.textContent='No se encontraron proyectos.';empty.hidden=true;
   const list=document.createElement('div');list.className='desktop-project-search-list';content.append(empty,list);root.append(content);
@@ -139,15 +161,17 @@ var ModernoDesktopShell=(()=>{
   const marker=document.createComment('desktop-shell: original position');node.before(marker);moved.push({node,marker});target.append(node);
  }
  function closeMenus(except){header?.querySelectorAll('details[open]').forEach(d=>{if(d!==except&&!(except&&d.contains(except)))d.open=false;});}
- function action(label,fn,iconName=''){const b=document.createElement('button');b.type='button';if(iconName)b.append(assetIcon(iconName));const text=document.createElement('span');text.textContent=label;b.append(text);b.addEventListener('click',()=>{closeMenus();fn();});return b;}
+ function action(label,fn,iconName=''){const b=document.createElement('button');b.type='button';if(iconName)b.append(assetIcon(iconName));const text=document.createElement('span');text.textContent=label;if(label)b.append(text);b.addEventListener('click',()=>{closeMenus();fn();});return b;}
  function syncNavigation(){
   const trigger=$('#desktop-header .desktop-finance');
   trigger.hidden=!finance.some(available);
   trigger.classList.toggle('is-current',finance.includes(state.view));
+  trigger.toggleAttribute('data-active',finance.includes(state.view));
   $('.desktop-nav').setAttribute('aria-label','Navegación general');
   const nav=$('#desktop-navigation'),toggle=$('#desktop-header .desktop-toggle');
   nav.inert=false;nav.setAttribute('aria-hidden','false');$('.desktop-row').classList.toggle('is-collapsed',collapsed);
   document.body.classList.toggle('desktop-menu-collapsed',collapsed);
+  header.querySelectorAll('.desktop-projects-header,.desktop-recent-projects,.desktop-project-search').forEach(section=>{section.inert=collapsed;});
   positionMenus();
   toggle.setAttribute('aria-expanded',String(!collapsed));
   const caption=collapsed?'Desplegar menú lateral':'Comprimir menú lateral';toggle.setAttribute('aria-label',caption);toggle.title=caption;toggle.querySelector('.desktop-label').textContent=caption;
@@ -166,62 +190,58 @@ var ModernoDesktopShell=(()=>{
   finishFold();
   const animate=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   closeMenus();$('.desktop-row').classList.toggle('is-toggling',animate);collapsed=!collapsed;syncNavigation();
-  if(animate)foldTimer=setTimeout(finishFold,300);
+  if(animate)foldTimer=setTimeout(finishFold,280);
  }
  function build(){
-  header=document.createElement('header');header.id='desktop-header';header.setAttribute('aria-label','Moderno.app');
-  const row=document.createElement('div');row.className='desktop-row';row.classList.toggle('is-collapsed',collapsed);header.append(row);
-  const brand=document.createElement('div');brand.className='desktop-brand';row.append(brand);move($('aside.sidebar .sb-head'),brand);
-  const brandSymbol=document.createElement('img');brandSymbol.className='desktop-brand-symbol';brandSymbol.src='/brand/moderno_app_simbolo_negro.svg?v=36747';brandSymbol.alt='';brandSymbol.width=32;brandSymbol.height=32;
-  brand.append(brandSymbol);
-  const brandCopy=document.createElement('span');brandCopy.className='desktop-brand-copy';brandCopy.innerHTML='<strong>Moderno.app</strong><small class="desktop-brand-plan"></small>';brand.append(brandCopy);
-  const clip=document.createElement('div');clip.className='desktop-nav-clip';row.append(clip);
+  if(!window.ModernoReuiShell)throw Error('Faltan los componentes ReUI de la navegación');
+  header=document.createElement('header');header.id='desktop-header';header.className='reui-app-shell';header.setAttribute('aria-label','Moderno.app');
+  const row=document.createElement('div');row.className='desktop-row';usePart(row,'sidebar');row.classList.toggle('is-collapsed',collapsed);header.append(row);
+  const brandHeader=usePart(document.createElement('div'),'sidebarHeader');row.append(brandHeader);
+  const brand=document.createElement('div');brand.className='desktop-brand';brandHeader.append(brand);brand.append(logo());
+  const brandCopy=document.createElement('span');brandCopy.className='desktop-brand-copy';usePart(brandCopy,'brand');brandCopy.innerHTML='<strong>Moderno.app</strong><small class="desktop-brand-plan"></small>';brand.append(brandCopy);
+  const clip=document.createElement('div');clip.className='desktop-nav-clip';usePart(clip,'content');row.append(clip);
   const nav=document.createElement('nav');nav.id='desktop-navigation';nav.className='desktop-nav';nav.setAttribute('aria-label','Navegación general');clip.append(nav);
   clip.addEventListener('scroll',positionMenus);
   row.addEventListener('transitionend',event=>{if(event.target===row&&event.propertyName==='width')finishFold();});
-  const primaryTitle=document.createElement('h2');primaryTitle.className='desktop-section-label';primaryTitle.textContent='Workspace';nav.append(primaryTitle);
-  const primary=document.createElement('div');primary.id='desktop-primary';primary.className='desktop-primary';nav.append(primary);
+  const primaryTitle=document.createElement('h2');primaryTitle.className='desktop-section-label';primaryTitle.textContent='Espacio de trabajo';usePart(primaryTitle,'label');nav.append(primaryTitle);
+  const primary=document.createElement('div');primary.id='desktop-primary';primary.className='desktop-primary';usePart(primary,'menu');nav.append(primary);
   for(const item of navigation){
-   if(typeof item==='string'){const b=button(item,true);if(b){if(item==='mail'){const badge=document.createElement('span');badge.className='desktop-mail-badge';b.append(badge);}primary.append(b);}continue;}
+   if(typeof item==='string'){const b=button(item,true);if(b){if(item==='mail'){const badge=document.createElement('span');badge.className='desktop-mail-badge';usePart(badge,'badge');b.append(badge);}primary.append(b);}continue;}
    const [name,views,symbol]=item;
    if(name==='Finanzas'){
-    const b=document.createElement('button');b.type='button';b.className='desktop-link desktop-icon-only desktop-finance';b.append(assetIcon('finanzas'));label(b,name);b.addEventListener('click',()=>{closeMenus();const view=finance.find(available);if(view)original(view).click();});primary.append(b);continue;
+    const b=document.createElement('button');b.type='button';b.className='desktop-link desktop-icon-only desktop-finance';usePart(b,'row');b.append(assetIcon('finanzas'));label(b,name);b.addEventListener('click',()=>{closeMenus();const view=finance.find(available);if(view)original(view).click();});primary.append(b);continue;
    }
-   const d=document.createElement('details');d.className='desktop-group';const s=document.createElement('summary');s.className='desktop-icon-only';
+   const d=document.createElement('details');d.className='desktop-group';const s=document.createElement('summary');s.className='desktop-icon-only';usePart(s,'row');
    const copy=icon(symbol);if(copy)s.append(copy);
    label(s,name);d.append(s);
    const menu=document.createElement('div');menu.className='desktop-menu';for(const view of views){const b=button(view);if(b)menu.append(b);}d.append(menu);primary.append(d);
   }
   const projects=document.createElement('section');projects.className='desktop-projects';projects.setAttribute('aria-labelledby','desktop-projects-title');
   const projectsHeader=document.createElement('div');projectsHeader.className='desktop-projects-header';
-  const projectsTitle=document.createElement('h2');projectsTitle.id='desktop-projects-title';projectsTitle.textContent='Proyectos';projectsHeader.append(projectsTitle);
-  const add=action('+',()=>newProject());add.className='desktop-project-add';add.setAttribute('aria-label','Crear proyecto');add.title='Crear proyecto';projectsHeader.append(add);projects.append(projectsHeader);
+  const projectsTitle=document.createElement('h2');projectsTitle.id='desktop-projects-title';projectsTitle.textContent='Proyectos';usePart(projectsTitle,'label');projectsHeader.append(projectsTitle);
+  const add=action('',()=>newProject());add.className='desktop-project-add';usePart(add,'add');add.setAttribute('aria-label','Crear proyecto');add.title='Crear proyecto';projectsHeader.append(add);projects.append(projectsHeader);
   const all=button('proyectos',true);if(all){all.classList.add('desktop-projects-all');all.querySelector('.desktop-label').textContent='Ver todos';all.setAttribute('aria-label','Ver todos los proyectos');all.title='Ver todos los proyectos';projects.append(all);}
-  const recentTitle=document.createElement('h3');recentTitle.className='desktop-recent-title';recentTitle.textContent='Recientes';projects.append(recentTitle);
+  const recentTitle=document.createElement('h3');recentTitle.className='desktop-recent-title';recentTitle.textContent='Recientes';usePart(recentTitle,'label');projects.append(recentTitle);
   const recent=document.createElement('div');recent.id='desktop-recent-projects';recent.className='desktop-recent-projects';projects.append(recent,projectSearchWidget());nav.append(projects);
   const discover=document.createElement('section');discover.className='desktop-discover';discover.setAttribute('aria-labelledby','desktop-discover-title');
-  const title=document.createElement('h2');title.id='desktop-discover-title';title.textContent='Discover';discover.append(title);
+  const title=document.createElement('h2');title.id='desktop-discover-title';title.textContent='Recursos';usePart(title,'label');discover.append(title);
   for(const view of ['plantillas','tutoriales']){const b=button(view,true);if(b)discover.append(b);}
   const documentation=discoveryButton();if(documentation)discover.append(documentation);
   const supportButton=button('soporte',true);if(supportButton)discover.append(supportButton);nav.append(discover);
-  const accountRailSeparator=document.createElement('span');accountRailSeparator.className='desktop-account-rail-separator';accountRailSeparator.setAttribute('role','separator');row.append(accountRailSeparator);
+  const accountRailSeparator=usePart(document.createElement('div'),'separator');row.append(accountRailSeparator);
   const toggle=action('',toggleFold);toggle.className='desktop-toggle desktop-icon-only';toggle.setAttribute('aria-controls','desktop-navigation');label(toggle,'Comprimir menú lateral');
-  const panelIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');panelIcon.setAttribute('viewBox','0 0 24 24');panelIcon.setAttribute('fill','none');panelIcon.setAttribute('stroke','currentColor');panelIcon.setAttribute('stroke-width','2');panelIcon.setAttribute('stroke-linecap','round');panelIcon.setAttribute('stroke-linejoin','round');panelIcon.setAttribute('aria-hidden','true');panelIcon.innerHTML='<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>';toggle.append(panelIcon);
-  const profile=document.createElement('details');profile.className='desktop-profile desktop-account';const summary=document.createElement('summary');summary.setAttribute('aria-label','Cuenta');move($('#topUser'),summary);
+  usePart(toggle,'toggle');
+  const profile=document.createElement('details');profile.className='desktop-profile desktop-account';const summary=usePart(document.createElement('summary'),'account');summary.setAttribute('aria-label','Cuenta');move($('#topUser'),summary);
   const accountCopy=document.createElement('span');accountCopy.className='desktop-account-copy';const accountName=document.createElement('strong');accountName.className='desktop-account-name';const accountMail=document.createElement('small');accountMail.className='desktop-account-mail';accountCopy.append(accountName,accountMail);summary.append(accountCopy);
   const more=document.createElement('span');more.className='desktop-account-more';more.textContent='…';more.setAttribute('aria-hidden','true');summary.append(more);profile.append(summary);
   const popup=document.createElement('div');popup.className='desktop-menu desktop-account-menu';
   const accountLabel=document.createElement('strong');accountLabel.className='desktop-account-menu-label';popup.append(accountLabel);
   const accountSeparator=()=>{const line=document.createElement('span');line.className='desktop-menu-separator';line.setAttribute('role','separator');return line;};
-  popup.append(accountSeparator(),action('Perfil',()=>userModal(),'perfil'),action('Facturación',()=>SettingsUI.open('facturacion'),'facturacion'),action('Notificaciones',()=>SettingsUI.open('notificaciones'),'notificacion'),accountSeparator(),action('Sign Out',()=>sbLogout(),'sign-out'));
-  profile.append(popup);row.append(profile);
-  const inset=document.createElement('div');inset.className='desktop-inset-header';header.append(inset);inset.append(toggle);
+  popup.append(accountSeparator(),action('Perfil',()=>userModal(),'perfil'),action('Facturación',()=>SettingsUI.open('facturacion'),'facturacion'),action('Notificaciones',()=>SettingsUI.open('notificaciones'),'notificacion'),accountSeparator(),action('Cerrar sesión',()=>sbLogout(),'sign-out'));
+  profile.append(popup);const footer=usePart(document.createElement('div'),'footer');footer.append(profile);row.append(footer);
+  const inset=document.createElement('div');inset.className='desktop-inset-header';usePart(inset,'siteHeader');header.append(inset);inset.append(toggle);
   const breadcrumb=document.createElement('div');breadcrumb.className='desktop-inset-breadcrumb';breadcrumb.hidden=true;breadcrumb.setAttribute('aria-hidden','true');inset.append(breadcrumb);
   const actions=document.createElement('div');actions.className='desktop-actions';inset.append(actions);
-  const notifications=$('#nBadge')?.closest('button');move(notifications,actions);
-  if(notifications){const label=notifications.getAttribute('aria-label');notifications.setAttribute('aria-label','Notificaciones');decorations.push(()=>{if(label===null)notifications.removeAttribute('aria-label');else notifications.setAttribute('aria-label',label);});}
-  const bell=typeof ModernoSettingsIcons==='object'?ModernoSettingsIcons['Notificaciones.svg']:null;
-  if(notifications&&bell){const icon=document.createElement('span');icon.className='desktop-bell-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=bell;notifications.prepend(icon);decorations.push(()=>icon.remove());}
   document.querySelector('.app').before(header);
   header.addEventListener('click',event=>{
    if(event.target.closest('[data-workspace]'))closeMenus();
@@ -230,9 +250,35 @@ var ModernoDesktopShell=(()=>{
   });
   header.addEventListener('toggle',event=>{if(event.target.open){closeMenus(event.target);positionMenus();}},true);
  }
+ function styleMobile(){
+  if(!window.ModernoReuiShell)return;
+  const mobile=$('#mHeader'),trigger=mobile?.querySelector('#hamburger');
+  if(!trigger)return;
+  mobile.classList.add('reui-app-shell');
+  usePart(mobile,'mobileHeader');
+  trigger.replaceChildren();trigger.removeAttribute('style');usePart(trigger,'mobileToggle');
+  const brand=usePart(document.createElement('span'),'brand');
+  brand.textContent='Moderno.app';
+  mobile.querySelector('.mlogo')?.remove();
+  mobile.append(logo(),brand);
+  const sidebar=$('aside.sidebar');
+  if(!sidebar)return;
+  sidebar.classList.add('reui-app-shell');usePart(sidebar,'sidebar');
+  sidebar.classList.remove('w-full','h-full');
+  for(const item of originals())usePart(item,'row');
+  const [oldBrand,oldCompactBrand]=sidebar.querySelectorAll('.sb-head :is(.logo,.logo-mini)');
+  oldBrand?.replaceWith(logo());oldCompactBrand?.remove();
+  const syncDrawer=()=>trigger.setAttribute('aria-expanded',String(document.body.classList.contains('sbopen')));
+  trigger.setAttribute('aria-controls','mobile-sidebar');sidebar.id='mobile-sidebar';
+  new MutationObserver(syncDrawer).observe(document.body,{attributes:true,attributeFilter:['class']});syncDrawer();
+  document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&document.body.classList.contains('sbopen')){
+    document.body.classList.remove('sbopen');trigger.focus();
+   }
+  });
+ }
  function restore(){
   if(foldTimer!==null){clearTimeout(foldTimer);foldTimer=null;}
-  for(const cleanup of decorations.splice(0).reverse())cleanup();
   for(const {node,marker} of moved.splice(0).reverse()){marker.replaceWith(node);}
   header?.remove();header=null;document.body.classList.remove('desktop-shell','desktop-menu-collapsed');
  }
@@ -246,6 +292,7 @@ var ModernoDesktopShell=(()=>{
   for(const b of header.querySelectorAll('[data-desktop-view]')){
    b.hidden=!available(b.dataset.desktopView);
    const selected=b.dataset.desktopView===state.view||(b.dataset.desktopView==='proyectos'&&['proyecto','estancia'].includes(state.view));
+   b.toggleAttribute('data-active',selected);
    if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   }
   for(const d of header.querySelectorAll('.desktop-group')){d.hidden=![...d.querySelectorAll('[data-desktop-view]')].some(b=>!b.hidden);d.classList.toggle('is-current',!!d.querySelector('[aria-current="page"]'));}
@@ -264,6 +311,7 @@ var ModernoDesktopShell=(()=>{
  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!header)return;const open=header.querySelector('details[open]');if(open){closeMenus();open.querySelector('summary')?.focus();}});
  window.addEventListener('resize',()=>{if(header)syncNavigation();});
  media.addEventListener('change',safeRefresh);
+ styleMobile();
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  safeRefresh();
  return {refresh:safeRefresh,setEnabled(value){enabled=value===true;safeRefresh();}};
