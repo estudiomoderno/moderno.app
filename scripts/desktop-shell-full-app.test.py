@@ -69,7 +69,7 @@ def check_header_actions(page,width):
  if width<768:
   toggle=page.get_by_role('button',name='Abrir menú',exact=True)
   toggle.click()
-  expect(toggle).to_have_attribute('aria-expanded','true')
+  expect(page.get_by_role('dialog',name='Navegación')).to_be_visible()
   page.keyboard.press('Escape')
   expect(toggle).to_have_attribute('aria-expanded','false')
   expect(toggle).to_be_focused()
