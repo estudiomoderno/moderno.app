@@ -20,6 +20,7 @@
   },
   "include": [
     "vendor",
-    "render.tsx"
+    "render.tsx",
+    "grid.tsx"
   ]
 }

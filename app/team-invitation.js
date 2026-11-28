@@ -22,7 +22,7 @@
   if(pending.invalid){note.textContent='El enlace de invitación no es válido. Pide uno nuevo al administrador.';form.hidden=true;document.querySelector('.studio-login-social').hidden=true;return;}
   note.querySelector('strong').textContent=pending.email;
   const field=document.getElementById('lgEmail');field.value=pending.email;field.required=false;field.readOnly=true;field.closest('.studio-login-field').hidden=true;
-  document.getElementById('login-signup').hidden=true;document.getElementById('login-forgot').hidden=mode==='new';
+  document.getElementById('login-forgot').hidden=mode==='new';
   const confirm=document.getElementById('login-invite-confirm');confirm.hidden=mode!=='new';document.getElementById('lgPassConfirm').required=mode==='new';
   document.getElementById('lgPass').autocomplete=mode==='new'?'new-password':'current-password';
   document.getElementById('lgPass').minLength=mode==='new'?8:1;
