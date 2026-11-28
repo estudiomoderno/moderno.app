@@ -164,6 +164,7 @@ try:
    assert page.evaluate("authCalls.some(x=>x.kind==='signup'&&x.args.options.data.moderno_auth_flow==='signup-otp'&&x.args.email==='persona@example.invalid')")
    assert page.locator('#register-password').input_value()==''
    expect(page.locator('[data-slot=input-otp-slot]')).to_have_count(6)
+   assert page.locator('[data-slot=input-otp-slot]').evaluate_all('slots => slots.every(slot => { const box=slot.getBoundingClientRect(), card=slot.closest("[data-slot=card]").getBoundingClientRect(); return box.width===44&&box.height===36&&box.left>=card.left&&box.right<=card.right; })')
    assert page.locator('#register-verify-step').evaluate('e=>e.scrollWidth<=e.clientWidth')
    expect(page.get_by_role('button',name='Verificar',exact=True)).to_be_disabled()
    expect(page.get_by_role('button',name='Reenviar código',exact=True)).to_be_disabled()

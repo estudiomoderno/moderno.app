@@ -84,7 +84,7 @@ export function VerifyCode({ email, resendAfter, verify, resend, goBack }: Verif
             <span className="text-foreground font-medium break-all">{email}</span>.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-[359px]:px-1">
           <form id="register-verify-form" onSubmit={submit} aria-busy={pending === 'verify'}>
             <Field>
               <div className="flex items-center justify-between gap-2">

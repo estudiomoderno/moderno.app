@@ -9,5 +9,6 @@ html body #loginScreen #login-invite-note strong{display:block;overflow-wrap:any
 html body #loginScreen #login-invite-note p{margin-bottom:8px}
 html body #loginScreen #login-invite-existing{margin-top:8px}
 html body #loginScreen .lg-spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lgspin .6s linear infinite}
+@media(max-width:359px){html body #loginScreen .studio-login-layout:has(#register-verify-step:not([hidden])){padding-inline:.5rem}}
 @media(prefers-reduced-motion:reduce){html body #loginScreen .lg-spin{animation:none}}
 @media print{html body #loginScreen{display:none!important}}
