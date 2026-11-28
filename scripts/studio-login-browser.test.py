@@ -158,6 +158,21 @@ try:
    expect(page.locator('#register-step .studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    assert page.locator('#register-step').evaluate("e=>getComputedStyle(e).colorScheme==='light'")
    expect(page.get_by_role('heading',name='Crea tu cuenta gratis',exact=True)).to_be_visible()
+   google_icon=page.locator('#register-google svg')
+   expect(google_icon).to_be_visible()
+   assert google_icon.evaluate("""icon => {
+    const original=document.querySelector('#lg-google svg');
+    const loginPaths=Array.from(original.querySelectorAll('path'),p=>p.getAttribute('d'));
+    const registerPaths=Array.from(icon.querySelectorAll('path'),p=>p.getAttribute('d'));
+    const links=Array.from(icon.querySelectorAll('*')).flatMap(el=>Array.from(el.attributes)).flatMap(attr=>[
+      ...Array.from(attr.value.matchAll(/url\\(#([^)]+)\\)/g), match=>match[1]),
+      ...((attr.localName==='href'&&attr.value.startsWith('#'))?[attr.value.slice(1)]:[])
+    ]);
+    const bounds=icon.getBoundingClientRect();
+    return bounds.width===16&&bounds.height===16&&icon.getAttribute('viewBox')===original.getAttribute('viewBox')&&
+      JSON.stringify(loginPaths)===JSON.stringify(registerPaths)&&links.length>0&&
+      links.every(id=>icon.contains(document.getElementById(id)));
+   }"""), 'Registration must render the original auth-1 Google drawing with all SVG references inside its own icon'
    expect(page.get_by_label('Nombre',exact=True)).to_be_focused()
    expect(page.locator('#lgAlt')).to_be_hidden()
    page.locator('#register-name').fill('Persona ficticia')

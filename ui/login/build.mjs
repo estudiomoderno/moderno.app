@@ -113,8 +113,16 @@ if (googleSvg) {
   const ids = new Map([...googleSvg.querySelectorAll('[id]')].map(el => [el.id, `register-google-${el.id}`]));
   for (const el of [googleSvg, ...googleSvg.querySelectorAll('*')]) {
     for (const {name, value} of [...el.attributes]) {
-      const next = name === 'id' ? ids.get(value) : value.replace(/url\(#([^)]+)\)/g, (all, id) => ids.has(id) ? `url(#${ids.get(id)})` : all);
-      if (next !== undefined && next !== value) el.setAttribute(name, next);
+      let next = value;
+      if (name === 'id') {
+        next = ids.get(value) ?? value;
+      } else if ((name === 'href' || name === 'xlink:href') && value.startsWith('#')) {
+        const target = ids.get(value.slice(1));
+        if (target) next = `#${target}`;
+      } else {
+        next = value.replace(/url\(#([^)]+)\)/g, (reference, id) => ids.has(id) ? `url(#${ids.get(id)})` : reference);
+      }
+      if (next !== value) el.setAttribute(name, next);
     }
   }
 }
