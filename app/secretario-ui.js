@@ -232,7 +232,7 @@ var ModernoSecretary=(()=>{
   function positionFinanceTransition(){
     if(!financeTransition)return;
     const {overlay,workspace}=financeTransition,area=workspace.getBoundingClientRect(),visual=window.visualViewport;
-    const header=document.querySelector('#desktop-header .desktop-inset-header')||document.getElementById('mHeader');
+    const header=document.querySelector('#desktop-header')||document.getElementById('mHeader');
     const top=visual?.offsetTop||0,left=visual?.offsetLeft||0;
     overlay.style.top=Math.max(area.top,header?.getBoundingClientRect().bottom||0,top)+'px';
     overlay.style.left=Math.max(area.left,left)+'px';
@@ -1318,7 +1318,7 @@ var ModernoSecretary=(()=>{
   }
   function position(){
     if(!panel?.isConnected||home||collapsed)return;
-    const sources=[...document.querySelectorAll('#syncTag,#project-window-bar,.project-tabs.project-dock,#desktop-header .desktop-inset-header,#mHeader')];
+    const sources=[...document.querySelectorAll('#syncTag,#project-window-bar,.project-tabs.project-dock,#desktop-header,#mHeader')];
     if(positionResize){
       for(const node of positionSources)if(!sources.includes(node))positionResize.unobserve(node);
       for(const node of sources)if(!positionSources.includes(node))positionResize.observe(node);

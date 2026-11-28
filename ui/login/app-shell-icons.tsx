@@ -1,6 +1,8 @@
-import * as Lucide from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, FolderIcon, MenuIcon, MoreHorizontalIcon, PanelLeftIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 
-export function IconPlaceholder({ lucide, ...props }: { lucide: keyof typeof Lucide, className?: string }) {
-  const Icon = Lucide[lucide] as typeof Lucide.MenuIcon;
-  return <Icon className={props.className} aria-hidden="true" />;
+const icons = { CheckIcon, ChevronRightIcon, FolderIcon, MenuIcon, MoreHorizontalIcon, PanelLeftIcon, PlusIcon, SearchIcon, XIcon };
+
+export function IconPlaceholder({ lucide, className }: { lucide: keyof typeof icons, className?: string }) {
+  const Icon = icons[lucide];
+  return <Icon className={className} aria-hidden="true" />;
 }

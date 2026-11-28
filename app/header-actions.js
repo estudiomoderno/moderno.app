@@ -7,7 +7,7 @@ var ModernoHeaderActions=(()=>{
 
  function projectTools(){
   projectActions?.remove();projectActions=null;document.body.classList.remove('has-project-header-actions');
-  if(state.view!=='proyectos'||!host?.isConnected||host===standalone)return;
+  if(state.view!=='proyectos'||!document.body.classList.contains('desktop-shell')||!host?.isConnected||host===standalone)return;
   const source=$('#view .projects-primary-actions');
   if(!source)return;
   projectActions=document.createElement('div');projectActions.className='ha-project-actions';
@@ -55,10 +55,7 @@ var ModernoHeaderActions=(()=>{
   refresh();
  }
  window.addEventListener('resize',refresh);
- // DesktopShell can replace its header after the window resize event.
- new MutationObserver(records=>{
-  if(records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>node.id==='desktop-header')))refresh();
- }).observe(document.body,{childList:true});
+ document.addEventListener('moderno:app-shell',refresh);
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);refresh();return result;};
  refresh();
  setTimeout(()=>presenceTrack(),0);
