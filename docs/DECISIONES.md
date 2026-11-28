@@ -1,5 +1,11 @@
 # Decisiones de TALLER
 
+## 2026-11-28 — Versión 2: Login con ReUI Pro
+
+El propietario da por concluida la configuración de ReUI Pro y aprueba comenzar el rediseño de la aplicación existente, pantalla por pantalla. La primera entrega usa `@reui/auth-1`, con logotipo propio, textos en español, sistema visual original de ReUI, modo claro/oscuro y adaptación a escritorio, tablet y móvil. Conserva autenticación, recuperación de contraseña, acceso a Crear cuenta e invitaciones; no cambia datos, usuarios ni permisos. La etapa se denomina **Versión 2** y esta entrega usa `v2.0.0`.
+
+Autoriza publicar directamente en `app.moderno.app` mediante el procedimiento habitual una vez comprobada la implementación. No generar capturas, imágenes ni renders automáticamente, ni activar servicios o gastos nuevos. Crear cuenta será la siguiente pantalla; esta entrega mantiene su acción actual. [Implementación, pruebas y reversión](LOGIN-REUI-VERSION-2.md).
+
 ## 2026-11-26 — Secretario de Finanzas y 100 consultas diarias por usuario
 
 El propietario pide «Secretario de Finanzas» como cabecera, retirar el subtítulo «Finanzas» y ampliar el personaje lavanda durante la conversación. El error de cuota debe indicar si se ha agotado el día o el mes y mantener disponibles los accesos a las pantallas. Se publica la corrección de presentación y diagnóstico por el proceso habitual.

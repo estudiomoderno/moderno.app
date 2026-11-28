@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - app/index.html
+      - app/studio-login.css
+      - app/studio-login.js
+      - scripts/studio-login-browser.test.py
       - app/brand/project-ui.css
       - scripts/projects-minimal-browser.test.py
       - scripts/browser_failure_capture.py
@@ -51,6 +54,9 @@ jobs:
         env:
           MODERNO_BROWSER_FAILURE_CAPTURE_DIR: ${{ inputs.diagnostico_visual && format('{0}/proyectos-diagnostico', runner.temp) || '' }}
         run: python scripts/projects-minimal-browser.test.py
+
+      - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
+        run: python scripts/studio-login-browser.test.py
 
       - name: Guardar diagnóstico visual solicitado
         if: ${{ failure() && inputs.diagnostico_visual && steps.browser_checks.outcome == 'failure' }}
