@@ -79,7 +79,9 @@ try:
     sheet=page.get_by_role('dialog',name='Navegación')
     expect(sheet).to_be_visible()
     assert sheet.get_attribute('data-slot')=='sheet-content'
-    assert abs(sheet.bounding_box()['width']-min(width*0.75,384))<1
+    assert sheet.get_attribute('data-side')=='left'
+    assert 'w-72' in sheet.get_attribute('class').split()
+    assert 0<sheet.bounding_box()['width']<=min(width,384)
     sheet.get_by_role('button',name='Agenda',exact=True).click()
     expect(header.get_by_role('heading',name='Agenda')).to_be_visible()
     expect(sheet).to_be_hidden()

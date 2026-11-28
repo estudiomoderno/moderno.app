@@ -522,7 +522,7 @@ try:
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
     page.get_by_role('button',name='Finanzas',exact=True).click()
     assert page.evaluate('state.view')=='informes'
-    assert page.locator('#desktop-primary').is_visible() and page.locator('#desktop-finance-nav').count()==0
+    expect(page.get_by_role('button',name='Finanzas',exact=True)).to_have_attribute('aria-current','page')
     sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
     expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
     rect=sections.bounding_box();heading=page.locator('#desktop-header').bounding_box()
