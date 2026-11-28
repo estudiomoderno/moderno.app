@@ -67,11 +67,11 @@ try:
    light=screen.evaluate('e=>getComputedStyle(e).backgroundColor')
    expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    page.emulate_media(color_scheme='dark')
-   expect(screen).to_have_class('studio-login dark')
-   assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')!=light
-   expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_blanco.svg?v=201')
-   page.emulate_media(color_scheme='light')
+   page.evaluate("document.body.classList.add('dark');localStorage.setItem('moderno.settings.theme','dark')")
    expect(screen).to_have_class('studio-login')
+   assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')==light
+   assert screen.evaluate('e=>getComputedStyle(e).colorScheme')=='light'
+   expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    if width==1440:
     grid=screen.locator('#login-grid svg svg rect')
     expect(grid).to_have_count(44)
@@ -117,7 +117,7 @@ try:
    assert page.evaluate("state.sessionUser.mail==='persona@example.invalid'&&_accessRole==='colaborador'")
    page.evaluate("fixtureAuthEvent('SIGNED_OUT',null)");expect(screen).to_be_visible()
    assert not errors,errors;assert not writes,writes
-   print(width,height,'PASS: ReUI layout, two themes, password visibility, Enter, login, reset, Google and sign-out; fictitious auth only',flush=True)
+   print(width,height,'PASS: ReUI layout, light theme even on dark devices, password visibility, Enter, login, reset, Google and sign-out; fictitious auth only',flush=True)
    page.close()
   for width in [1440,390]:
    for invitation in ['valid','invalid']:
@@ -152,7 +152,11 @@ try:
    page.add_init_script(auth_fixture)
    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
    page.goto(origin,wait_until='networkidle')
+   page.emulate_media(color_scheme='dark')
+   page.evaluate("document.body.classList.add('dark')")
    page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
+   expect(page.locator('#register-step .studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
+   assert page.locator('#register-step').evaluate("e=>getComputedStyle(e).colorScheme==='light'")
    expect(page.get_by_role('heading',name='Crea tu cuenta gratis',exact=True)).to_be_visible()
    expect(page.get_by_label('Nombre',exact=True)).to_be_focused()
    expect(page.locator('#lgAlt')).to_be_hidden()
@@ -163,6 +167,9 @@ try:
    expect(page.get_by_role('heading',name='Verifica tu correo',exact=True)).to_be_visible()
    assert page.evaluate("authCalls.some(x=>x.kind==='signup'&&x.args.options.data.moderno_auth_flow==='signup-otp'&&x.args.email==='persona@example.invalid')")
    assert page.locator('#register-password').input_value()==''
+   expect(page.locator('#register-verify-step .studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
+   assert page.locator('#register-verify-content [data-slot=card]').evaluate("e=>getComputedStyle(e).colorScheme==='light'&&getComputedStyle(e).backgroundColor===getComputedStyle(document.getElementById('loginScreen')).backgroundColor")
+   expect(page.locator('#register-verify-step')).to_contain_text('sigue el enlace de confirmación')
    expect(page.locator('[data-slot=input-otp-slot]')).to_have_count(6)
    assert page.locator('[data-slot=input-otp-slot]').evaluate_all('slots => slots.every(slot => { const box=slot.getBoundingClientRect(), card=slot.closest("[data-slot=card]").getBoundingClientRect(); return box.width===44&&box.height===36&&box.left>=card.left&&box.right<=card.right; })')
    assert page.locator('#register-verify-step').evaluate('e=>e.scrollWidth<=e.clientWidth')

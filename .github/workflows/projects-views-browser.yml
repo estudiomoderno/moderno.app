@@ -8,6 +8,7 @@ on:
       - app/studio-login.css
       - app/studio-login.js
       - scripts/studio-login-browser.test.py
+      - scripts/check-signup-configuration.mjs
       - app/brand/project-ui.css
       - scripts/projects-minimal-browser.test.py
       - scripts/browser_failure_capture.py
@@ -33,11 +34,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Preparar Node
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      - name: Comprobar la configuración pública de registro
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/studio-login.js ui/login/verify-code.tsx scripts/check-signup-configuration.mjs; then
+            node scripts/check-signup-configuration.mjs
+          fi
 
       - name: Preparar Python
         uses: actions/setup-python@v5

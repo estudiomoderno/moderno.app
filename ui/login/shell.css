@@ -1,7 +1,6 @@
 /* Only boundary, branding and compatibility rules; component styling is generated from ReUI. */
 @font-face{font-family:'Geist Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url('/brand/reui/geist-latin-wght-normal.woff2') format('woff2')}
 html body #loginScreen{position:fixed;inset:0;z-index:120;overflow-y:auto;overscroll-behavior:contain;background:var(--background);color:var(--foreground);font-family:'Geist Variable',sans-serif;line-height:1.5;color-scheme:light;isolation:isolate;align-items:start;grid-template-columns:minmax(0,1fr)}
-html body #loginScreen.dark{color-scheme:dark}
 html body #loginScreen .studio-login-layout{width:100%;min-height:100svh}
 html body #loginScreen #login-grid{display:contents}
 html body #loginScreen [hidden]{display:none!important}

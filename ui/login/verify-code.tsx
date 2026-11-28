@@ -80,8 +80,8 @@ export function VerifyCode({ email, resendAfter, verify, resend, goBack }: Verif
         <CardHeader>
           <CardTitle role="heading" aria-level={1}>Verifica tu correo</CardTitle>
           <CardDescription>
-            Introduce el código de seis dígitos enviado a{' '}
-            <span className="text-foreground font-medium break-all">{email}</span>.
+            Abre el correo enviado a{' '}
+            <span className="text-foreground font-medium break-all">{email}</span>. Introduce el código de seis dígitos o sigue el enlace de confirmación si el mensaje lo incluye.
           </CardDescription>
         </CardHeader>
         <CardContent className="max-[359px]:px-1">

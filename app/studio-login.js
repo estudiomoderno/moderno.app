@@ -8,7 +8,6 @@
     const toggle = document.getElementById('login-password-toggle');
     const feedback = document.getElementById('login-feedback');
     const toast = document.getElementById('toast');
-    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let gridModule;
     let gridLoading;
@@ -19,15 +18,6 @@
         throw error;
       });
       return gridLoading;
-    }
-
-    function syncTheme() {
-      let preference;
-      try { preference = localStorage.getItem('moderno.settings.theme'); } catch {}
-      const dark = preference === 'dark' || (preference !== 'light' && (
-        document.body.classList.contains('dark') || systemTheme.matches
-      ));
-      screen.classList.toggle('dark', dark);
     }
 
     function syncGrid() {
@@ -209,9 +199,6 @@
       },
     };
 
-    systemTheme.addEventListener('change', syncTheme);
-    window.addEventListener('storage', syncTheme);
-    new MutationObserver(syncTheme).observe(document.body, {attributeFilter: ['class']});
     reducedMotion.addEventListener('change', syncGrid);
     document.addEventListener('visibilitychange', syncGrid);
     new MutationObserver(() => {
@@ -224,7 +211,6 @@
         feedback.textContent = toast.textContent;
       }
     }).observe(toast, {childList: true, characterData: true, subtree: true});
-    syncTheme();
     syncGrid();
     syncSubmit();
   }

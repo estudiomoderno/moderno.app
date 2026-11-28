@@ -25,6 +25,7 @@ Al comenzar cada encargo:
 
 ## Preferencia operativa del propietario — publicar en la app, sin revisiones manuales en una app de pruebas (11/10/2026)
 - **El destino de cada encargo de Taller es `https://app.moderno.app`**, no una versión de pruebas destinada al usuario. El propietario no quiere tener que abrir una app de pruebas, copiar instrucciones ni gestionar publicación manualmente.
+- El propietario reitera que se publiquen los cambios encargados una vez comprobados. Si una dependencia externa impide activar una parte, publica lo que ya esté validado si puede funcionar en producción y documenta qué falta.
 - Para **cambios de presentación, CSS, iconos, textos y lógica ordinaria acotada que no requieran escrituras de datos ni permisos nuevos**: trabajar en rama, ejecutar las pruebas automáticas y las verificaciones pertinentes, revisar el PR y, si todo pasa, integrar mediante el proceso existente para su despliegue en la app real. No pedir validación humana de una app de pruebas como paso rutinario; comunicar el resultado en producción una vez verificado.
 - **No significa programar o probar con datos reales.** Las pruebas automáticas/aisladas y la revisión técnica siguen siendo necesarias y pueden ejecutarse sin que el propietario tenga que entrar en otro entorno.
 - Para funcionalidades que involucren **guardado de datos, anotaciones, PDF privados, RLS, esquemas, Storage, sincronización, permisos o migraciones** (como las tres fases de Planos interactivos): realizar **primero pruebas con entorno y usuarios ficticios aislados**. Si ese entorno aún no existe o falla, el Taller debe desbloquearlo o limitarse a código sin integración y declarar el bloqueo. Nunca probar escrituras en producción por comodidad.
@@ -53,6 +54,7 @@ Al comenzar cada encargo:
 ## Sistema visual de Versión 2
 
 - Usa exclusivamente plantillas, componentes y recursos visuales de ReUI Pro para el rediseño. Conserva la forma, los tamaños, las fuentes y el estilo originales. Usa los modos claro y oscuro y el diseño adaptable que trae cada plantilla. Comprueba escritorio, tablet y móvil en la misma entrega.
+- Iniciar sesión, Registro y Verificación de código usan siempre el tema claro de ReUI, incluso con el sistema o el resto de la app en oscuro. Estas tres pantallas usan el símbolo negro.
 - Cada botón nuevo debe ser un componente oficial de ReUI. Si no encuentras el botón necesario, pide al propietario la referencia antes de incorporarlo.
 - Usa el símbolo oficial de Moderno.app en las pantallas de la aplicación. En modo claro usa [`moderno_app_simbolo_negro.svg`](app/brand/moderno_app_simbolo_negro.svg). En modo oscuro usa [`moderno_app_simbolo_blanco.svg`](app/brand/moderno_app_simbolo_blanco.svg). Usa los SVG entregados por el propietario y conserva sus proporciones.
 - Aplica estas reglas pantalla por pantalla. Para el rediseño de Versión 2, prevalecen sobre la dirección visual histórica. El acuerdo está registrado en [Decisiones del Taller](docs/DECISIONES.md).

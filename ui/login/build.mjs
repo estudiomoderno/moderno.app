@@ -40,7 +40,7 @@ surface.parentElement.classList.add('md:grid-cols-[minmax(0,400px)_minmax(0,450p
 const heading=one('h1');heading.textContent='Iniciar sesión';heading.dataset.loginCopy='title';
 const subtitle=heading.nextElementSibling;subtitle.textContent='Te damos la bienvenida a Moderno.app.';subtitle.dataset.loginCopy='welcome';
 const logo=heading.parentElement.previousElementSibling;
-logo.outerHTML = '<div class="size-8 shrink-0"><img class="studio-login-symbol size-8 object-contain dark:hidden" src="/brand/moderno_app_simbolo_negro.svg?v=201" alt="Moderno.app" width="32" height="32"><img class="studio-login-symbol hidden size-8 object-contain dark:block" src="/brand/moderno_app_simbolo_blanco.svg?v=201" alt="Moderno.app" width="32" height="32"></div>';
+logo.outerHTML = '<div class="size-8 shrink-0"><img class="studio-login-symbol size-8 object-contain" src="/brand/moderno_app_simbolo_negro.svg?v=201" alt="Moderno.app" width="32" height="32"></div>';
 const form=one('form');attr(form,{id:'lgAlt',onsubmit:'event.preventDefault();sbMailLogin()'});
 const email=one('#auth-1-identifier');attr(email,{id:'lgEmail',name:'email',type:'email',autocomplete:'username',inputmode:'email',autocapitalize:'none',spellcheck:'false',placeholder:'tu@estudio.com',required:''});
 attr(one('label[for="auth-1-identifier"]'),{for:'lgEmail','data-login-copy':'email'}).textContent='Correo electrónico';
@@ -138,7 +138,12 @@ verification.append(verifyLogo, verificationHost);
 registration.after(verification);
 const scene=one('section:not([data-auth-surface])');scene.classList.add('studio-login-scene');scene.setAttribute('aria-label','Inspiración de interiorismo');
 scene.classList.add('md:flex', 'md:justify-end');
-for(const img of scene.querySelectorAll('img')){img.src='/brand/login-cover.webp';img.classList.add('studio-login-photo');attr(img,{width:'640',height:'1251',decoding:'async'});}
+const [lightCover, darkCover] = scene.querySelectorAll('img');
+darkCover.remove();
+lightCover.src = '/brand/login-cover.webp';
+lightCover.classList.remove('dark:hidden');
+lightCover.classList.add('studio-login-photo');
+attr(lightCover, {width: '640', height: '1251', decoding: 'async'});
 let index=await readFile(path.join(repo,'app/index.html'),'utf8');
 const oldLogin=index.slice(index.indexOf('<div id="loginScreen"'),index.indexOf('<div class="overlay" id="overlay"'));
 if (!oldLogin) throw Error('Missing current login markup');
@@ -153,7 +158,6 @@ css.walkRules(rule=>{
  let parent=rule.parent;while(parent){if(parent.type==='atrule'&&/keyframes$/.test(parent.name))return;parent=parent.parent;}
  rule.selectors=rule.selectors.map(selector=>{
   if([':root',':host','html','body'].includes(selector))return 'html body #loginScreen';
-  if(selector==='.dark')return 'html body #loginScreen.dark';
   return 'html body #loginScreen '+selector;
  });
 });
