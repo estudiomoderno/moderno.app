@@ -2,6 +2,7 @@
 from pathlib import Path
 import ast,os,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
+from browser_failure_capture import capture_browser_failure
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
@@ -18,7 +19,7 @@ try:
    break
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server unavailable')
- with sync_playwright() as p:
+ with sync_playwright() as p, capture_browser_failure(lambda: globals().get('page'), 'proyectos-fallo.png'):
   browser=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox'])
   for width,height in [(1920,1080),(1440,1000),(1200,900),(1000,900),(768,1024),(390,844),(320,700)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',timezone_id='Europe/Madrid');errors=[];writes=[];external=[]

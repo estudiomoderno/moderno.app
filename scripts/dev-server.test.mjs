@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 const script=new URL('./dev-server.mjs',import.meta.url);
-function start(extra={}){return spawn(process.execPath,[fileURLToPath(script)],{env:{...process.env,PORT:'0',SUPABASE_URL:'https://pruebasdemo.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_ficticia',MODERNO_SECRETARY_ENABLED:'false',MODERNO_SECRETARY_FEEDBACK_ENABLED:'false',...extra},stdio:['ignore','pipe','pipe']});}
+function start(extra={},args=[]){return spawn(process.execPath,[fileURLToPath(script),...args],{env:{...process.env,PORT:'0',SUPABASE_URL:'https://pruebasdemo.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_ficticia',MODERNO_SECRETARY_ENABLED:'false',MODERNO_SECRETARY_FEEDBACK_ENABLED:'false',...extra},stdio:['ignore','pipe','pipe']});}
 test('local server replaces backend, isolates cache and limits connections',async()=>{
  const child=start();let timer;
  try{
@@ -29,3 +29,22 @@ test('secretary only activates on the verified test backend and exposes no provi
  }finally{clearTimeout(timer);if(child.exitCode===null){const stopped=once(child,'exit');child.kill();await stopped;}}
 });
 test('secretary refuses a different backend even if it is not production',async()=>{const child=start({MODERNO_SECRETARY_ENABLED:'true'});child.stderr.resume();assert.notEqual((await once(child,'exit'))[0],0);});
+
+test('preview listens on the configured interface and serves only Moderno Prueba',async()=>{
+ const child=start({SUPABASE_URL:'https://chsilowzrtumbcofspwv.supabase.co'},['--preview']);let timer;
+ try{
+  const port=await new Promise((resolve,reject)=>{
+   let output='';child.stdout.on('data',chunk=>{output+=chunk;const match=/http:\/\/0\.0\.0\.0:(\d+)/.exec(output);if(match)resolve(Number(match[1]));});
+   child.once('exit',()=>reject(Error('No se abrió la vista previa')));timer=setTimeout(()=>reject(Error('timeout')),5000);
+  });
+  const response=await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(response.status,200);
+  assert.match(await response.text(),/const SUPABASE_URL = "https:\/\/chsilowzrtumbcofspwv\.supabase\.co";/);
+  assert.equal(response.headers.get('content-security-policy'),"connect-src 'self' https://chsilowzrtumbcofspwv.supabase.co wss://chsilowzrtumbcofspwv.supabase.co");
+ }finally{clearTimeout(timer);if(child.exitCode===null){const stopped=once(child,'exit');child.kill();await stopped;}}
+});
+test('preview refuses other Supabase projects',async()=>{
+ const child=start({},['--preview']);let error='';child.stderr.on('data',chunk=>{error+=chunk;});
+ assert.notEqual((await once(child,'close'))[0],0);
+ assert.match(error,/vista previa solo se puede abrir contra Moderno Prueba/);
+});

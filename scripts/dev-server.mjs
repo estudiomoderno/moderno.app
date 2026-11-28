@@ -5,6 +5,8 @@ import path from 'node:path';
 
 const root = fileURLToPath(new URL('../app/', import.meta.url));
 const port = Number(process.env.PORT || 3000);
+const previewEnabled = process.argv.slice(2).includes('--preview');
+const testHost = 'chsilowzrtumbcofspwv.supabase.co';
 const backend = new URL(process.env.SUPABASE_URL || 'https://sin-configurar.invalid');
 const anonKey = process.env.SUPABASE_ANON_KEY || '';
 let publicKey = anonKey.startsWith('sb_publishable_');
@@ -13,10 +15,13 @@ if (backend.protocol!=='https:' || backend.username || backend.password || backe
   throw new Error('Configura SUPABASE_URL y una clave pública del proyecto de pruebas en .env. El servidor local no admite producción ni claves administrativas.');
 }
 const safeBackend=backend.origin;
+if(previewEnabled&&backend.hostname!==testHost){
+  throw new Error('La vista previa solo se puede abrir contra Moderno Prueba.');
+}
 // This is an explicit local test gate. It replaces the published production
 // configuration before the HTML is served from localhost.
 const secretaryEnabled=process.env.MODERNO_SECRETARY_ENABLED==='true';
-if(secretaryEnabled&&backend.hostname!=='chsilowzrtumbcofspwv.supabase.co'){
+if(secretaryEnabled&&backend.hostname!==testHost){
   throw new Error('El Secretario solo se puede activar contra Moderno Prueba.');
 }
 const secretaryConfig=secretaryEnabled?{
@@ -55,4 +60,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.on('error', error => { console.error(`No se pudo arrancar: ${error.message}`); process.exitCode = 1; });
-server.listen(port, '127.0.0.1', () => console.log(`Moderno.app: http://localhost:${server.address().port} (Ctrl+C para detener)`));
+server.listen(port, previewEnabled?'0.0.0.0':'127.0.0.1', () => {
+  const address=server.address();
+  console.log(`Moderno.app: http://${previewEnabled?address.address:'localhost'}:${address.port} (Ctrl+C para detener)`);
+});
