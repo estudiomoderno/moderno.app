@@ -75,9 +75,13 @@ try:
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view);assert page.evaluate('state.view')==view
-    expect(bar).to_have_count(1);expect(bar).to_be_visible()
-    expect(tabs).to_have_count(2);assert tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')==expected_tabs
-    assert bar.bounding_box()['x']>=heading.bounding_box()['x'] and bar.bounding_box()['y']>=heading.bounding_box()['y'],(view,bar.bounding_box())
+    if view=='proyectos':
+     expect(bar).to_be_visible()
+     expect(tabs).to_have_count(2)
+     assert tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')==expected_tabs
+     assert bar.bounding_box()['x']>=heading.bounding_box()['x']
+    else:
+     expect(bar).to_have_count(0)
     assert rail.bounding_box()['y']==0 and rail.bounding_box()['height']==1000
     expect(page.locator('#desktop-header .desktop-brand-symbol')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
@@ -89,15 +93,17 @@ try:
      assert route['y']>=heading.bounding_box()['y']+heading.bounding_box()['height'],route
     if view in ['home','agenda','contabilidad','ajustes'] and output:page.screenshot(path=str(output/f'global-header-{view}-{width}.png'),full_page=True)
    page.evaluate('presOpen(9001,9201,false)');assert page.evaluate('state.view')=='presedit'
-   expect(bar).to_be_visible();expect(heading).to_be_visible();assert bar.bounding_box()['y']>=heading.bounding_box()['y']
+   expect(bar).to_have_count(0);expect(heading).to_be_visible()
    assert page.locator('#view').bounding_box()['y']>=56
    if output:page.screenshot(path=str(output/f'global-header-editor-{width}.png'),full_page=True)
    page.evaluate("go('agenda')")
-   # Actual sidebar navigation keeps the project windows mounted and restores their saved room/section.
-   page.locator('#desktop-header [data-desktop-view=agenda]').click();expect(tabs).to_have_count(2)
+   # Revisiting Projects restores its open windows and their saved room and section.
+   page.locator('.desktop-projects-all').click();expect(tabs).to_have_count(2)
    page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
    page.locator('#project-window-9002').click();assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002&&state.projTab==='tareas'")
    page.locator('#desktop-header [data-desktop-view=agenda]').click()
+   expect(bar).to_have_count(0)
+   page.locator('.desktop-projects-all').click();expect(tabs).to_have_count(2)
    assert rail.bounding_box()['width']==48,'The navigation must remain collapsed after changing views'
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
    page.wait_for_function('document.querySelector(".desktop-row").getBoundingClientRect().width===248')
@@ -118,16 +124,16 @@ try:
    page.evaluate('closeModal()')
    assert page.evaluate('records()===baseline')
    # The layout fallback keeps the same navigation when the enhanced component is unavailable.
-   page.evaluate("ModernoProjectWorkspace.setEnabled(false);window.savedProfileComponent=ModernoProfileComponent;ModernoProfileComponent={...savedProfileComponent,mountProjectWindows:null};ModernoProjectWorkspace.setEnabled(true);go('agenda')")
+   page.evaluate("ModernoProjectWorkspace.setEnabled(false);window.savedProfileComponent=ModernoProfileComponent;ModernoProfileComponent={...savedProfileComponent,mountProjectWindows:null};ModernoProjectWorkspace.setEnabled(true);go('proyectos')")
    expect(bar).to_have_count(1);page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
    field=page.get_by_role('searchbox',name='Buscar proyecto para abrir');field.fill('9002');page.locator('.pw-project-choice').first.click()
    assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002")
    page.evaluate("ModernoProfileComponent=savedProfileComponent;_accessLoading=true;render()")
    expect(bar).to_have_count(0)
-   page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('agenda')")
+   page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('proyectos')")
    expect(bar).to_have_count(1);expect(page.locator('#project-window-bar [role=tab]')).to_have_count(0)
    assert not writes,writes;assert not errors,errors
-   print(width,'PASS permanent header across internal views, sidebar below, preserved project context, collapse, draft guards, component fallback and role reset; no remote writes',flush=True)
+   print(width,'PASS shared header, preserved project context, collapse, draft guards, component fallback and role reset; no remote writes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

@@ -92,7 +92,7 @@ def check_finances(page,width):
   page.locator('#ngFin>.nav-head').click()
   assert not page.evaluate("document.body.classList.contains('sbopen')")
  assert page.evaluate('state.view')=='informes'
- assert page.locator('#ngFin>.nav-head>.nav-group-label').inner_text().strip()=='Finanzas'
+ assert page.locator('#ngFin>.nav-head>.nav-group-label').text_content().strip()=='Finanzas'
  assert page.locator('#ngFin>.nav-head').get_attribute('aria-expanded') is None
  assert page.locator('#ngFin>.nav-sub').is_hidden()
  expected=['Resumen','Ventas','Gastos','Presupuestos','Previsión']

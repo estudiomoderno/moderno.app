@@ -15,7 +15,7 @@ window.state={view:'proyecto',myRole:'admin',currentProject:1,projTab:'archivos'
 window.baseline=JSON.stringify({projects:state.projects,invoices:state.invoices,quotes:state.quotes,entries:state.entries,history:state.history});
 window.dirty=false;window.draftEditing=()=>dirty;window.draftDirty=()=>dirty;window.draftExitModal=(...args)=>calls.push(['draft',...args]);
 window.SettingsUI={open:s=>{calls.push(['settings',s]);go('ajustes');}};window.userModal=()=>calls.push(['profile']);window.notifModal=()=>calls.push(['notifications']);
-window.sbLogout=()=>calls.push(['logout']);
+window.sbLogout=()=>calls.push(['logout']);window.closeModal=()=>{};
 window.ModernoMail={onNavigate:()=>{}};
 window.sb={};window.ESTUDIO_ID='fictional-study';
 window.meMail=()=> 'persona@example.invalid';
@@ -94,10 +94,10 @@ with sync_playwright() as p:
     trigger=page.get_by_role('button',name='Abrir menú',exact=True)
     assert trigger.get_attribute('data-slot')=='button'
     trigger.click()
-    assert trigger.get_attribute('aria-expanded')=='true'
+    page.wait_for_function("document.querySelector('#hamburger').getAttribute('aria-expanded')==='true'")
     assert page.locator('aside.sidebar').bounding_box()['width']==288
     page.keyboard.press('Escape')
-    assert trigger.get_attribute('aria-expanded')=='false'
+    page.wait_for_function("document.querySelector('#hamburger').getAttribute('aria-expanded')==='false'")
    print(width,'PASS: responsive ReUI menu and original navigation')
    assert not errors,errors;page.close();continue
   assert page.locator('#desktop-header .desktop-brand-symbol').is_visible()
