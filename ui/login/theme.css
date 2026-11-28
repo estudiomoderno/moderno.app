@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "./vendor";
+@source not "./vendor/app-shell-21";
 @source "./render.tsx";
 @source "./verify-code.tsx";
 @source inline("md:flex md:justify-end md:gap-24 md:grid-cols-[minmax(0,400px)_minmax(0,450px)]");

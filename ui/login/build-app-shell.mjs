@@ -1,62 +1,93 @@
-// Build after installing the Base Nova sidebar and its peer primitives in vendor/.
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { parseHTML } from 'linkedom';
 import postcss from 'postcss';
+import { adapt, sourceHashes } from './app-shell-adapt.mjs';
 
 const cwd = fileURLToPath(new URL('.', import.meta.url));
 const output = (asset) => new URL('../../app/' + asset, import.meta.url);
 const temp = await mkdtemp(new URL('.app-shell-', import.meta.url));
-const license = '/*! Moderno.app · ReUI app-shell-21, licensed end product. https://reui.io/legal/license */\n';
+const license = '/*! Moderno.app · ReUI app-shell-21, licensed end product. https://reui.io/legal/license */';
+const vendor = (name) => resolve(cwd, 'vendor/components/ui', name + '.tsx');
 
 try {
+  for (const name of Object.keys(sourceHashes)) {
+    const original = await readFile(new URL('vendor/app-shell-21/components/' + name + '.tsx', import.meta.url), 'utf8');
+    await writeFile(temp + '/' + name + '.tsx', adapt(name, original));
+  }
   await build({
     absWorkingDir: cwd,
-    entryPoints: ['app-shell-render.tsx'],
+    entryPoints: ['app-shell-entry.tsx'],
     bundle: true,
-    outfile: temp + '/render.cjs',
-    platform: 'node',
-    packages: 'external',
+    minify: true,
+    outfile: fileURLToPath(output('reui-app-shell.js')),
+    banner: { js: license },
+    jsx: 'automatic',
+    legalComments: 'eof',
     alias: {
+      '@/app-shell-source': temp,
+      '@/moderno-workspace': './app-shell-workspace.tsx',
+      '@/components/ui': './vendor/components/ui',
+      '@/hooks': './vendor/hooks',
       '@/registry/base-nova/ui': './vendor/components/ui',
       '@/registry/base-nova/hooks': './vendor/hooks',
       '@/app/(create)/components/icon-placeholder': './app-shell-icons.tsx',
     },
+    plugins: [{
+      name: 'workspace-popup-container',
+      setup({ onLoad }) {
+        onLoad({ filter: /\/(sheet|dialog|dropdown-menu|tooltip)\.tsx$/ }, async ({ path }) => {
+          if (!['sheet','dialog','dropdown-menu','tooltip'].some(name=>path === vendor(name))) return;
+          const source = await readFile(path,'utf8');
+          const contents = source.replace(/<(\w+Primitive\.Portal)(?=[\s>])/g,
+            '<$1 container={document.getElementById("moderno-shell-popups")}');
+          return { contents, loader: 'tsx', resolveDir: dirname(path) };
+        });
+      },
+    }],
   });
-  const markup = execFileSync(process.execPath, [temp + '/render.cjs'], {encoding:'utf8'});
-  const {document} = parseHTML(markup);
-  const parts = Object.fromEntries([...document.querySelectorAll('[data-shell-part]')].map(part => {
-    const node = part.firstElementChild;
-    return [part.dataset.shellPart, {
-      attributes: Object.fromEntries([...node.attributes].map(attr => [attr.name, attr.value])),
-      ...(node.innerHTML ? {content: node.innerHTML} : {}),
-    }];
-  }));
-  await writeFile(output('reui-app-shell.js'), license + 'window.ModernoReuiShell = ' + JSON.stringify(parts, null, 2) + ';\n');
 
-  const theme = await readFile(new URL('theme.css', import.meta.url), 'utf8');
-  const inlineTheme = theme.slice(theme.indexOf('@theme inline'), theme.indexOf('@layer base')).trim();
-  const css = `@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
-@source "./render.html";
+  const loginTheme = await readFile(new URL('theme.css', import.meta.url), 'utf8');
+  const sharedTheme = await readFile(new URL('../team-profile/vendor/reui/theme.css', import.meta.url), 'utf8');
+  const light = loginTheme.slice(loginTheme.indexOf('@theme inline'),loginTheme.indexOf('@layer base')).trim();
+  const dark = sharedTheme.slice(sharedTheme.indexOf(':host(.dark)'),sharedTheme.indexOf('}',sharedTheme.indexOf(':host(.dark)'))+1)
+    .replace(':host(.dark)', 'body.dark .reui-shell-ui');
+  const css = `@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@source ".";
+@source "../app-shell-workspace.tsx";
+@source "../vendor/components/ui";
 @custom-variant dark (&:where(body.dark, body.dark *));
-${inlineTheme}`;
-  await writeFile(temp + '/render.html', markup);
-  await writeFile(temp + '/input.css', css);
-  execFileSync(process.execPath, ['node_modules/@tailwindcss/cli/dist/index.mjs','-i',temp+'/input.css','-o',temp+'/output.css','--minify'], {cwd});
+${light}
+${dark}
+@layer base {
+  * { @apply border-border outline-ring/50; }
+}
+`;
+  await writeFile(temp + '/input.css',css);
+  execFileSync(process.execPath, ['node_modules/@tailwindcss/cli/dist/index.mjs','-i',temp+'/input.css','-o',temp+'/output.css','--minify'],{cwd});
   const stylesheet = postcss.parse(await readFile(temp+'/output.css','utf8'));
-  stylesheet.walkAtRules('layer', rule => {if(rule.nodes)rule.replaceWith(...rule.nodes);else rule.remove();});
-  stylesheet.walkRules(rule => {
-    if (rule.parent.type === 'atrule' && /keyframes$/.test(rule.parent.name)) return;
-    rule.selectors = rule.selectors.flatMap(selector => (
-      selector === ':root' || selector === ':host'
-        ? ['.reui-app-shell']
-        : ['.reui-app-shell :is('+selector+')','.reui-app-shell:is('+selector+')']
-    ));
+  const scope = postcss.atRule({ name:'scope', params:'(.reui-shell-ui) to ([data-reui-workspace] > .main, [data-reui-app-actions] > *, [data-reui-project-actions] > *)' });
+  // Do not inherit Live app variables such as --card or --radius from the template.
+  const tokens = new Set([...light.matchAll(/^    (--[a-z0-9-]+):/gm)].map(match=>match[1]));
+  tokens.delete('--font-sans');
+  const rename = (value) => value.replace(/--[a-z][a-z0-9-]*/g,token=>tokens.has(token)?'--shell-'+token.slice(2):token);
+  stylesheet.walkDecls(decl=>{decl.prop=rename(decl.prop);decl.value=rename(decl.value);});
+  stylesheet.walkAtRules('layer',rule=>{if(rule.nodes)rule.replaceWith(...rule.nodes);else rule.remove();});
+  stylesheet.walkRules(rule=>{
+    if(rule.parent.type==='atrule'&&/keyframes$/.test(rule.parent.name))return;
+    rule.selectors=rule.selectors.map(selector=>[':root',':host','html'].includes(selector)?':scope':
+      selector==='body.dark .reui-shell-ui'?':scope:where(body.dark *)':selector);
   });
-  await writeFile(output('brand/reui-app-shell.css'), license + stylesheet.toString() + '\n');
+  for (const node of [...stylesheet.nodes]) {
+    if (node.type==='atrule' && (node.name==='property'||/keyframes$/.test(node.name)||node.name==='supports'&&node.toString().includes('--tw-animation-delay:')))continue;
+    scope.append(node);
+  }
+  stylesheet.append(scope);
+  await writeFile(output('brand/reui-app-shell.css'),license+'\n'+stylesheet.toString()+'\n');
 } finally {
   await rm(temp,{recursive:true,force:true});
 }

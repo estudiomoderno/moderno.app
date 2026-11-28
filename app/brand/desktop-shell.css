@@ -1,146 +1,32 @@
-/* Bridge between the ReUI app-shell-21 chrome and the existing workspace. */
-#desktop-header[hidden],#desktop-header [hidden]{display:none!important}
-.reui-app-shell {
- --ui-font:'Geist Variable',sans-serif;
- box-sizing:border-box;
- font-family:var(--ui-font);
-}
-.reui-app-shell *, .reui-app-shell *::before, .reui-app-shell *::after{box-sizing:border-box}
-body.dark .reui-app-shell {
- --background:oklch(.145 0 0);
- --foreground:oklch(.985 0 0);
- --sidebar:oklch(.205 0 0);
- --sidebar-foreground:oklch(.985 0 0);
- --sidebar-accent:oklch(.269 0 0);
- --sidebar-accent-foreground:oklch(.985 0 0);
- --sidebar-border:oklch(1 0 0 / 10%);
- --sidebar-ring:oklch(.556 0 0);
- --popover:oklch(.205 0 0);
- --popover-foreground:oklch(.985 0 0);
- --muted:oklch(.269 0 0);
- --muted-foreground:oklch(.708 0 0);
- --border:oklch(1 0 0 / 10%);
- --input:oklch(1 0 0 / 15%);
- --ring:oklch(.556 0 0);
-}
-.reui-app-shell .desktop-brand-symbol img{display:block;width:1rem;height:1rem;object-fit:contain}
-body:not(.dark) .reui-app-shell .desktop-brand-symbol [data-theme=dark],
-body.dark .reui-app-shell .desktop-brand-symbol [data-theme=light]{display:none}
-.reui-app-shell :is(button,[data-slot=sidebar-menu-button]){font-family:inherit;cursor:pointer}
-.reui-app-shell [data-slot=button]{border-style:solid;background-color:transparent;color:inherit}
-.reui-app-shell [data-slot=input]{border-style:solid;color:var(--foreground);font-family:inherit}
-
-@media screen and (min-width:1100px){
- body.desktop-shell{--desktop-sidebar-width:248px;--desktop-shell-gap:8px;--desktop-content-left:calc(var(--desktop-sidebar-width) + var(--desktop-shell-gap) * 2);margin:0;background:#f7f7f6;color:var(--ink);font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
- body.desktop-shell.desktop-menu-collapsed{--desktop-sidebar-width:48px}
- body.desktop-shell .app{height:100dvh;padding:0;gap:0;background:#f7f7f6}
- body.desktop-shell aside.sidebar{display:none!important}
- body.desktop-shell #mHeader,body.desktop-shell #sbBackdrop{display:none!important}
- body.desktop-shell .main{position:fixed;inset:var(--desktop-shell-gap) var(--desktop-shell-gap) var(--desktop-shell-gap) var(--desktop-content-left);width:auto;height:auto;margin:0!important;padding:72px 16px 40px!important;box-sizing:border-box;overflow-y:auto;border:1px solid #e5e5e5;border-radius:12px;background:#fff;box-shadow:0 1px 2px #00000008;scroll-padding-top:72px;transition:left 200ms linear;font-family:inherit}
- body.desktop-shell .main>.topbar{display:none!important}
- body.desktop-shell .main>#view{min-height:100%}
- #desktop-header{position:fixed;inset:0;z-index:75;display:block;box-sizing:border-box;color:var(--foreground);font-family:var(--ui-font);pointer-events:none}
- #desktop-header .desktop-row{position:fixed;inset:0 auto 0 0;width:var(--desktop-sidebar-width);overflow:hidden;border-right:1px solid var(--sidebar-border);pointer-events:auto}
- #desktop-header .desktop-brand{display:flex;align-items:center;gap:8px;padding:4px 4px 0}
- #desktop-header .desktop-brand-copy{display:grid;min-width:0;flex:1;line-height:1.25;text-align:left}
- #desktop-header .desktop-brand-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit}
- #desktop-header .desktop-brand-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground);font-size:12px;font-weight:400}
- #desktop-header .desktop-row.is-toggling{transition:width 200ms linear}
- #desktop-header .desktop-nav-clip{width:100%;flex:1;min-height:0;overflow:auto;scrollbar-width:none}
- #desktop-header .desktop-nav-clip::-webkit-scrollbar{display:none}
- #desktop-header .desktop-nav,#desktop-header .desktop-primary,#desktop-header .desktop-subnav{display:flex;width:100%;min-width:0;flex-direction:column;align-items:stretch;gap:2px}
- #desktop-header .desktop-nav{min-height:100%;padding-inline:8px}
- #desktop-header :is(.desktop-section-label,.desktop-discover h2,.desktop-projects h2,.desktop-recent-title){margin:0}
- #desktop-header [data-slot=sidebar-menu-button]{position:relative;border:0;text-decoration:none;text-align:left}
- #desktop-header .desktop-nav .desktop-icon-only{justify-content:flex-start;flex:none}
- #desktop-header .desktop-icon-only>.desktop-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
- #desktop-header .ico{display:grid;place-items:center;flex:0 0 16px;width:16px;height:16px;color:var(--foreground)}
- #desktop-header .ico svg{width:16px;height:16px}
- #desktop-header .desktop-mask{background:currentColor;mask:var(--desktop-icon) center/contain no-repeat;-webkit-mask:var(--desktop-icon) center/contain no-repeat}
- #desktop-header .desktop-mask>*{display:none}
- #desktop-header .desktop-mask::before,#desktop-header .desktop-mask::after{display:none!important;content:none!important}
- #desktop-header details{position:relative}
- #desktop-header summary{list-style:none}
- #desktop-header summary::-webkit-details-marker{display:none}
- #desktop-header .desktop-group{margin:0;padding:0;border:0}
- #desktop-header .desktop-finance{margin:0;justify-content:flex-start;text-align:left}
- #desktop-header .desktop-finance>.ico,#desktop-header .desktop-finance>.desktop-label{margin-left:0!important;transform:none!important}
- #desktop-header .desktop-mail-badge{top:50%;transform:translateY(-50%)}
- #desktop-header [data-desktop-view=mail] .desktop-label{padding-right:20px}
- #desktop-header .desktop-projects,#desktop-header .desktop-discover{display:flex;flex-direction:column;gap:2px;padding:0;border:0}
- #desktop-header .desktop-projects{margin-top:12px}
- #desktop-header .desktop-discover{margin-top:auto;padding-top:12px}
- #desktop-header .desktop-projects-header{display:flex;align-items:center;justify-content:space-between;min-height:28px;padding:0 4px 0 0}
- #desktop-header .desktop-project-copy{display:flex!important;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center}
- #desktop-header .desktop-project-copy strong{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit}
- #desktop-header .desktop-project-search{position:relative;width:100%;margin-top:7px;padding:0;box-sizing:border-box;z-index:4}
- #desktop-header .desktop-project-search-control{position:relative;width:100%}
- #desktop-header .desktop-project-search input{padding-inline-end:32px}
- #desktop-header .desktop-project-search-clear{position:absolute;top:50%;right:4px;transform:translateY(-50%)}
- #desktop-header .desktop-project-search-content{position:absolute;top:calc(100% + 6px);right:0;left:0;display:none;max-height:244px;overflow-x:hidden;overflow-y:auto;padding:5px;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;background:var(--popover);box-shadow:0 12px 32px #0000001a,0 2px 7px #0000000d;scrollbar-width:none;-ms-overflow-style:none}
- #desktop-header .desktop-project-search-content::-webkit-scrollbar{display:none;width:0;height:0}
- #desktop-header .desktop-project-search.is-open .desktop-project-search-content{display:block}
- #desktop-header .desktop-project-search-list{display:grid;gap:2px}
- #desktop-header .desktop-project-search-option{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--foreground);text-align:left}
- #desktop-header .desktop-project-search-option:hover,#desktop-header .desktop-project-search-option[data-active=true]{background:var(--sidebar-accent)}
- #desktop-header .desktop-project-search-copy{display:flex;min-width:0;flex:1;flex-direction:column}
- #desktop-header .desktop-project-search-copy strong,#desktop-header .desktop-project-search-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #desktop-header .desktop-project-search-copy strong{font-size:13px;font-weight:500}#desktop-header .desktop-project-search-copy small{margin-top:2px;color:var(--muted-foreground);font-size:11px}
- #desktop-header .desktop-project-search-empty{margin:0;padding:9px 8px;color:var(--muted-foreground);font-size:12px;line-height:1.4}
- #desktop-header .desktop-account{position:relative;flex:none;margin-top:auto;padding:0;border:0}
- #desktop-header .desktop-account>summary{list-style:none}
- #desktop-header .desktop-account>summary::after{display:none!important;content:none!important}
- #desktop-header .desktop-account #topUser{flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:0}
- #desktop-header .desktop-account #topUserDot{display:grid;place-items:center;width:32px;height:32px;overflow:hidden;border-radius:50%;background:#eee}
- #desktop-header .desktop-account #topUserDot img{display:block;width:100%;height:100%;object-fit:cover}
- #desktop-header #topUserName{display:none}
- #desktop-header .desktop-account-copy{display:flex;min-width:0;flex:1;flex-direction:column;text-align:left;line-height:1.25}
- #desktop-header .desktop-account-copy strong,#desktop-header .desktop-account-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #desktop-header .desktop-account-copy strong{font-size:14px;font-weight:500}
- #desktop-header .desktop-account-copy small{margin-top:2px;color:var(--muted-foreground);font-size:12px;font-weight:400}
- #desktop-header .desktop-account-more{flex:none;align-self:center;margin-left:auto;color:var(--muted-foreground);font-size:17px;line-height:1;letter-spacing:1px;transform:translateY(-1px)}
- #desktop-header .desktop-menu{position:fixed;top:64px;left:calc(var(--desktop-sidebar-width) + 8px);z-index:90;min-width:210px;max-width:280px;max-height:calc(100dvh - 24px);overflow:auto;padding:7px;border:1px solid var(--border);border-radius:10px;background:var(--popover);color:var(--foreground);box-shadow:0 8px 24px #00000012}
- #desktop-header .desktop-menu button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:7px;background:transparent;text-align:left}
- #desktop-header .desktop-menu button:hover{background:var(--sidebar-accent)}
- #desktop-header .desktop-account>.desktop-menu{top:auto;bottom:12px;left:calc(var(--desktop-sidebar-width) + 8px)}
- #desktop-header .desktop-account-menu-label{display:block;overflow:hidden;padding:7px 10px;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500}
- #desktop-header .desktop-menu-separator{display:block;height:1px;margin:5px -1px;background:var(--border)}
- #desktop-header .desktop-menu .ico{flex-basis:17px;width:17px;height:17px}
- #desktop-header .desktop-inset-header{position:fixed;top:var(--desktop-shell-gap);right:var(--desktop-shell-gap);left:var(--desktop-content-left);z-index:78;border-radius:12px 12px 0 0;pointer-events:auto;transition:left 200ms linear}
- #desktop-header .desktop-toggle{position:relative}
- #desktop-header .desktop-toggle .desktop-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #desktop-header .desktop-inset-breadcrumb{display:none!important}
- #desktop-header .desktop-inset-workspace,#desktop-header .desktop-inset-route{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #desktop-header .desktop-inset-route{color:var(--foreground);font-weight:400}
- #desktop-header .desktop-inset-separator{color:#a3a3a3;font-size:18px}
- #desktop-header .desktop-actions{display:flex;align-items:center;gap:8px;min-height:36px;margin-left:auto;pointer-events:auto}
- #desktop-header .is-collapsed .desktop-brand-copy,#desktop-header .is-collapsed .desktop-section-label,#desktop-header .is-collapsed .desktop-projects-header,#desktop-header .is-collapsed .desktop-recent-title,#desktop-header .is-collapsed .desktop-recent-projects,#desktop-header .is-collapsed .desktop-project-search,#desktop-header .is-collapsed .desktop-discover h2,#desktop-header .is-collapsed .desktop-account-copy,#desktop-header .is-collapsed .desktop-account-more{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
- #desktop-header .is-collapsed .desktop-brand{justify-content:center;padding-inline:0}
- #desktop-header .is-collapsed .desktop-nav .desktop-icon-only{width:32px;justify-content:center;align-self:center}
- #desktop-header .is-collapsed .desktop-icon-only>.desktop-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #desktop-header .is-collapsed .desktop-projects,#desktop-header .is-collapsed .desktop-discover{align-items:center;margin-top:8px}
- #desktop-header .is-collapsed .desktop-account{display:flex;justify-content:center}
- #desktop-header .is-collapsed .desktop-account>summary{width:32px;height:32px;padding:0;justify-content:center}
- #desktop-header .is-collapsed .desktop-mail-badge{display:none}
- #desktop-header.desktop-settings-active .desktop-nav{display:none}
- #desktop-header .is-collapsed #settings-nav .settings-nav-label{display:none}
- #desktop-header .is-collapsed #settings-nav button{justify-content:center;padding:8px 4px}
- body.desktop-shell #syncTag{right:20px;bottom:20px;max-width:280px}
-}
-@media print{#desktop-header{display:none!important}}
-@media(prefers-reduced-motion:reduce){#desktop-header *,body.desktop-shell .main,body.desktop-shell #project-window-bar,body.desktop-shell #page-route-bar{transition:none!important;animation:none!important}}
-
-@media screen and (max-width:1099px){
- html body #mHeader.reui-app-shell{gap:8px;height:56px;background:var(--background);color:var(--foreground);border-bottom:1px solid var(--border);box-shadow:none}
- html body .app aside.sidebar.reui-app-shell{
-  background:var(--sidebar);color:var(--sidebar-foreground);padding:8px;gap:8px;
+/* Keep the existing application mounted in the original block's content pane. */
+@media screen {
+ body.reui-shell-live {margin:0}
+ body.reui-shell-live .app {display:block;width:100%;height:100svh;margin:0;padding:0}
+ body.reui-shell-live .app > :is(aside.sidebar,#mHeader,#sbBackdrop),
+ body.reui-shell-live .main > .topbar {display:none!important}
+ #moderno-reui-shell {width:100%;height:100%;min-width:0}
+ .reui-shell-ui {font-family:"Geist Variable",sans-serif}
+ html body.reui-shell-live #moderno-reui-shell .main {
+  position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
+  margin:0!important;padding:16px 16px 40px;padding-top:16px!important;overflow:auto;border:0;border-radius:0;
+  overscroll-behavior:contain;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
  }
- html body .app aside.sidebar.reui-app-shell [data-slot=sidebar-menu-button]{color:var(--sidebar-foreground)}
- html body .app aside.sidebar.reui-app-shell .nav-item.active{background:var(--sidebar-accent);color:var(--sidebar-accent-foreground)!important}
- html body.dark .app aside.sidebar.reui-app-shell .nav-item.active *{color:var(--sidebar-accent-foreground)!important}
+ html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
+ #desktop-header [data-reui-app-actions] {display:flex;flex:none;align-items:center;gap:8px;min-height:36px}
+ #desktop-header [data-reui-project-actions] {min-width:0}
+ html body.reui-shell-live #desktop-header #project-window-bar {
+  position:relative;inset:auto;max-width:100%;margin:0;transition:none
+ }
+ html body.reui-shell-live #desktop-header #project-window-bar .pw-window-host {max-width:100%}
+ html body.reui-shell-live.desktop-shell #moderno-reui-shell .main>#view:has(>.mail-workspace) {top:0}
+ html body.reui-shell-live.desktop-shell #moderno-reui-shell .main>#view>.mail-connect-page {top:0}
 }
-@media screen and (max-width:810px){
- html body .app aside.sidebar.reui-app-shell{width:min(18rem,100vw)!important;border-radius:0;border-right:1px solid var(--sidebar-border)}
- body:not(.sbopen) .app aside.sidebar.reui-app-shell{visibility:hidden}
- body.sbopen #sbBackdrop{background:#0000001a;backdrop-filter:blur(4px)}
+@media print {
+ #moderno-shell-popups,
+ #moderno-reui-shell [data-slot=sidebar],
+ #moderno-reui-shell [data-slot=resizable-handle],
+ #moderno-reui-shell #desktop-header {display:none!important}
+ #moderno-reui-shell,
+ #moderno-reui-shell :has([data-reui-workspace]),
+ #moderno-reui-shell [data-reui-workspace] {display:contents!important}
 }

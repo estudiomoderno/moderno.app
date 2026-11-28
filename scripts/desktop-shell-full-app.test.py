@@ -9,14 +9,14 @@ from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
 def settle_header(page):
- page.wait_for_function('!document.querySelector(".desktop-row").classList.contains("is-toggling")')
+ page.wait_for_function("""!document.querySelector('[data-slot=resizable-panel]').getAnimations().some(a=>a.playState==="running")""")
 finance=['facturas','presupuestos','contabilidad','informes','prevision']
 finance_tabs=['informes','facturas','presupuestos','contabilidad','prevision']
 def reveal_route(page,view):
  if view in finance:
   if page.locator('#page-route-bar.is-finance').count()==0:page.get_by_role('button',name='Finanzas',exact=True).click()
   return page.locator('#page-route-bar [data-finance-view="'+view+'"]')
- button=page.locator('#desktop-header [data-desktop-view="'+view+'"]')
+ button=page.locator('#moderno-reui-shell [data-desktop-view="'+view+'"]:not([aria-hidden=true] *)')
  button.evaluate('(b)=>{const d=b.closest("details");if(d)d.open=true;}')
  return button
 def contrast_total(page):
@@ -28,12 +28,12 @@ def contrast_total(page):
   return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
  a,b=sorted(map(luminance,colors));assert (b+.05)/(a+.05)>=4.5,colors
 def contrast_navigation(page):
- for selector in ['.desktop-projects-all','#desktop-primary [data-desktop-view=workspace]']:
+ for selector in ['#moderno-reui-shell [data-desktop-view=proyectos]:not([aria-hidden=true] *)','#moderno-reui-shell [data-desktop-view=workspace]:not([aria-hidden=true] *)']:
   rgb=page.locator(selector).evaluate("""e=>{
    const ctx=document.createElement('canvas').getContext('2d');
    const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1)};
    const sample=()=>[...ctx.getImageData(0,0,1,1).data].slice(0,3);
-   paint(getComputedStyle(e.closest('.desktop-row')).backgroundColor);
+   paint(getComputedStyle(e.closest('[data-slot=sidebar]')).backgroundColor);
    paint(getComputedStyle(e).backgroundColor);
    const surface=sample();
    paint(getComputedStyle(e).color);
@@ -66,7 +66,7 @@ def check_header_actions(page,width):
  assert 'Aviso ficticio' in page.locator('#modalBox').inner_text()
  page.get_by_role('button',name='Marcar leídas y cerrar',exact=True).click()
  assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
- if width<=810:
+ if width<768:
   toggle=page.get_by_role('button',name='Abrir menú',exact=True)
   toggle.click()
   expect(toggle).to_have_attribute('aria-expanded','true')
@@ -74,9 +74,8 @@ def check_header_actions(page,width):
   expect(toggle).to_have_attribute('aria-expanded','false')
   expect(toggle).to_be_focused()
  page.evaluate("document.body.classList.add('dark')")
- logo=page.locator(('#desktop-header' if width>=1100 else '#mHeader')+' .desktop-brand-symbol')
- expect(logo.locator('[data-theme=dark]')).to_be_visible()
- expect(logo.locator('[data-theme=light]')).to_be_hidden()
+ expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_blanco.svg"]:visible').first).to_be_visible()
+ expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible')).to_have_count(0)
  page.evaluate("document.body.classList.remove('dark')")
 def check_finances(page,width):
  # Exercise both original ReUI and native recovery without touching stored records.
@@ -85,12 +84,8 @@ def check_finances(page,width):
   page.locator('.contact-toolbar').wait_for(state='visible')
   page.evaluate('(y)=>window.agendaToolbarY=y',page.locator('.contact-toolbar').bounding_box()['y'])
  page.evaluate("go('home')")
- if width>=1100:
-  page.get_by_role('button',name='Finanzas',exact=True).click()
- else:
-  page.evaluate("document.body.classList.add('sbopen')")
-  page.locator('#ngFin>.nav-head').click()
-  assert not page.evaluate("document.body.classList.contains('sbopen')")
+ if width<768:page.get_by_role('button',name='Abrir menú').click()
+ page.get_by_role('button',name='Finanzas',exact=True).click()
  assert page.evaluate('state.view')=='informes'
  assert page.locator('#ngFin>.nav-head>.nav-group-label').text_content().strip()=='Finanzas'
  assert page.locator('#ngFin>.nav-head').get_attribute('aria-expanded') is None
@@ -149,10 +144,8 @@ def check_finances(page,width):
   page.evaluate("state.draft=null;state.qView=null;state.fView=null;go('home')")
  # Access changes must not expose restricted sections; use the actual native canView().
  page.evaluate("window.financeOriginalAccess=myAccessLevel;myAccessLevel=()=>_accessRole==='miembro'?'miembro':financeOriginalAccess();_accessRole='miembro';state.myRole='miembro';render()")
- if width>=1100:page.get_by_role('button',name='Finanzas',exact=True).click()
- else:
-  page.evaluate("document.body.classList.add('sbopen')")
-  page.locator('#ngFin>.nav-head').click()
+ if width<768:page.get_by_role('button',name='Abrir menú').click()
+ page.get_by_role('button',name='Finanzas',exact=True).click()
  assert page.evaluate('state.view')=='presupuestos'
  expect(sections.get_by_role('button')).to_have_text(['Presupuestos','Previsión'])
  page.evaluate("_accessRole='colaborador';render()")
@@ -226,12 +219,11 @@ try:
    page.emulate_media(media='screen')
    assert page.evaluate('LS_KEY')=='moderno_pruebas_ui-fixture'
    check_header_actions(page,width)
-   assert page.locator('#desktop-header').count()==(1 if width>=1100 else 0)
+   assert page.locator('#desktop-header').count()==1
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    assert page.locator('#desktop-header').count()==0
    page.evaluate('ModernoDesktopShell.setEnabled(true)')
-   if width>=1100:assert page.locator('#desktop-header').is_visible()
-   else:assert page.locator('#desktop-header').count()==0
+   expect(page.locator('#desktop-header')).to_be_visible()
    if width>=1100:
     page.evaluate("go('proyecto',9001)")
     reference=page.locator('#project-window-bar .pw-tab-select').first
@@ -303,13 +295,7 @@ try:
       page.locator('#project-window-bar').wait_for(state='visible')
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
-     route=page.locator('.desktop-inset-breadcrumb')
-     assert route.is_visible()
-     crumb=route.get_by_role('navigation',name='breadcrumb',exact=True)
-     expect(crumb).to_be_visible()
-     expect(crumb.locator('[aria-current=page]')).to_have_count(1)
-     expect(crumb.locator('svg')).to_have_count(1)
-     expect(crumb.locator('[data-slot=breadcrumb-separator]')).to_have_count(0)
+     expect(page.locator('#desktop-header > div > h1')).to_be_visible()
      if view in finance:
       sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
       assert sections.bounding_box()['height']==34
@@ -350,9 +336,7 @@ try:
     page.evaluate('ModernoPageBreadcrumbs.setEnabled(true)')
     assert page.locator('#page-route-bar').count()==1
     page.locator('aside.sidebar .nav-item[data-view="agenda"]').evaluate('(button)=>button.click()')
-    route=page.locator('.desktop-inset-breadcrumb')
-    assert route.is_visible()
-    expect(route.get_by_role('navigation',name='breadcrumb',exact=True)).to_be_visible()
+    expect(page.locator('#desktop-header > div > h1')).to_have_text('Agenda')
     assert page.locator('#page-route-bar').is_hidden()
     assert page.locator('#view>h1.big').count()==0
     expect(page.locator('.contact-category-tabs>button')).to_have_text(['Todos','Clientes','Proveedores','Contratistas','Técnicos','Team'])
@@ -362,7 +346,7 @@ try:
     filter_boxes=page.locator('.contact-category-tabs>button').evaluate_all('(bs)=>bs.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y,height:r.height}})')
     assert all(abs(filter_boxes[i]['right']-filter_boxes[i+1]['x']-1)<=1 for i in range(len(filter_boxes)-1)),filter_boxes
     assert len({round(box['y'],1) for box in filter_boxes})==1 and len({round(box['height'],1) for box in filter_boxes})==1
-    header_bottom=page.locator('.desktop-inset-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
+    header_bottom=page.locator('#desktop-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
     assert 8<=filter_boxes[0]['y']-header_bottom<=32,(header_bottom,filter_boxes[0]['y'])
     toolbar_controls=page.locator('.agenda-search-group,.contact-settings-trigger,.contact-new').evaluate_all('(bs)=>bs.map(b=>{const r=b.getBoundingClientRect();return {y:r.y,height:r.height}})')
     assert len({round(box['y'],1) for box in toolbar_controls+filter_boxes})==1
@@ -506,27 +490,24 @@ try:
      assert page.evaluate('state.view')=='proyecto' and page.evaluate('state.currentProject')==9001
      page.locator('#ptM2').fill('24');assert '4.0 L' in page.locator('#ptRes').inner_text()
    if width>=1100:
-    expect(page.locator('.desktop-brand')).to_be_visible();assert page.evaluate('state.view')=='proyecto'
+    expect(page.locator('#desktop-header > div > h1')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
     assert page.locator('#desktop-header [data-desktop-view=home]').count()==0
-    page.locator('.desktop-projects-all').click();assert page.evaluate('state.view')=='proyectos'
+    page.locator('#moderno-reui-shell [data-desktop-view=proyectos]:not([aria-hidden=true] *)').click();assert page.evaluate('state.view')=='proyectos'
     page.evaluate("go('proyecto',9001);projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('.desktop-row').bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
+    assert page.locator('[data-slot=resizable-panel]').first.bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     settle_header(page)
-    page.locator('#desktop-navigation').wait_for(state='visible')
-    assert page.locator('#desktop-navigation').is_visible()
-    assert not page.locator('#desktop-navigation').evaluate('(e)=>e.inert')
-    assert page.locator('.desktop-row').bounding_box()['width']<100
-    expect(page.locator('.desktop-brand')).to_be_visible();assert page.locator('.desktop-brand-copy').bounding_box()['width']<=1
-    expect(page.locator('.desktop-account>summary')).to_be_visible()
+    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
+    assert page.locator('[data-slot=resizable-panel]').first.bounding_box()['width']<100
+    expect(page.get_by_role('button',name='Cuenta')).to_be_visible()
     if len(sys.argv)>1:
      page.mouse.move(0,0)
      page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
     page.get_by_role('button',name='Desplegar menú lateral',exact=True).press('Enter')
     settle_header(page)
-    assert page.locator('#desktop-navigation').is_visible()
+    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
     assert page.evaluate('document.querySelector("#ptM2")===originalCalculator')
     assert page.locator('#ptM2').input_value()=='24'
     assert '4.0 L' in page.locator('#ptRes').inner_text()
@@ -537,14 +518,14 @@ try:
    assert page.locator('.project-tabs [role=tab][tabindex="0"]').count()==1,'Portal must keep dock reachable by keyboard'
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'
    if width>=1100:
-    expect(page.locator('#desktop-header .desktop-brand-symbol')).to_be_visible()
+    expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible').first).to_be_visible()
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
     page.get_by_role('button',name='Finanzas',exact=True).click()
     assert page.evaluate('state.view')=='informes'
     assert page.locator('#desktop-primary').is_visible() and page.locator('#desktop-finance-nav').count()==0
     sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
     expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
-    rect=sections.bounding_box();heading=page.locator('#desktop-header .desktop-inset-header').bounding_box()
+    rect=sections.bounding_box();heading=page.locator('#desktop-header').bounding_box()
     assert heading['y']+heading['height']<rect['y']
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'finance-navigation-{width}.png'),full_page=True)
     page.evaluate("go('proyecto',9001)")
@@ -582,12 +563,12 @@ try:
     page.screenshot(path=str(Path(sys.argv[1])/f'project-overview-dark-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.remove('dark')")
    if width>=1100:
-    page.locator('.desktop-account>summary').click()
-    page.locator('.desktop-account-menu').get_by_role('button',name='Facturación',exact=True).click()
+    page.get_by_role('button',name='Cuenta').click()
+    page.get_by_role('menuitem',name='Facturación',exact=True).click()
     page.evaluate("SettingsUI.open('cuenta')")
     assert page.evaluate('state.view')=='ajustes'
     assert page.locator('#desktop-header').count()==1
-    expect(page.locator('#desktop-header #settings-nav')).to_be_visible()
+    expect(page.locator('#settings-nav')).to_be_visible()
     original_name=page.evaluate('state.sessionUser.name')
     page.locator('#settings-first').fill('Borrador sin guardar')
     page.locator('#settings-nav [data-settings-action=back]').click()

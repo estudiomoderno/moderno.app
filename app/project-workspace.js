@@ -121,7 +121,8 @@ var ModernoProjectWorkspace=(()=>{
    move(head.querySelector('.project-options-control')||head.querySelector('.project-options'),tools);
    const retained=node('div','pw-retained-head');retained.hidden=true;bar.append(retained);move(head,retained);
   }
-  document.body.append(bar);document.body.classList.add('project-windows','global-project-header');
+  (document.querySelector('#desktop-header [data-reui-project-actions]')||document.body).append(bar);
+  document.body.classList.add('project-windows','global-project-header');
   tabButtons().find(b=>b.getAttribute('aria-selected')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  function safeRefresh(){try{refresh();}catch(error){enabled=false;discardComponent();restore();console.warn('Pestañas de proyectos desactivadas; se conserva la navegación anterior.',error);}}
