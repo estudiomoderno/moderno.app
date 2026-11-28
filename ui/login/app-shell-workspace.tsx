@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import {
+  ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
   BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
@@ -22,10 +23,19 @@ const icons = {
   automatizaciones: WorkflowIcon,
   plugins: BlocksIcon,
   integraciones: PlugIcon,
+  'settings:back': ArrowLeftIcon,
+  'settings:cuenta': UserRoundIcon,
+  'settings:estudio': Building2Icon,
+  'settings:equipo': UsersRoundIcon,
+  'settings:facturacion': ReceiptIcon,
+  'settings:ordenes': ClipboardListIcon,
+  'settings:impuestos': ReceiptIcon,
+  'settings:idioma': GlobeIcon,
+  'settings:notificaciones': BellIcon,
 };
 
 export type Route = {
-  view: keyof typeof icons;
+  view: string;
   label: string;
   current: boolean;
   count?: number;
@@ -65,7 +75,7 @@ export function WorkspaceRoutes({
   routes, collapsed, navigate, rowClass,
 }: { routes: Route[]; collapsed: boolean; navigate: Workspace['navigate']; rowClass: string }) {
   return routes.map(({ view, label, current, count }) => {
-    const Icon = icons[view] ?? FolderIcon;
+    const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
     return (
       <SidebarMenuItem key={view}>
         <SidebarMenuButton

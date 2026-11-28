@@ -21,7 +21,22 @@ var ModernoDesktopShell=(()=>{
  const projectView=()=>['proyecto','estancia'].includes(state.view);
 
  function financeRoute(){return finance.find(allowed);}
- function navigate(view){original(view==='informes'?financeRoute():view)?.click();}
+ const settingsActive=()=>['ajustes','admin'].includes(state.view);
+ function settingsButtons(){
+  return [...document.querySelectorAll('#settings-nav button[data-settings-section],#settings-nav button[data-settings-action="back"]')];
+ }
+ const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
+ function navigate(view){
+  if(settingsActive()&&view.startsWith('settings:')){
+   settingsButtons().find(button=>settingsKey(button)===view)?.click();
+  }else original(view==='informes'?financeRoute():view)?.click();
+ }
+ function settingsRoutes(){
+  return settingsButtons().map(button=>({
+   view:settingsKey(button),label:button.getAttribute('aria-label')||button.textContent.trim(),
+   current:button.getAttribute('aria-current')==='page',
+  }));
+ }
  function title(){
   if(projectView())return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
   const titles={facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
@@ -78,7 +93,7 @@ var ModernoDesktopShell=(()=>{
  function snapshot(){
   const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};
   return {
-   title:title(),routes:sections(routes),resources:sections(resources),projects,recent,
+   title:title(),routes:settingsActive()?settingsRoutes():sections(routes),resources:sections(resources),projects,recent:settingsActive()?[]:recent,
    projectId:projectView()?String(state.currentProject):'',account:account(),canCreate:allowed('proyectos'),
    commands:[
     {label:'Perfil',run:()=>userModal()},
