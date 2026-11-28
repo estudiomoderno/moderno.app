@@ -64,8 +64,16 @@ var ModernoDesktopShell=(()=>{
  }
  function mountContent(container){
   container.append(content);
+  const syncOffset=()=>document.body.style.setProperty('--desktop-sidebar-width',container.getBoundingClientRect().left+'px');
+  const observer=new ResizeObserver(syncOffset);
+  observer.observe(container);
+  syncOffset();
   queueMicrotask(notify);
-  return ()=>{if(container.contains(content))position.after(content);};
+  return ()=>{
+   observer.disconnect();
+   document.body.style.removeProperty('--desktop-sidebar-width');
+   if(container.contains(content))position.after(content);
+  };
  }
  function snapshot(){
   const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};

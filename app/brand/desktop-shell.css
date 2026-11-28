@@ -5,6 +5,10 @@
  body.reui-shell-live .app > :is(aside.sidebar,#mHeader,#sbBackdrop),
  body.reui-shell-live .main > .topbar {display:none!important}
  #moderno-reui-shell {width:100%;height:100%;min-width:0}
+ html body.reui-shell-live:not(.portalmode) #moderno-reui-shell .project-tabs.project-dock {
+  left:calc((100vw + var(--desktop-sidebar-width,0px))/2);
+  max-width:calc(100vw - var(--desktop-sidebar-width,0px) - 24px)
+ }
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
