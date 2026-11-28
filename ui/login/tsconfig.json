@@ -21,6 +21,7 @@
   "include": [
     "vendor",
     "render.tsx",
-    "grid.tsx"
+    "grid.tsx",
+    "verify-code.tsx"
   ]
 }

@@ -14,11 +14,13 @@ auth_fixture="""
      getSession:async()=>({data:{session:null},error:null}),
      onAuthStateChange:cb=>{window.fixtureAuthEvent=cb;return {data:{subscription:{unsubscribe(){}}}};},
      getUser:async()=>({data:{user:fixtureUser}}),
-     signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)fixtureAuthEvent('SIGNED_IN',{user:fixtureUser});return {error:authError?{message:authError}:null};},
-     signUp:async args=>{authCalls.push({kind:'signup',args});return {error:null};},
+     signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)fixtureAuthEvent('SIGNED_IN',{user:fixtureUser});return {error:authError?{message:authError,code:window.authErrorCode}:null};},
+     signUp:async args=>{authCalls.push({kind:'signup',args});return {data:{session:null},error:null};},
+     verifyOtp:async args=>{authCalls.push({kind:'verify',args});if(args.token!=='714625')return {error:{status:403}};window.fixtureRows=[];fixtureAuthEvent('SIGNED_IN',{user:fixtureUser});return {data:{session:{user:fixtureUser}},error:null};},
+     resend:async args=>{authCalls.push({kind:'resend',args});return {data:{},error:null};},
      resetPasswordForEmail:async(email,args)=>{authCalls.push({kind:'reset',email,args});return {error:null};},
      updateUser:async args=>{authCalls.push({kind:'update',args});return {error:null};},
-     signInWithOAuth:async args=>{authCalls.push({kind:'oauth',args});return {error:null};}
+     signInWithOAuth:async args=>{authCalls.push({kind:'oauth',args});return {data:{url:'https://google.example.invalid'},error:null};}
     },rpc:async name=>{if(name==='unirse_al_estudio')return {data:{estudio_id:'login-study',rol:'colaborador'}};if(name==='app_rol')return {data:'colaborador'};if(name==='app_leer_bloques')return {data:fixtureRows};throw Error('Unexpected RPC '+name);},channel:()=>({on(){return this},subscribe(){return this}}),removeChannel:async()=>{}};}};
    """
 try:
@@ -53,11 +55,11 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert screen.evaluate('e=>e.scrollWidth<=e.clientWidth')
    page.wait_for_function("document.querySelector('.studio-login-photo').complete&&document.querySelector('.studio-login-photo').naturalWidth===640")
-   expect(screen.locator('#login-language,#login-theme,.studio-login-footer,#login-signup')).to_have_count(0)
-   expect(screen.get_by_role('button',name='Crear cuenta',exact=True)).to_have_count(0)
+   expect(screen.locator('#login-language,#login-theme,.studio-login-footer')).to_have_count(0)
+   expect(screen.get_by_role('button',name='Regístrate Gratis',exact=True)).to_be_visible()
    expect(page.get_by_role('heading',name='Iniciar sesión',exact=True)).to_be_visible()
    assert 'Geist Variable' in screen.evaluate('e=>getComputedStyle(e).fontFamily')
-   assert 'Geist Variable' in page.locator('#loginScreen h1').evaluate('e=>getComputedStyle(e).fontFamily')
+   assert 'Geist Variable' in page.locator('#login-step h1').evaluate('e=>getComputedStyle(e).fontFamily')
    assert page.locator('#lgEmail').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=14')
    assert page.locator('#lg-mail').evaluate('e=>e.getBoundingClientRect().height>=32')
    assert page.locator('#loginScreen .verTag').count()==0
@@ -115,7 +117,7 @@ try:
    assert page.evaluate("state.sessionUser.mail==='persona@example.invalid'&&_accessRole==='colaborador'")
    page.evaluate("fixtureAuthEvent('SIGNED_OUT',null)");expect(screen).to_be_visible()
    assert not errors,errors;assert not writes,writes
-   print(width,height,'PASS: ReUI layout, two themes, password visibility, Enter, failed/successful login, no public signup, reset request/callback, Google, Apple hidden, sign-out; fictitious auth only',flush=True)
+   print(width,height,'PASS: ReUI layout, two themes, password visibility, Enter, login, reset, Google and sign-out; fictitious auth only',flush=True)
    page.close()
   for width in [1440,390]:
    for invitation in ['valid','invalid']:
@@ -129,7 +131,7 @@ try:
      expect(page.locator('#lgAlt')).to_be_hidden();expect(page.locator('.studio-login-social')).to_be_hidden()
      assert page.evaluate('authCalls.length===0')
     else:
-     expect(page.locator('#lgEmail')).to_be_hidden();expect(page.locator('#login-signup')).to_have_count(0)
+     expect(page.locator('#lgEmail')).to_be_hidden();expect(page.locator('#login-signup')).to_be_hidden()
      expect(page.locator('#lgPassConfirm')).to_be_visible();expect(page.locator('#login-forgot')).to_be_hidden()
      page.locator('#lgPass').fill('Fictional-password-123');page.locator('#lgPassConfirm').fill('Different-password-123')
      page.get_by_role('button',name='Aceptar invitación',exact=True).click()
@@ -144,5 +146,55 @@ try:
      assert page.evaluate("authCalls.some(x=>x.kind==='oauth'&&x.args.options.queryParams.login_hint==='invited@example.invalid'&&x.args.options.redirectTo.includes('invitacion='))")
     print(width,invitation,'PASS: invitation presentation preserves validation, account mode and OAuth hint; no real requests',flush=True)
     page.close()
+  for width in [1440,768,320]:
+   page=browser.new_page(viewport={'width':width,'height':920},locale='es-ES',color_scheme='dark' if width==320 else 'light',reduced_motion='reduce')
+   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page.add_init_script(auth_fixture)
+   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
+   page.goto(origin,wait_until='networkidle')
+   page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
+   expect(page.get_by_role('heading',name='Crea tu cuenta gratis',exact=True)).to_be_visible()
+   expect(page.get_by_label('Nombre',exact=True)).to_be_focused()
+   expect(page.locator('#lgAlt')).to_be_hidden()
+   page.locator('#register-name').fill('Persona ficticia')
+   page.locator('#register-email').fill('persona@example.invalid')
+   page.locator('#register-password').fill('Contraseña-ficticia-123')
+   page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
+   expect(page.get_by_role('heading',name='Verifica tu correo',exact=True)).to_be_visible()
+   assert page.evaluate("authCalls.some(x=>x.kind==='signup'&&x.args.options.data.moderno_auth_flow==='signup-otp'&&x.args.email==='persona@example.invalid')")
+   assert page.locator('#register-password').input_value()==''
+   expect(page.locator('[data-slot=input-otp-slot]')).to_have_count(6)
+   assert page.locator('#register-verify-step').evaluate('e=>e.scrollWidth<=e.clientWidth')
+   expect(page.get_by_role('button',name='Verificar',exact=True)).to_be_disabled()
+   expect(page.get_by_role('button',name='Reenviar código',exact=True)).to_be_disabled()
+   if width==1440:
+    page.reload(wait_until='networkidle')
+    page.evaluate("window.authError='Email not confirmed';window.authErrorCode='email_not_confirmed'")
+    page.locator('#lgEmail').fill('persona@example.invalid')
+    page.locator('#lgPass').fill('Contraseña-ficticia-123')
+    page.locator('#lg-mail').click()
+    expect(page.get_by_role('heading',name='Verifica tu correo',exact=True)).to_be_visible()
+    page.get_by_role('button',name='Reenviar código',exact=True).click()
+    expect(page.get_by_role('status').filter(has_text='Hemos solicitado un nuevo código')).to_be_visible()
+    assert page.evaluate("authCalls.some(x=>x.kind==='resend'&&x.args.type==='signup'&&x.args.email==='persona@example.invalid')")
+   otp=page.get_by_label('Código',exact=True)
+   otp.fill('137532')
+   page.get_by_role('button',name='Verificar',exact=True).click()
+   expect(page.get_by_role('status').filter(has_text='El código no es válido')).to_be_visible()
+   expect(otp).to_have_attribute('aria-invalid','true')
+   expect(otp).to_have_value('')
+   otp.fill('714625')
+   page.get_by_role('button',name='Verificar',exact=True).click()
+   expect(page.locator('#loginScreen')).to_be_hidden()
+   assert page.evaluate("authCalls.some(x=>x.kind==='verify'&&x.args.type==='email'&&x.args.email==='persona@example.invalid')")
+   page.reload(wait_until='networkidle')
+   page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
+   page.locator('#register-google').click()
+   page.wait_for_function("authCalls.some(x=>x.kind==='oauth'&&x.args.provider==='google')")
+   assert page.evaluate("authCalls.length===1&&authCalls[0].args.options.redirectTo.startsWith(location.origin)")
+   expect(page.locator('#register-verify-step')).to_be_hidden()
+   assert not errors,errors
+   print(width,'PASS: registration, six-digit email verification, rejection and Google without OTP',flush=True)
+   page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

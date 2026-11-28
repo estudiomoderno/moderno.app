@@ -73,7 +73,69 @@ for (const child of [...google.childNodes]) if (child.nodeType === 3) child.remo
 google.append(document.createTextNode('Continuar con Google'));
 social.classList.remove('sm:grid-cols-2');
 const divider=social.previousElementSibling.querySelector('span');divider.dataset.loginCopy='or';divider.textContent='o continúa con';
-social.nextElementSibling.remove();
+const loginContent = social.parentElement;
+const signupPrompt = social.nextElementSibling;
+signupPrompt.id = 'login-signup';
+signupPrompt.innerHTML = '¿Aún no tienes cuenta? ' + rendered.registerLink;
+loginContent.id = 'login-step';
+
+// Reuse auth-1 fields and variants inside the same layout, with separate form IDs.
+const registration = loginContent.cloneNode(true);
+registration.id = 'register-step';
+registration.hidden = true;
+registration.querySelector('h1').textContent = 'Crea tu cuenta gratis';
+registration.querySelector('[data-login-copy="welcome"]').remove();
+registration.querySelector('#login-invite-note').remove();
+registration.querySelector('#login-invite-confirm').remove();
+registration.querySelector('#login-forgot').remove();
+const registerForm = registration.querySelector('form');
+registerForm.id = 'register-form';
+registerForm.removeAttribute('onsubmit');
+registerForm.setAttribute('method', 'post');
+registerForm.querySelector('[data-slot="field-group"]').insertAdjacentHTML('afterbegin', rendered.nameField);
+const registerEmail = registerForm.querySelector('#lgEmail');
+attr(registerEmail, {id: 'register-email', autocomplete: 'email'});
+registerForm.querySelector('label[for="lgEmail"]').htmlFor = 'register-email';
+const registerPassword = registerForm.querySelector('#lgPass');
+attr(registerPassword, {id: 'register-password', autocomplete: 'new-password', minlength: '8', placeholder: 'Crea tu contraseña'});
+registerForm.querySelector('label[for="lgPass"]').htmlFor = 'register-password';
+attr(registerForm.querySelector('#login-password-toggle'), {id: 'register-password-toggle', 'aria-controls': 'register-password'});
+const registerSubmit = registerForm.querySelector('#lg-mail');
+registerSubmit.id = 'register-submit';
+registerSubmit.textContent = 'Crear cuenta gratis';
+const registerGoogle = registration.querySelector('#lg-google');
+registerGoogle.parentElement.classList.remove('studio-login-social');
+registerGoogle.id = 'register-google';
+registerGoogle.removeAttribute('onclick');
+// The template's Google artwork has internal SVG IDs. Namespace the second copy.
+const googleSvg = registerGoogle.querySelector('svg');
+if (googleSvg) {
+  const ids = new Map([...googleSvg.querySelectorAll('[id]')].map(el => [el.id, `register-google-${el.id}`]));
+  for (const el of [googleSvg, ...googleSvg.querySelectorAll('*')]) {
+    for (const {name, value} of [...el.attributes]) {
+      const next = name === 'id' ? ids.get(value) : value.replace(/url\(#([^)]+)\)/g, (all, id) => ids.has(id) ? `url(#${ids.get(id)})` : all);
+      if (next !== undefined && next !== value) el.setAttribute(name, next);
+    }
+  }
+}
+const back = registration.querySelector('#login-signup');
+back.removeAttribute('id');
+back.innerHTML = '¿Ya tienes cuenta? ' + rendered.loginLink;
+const registerStatus = document.createElement('p');
+attr(registerStatus, {id: 'register-status', class: 'text-muted-foreground text-sm', role: 'status'});
+registerStatus.hidden = true;
+registerForm.append(registerStatus);
+loginContent.after(registration);
+
+const verification = document.createElement('div');
+attr(verification, {id: 'register-verify-step', class: loginContent.className});
+verification.hidden = true;
+const verifyLogo = loginContent.querySelector('.studio-login-symbol').parentElement.cloneNode(true);
+verifyLogo.classList.add('mx-auto');
+const verificationHost = document.createElement('div');
+verificationHost.id = 'register-verify-content';
+verification.append(verifyLogo, verificationHost);
+registration.after(verification);
 const scene=one('section:not([data-auth-surface])');scene.classList.add('studio-login-scene');scene.setAttribute('aria-label','Inspiración de interiorismo');
 scene.classList.add('md:flex', 'md:justify-end');
 for(const img of scene.querySelectorAll('img')){img.src='/brand/login-cover.webp';img.classList.add('studio-login-photo');attr(img,{width:'640',height:'1251',decoding:'async'});}
