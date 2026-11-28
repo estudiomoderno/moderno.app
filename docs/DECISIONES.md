@@ -1,5 +1,11 @@
 # Decisiones de TALLER
 
+## 2026-11-28 — ReUI Pro y símbolo oficial en Versión 2
+
+El propietario establece ReUI Pro como fuente exclusiva de recursos de interfaz para el rediseño. Cada pantalla usará las plantillas y los componentes originales con su forma, tamaños, fuentes y estilo. Se conservarán las variantes claro y oscuro y el comportamiento adaptable de la plantilla desde la primera entrega de cada pantalla. Si falta un botón en el catálogo, el Taller pedirá al propietario la referencia correspondiente.
+
+El símbolo adjunto es la identidad de Moderno.app para toda la aplicación. La variante negra corresponde al modo claro y la blanca al modo oscuro. Ambas tienen el mismo trazado y se guardan como [SVG negro](../app/brand/moderno_app_simbolo_negro.svg) y [SVG blanco](../app/brand/moderno_app_simbolo_blanco.svg). Los SVG se incorporan tal como se recibieron. Las reglas de implementación quedan en [AGENTS.md](../AGENTS.md#sistema-visual-de-versión-2).
+
 ## 2026-11-28 — Versión 2: Login con ReUI Pro
 
 El propietario da por concluida la configuración de ReUI Pro y aprueba comenzar el rediseño de la aplicación existente, pantalla por pantalla. La primera entrega usa `@reui/auth-1`, con logotipo propio, textos en español, sistema visual original de ReUI, modo claro/oscuro y adaptación a escritorio, tablet y móvil. Conserva autenticación, recuperación de contraseña, acceso a Crear cuenta e invitaciones; no cambia datos, usuarios ni permisos. La etapa se denomina **Versión 2** y esta entrega usa `v2.0.0`.

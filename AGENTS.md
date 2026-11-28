@@ -50,6 +50,13 @@ Al comenzar cada encargo:
 - No asumir que las automatizaciones, los cobros en vivo o las integraciones anunciadas son funcionales; verificar su estado real.
 - **Gasto OpenAI API**: Cerebro aprobó **hasta 20 EUR/mes** para el Taller. Leer `docs/PRESUPUESTO-CODEX-API.md` antes de plantear cualquier acción facturable. No iniciar ni reintentar llamadas API de Codex hasta verificar proyecto exclusivo, límite de gasto duro inferior al máximo autorizado, alertas y entorno aislado. Suspender si no se puede confirmar coste o límite; nunca aumentarlo automáticamente.
 
+## Sistema visual de Versión 2
+
+- Usa exclusivamente plantillas, componentes y recursos visuales de ReUI Pro para el rediseño. Conserva la forma, los tamaños, las fuentes y el estilo originales. Usa los modos claro y oscuro y el diseño adaptable que trae cada plantilla. Comprueba escritorio, tablet y móvil en la misma entrega.
+- Cada botón nuevo debe ser un componente oficial de ReUI. Si no encuentras el botón necesario, pide al propietario la referencia antes de incorporarlo.
+- Usa el símbolo oficial de Moderno.app en las pantallas de la aplicación. En modo claro usa [`moderno_app_simbolo_negro.svg`](app/brand/moderno_app_simbolo_negro.svg). En modo oscuro usa [`moderno_app_simbolo_blanco.svg`](app/brand/moderno_app_simbolo_blanco.svg). Usa los SVG entregados por el propietario y conserva sus proporciones.
+- Aplica estas reglas pantalla por pantalla. Para el rediseño de Versión 2, prevalecen sobre la dirección visual histórica. El acuerdo está registrado en [Decisiones del Taller](docs/DECISIONES.md).
+
 
 ## Segundo taller experimental — Taller Nueva app Codex (17/10/2026)
 Existe un **segundo chat distinto** llamado **«Taller Nueva app Codex»** para prototipar **una nueva interfaz de escritorio aislada y 100 % ficticia**. Su trabajo se restringe a la rama `experimento/taller-nueva-app-codex` y al directorio `prototipos/nueva-app/`. **No conectar Supabase (ni pruebas ni producción), APIs reales, autenticación, servicios externos ni ningún dato real; no modificar `app/` ni publicar en producción**. **No fusionar su prototipo a main.** Sus instrucciones particulares están en [`docs/TALLER-NUEVA-APP-CODEX.md`](docs/TALLER-NUEVA-APP-CODEX.md) y [issue #47](https://github.com/estudiomoderno/moderno.app/issues/47). Las instrucciones de despliegue normal de este AGENTS.md **solo se aplican al Taller Codex Moderno.app** y nunca autorizan el despliegue del prototipo. La migración futura exige autorización nueva, planificación y pruebas.

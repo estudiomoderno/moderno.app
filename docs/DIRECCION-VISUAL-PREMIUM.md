@@ -1,5 +1,7 @@
 # Dirección visual aprobada: Moderno.app Premium
 
+Para el rediseño de Versión 2 se aplica la [decisión posterior sobre ReUI Pro y el símbolo oficial](DECISIONES.md#2026-11-28--reui-pro-y-símbolo-oficial-en-versión-2), que establece el sistema visual y la comprobación en escritorio, tablet y móvil desde cada entrega.
+
 **Fecha de decisión: 11 de octubre de 2026.** El propietario aprueba evolucionar el aspecto de **`app.moderno.app`** hasta conseguir una experiencia **premium, elegante, moderna, profesional y coherente**, comparable en acabado a grandes aplicaciones profesionales, **preservando íntegramente el trabajo ya construido**.
 
 ## Prioridad y alcance
