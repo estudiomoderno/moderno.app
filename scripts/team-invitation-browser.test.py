@@ -55,7 +55,7 @@ try:
     page.goto(origin+'/?invitacion='+study+'&correo=invited%40example.invalid',wait_until='networkidle')
     page.wait_for_function("document.querySelector('#login-invite-confirm').hidden===false")
     expect(page.locator('#lgEmail')).to_be_hidden()
-    expect(page.locator('#login-signup')).to_have_count(0)
+    expect(page.locator('#login-signup')).to_be_hidden()
     expect(page.locator('#lgPassConfirm')).to_be_visible()
     assert page.locator('#lgEmail').input_value()=='invited@example.invalid'
     page.get_by_label('Contraseña',exact=True).fill('Fictional-password-123')

@@ -8,18 +8,16 @@
     const toggle = document.getElementById('login-password-toggle');
     const feedback = document.getElementById('login-feedback');
     const toast = document.getElementById('toast');
-    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let gridModule;
     let gridLoading;
 
-    function syncTheme() {
-      let preference;
-      try { preference = localStorage.getItem('moderno.settings.theme'); } catch {}
-      const dark = preference === 'dark' || (preference !== 'light' && (
-        document.body.classList.contains('dark') || systemTheme.matches
-      ));
-      screen.classList.toggle('dark', dark);
+    function loadReui() {
+      gridLoading ??= import('/studio-login-grid.js?v=202').catch(error => {
+        gridLoading = undefined;
+        throw error;
+      });
+      return gridLoading;
     }
 
     function syncGrid() {
@@ -27,7 +25,7 @@
       if (gridModule) {
         gridModule.setGridActive(active);
       } else if (active && !gridLoading) {
-        gridLoading = import('/studio-login-grid.js?v=201').then(module => {
+        loadReui().then(module => {
           gridModule = module;
           syncGrid();
         }).catch(error => console.warn('No se pudo cargar la animación del acceso.', error));
@@ -45,7 +43,7 @@
       }
     }
 
-    toggle.addEventListener('click', () => {
+    function revealPassword(password, toggle) {
       const visible = password.type === 'password';
       password.type = visible ? 'text' : 'password';
       toggle.setAttribute('aria-pressed', String(visible));
@@ -53,21 +51,166 @@
       for (const icon of toggle.querySelectorAll('[data-login-password-icon]')) {
         icon.toggleAttribute('hidden', icon.dataset.loginPasswordIcon !== (visible ? 'visible' : 'masked'));
       }
+    }
+    toggle.addEventListener('click', () => revealPassword(password, toggle));
+
+    const login = document.getElementById('login-step');
+    const registration = document.getElementById('register-step');
+    const verification = document.getElementById('register-verify-step');
+    const register = document.getElementById('register-form');
+    const registerButton = document.getElementById('register-submit');
+    const registerGoogle = document.getElementById('register-google');
+    const message = document.getElementById('register-status');
+    const pendingKey = `${LS_KEY}:signup-otp`;
+    let sending = false;
+    let openingVerification = false;
+
+    function showStep(step, focus) {
+      login.hidden = step !== login;
+      registration.hidden = step !== registration;
+      verification.hidden = step !== verification;
+      if (step !== verification) gridModule?.hideVerification();
+      screen.scrollTop = 0;
+      focus?.focus();
+    }
+
+    function registrationMessage(text) {
+      message.textContent = text;
+      message.hidden = !text;
+    }
+
+    async function verifyEmail(email, resendAfter = 0) {
+      if (openingVerification || !sb || window.ModernoInvitations?.context()) return false;
+      openingVerification = true;
+      try {
+        const reui = await loadReui();
+        gridModule = reui;
+        syncGrid();
+        if (screen.style.display === 'none') return false;
+        showStep(verification);
+        reui.showVerification(document.getElementById('register-verify-content'), {
+          email,
+          resendAfter,
+          goBack: () => showStep(login, document.getElementById('lgEmail')),
+          async verify(token) {
+            try {
+              const {data, error} = await sb.auth.verifyOtp({email, token, type: 'email'});
+              if (error?.status === 429) return 'Hay demasiados intentos. Espera un momento.';
+              if (error || !data?.session) return 'El código no es válido o ha caducado. Revisa el correo o solicita uno nuevo.';
+              try { sessionStorage.removeItem(pendingKey); } catch {}
+            } catch {
+              return 'No se pudo verificar el código. Comprueba la conexión y vuelve a intentarlo.';
+            }
+          },
+          async resend() {
+            try {
+              const {error} = await sb.auth.resend({type: 'signup', email, options: {emailRedirectTo: routeAuthRedirect()}});
+              if (error?.status === 429) return 'Espera un momento antes de volver a pedir un código.';
+              if (error) return 'No se pudo reenviar el código. Vuelve a intentarlo.';
+            } catch {
+              return 'No se pudo reenviar el código. Comprueba la conexión.';
+            }
+          },
+        });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        openingVerification = false;
+      }
+    }
+
+    document.getElementById('register-open').addEventListener('click', () => {
+      if (window.ModernoInvitations?.context()) return;
+      registrationMessage('');
+      showStep(registration, document.getElementById('register-name'));
+    });
+    document.getElementById('register-back').addEventListener('click', () => {
+      if (!sending) showStep(login, document.getElementById('register-open'));
+    });
+    const registerPassword = document.getElementById('register-password');
+    const registerToggle = document.getElementById('register-password-toggle');
+    registerToggle.addEventListener('click', () => revealPassword(registerPassword, registerToggle));
+
+    register.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (sending || window.ModernoInvitations?.context()) return;
+      if (!sb) return registrationMessage('El registro no está disponible en este momento.');
+      const fields = new FormData(register);
+      const name = String(fields.get('name') || '').trim();
+      const email = String(fields.get('email') || '').trim().toLowerCase();
+      const pass = String(fields.get('password') || '');
+      if (!name || !email || pass.length < 8) return registrationMessage('Completa los campos y usa al menos ocho caracteres en la contraseña.');
+      sending = true;
+      registerButton.disabled = registerGoogle.disabled = true;
+      register.setAttribute('aria-busy', 'true');
+      registrationMessage('');
+      try {
+        // Load the verification step before issuing a request that sends email.
+        await loadReui();
+        const {data, error} = await sb.auth.signUp({
+          email,
+          password: pass,
+          options: {emailRedirectTo: routeAuthRedirect(), data: {full_name: name, moderno_auth_flow: 'signup-otp'}},
+        });
+        if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
+        if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
+        if (error || data?.session) return registrationMessage('No se pudo iniciar el registro. Si ya tienes cuenta, inicia sesión.');
+        try { sessionStorage.setItem(pendingKey, email); } catch {}
+        registerPassword.value = '';
+        if (!await verifyEmail(email, Date.now() + 60_000)) registrationMessage('No se pudo abrir la verificación. Vuelve a intentarlo.');
+      } catch {
+        registrationMessage('No se pudo iniciar el registro. Comprueba la conexión.');
+      } finally {
+        sending = false;
+        registerButton.disabled = registerGoogle.disabled = false;
+        register.removeAttribute('aria-busy');
+      }
     });
 
-    systemTheme.addEventListener('change', syncTheme);
-    window.addEventListener('storage', syncTheme);
-    new MutationObserver(syncTheme).observe(document.body, {attributeFilter: ['class']});
+    registerGoogle.addEventListener('click', async () => {
+      if (sending || window.ModernoInvitations?.context()) return;
+      if (!sb) return registrationMessage('El registro con Google no está disponible en este momento.');
+      sending = true;
+      registerButton.disabled = registerGoogle.disabled = true;
+      registrationMessage('');
+      let redirecting = false;
+      try {
+        const {data, error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: routeAuthRedirect()}});
+        redirecting = !error && Boolean(data?.url);
+        if (!redirecting) registrationMessage('No se pudo abrir Google. Vuelve a intentarlo.');
+      } catch {
+        registrationMessage('No se pudo abrir Google. Comprueba la conexión.');
+      } finally {
+        if (!redirecting) {
+          sending = false;
+          registerButton.disabled = registerGoogle.disabled = false;
+        }
+      }
+    });
+
+    window.ModernoRegistration = {
+      resume(email) {
+        // Older signups still confirm through the link in their own email.
+        try {
+          if (sessionStorage.getItem(pendingKey) === email) return verifyEmail(email);
+        } catch {}
+        return false;
+      },
+    };
+
     reducedMotion.addEventListener('change', syncGrid);
     document.addEventListener('visibilitychange', syncGrid);
-    new MutationObserver(syncGrid).observe(screen, {attributeFilter: ['style']});
+    new MutationObserver(() => {
+      syncGrid();
+      if (screen.style.display === 'none') showStep(login);
+    }).observe(screen, {attributeFilter: ['style']});
     new MutationObserver(syncSubmit).observe(submit, {childList: true, attributeFilter: ['disabled']});
     new MutationObserver(() => {
       if (screen.style.display !== 'none' && feedback.textContent !== toast.textContent) {
         feedback.textContent = toast.textContent;
       }
     }).observe(toast, {childList: true, characterData: true, subtree: true});
-    syncTheme();
     syncGrid();
     syncSubmit();
   }

@@ -1,0 +1,9 @@
+{{ if eq .Data.moderno_auth_flow "signup-otp" }}
+<h2>Verifica tu correo en Moderno.app</h2>
+<p>Introduce este código de seis dígitos en la pantalla de registro:</p>
+<p><strong>{{ .Token }}</strong></p>
+<p>Si no solicitaste el registro, puedes ignorar este mensaje.</p>
+{{ else }}
+<h2>Confirma tu correo en Moderno.app</h2>
+<p><a href="{{ .ConfirmationURL }}">Confirmar mi correo</a></p>
+{{ end }}

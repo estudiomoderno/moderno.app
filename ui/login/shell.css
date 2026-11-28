@@ -1,7 +1,6 @@
 /* Only boundary, branding and compatibility rules; component styling is generated from ReUI. */
 @font-face{font-family:'Geist Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url('/brand/reui/geist-latin-wght-normal.woff2') format('woff2')}
 html body #loginScreen{position:fixed;inset:0;z-index:120;overflow-y:auto;overscroll-behavior:contain;background:var(--background);color:var(--foreground);font-family:'Geist Variable',sans-serif;line-height:1.5;color-scheme:light;isolation:isolate;align-items:start;grid-template-columns:minmax(0,1fr)}
-html body #loginScreen.dark{color-scheme:dark}
 html body #loginScreen .studio-login-layout{width:100%;min-height:100svh}
 html body #loginScreen #login-grid{display:contents}
 html body #loginScreen [hidden]{display:none!important}
@@ -9,5 +8,6 @@ html body #loginScreen #login-invite-note strong{display:block;overflow-wrap:any
 html body #loginScreen #login-invite-note p{margin-bottom:8px}
 html body #loginScreen #login-invite-existing{margin-top:8px}
 html body #loginScreen .lg-spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lgspin .6s linear infinite}
+@media(max-width:359px){html body #loginScreen .studio-login-layout:has(#register-verify-step:not([hidden])){padding-inline:.5rem}}
 @media(prefers-reduced-motion:reduce){html body #loginScreen .lg-spin{animation:none}}
 @media print{html body #loginScreen{display:none!important}}

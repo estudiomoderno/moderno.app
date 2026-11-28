@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "install:block": "shadcn add @reui/auth-1 --yes"
+    "install:block": "shadcn add @reui/auth-1 --yes && shadcn add input-otp --yes"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -12,6 +12,7 @@
     "@base-ui/react": "1.9.0",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
+    "input-otp": "1.5.0",
     "lucide-react": "1.83.0",
     "motion": "14.14.0"
   },

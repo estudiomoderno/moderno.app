@@ -40,7 +40,7 @@ surface.parentElement.classList.add('md:grid-cols-[minmax(0,400px)_minmax(0,450p
 const heading=one('h1');heading.textContent='Iniciar sesión';heading.dataset.loginCopy='title';
 const subtitle=heading.nextElementSibling;subtitle.textContent='Te damos la bienvenida a Moderno.app.';subtitle.dataset.loginCopy='welcome';
 const logo=heading.parentElement.previousElementSibling;
-logo.outerHTML = '<div class="size-8 shrink-0"><img class="studio-login-symbol size-8 object-contain dark:hidden" src="/brand/moderno_app_simbolo_negro.svg?v=201" alt="Moderno.app" width="32" height="32"><img class="studio-login-symbol hidden size-8 object-contain dark:block" src="/brand/moderno_app_simbolo_blanco.svg?v=201" alt="Moderno.app" width="32" height="32"></div>';
+logo.outerHTML = '<div class="size-8 shrink-0"><img class="studio-login-symbol size-8 object-contain" src="/brand/moderno_app_simbolo_negro.svg?v=201" alt="Moderno.app" width="32" height="32"></div>';
 const form=one('form');attr(form,{id:'lgAlt',onsubmit:'event.preventDefault();sbMailLogin()'});
 const email=one('#auth-1-identifier');attr(email,{id:'lgEmail',name:'email',type:'email',autocomplete:'username',inputmode:'email',autocapitalize:'none',spellcheck:'false',placeholder:'tu@estudio.com',required:''});
 attr(one('label[for="auth-1-identifier"]'),{for:'lgEmail','data-login-copy':'email'}).textContent='Correo electrónico';
@@ -73,10 +73,77 @@ for (const child of [...google.childNodes]) if (child.nodeType === 3) child.remo
 google.append(document.createTextNode('Continuar con Google'));
 social.classList.remove('sm:grid-cols-2');
 const divider=social.previousElementSibling.querySelector('span');divider.dataset.loginCopy='or';divider.textContent='o continúa con';
-social.nextElementSibling.remove();
+const loginContent = social.parentElement;
+const signupPrompt = social.nextElementSibling;
+signupPrompt.id = 'login-signup';
+signupPrompt.innerHTML = '¿Aún no tienes cuenta? ' + rendered.registerLink;
+loginContent.id = 'login-step';
+
+// Reuse auth-1 fields and variants inside the same layout, with separate form IDs.
+const registration = loginContent.cloneNode(true);
+registration.id = 'register-step';
+registration.hidden = true;
+registration.querySelector('h1').textContent = 'Crea tu cuenta gratis';
+registration.querySelector('[data-login-copy="welcome"]').remove();
+registration.querySelector('#login-invite-note').remove();
+registration.querySelector('#login-invite-confirm').remove();
+registration.querySelector('#login-forgot').remove();
+const registerForm = registration.querySelector('form');
+registerForm.id = 'register-form';
+registerForm.removeAttribute('onsubmit');
+registerForm.setAttribute('method', 'post');
+registerForm.querySelector('[data-slot="field-group"]').insertAdjacentHTML('afterbegin', rendered.nameField);
+const registerEmail = registerForm.querySelector('#lgEmail');
+attr(registerEmail, {id: 'register-email', autocomplete: 'email'});
+registerForm.querySelector('label[for="lgEmail"]').htmlFor = 'register-email';
+const registerPassword = registerForm.querySelector('#lgPass');
+attr(registerPassword, {id: 'register-password', autocomplete: 'new-password', minlength: '8', placeholder: 'Crea tu contraseña'});
+registerForm.querySelector('label[for="lgPass"]').htmlFor = 'register-password';
+attr(registerForm.querySelector('#login-password-toggle'), {id: 'register-password-toggle', 'aria-controls': 'register-password'});
+const registerSubmit = registerForm.querySelector('#lg-mail');
+registerSubmit.id = 'register-submit';
+registerSubmit.textContent = 'Crear cuenta gratis';
+const registerGoogle = registration.querySelector('#lg-google');
+registerGoogle.parentElement.classList.remove('studio-login-social');
+registerGoogle.id = 'register-google';
+registerGoogle.removeAttribute('onclick');
+// The template's Google artwork has internal SVG IDs. Namespace the second copy.
+const googleSvg = registerGoogle.querySelector('svg');
+if (googleSvg) {
+  const ids = new Map([...googleSvg.querySelectorAll('[id]')].map(el => [el.id, `register-google-${el.id}`]));
+  for (const el of [googleSvg, ...googleSvg.querySelectorAll('*')]) {
+    for (const {name, value} of [...el.attributes]) {
+      const next = name === 'id' ? ids.get(value) : value.replace(/url\(#([^)]+)\)/g, (all, id) => ids.has(id) ? `url(#${ids.get(id)})` : all);
+      if (next !== undefined && next !== value) el.setAttribute(name, next);
+    }
+  }
+}
+const back = registration.querySelector('#login-signup');
+back.removeAttribute('id');
+back.innerHTML = '¿Ya tienes cuenta? ' + rendered.loginLink;
+const registerStatus = document.createElement('p');
+attr(registerStatus, {id: 'register-status', class: 'text-muted-foreground text-sm', role: 'status'});
+registerStatus.hidden = true;
+registerForm.append(registerStatus);
+loginContent.after(registration);
+
+const verification = document.createElement('div');
+attr(verification, {id: 'register-verify-step', class: loginContent.className});
+verification.hidden = true;
+const verifyLogo = loginContent.querySelector('.studio-login-symbol').parentElement.cloneNode(true);
+verifyLogo.classList.add('mx-auto');
+const verificationHost = document.createElement('div');
+verificationHost.id = 'register-verify-content';
+verification.append(verifyLogo, verificationHost);
+registration.after(verification);
 const scene=one('section:not([data-auth-surface])');scene.classList.add('studio-login-scene');scene.setAttribute('aria-label','Inspiración de interiorismo');
 scene.classList.add('md:flex', 'md:justify-end');
-for(const img of scene.querySelectorAll('img')){img.src='/brand/login-cover.webp';img.classList.add('studio-login-photo');attr(img,{width:'640',height:'1251',decoding:'async'});}
+const [lightCover, darkCover] = scene.querySelectorAll('img');
+darkCover.remove();
+lightCover.src = '/brand/login-cover.webp';
+lightCover.classList.remove('dark:hidden');
+lightCover.classList.add('studio-login-photo');
+attr(lightCover, {width: '640', height: '1251', decoding: 'async'});
 let index=await readFile(path.join(repo,'app/index.html'),'utf8');
 const oldLogin=index.slice(index.indexOf('<div id="loginScreen"'),index.indexOf('<div class="overlay" id="overlay"'));
 if (!oldLogin) throw Error('Missing current login markup');
@@ -91,7 +158,6 @@ css.walkRules(rule=>{
  let parent=rule.parent;while(parent){if(parent.type==='atrule'&&/keyframes$/.test(parent.name))return;parent=parent.parent;}
  rule.selectors=rule.selectors.map(selector=>{
   if([':root',':host','html','body'].includes(selector))return 'html body #loginScreen';
-  if(selector==='.dark')return 'html body #loginScreen.dark';
   return 'html body #loginScreen '+selector;
  });
 });

@@ -19,6 +19,7 @@
   if(!pending)return;
   const screen=document.getElementById('loginScreen'),form=document.getElementById('lgAlt'),note=document.getElementById('login-invite-note');if(!screen||!form||!note)return;
   screen.classList.add('studio-login-invited');note.hidden=false;
+  const signup=document.getElementById('login-signup');if(signup)signup.hidden=true;
   if(pending.invalid){note.textContent='El enlace de invitación no es válido. Pide uno nuevo al administrador.';form.hidden=true;document.querySelector('.studio-login-social').hidden=true;return;}
   note.querySelector('strong').textContent=pending.email;
   const field=document.getElementById('lgEmail');field.value=pending.email;field.required=false;field.readOnly=true;field.closest('.studio-login-field').hidden=true;
