@@ -61,6 +61,16 @@ try:
    if width<1100:
     expect(page.locator('#project-window-bar')).to_have_count(0)
     expect(page.locator('#desktop-header')).to_have_count(0)
+    if width>810:
+     sidebar=page.locator('aside.sidebar')
+     toggle=sidebar.locator('.sb-toggle')
+     settled_width="async e=>{await Promise.all(e.getAnimations().map(a=>a.finished));return e.getBoundingClientRect().width}"
+     compact_width=sidebar.evaluate(settled_width)
+     toggle.click()
+     expanded_width=sidebar.evaluate(settled_width)
+     assert compact_width<expanded_width<width/2,(compact_width,expanded_width)
+     toggle.click()
+     assert sidebar.evaluate(settled_width)==compact_width
     page.evaluate("go('agenda');go('facturas')")
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors;assert not writes,writes

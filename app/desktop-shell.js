@@ -264,6 +264,7 @@ var ModernoDesktopShell=(()=>{
   const sidebar=$('aside.sidebar');
   if(!sidebar)return;
   sidebar.classList.add('reui-app-shell');usePart(sidebar,'sidebar');
+  sidebar.classList.remove('w-full','h-full');
   for(const item of originals())usePart(item,'row');
   const [oldBrand,oldCompactBrand]=sidebar.querySelectorAll('.sb-head :is(.logo,.logo-mini)');
   oldBrand?.replaceWith(logo());oldCompactBrand?.remove();
