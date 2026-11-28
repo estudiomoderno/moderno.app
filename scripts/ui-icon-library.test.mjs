@@ -18,11 +18,10 @@ test('la biblioteca renovada contiene los 76 SVG seguros',async()=>{
 });
 
 test('los iconos generales heredan color y están conectados sin alterar las herramientas de planos',async()=>{
- const [html,projectUi,documents,header,menu]=await Promise.all([
+ const [html,projectUi,documents,menu]=await Promise.all([
   readFile(path.join(root,'app','index.html'),'utf8'),
   readFile(path.join(root,'app','project-ui.js'),'utf8'),
   readFile(path.join(root,'app','project-documents.js'),'utf8'),
-  readFile(path.join(root,'app','header-actions.js'),'utf8'),
   readFile(path.join(root,'app','brand','menu-finish.css'),'utf8'),
  ]);
  assert.match(html,/\.ui-icon-asset\{[^}]*background:currentColor[^}]*mask:var\(--ui-icon\)/);
@@ -30,6 +29,5 @@ test('los iconos generales heredan color y están conectados sin alterar las her
  assert.match(projectUi,/projectUiIcon\(icons\[key\],'shopping-action-icon'\)/);
  assert.match(documents,/uiIcon\('guardar-como-copia'\)/);
  assert.match(documents,/uiIcon\('eliminar'\)/);
- assert.match(header,/uiIcon\('notificaciones'\)/);
  assert.match(menu,/brand\/icons\/ui\/proyecto\.svg/);
 });

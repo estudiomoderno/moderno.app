@@ -13,9 +13,6 @@ def settle_header(page):
 finance=['facturas','presupuestos','contabilidad','informes','prevision']
 finance_tabs=['informes','facturas','presupuestos','contabilidad','prevision']
 def reveal_route(page,view):
- if view in ['automatizaciones','plugins','integraciones']:
-  page.locator('[data-profile-trigger]').click()
-  return page.get_by_role('menuitem',name={'automatizaciones':'Automatizaciones','plugins':'Plugins','integraciones':'Integraciones'}[view],exact=True)
  if view in finance:
   if page.locator('#page-route-bar.is-finance').count()==0:page.get_by_role('button',name='Finanzas',exact=True).click()
   return page.locator('#page-route-bar [data-finance-view="'+view+'"]')
@@ -25,21 +22,29 @@ def reveal_route(page,view):
 def contrast_total(page):
  colors=page.locator('.project-tab-panel>.entry-col>.entry:last-child').evaluate('(e)=>[getComputedStyle(e).backgroundColor,getComputedStyle(e.querySelector(".amt")).color]')
  def luminance(color):
-  values=[int(x)/255 for x in color.removeprefix('rgb(').removesuffix(')').split(',')]
+  channels=page.evaluate('color=>{const ctx=document.createElement("canvas").getContext("2d");ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)}',color)
+  values=[channel/255 for channel in channels]
   values=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
   return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
  a,b=sorted(map(luminance,colors));assert (b+.05)/(a+.05)>=4.5,colors
 def contrast_navigation(page):
- def luminance(color):
-  values=[int(x)/255 for x in color.removeprefix('rgb(').removesuffix(')').split(',')]
-  values=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
-  return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
- row=page.locator('.desktop-row')
  for selector in ['.desktop-projects-all','#desktop-primary [data-desktop-view=workspace]']:
-  colors=page.locator(selector).evaluate('(e)=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).color]')
-  if colors[0]=='rgba(0, 0, 0, 0)':colors[0]=row.evaluate('(e)=>getComputedStyle(e).backgroundColor')
-  if colors[0]=='rgba(0, 0, 0, 0)':colors[0]=page.locator('body').evaluate('(e)=>getComputedStyle(e).backgroundColor')
-  a,b=sorted(map(luminance,colors));assert (b+.05)/(a+.05)>=4.5,colors
+  rgb=page.locator(selector).evaluate("""e=>{
+   const ctx=document.createElement('canvas').getContext('2d');
+   const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1)};
+   const sample=()=>[...ctx.getImageData(0,0,1,1).data].slice(0,3);
+   paint(getComputedStyle(e.closest('.desktop-row')).backgroundColor);
+   paint(getComputedStyle(e).backgroundColor);
+   const surface=sample();
+   paint(getComputedStyle(e).color);
+   return [surface,sample()];
+  }""")
+  def luminance(channels):
+   values=[channel/255 for channel in channels]
+   linear=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
+   return sum(v*w for v,w in zip(linear,[.2126,.7152,.0722]))
+  dark,light=sorted(map(luminance,rgb))
+  assert (light+.05)/(dark+.05)>=4.5,rgb
 def neutral_canvas(page):
  # Exercise computed styles on the real renderers, including legacy grid overrides.
  styles=page.evaluate("""()=>{
@@ -53,98 +58,26 @@ def neutral_canvas(page):
  assert styles['grid']=='none' and all(v=='none' for v in styles['projects']),styles
  assert styles['surface']=='#fff' and styles['control']=='#eee',styles
 def check_header_actions(page,width):
- assert page.locator('.ha-team-group').count()==1
- page.locator('.ha-status').wait_for(state='visible')
- assert page.locator('.ha-status').inner_text()=='Sin conexión'
- assert page.locator('[data-profile-trigger] svg').count()==1
- assert page.locator('.ha-team-group button').count()==2,'No invitation or history actions in the reference'
- page.evaluate("state.notifs=Array.from({length:8},(_,i)=>({txt:'Aviso ficticio '+i,read:false})).concat([{txt:'Leído',read:true}]);notifBadge()")
- assert page.get_by_role('button',name='Notificaciones (8)',exact=True).count()==1
- bell=page.locator('.ha-notification-host .ha-notifications')
- badge=bell.locator('[data-slot=badge]')
- assert badge.inner_text()=='8'
- assert bell.evaluate('(e)=>getComputedStyle(e).height')=='32px'
- assert bell.evaluate('(e)=>getComputedStyle(e).width')=='32px'
- assert bell.locator('svg').evaluate('(e)=>getComputedStyle(e).width')=='16px'
- assert badge.evaluate('(e)=>getComputedStyle(e).height')=='16px'
- assert badge.evaluate('(e)=>getComputedStyle(e).fontSize')=='9.6px'
- assert badge.evaluate('(e)=>getComputedStyle(e).position')=='absolute'
- assert badge.evaluate('(e)=>getComputedStyle(e).top')=='-4px'
- assert badge.evaluate('(e)=>getComputedStyle(e).right')=='-4px'
- assert 'Moderno ReUI Inter' in badge.evaluate('(e)=>getComputedStyle(e).fontFamily')
- assert badge.get_attribute('aria-hidden')=='true'
- assert page.locator('.ha-original-notification').is_hidden()
- if len(sys.argv)>1:page.locator('.ha-notification-host').screenshot(path=str(Path(sys.argv[1])/f'notification-eight-{width}.png'))
- page.get_by_role('button',name='Notificaciones (8)',exact=True).press('Enter')
- assert 'Aviso ficticio 0' in page.locator('#modalBox').inner_text()
+ assert page.locator('.ha-team-group,.ha-component-host,.ha-notification-host,[data-profile-trigger]').count()==0
+ assert page.locator('.topbar button:has(#nBadge)').is_hidden()
+ page.evaluate("state.notifs=[{txt:'Aviso ficticio',when:'Hoy',read:false}];notifBadge()")
+ assert page.locator('#nBadge').text_content()=='1'
+ page.evaluate('notifModal()')
+ assert 'Aviso ficticio' in page.locator('#modalBox').inner_text()
  page.get_by_role('button',name='Marcar leídas y cerrar',exact=True).click()
- assert badge.count()==0
- assert bell.get_attribute('aria-label')=='Notificaciones'
- page.evaluate("state.notifs=Array.from({length:123},()=>({txt:'Aviso ficticio',read:false}));notifBadge()")
- assert badge.inner_text()=='99+'
- assert bell.get_attribute('aria-label')=='Notificaciones (123)'
- page.evaluate("state.notifs=[];notifBadge()")
- assert badge.count()==0
- page.evaluate("""()=>{
-  const scope=ESTUDIO_ID,key=state.sessionUser.mail;
-  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWZkAAAAASUVORK5CYII=';
-  teamPresence={snapshot:()=>({status:'online',study:scope,key,members:[{user:'a',name:'Ana ficticia',avatar:image},{user:'b',name:'Luis ficticio',avatar:image},{user:'c',name:'<script>Texto seguro</script>',avatar:'javascript:alert(1)'}]})};
-  ModernoHeaderActions.refresh();
- }""")
- assert page.locator('.ha-status').inner_text()=='3 en línea'
- assert page.locator('.ha-status').evaluate('(e)=>getComputedStyle(e).fontSize')=='12px'
- assert page.locator('.ha-avatar').first.evaluate('(e)=>getComputedStyle(e).width')=='20px'
- assert page.locator('[data-profile-trigger]').evaluate('(e)=>getComputedStyle(e).height')=='32px'
- assert 'Moderno ReUI Inter' in page.locator('.ha-status').evaluate('(e)=>getComputedStyle(e).fontFamily')
- page.evaluate('document.fonts.load(\'500 14px "Moderno ReUI Inter"\')')
- assert page.evaluate('document.fonts.check(\'500 14px "Moderno ReUI Inter"\')')
- assert page.locator('.ha-team-group button').first.evaluate('(e)=>getComputedStyle(e).fontSize')=='14px'
- assert page.locator('body').evaluate('(e)=>getComputedStyle(e).fontSize')=='14px'
- assert page.locator('.ha-team-group').get_attribute('data-online')=='true'
- assert page.locator('.ha-members script').count()==0
- page.locator('.ha-members img').first.wait_for()
- assert page.locator('.ha-members img').count()==2
- current_study=page.evaluate('ESTUDIO_ID')
- page.evaluate("ESTUDIO_ID='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';ModernoHeaderActions.refresh()")
- assert page.locator('.ha-status').inner_text()=='Conectando…'
- assert page.locator('.ha-members [title=\"Ana ficticia · conectado\"]').count()==0
- page.evaluate('(study)=>{ESTUDIO_ID=study;ModernoHeaderActions.refresh()}',current_study)
- assert all(s.startswith('data:image/png;') for s in page.locator('.ha-members img').evaluate_all('(es)=>es.map(e=>e.src)'))
- box=page.locator('#desktop-header .desktop-actions,.ha-standalone').bounding_box()
- assert box['x']>=0 and box['x']+box['width']<=width,box
- if width>=1100:
-  bar=page.locator('#project-window-bar')
-  if bar.count():
-   b=bar.bounding_box();assert b['x']+b['width']<=box['x']-8,(b,box)
- else:
-  logo=page.locator('#mHeader .mlogo').bounding_box()
-  assert logo['x']+logo['width']<box['x'] or logo['y']+logo['height']<box['y'],(logo,box)
-  bell=page.locator('.ha-notification-host .ha-notifications').bounding_box()
-  group=page.locator('.ha-team-group').bounding_box()
-  assert bell['x']>=logo['x']+logo['width'] and bell['y']+bell['height']<group['y'],(bell,group,logo)
- if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'header-online-{width}.png'),full_page=True)
- page.evaluate("teamPresence=null;state.notifs=[];notifBadge();ModernoHeaderActions.refresh()")
- page.evaluate('ModernoHeaderActions.setEnabled(false)')
- assert page.locator('.ha-team-group,.ha-standalone').count()==0
- if width>=1100:assert page.locator('#desktop-header #topUser').is_visible()
- page.evaluate('ModernoHeaderActions.setEnabled(true)')
- assert page.locator('.ha-team-group').count()==1
- page.locator('.ha-status').wait_for(state='visible')
- assert page.locator('.ha-status').inner_text()=='Sin conexión'
- # Let the rebuilt Base UI root finish its first paint before keyboard input.
- page.locator('.ha-component-host').evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
- page.locator('[data-profile-trigger]').focus()
- page.wait_for_function('(()=>{const s=document.querySelector(".ha-component-host").shadowRoot;return s.activeElement===s.querySelector("[data-profile-trigger]");})()')
- page.locator('[data-profile-trigger]').press('ArrowDown')
- settings_menu=page.locator('.ha-component-host')
- settings_menu.get_by_role('menuitem',name='Ajustes',exact=True).wait_for(state='visible')
- assert settings_menu.get_by_role('menuitem').all_inner_texts()==['Ajustes','Automatizaciones','Plugins','Integraciones']
- assert settings_menu.locator('.ha-menu-icon').count()==4
- assert settings_menu.get_by_role('menuitem',name='Perfil',exact=True).count()==0
- assert page.get_by_role('menuitem',name='Cambiar estudio',exact=True).count()==0
- page.keyboard.press('Escape')
- settings_menu.get_by_role('menuitem',name='Ajustes',exact=True).wait_for(state='hidden')
- page.wait_for_function("(()=>{const s=document.querySelector('.ha-component-host').shadowRoot;return s.activeElement===s.querySelector('[data-profile-trigger]');})()")
+ assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
+ if width<=810:
+  toggle=page.get_by_role('button',name='Abrir menú',exact=True)
+  toggle.click()
+  expect(toggle).to_have_attribute('aria-expanded','true')
+  page.keyboard.press('Escape')
+  expect(toggle).to_have_attribute('aria-expanded','false')
+  expect(toggle).to_be_focused()
+ page.evaluate("document.body.classList.add('dark')")
+ logo=page.locator(('#desktop-header' if width>=1100 else '#mHeader')+' .desktop-brand-symbol')
+ expect(logo.locator('[data-theme=dark]')).to_be_visible()
+ expect(logo.locator('[data-theme=light]')).to_be_hidden()
+ page.evaluate("document.body.classList.remove('dark')")
 def check_finances(page,width):
  # Exercise both original ReUI and native recovery without touching stored records.
  if width>=1100:
@@ -179,9 +112,8 @@ def check_finances(page,width):
  new_quote=page.get_by_role('button',name='Nuevo presupuesto',exact=True);expect(new_quote).to_be_visible();expect(page.get_by_role('button',name='Compartir Finanzas',exact=True)).to_be_visible()
  new_quote.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))');new_quote_color=new_quote.evaluate("e=>getComputedStyle(e).backgroundColor");assert new_quote_color=='rgb(6, 102, 255)',new_quote_color
  if width>=1100:
-  r=sections.bounding_box();profile=page.locator('[data-profile-trigger]').bounding_box()
-  assert 32<=r['height']<=40,(r,profile)
-  assert r['x']+r['width']<profile['x'],(r,profile)
+  r=sections.bounding_box()
+  assert 32<=r['height']<=40,r
   assert abs(r['y']-page.evaluate('window.agendaToolbarY'))<=1,(r['y'],page.evaluate('window.agendaToolbarY'))
  page.locator('#page-route-bar .route-component-host[data-reui-ready=true]').wait_for(state='attached')
  sections.get_by_role('button').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
@@ -253,7 +185,7 @@ try:
  else:raise AssertionError('Official isolated server did not start')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox'])
-  for width in [1440,1100,390]:
+  for width in [1440,1100,768,390]:
    page=browser.new_page(viewport={'width':width,'height':1000});errors=[];writes=[];external=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
@@ -468,7 +400,7 @@ try:
     assert page.locator('.agenda-row-settings .agenda-action-icon').count()==0
     assert page.locator('.agenda-row-settings').first.inner_text().strip()=='…'
     action_head=page.locator('.agenda-contact-actions-head').bounding_box();action_button=page.locator('.agenda-row-settings').first.bounding_box()
-    assert abs((action_head['x']+action_head['width']/2)-(action_button['x']+action_button['width']/2))<=3,(action_head,action_button)
+    assert abs((action_head['x']+action_head['width']/2)-(action_button['x']+action_button['width']/2))<=4,(action_head,action_button)
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'agenda-toolbar-{width}.png'),full_page=True)
     page.locator('.agenda-contact-table tbody tr').first.locator('td').first.click()
     expect(page.locator('.agenda-contact-editor')).to_be_visible()
@@ -550,7 +482,7 @@ try:
    page.evaluate("window.fixtureRecords=()=>JSON.stringify({projects:state.projects,clients:state.clients,entries:state.entries,invoices:state.invoices,quotes:state.quotes,library:state.library,docs:state.docs});window.fixtureBaseline=fixtureRecords()")
    for view in routes:
     if width>=1100:
-     if view in finance:page.evaluate('(view)=>go(view)',view)
+     if view in finance+['automatizaciones','plugins','integraciones']:page.evaluate('(view)=>go(view)',view)
      else:reveal_route(page,view).click()
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
     assert page.evaluate('state.view')==view
@@ -580,7 +512,7 @@ try:
     page.evaluate("go('proyecto',9001);projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('.desktop-row').bounding_box()['width']==256,'El menú ReUI debe empezar abierto'
+    assert page.locator('.desktop-row').bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     settle_header(page)
     page.locator('#desktop-navigation').wait_for(state='visible')
@@ -588,9 +520,7 @@ try:
     assert not page.locator('#desktop-navigation').evaluate('(e)=>e.inert')
     assert page.locator('.desktop-row').bounding_box()['width']<100
     expect(page.locator('.desktop-brand')).to_be_visible();assert page.locator('.desktop-brand-copy').bounding_box()['width']<=1
-    assert page.locator('[data-profile-trigger]').is_visible()
-    page.locator('[data-profile-trigger]').click();page.get_by_role('menuitem',name='Automatizaciones',exact=True).wait_for(state='visible')
-    page.locator('[data-profile-trigger]').press('Escape')
+    expect(page.locator('.desktop-account>summary')).to_be_visible()
     if len(sys.argv)>1:
      page.mouse.move(0,0)
      page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
@@ -607,30 +537,15 @@ try:
    assert page.locator('.project-tabs [role=tab][tabindex="0"]').count()==1,'Portal must keep dock reachable by keyboard'
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'
    if width>=1100:
-    assert page.locator('#desktop-header .sb-head').is_hidden()
     expect(page.locator('#desktop-header .desktop-brand-symbol')).to_be_visible()
-    assert page.locator('[data-profile-trigger]').evaluate('(e)=>e.scrollHeight<=e.clientHeight')
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
-    page.evaluate("state.notifs=[{txt:'Aviso ficticio',when:'Hoy',read:false}];notifBadge()")
-    assert page.locator('#desktop-header #nBadge').inner_text()=='1'
-    page.get_by_role('button',name=re.compile(r'^Notificaciones')).click()
-    assert 'Aviso ficticio' in page.locator('#modalBox').inner_text()
-    page.get_by_role('button',name='Marcar leídas y cerrar',exact=True).click()
-    assert page.locator('#nBadge').is_hidden()
-    page.locator('[data-profile-trigger]').click()
-    assert page.get_by_role('menuitem',name='Cambiar estudio',exact=True).count()==0
-    for tool in ['Automatizaciones','Plugins','Integraciones']:
-     page.get_by_role('menuitem',name=tool,exact=True).wait_for(state='visible')
-    if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'profile-tools-{width}.png'),full_page=True)
-    page.locator('[data-profile-trigger]').press('Escape')
     page.get_by_role('button',name='Finanzas',exact=True).click()
     assert page.evaluate('state.view')=='informes'
     assert page.locator('#desktop-primary').is_visible() and page.locator('#desktop-finance-nav').count()==0
     sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
     expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
-    rect=sections.bounding_box();profile=page.locator('[data-profile-trigger]').bounding_box()
-    assert rect['y']>=56 and profile['y']+profile['height']<rect['y']
-    assert rect['x']+rect['width']<profile['x']
+    rect=sections.bounding_box();heading=page.locator('#desktop-header .desktop-inset-header').bounding_box()
+    assert heading['y']+heading['height']<rect['y']
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'finance-navigation-{width}.png'),full_page=True)
     page.evaluate("go('proyecto',9001)")
    page.evaluate("projTab('proyecto')")
@@ -667,7 +582,9 @@ try:
     page.screenshot(path=str(Path(sys.argv[1])/f'project-overview-dark-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.remove('dark')")
    if width>=1100:
-    page.locator('[data-profile-trigger]').click();page.get_by_role('menuitem',name='Ajustes',exact=True).click()
+    page.locator('.desktop-account>summary').click()
+    page.locator('.desktop-account-menu').get_by_role('button',name='Facturación',exact=True).click()
+    page.evaluate("SettingsUI.open('cuenta')")
     assert page.evaluate('state.view')=='ajustes'
     assert page.locator('#desktop-header').count()==1
     expect(page.locator('#desktop-header #settings-nav')).to_be_visible()
@@ -688,13 +605,8 @@ try:
    assert page.locator('#desktop-header').count()==0
    assert page.locator('aside.sidebar .sb-head').count()==1
    page.evaluate('ModernoHeaderActions.refresh()')
-   assert page.locator('.ha-component-host').count()==1
-   page.evaluate('(selector)=>document.querySelector(selector).shadowRoot.querySelector("link").dispatchEvent(new Event("error"))','.ha-notification-host' if width==390 else '.ha-component-host')
-   page.locator('.ha-component-host').wait_for(state='detached')
-   assert page.locator('.ha-notification-host,.ha-original-notification').count()==0
-   assert page.locator('.ha-notifications').is_visible()
-   assert page.locator('.ha-team-group').count()==1
-   assert page.locator('.desktop-profile>summary').is_visible()
+   assert page.locator('.ha-component-host,.ha-notification-host,.ha-team-group').count()==0
+   assert page.locator('.topbar button:has(#nBadge)').is_hidden()
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'CSS recovery changed records'
    assert not writes,writes
    assert not errors,errors

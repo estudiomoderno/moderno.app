@@ -58,7 +58,7 @@ with sync_playwright() as p:
    if pathname.startswith('brand/acorn/') and '..' not in pathname:
     f=repo/'app'/pathname
     if f.is_file():r.fulfill(body=f.read_bytes(),content_type='font/ttf');return
-   if (pathname.startswith('brand/sidebar-icons/') or pathname=='brand/moderno_app_simbolo_negro.svg') and '..' not in pathname:
+   if (pathname.startswith('brand/sidebar-icons/') or pathname in ('brand/moderno_app_simbolo_negro.svg','brand/moderno_app_simbolo_blanco.svg')) and '..' not in pathname:
     f=repo/'app'/pathname
     if f.is_file():r.fulfill(body=f.read_bytes(),content_type='image/svg+xml');return
    r.abort()
@@ -74,26 +74,32 @@ with sync_playwright() as p:
   page.add_script_tag(content=(repo/'app/project-ui.js').read_text())
   page.add_script_tag(content=proj+go)
   page.evaluate('render()')
-  logos=page.locator('.sb-head').evaluate('(el)=>el.innerHTML')
   page.evaluate("window.originalBell=document.querySelector('#nBadge').closest('button');window.originalBellHTML=originalBell.innerHTML;window.originalBellLabel=originalBell.getAttribute('aria-label')")
   nodes=page.evaluate("()=>{window.originalNodes=['.sb-head','#topUser','#sidebarStudy','.topbar'].map(s=>document.querySelector(s));return true}")
   page.add_script_tag(path=str(repo/'app/settings-icons.js'))
   page.add_script_tag(path=str(repo/'app/header-presence.js'))
+  page.add_script_tag(path=str(repo/'app/reui-app-shell.js'))
   page.add_script_tag(path=str(repo/'app/desktop-shell.js'))
   assert page.locator('#desktop-header').count()==(1 if width>=1100 else 0)
   page.evaluate('ModernoDesktopShell.setEnabled(false)')
   assert page.locator('#desktop-header').count()==0,'explicit rollback must restore the old UI'
   page.evaluate('ModernoDesktopShell.setEnabled(true)')
   if width>=1100:
-   assert page.locator('.desktop-row').bounding_box()['width']==256,'Desktop ReUI sidebar must start expanded'
+   assert page.locator('.desktop-row').bounding_box()['width']==248,'Desktop ReUI sidebar must start expanded'
    assert page.get_by_role('button',name='Comprimir menú lateral',exact=True).get_attribute('aria-expanded')=='true'
   if width<1100:
    assert page.locator('#desktop-header').count()==0
-   assert page.locator('aside.sidebar .sb-head').evaluate('(el)=>el.innerHTML')==logos
-   print(width,'PASS: unchanged tablet/mobile navigation, inactive desktop shell')
+   assert page.locator('aside.sidebar .desktop-brand-symbol [data-theme=light]').count()==1
+   if width<=810:
+    trigger=page.get_by_role('button',name='Abrir menú',exact=True)
+    assert trigger.get_attribute('data-slot')=='button'
+    trigger.click()
+    assert trigger.get_attribute('aria-expanded')=='true'
+    assert page.locator('aside.sidebar').bounding_box()['width']==288
+    page.keyboard.press('Escape')
+    assert trigger.get_attribute('aria-expanded')=='false'
+   print(width,'PASS: responsive ReUI menu and original navigation')
    assert not errors,errors;page.close();continue
-  assert page.locator('#desktop-header .sb-head').evaluate('(el)=>el.innerHTML')==logos
-  assert page.locator('#desktop-header .sb-head').is_hidden()
   assert page.locator('#desktop-header .desktop-brand-symbol').is_visible()
   assert page.locator('.main>.topbar').is_hidden()
   assert page.locator('#themeBtn').is_hidden()
@@ -105,7 +111,7 @@ with sync_playwright() as p:
   primary_label_x=page.locator('#desktop-primary>.desktop-link>.desktop-label').evaluate_all('(es)=>es.map(e=>Math.round(e.getBoundingClientRect().x*100)/100)')
   assert len(set(primary_icon_x))==1,primary_icon_x
   assert len(set(primary_label_x))==1,primary_label_x
-  assert page.locator('.desktop-section-label').inner_text()=='Workspace'
+  assert page.locator('.desktop-section-label').inner_text()=='Espacio de trabajo'
   assert page.locator('.desktop-brand-copy strong').inner_text()=='Moderno.app'
   assert page.locator('.desktop-brand-plan').inner_text()=='Free plan'
   assert page.locator('.desktop-brand-chevron').count()==0
@@ -161,28 +167,24 @@ with sync_playwright() as p:
   page.locator('.desktop-projects-all').hover()
   assert page.locator('.desktop-projects-all .desktop-label').evaluate('(e)=>getComputedStyle(e).clip')=='auto'
   page.mouse.move(0,0)
-  page.locator('#desktop-header .desktop-actions>button').click()
-  assert page.evaluate('calls.pop()')==['notifications']
-  assert page.locator('#desktop-header .desktop-actions>button').evaluate('(e)=>e===originalBell')
-  bell=page.locator('#desktop-header .desktop-actions>button').bounding_box()
+  assert page.locator('#desktop-header .desktop-actions').locator('button').count()==0
+  assert page.locator('.topbar button:has(#nBadge)').is_hidden()
   profile=page.locator('.desktop-profile>summary').bounding_box()
   assert page.locator('.desktop-account #topUserDot img').count()==1
-  assert page.locator('.desktop-account').evaluate('(e)=>e.nextElementSibling===null')
+  assert page.locator('[data-slot=sidebar-footer] .desktop-account').count()==1
   assert page.locator('.desktop-discover [data-desktop-view="soporte"]').count()==1
   assert page.locator('.desktop-discover [data-desktop-view="soporte"] .desktop-mask').evaluate("e=>e.style.getPropertyValue('--desktop-icon').includes('/brand/sidebar-icons/soporte.svg')")
   projects_box=page.locator('.desktop-projects').bounding_box();discover_box=page.locator('.desktop-discover').bounding_box()
   assert discover_box['y']-(projects_box['y']+projects_box['height'])>=40,(projects_box,discover_box)
-  assert page.locator('.desktop-row').evaluate('(row)=>{const clip=row.querySelector(".desktop-nav-clip"),line=row.querySelector(".desktop-account-rail-separator"),profile=row.querySelector(".desktop-profile");return clip.nextElementSibling===line&&line.nextElementSibling===profile}')
-  support_box=page.locator('.desktop-discover [data-desktop-view="soporte"]').bounding_box();account_line=page.locator('.desktop-account-rail-separator').bounding_box()
+  assert page.locator('.desktop-row').evaluate('(row)=>{const clip=row.querySelector(".desktop-nav-clip"),line=row.querySelector("[data-slot=sidebar-separator]"),profile=row.querySelector(".desktop-profile");return clip.nextElementSibling===line&&line.nextElementSibling.contains(profile)}')
+  support_box=page.locator('.desktop-discover [data-desktop-view="soporte"]').bounding_box();account_line=page.locator('[data-slot=sidebar-separator]').bounding_box()
   assert support_box['y']+support_box['height']<account_line['y']<profile['y'],(support_box,account_line,profile)
   assert page.locator('.desktop-toggle').evaluate('(e)=>e.closest(".desktop-inset-header")!==null')
   row=page.locator('.desktop-row').bounding_box()
-  assert page.locator('.desktop-row').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgba(0, 0, 0, 0)'
-  assert bell['width']==bell['height']==32
+  assert 'Geist Variable' in page.locator('.desktop-row').evaluate('(e)=>getComputedStyle(e).fontFamily')
+  assert page.locator('.desktop-inset-header').bounding_box()['height']==56
   assert profile['x']>=row['x'] and profile['x']+profile['width']<=row['x']+row['width']
-  assert row['x']+row['width']<bell['x']
-  assert row['x']==8 and row['y']==8 and 8<=bell['y']<24,(row,bell)
-  assert row['width']==256 and row['height']==984,'Expanded rail must stay inset inside the available screen height'
+  assert (row['x'],row['y'],row['width'],row['height'])==(0,0,248,1000),row
   for rect in page.locator('.desktop-nav .desktop-icon-only:visible').evaluate_all('(els)=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,width:r.width,height:r.height}})'):
    assert rect['x']>=row['x'] and rect['right']<=row['x']+row['width'],rect
    assert rect['width']>=180 and rect['height'] in [32,44],rect
@@ -193,7 +195,7 @@ with sync_playwright() as p:
   assert page.locator('#desktop-header .desktop-discover [data-desktop-view=plantillas]').count()==1,'Templates stay in the dedicated discovery section'
   assert page.locator('.desktop-nav [data-desktop-view]:is([data-desktop-view=automatizaciones],[data-desktop-view=plugins],[data-desktop-view=integraciones])').count()==0
   assert page.locator('.desktop-profile [data-desktop-view]').count()==0
-  assert page.locator('.desktop-account-menu>button').evaluate_all('(bs)=>bs.map(b=>b.textContent.trim())')==['Perfil','Facturación','Notificaciones','Sign Out']
+  assert page.locator('.desktop-account-menu>button').evaluate_all('(bs)=>bs.map(b=>b.textContent.trim())')==['Perfil','Facturación','Notificaciones','Cerrar sesión']
   assert page.locator('.desktop-account-menu>button .ico').count()==4
   assert page.locator('.desktop-account-more').inner_text()=='…'
   assert page.locator('.desktop-toggle svg').count()==1 and page.locator('.desktop-toggle svg rect').count()==1 and page.locator('.desktop-toggle svg path').count()==1
@@ -224,9 +226,9 @@ with sync_playwright() as p:
   assert page.evaluate('calls.pop()')==['draft','proyectos',None]
   assert page.evaluate('state.view')=='proyecto'
   if width==1440:
-   result=sample_fold(page);assert 64<result['middle']<result['start'],result
+   result=sample_fold(page);assert 48<result['middle']<result['start'],result
    settle_header(page)
-   result=sample_fold(page);assert result['start']==64 and 64<result['middle']<256,result
+   result=sample_fold(page);assert result['start']==48 and 48<result['middle']<248,result
    settle_header(page)
   page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
   settle_header(page)
@@ -310,7 +312,7 @@ with sync_playwright() as p:
   page.evaluate("go('proyecto',1)")
   page.locator('.desktop-profile>summary').click();page.locator('.desktop-account-menu').get_by_role('button',name='Notificaciones',exact=True).click();assert page.evaluate('calls.pop()')==['settings','notificaciones']
   page.evaluate("go('proyecto',1)")
-  page.locator('.desktop-profile>summary').click();page.get_by_role('button',name='Sign Out',exact=True).click();assert page.evaluate('calls.pop()')==['logout']
+  page.locator('.desktop-profile>summary').click();page.get_by_role('button',name='Cerrar sesión',exact=True).click();assert page.evaluate('calls.pop()')==['logout']
   page.evaluate("go('proyecto',1)")
   products.click();assert page.evaluate('state.view')=='biblioteca'
   services.click();assert page.evaluate('state.view')=='catalogo'
@@ -337,9 +339,11 @@ with sync_playwright() as p:
   page.evaluate("_accessRole='admin';state.myRole='admin';state.projTab='archivos';render()")
   if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'desktop-shell-light-{width}.png'),full_page=True)
   page.evaluate("document.body.classList.add('dark')")
+  assert page.locator('#desktop-header .desktop-brand-symbol [data-theme=dark]').is_visible()
+  assert page.locator('#desktop-header .desktop-brand-symbol [data-theme=light]').is_hidden()
   symbol=page.locator('#desktop-header .desktop-brand-symbol')
   assert symbol.is_visible()
-  assert symbol.get_attribute('src')=='/brand/moderno_app_simbolo_negro.svg?v=36747'
+  assert symbol.locator('[data-theme=dark]').get_attribute('src')=='/brand/moderno_app_simbolo_blanco.svg?v=36747'
   assert symbol.evaluate('(el)=>getComputedStyle(el).filter')=='none'
   # Check accessible header bounds and the project content remains above the dock.
   assert page.locator('.desktop-profile').bounding_box()['x']+page.locator('.desktop-profile').bounding_box()['width']<=width
@@ -348,11 +352,11 @@ with sync_playwright() as p:
   # Short windows keep every icon reachable and open the product menu inside the viewport.
   for height in [500,400]:
    page.set_viewport_size({'width':width,'height':height})
-   page.wait_for_function('Math.abs(document.querySelector(".desktop-row").getBoundingClientRect().height-(innerHeight-16))<0.5&&!document.querySelector(".desktop-row").getAnimations().some(a=>a.playState==="running")')
+   page.wait_for_function('Math.abs(document.querySelector(".desktop-row").getBoundingClientRect().height-innerHeight)<0.5&&!document.querySelector(".desktop-row").getAnimations().some(a=>a.playState==="running")')
    last=page.locator('#desktop-primary>[data-desktop-view=catalogo]')
    last.scroll_into_view_if_needed()
    box=last.bounding_box();rail=page.locator('.desktop-row').bounding_box();toggle=page.locator('.desktop-toggle').bounding_box()
-   assert abs(rail['height']-(height-16))<0.5,(rail,height)
+   assert abs(rail['height']-height)<0.5,(rail,height)
    assert box['y']>=0 and box['y']+box['height']<=height,(box,height)
    assert toggle['y']+toggle['height']<=height,(toggle,height)
    for control in page.locator('.desktop-nav .desktop-icon-only:visible').all():
@@ -368,7 +372,7 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':width,'height':1000})
   page.evaluate('ModernoDesktopShell.setEnabled(false)')
   assert page.locator('#desktop-header').count()==0
-  assert page.locator('aside.sidebar .sb-head').evaluate('(el)=>el.innerHTML')==logos
+  assert page.locator('aside.sidebar .sb-head').count()==1
   assert page.evaluate("originalBell.parentElement.classList.contains('topbar')&&originalBell.innerHTML===originalBellHTML&&originalBell.getAttribute('aria-label')===originalBellLabel")
   assert page.evaluate("originalNodes.every(n=>n.isConnected)")
   assert page.evaluate("JSON.stringify({projects:state.projects,invoices:state.invoices,quotes:state.quotes,entries:state.entries,history:state.history})===baseline")
