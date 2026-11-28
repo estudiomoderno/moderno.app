@@ -3,23 +3,11 @@
 html body #loginScreen{position:fixed;inset:0;z-index:120;overflow-y:auto;overscroll-behavior:contain;background:var(--background);color:var(--foreground);font-family:'Geist Variable',sans-serif;line-height:1.5;color-scheme:light;isolation:isolate;align-items:start;grid-template-columns:minmax(0,1fr)}
 html body #loginScreen.dark{color-scheme:dark}
 html body #loginScreen .studio-login-layout{width:100%;min-height:100svh}
-html body #loginScreen .studio-login-wordmark{display:block;width:166px;height:28px;max-width:100%;object-fit:contain;filter:none}
-html body #loginScreen.dark .studio-login-wordmark{content:url('/brand/modernoapp-blanco.svg?v=351')}
-html body #loginScreen .studio-login-footer{text-align:center;padding-top:24px}
-html body #loginScreen .studio-login-controls{position:absolute;top:16px;right:24px;z-index:20;display:flex;align-items:center;gap:8px}
-html body #loginScreen .studio-login-language{position:relative;display:flex;align-items:center;color:var(--muted-foreground)}
-html body #loginScreen .studio-login-language>svg:first-child{position:absolute;left:10px;pointer-events:none}
-html body #loginScreen .studio-login-language-chevron{position:absolute;right:10px;pointer-events:none}
-html body #loginScreen #login-language{appearance:none;margin:0;width:148px;height:32px;padding:0 30px 0 36px;border:1px solid var(--input);border-radius:var(--radius-lg);background:var(--background);color:var(--foreground);font:inherit;font-size:14px;cursor:pointer}
-html body #loginScreen #login-language option{background:var(--background);color:var(--foreground)}
-html body #loginScreen #login-language:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-html body #loginScreen .studio-login-social:has(#lg-apple[style*="display: none"],#lg-apple[style*="display:none"]){grid-template-columns:1fr}
+html body #loginScreen #login-grid{display:contents}
 html body #loginScreen [hidden]{display:none!important}
 html body #loginScreen #login-invite-note strong{display:block;overflow-wrap:anywhere}
 html body #loginScreen #login-invite-note p{margin-bottom:8px}
 html body #loginScreen #login-invite-existing{margin-top:8px}
 html body #loginScreen .lg-spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lgspin .6s linear infinite}
-@media(max-width:1023px){html body #loginScreen .studio-login-layout{padding-top:80px;padding-bottom:max(24px,env(safe-area-inset-bottom))}html body #loginScreen .studio-login-controls{right:16px}}
-@media(max-height:700px){html body #loginScreen .studio-login-layout{padding-top:72px}}
 @media(prefers-reduced-motion:reduce){html body #loginScreen .lg-spin{animation:none}}
 @media print{html body #loginScreen{display:none!important}}

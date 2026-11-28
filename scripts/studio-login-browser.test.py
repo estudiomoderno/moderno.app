@@ -30,8 +30,8 @@ try:
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
-  for width,height in [(1440,1000),(1024,768),(900,500),(800,900),(390,844),(320,568)]:
-   page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[]
+  for width,height in [(1440,1000),(1024,768),(900,500),(768,1024),(390,844),(320,568)]:
+   page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',color_scheme='light');errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script(auth_fixture)
    def route(r):
@@ -43,40 +43,40 @@ try:
    page.wait_for_function("!document.getElementById('appLoading')||getComputedStyle(document.getElementById('appLoading')).display==='none'",timeout=15000)
    expect(page.get_by_role('region',name='Inicio de sesión',exact=True)).to_be_visible()
    expect(page.locator('.studio-login-scene-logo,.studio-login-story,.studio-login-heading')).to_have_count(0)
-   logo=page.locator('.studio-login-wordmark').bounding_box();field=page.locator('#lgEmail').bounding_box()
+   logo=page.locator('.studio-login-symbol:visible').bounding_box();field=page.locator('#lgEmail').bounding_box()
    assert abs(logo['x']+logo['width']/2-field['x']-field['width']/2)<1,(logo,field)
    assert logo['y']+logo['height']<field['y']
-   assert page.locator('#lg-apple').is_hidden(), 'Unconfigured Apple must remain hidden'
+   expect(page.locator('#lg-apple')).to_have_count(0)
    assert page.locator('#lgEmail').get_attribute('autocomplete')=='username'
    assert page.locator('#lgPass').get_attribute('autocomplete')=='current-password'
-   assert page.locator('.studio-login-scene').is_visible()==(width>=1024)
+   assert page.locator('.studio-login-scene').is_visible()==(width>=768)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert screen.evaluate('e=>e.scrollWidth<=e.clientWidth')
-   page.wait_for_function("document.querySelector('.studio-login-photo').complete&&document.querySelector('.studio-login-photo').naturalWidth>0")
-   expect(page.locator('.studio-login-footer')).to_have_text('Moderno.app · Versión 2')
+   page.wait_for_function("document.querySelector('.studio-login-photo').complete&&document.querySelector('.studio-login-photo').naturalWidth===640")
+   expect(screen.locator('#login-language,#login-theme,.studio-login-footer,#login-signup')).to_have_count(0)
+   expect(screen.get_by_role('button',name='Crear cuenta',exact=True)).to_have_count(0)
    expect(page.get_by_role('heading',name='Iniciar sesión',exact=True)).to_be_visible()
    assert 'Geist Variable' in screen.evaluate('e=>getComputedStyle(e).fontFamily')
    assert 'Geist Variable' in page.locator('#loginScreen h1').evaluate('e=>getComputedStyle(e).fontFamily')
    assert page.locator('#lgEmail').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=14')
    assert page.locator('#lg-mail').evaluate('e=>e.getBoundingClientRect().height>=32')
    assert page.locator('#loginScreen .verTag').count()==0
-   language=page.locator('#login-language');expect(language).to_be_visible()
-   language_box=language.bounding_box();logo_box=page.locator('.studio-login-wordmark').bounding_box()
-   assert language_box['x']+language_box['width']<=width and language_box['y']+language_box['height']<logo_box['y'],(language_box,logo_box,page.locator('.studio-login-layout').evaluate('e=>({rect:e.getBoundingClientRect().toJSON(),padding:getComputedStyle(e).padding,align:getComputedStyle(e).alignItems,rootScroll:e.parentElement.scrollTop})'))
-   for code,label in [('en','Email address'),('fr','Adresse e-mail'),('it','Indirizzo email'),('pt','Endereço de email'),('es','Correo electrónico')]:
-    language.select_option(code);expect(page.get_by_label(label,exact=True)).to_be_visible();expect(screen).to_have_attribute('lang',code)
-   assert page.evaluate("APP_LANG==='es'"), 'Login preference must not enable incomplete app translations'
-   if width in [1440,390]:
-    language.select_option('en');page.reload(wait_until='networkidle')
-    expect(page.get_by_label('Email address',exact=True)).to_be_visible();expect(language).to_have_value('en')
-    language.select_option('es')
+   expect(screen).to_have_attribute('lang','es')
    light=screen.evaluate('e=>getComputedStyle(e).backgroundColor')
-   page.get_by_role('button',name='Usar modo oscuro',exact=True).click()
+   expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
+   page.emulate_media(color_scheme='dark')
    expect(screen).to_have_class('studio-login dark')
    assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')!=light
-   assert page.locator('.studio-login-wordmark').evaluate('e=>getComputedStyle(e).content').find('modernoapp-blanco')>=0
-   page.get_by_role('button',name='Usar modo claro',exact=True).click()
-   assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')==light
+   expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_blanco.svg?v=201')
+   page.emulate_media(color_scheme='light')
+   expect(screen).to_have_class('studio-login')
+   if width==1440:
+    grid=screen.locator('#login-grid svg svg rect')
+    expect(grid).to_have_count(44)
+    page.wait_for_function("Array.from(document.querySelectorAll('#login-grid svg svg rect')).some(r=>Number(r.style.opacity)>0)")
+    page.emulate_media(reduced_motion='reduce');expect(grid).to_have_count(0)
+    expect(screen.locator('#login-grid pattern')).to_have_count(1)
+    page.emulate_media(reduced_motion='no-preference');expect(grid).to_have_count(44)
    page.get_by_label('Correo electrónico',exact=True).fill('persona@example.invalid')
    page.get_by_label('Contraseña',exact=True).fill('Fictional-password-123')
    page.get_by_role('button',name='Mostrar contraseña',exact=True).click()
@@ -89,8 +89,6 @@ try:
    expect(page.locator('#lg-mail')).to_be_disabled()
    expect(page.locator('#toast')).to_contain_text('Correo o contraseña incorrectos')
    expect(page.locator('#lg-mail')).to_be_enabled();expect(screen).to_be_visible()
-   page.get_by_role('button',name='Crear cuenta',exact=True).click()
-   page.wait_for_function("authCalls.some(x=>x.kind==='signup')")
    page.get_by_role('button',name='¿La has olvidado?',exact=True).click()
    expect(page.locator('#rstMail')).to_have_value('persona@example.invalid')
    page.get_by_role('button',name='Enviar enlace',exact=True).click()
@@ -103,8 +101,7 @@ try:
    page.get_by_role('button',name='Continuar con Google',exact=True).click()
    page.wait_for_function("authCalls.some(x=>x.kind==='oauth'&&x.args.provider==='google')")
    assert page.evaluate("authCalls.every(x=>x.kind!=='oauth'||x.args.options.redirectTo.startsWith(location.origin))")
-   language.select_option('en');expect(page.locator('#lg-mail')).to_have_text('Sign in')
-   language.select_option('es');expect(page.locator('#lg-mail')).to_have_text('Entrar')
+   assert page.evaluate("authCalls.every(x=>x.kind!=='signup')")
    page.evaluate("showLogin(false)");expect(screen).to_be_hidden()
    page.evaluate("showLogin(true)");expect(screen).to_be_visible()
    page.evaluate("""()=>{
@@ -118,7 +115,7 @@ try:
    assert page.evaluate("state.sessionUser.mail==='persona@example.invalid'&&_accessRole==='colaborador'")
    page.evaluate("fixtureAuthEvent('SIGNED_OUT',null)");expect(screen).to_be_visible()
    assert not errors,errors;assert not writes,writes
-   print(width,height,'PASS: ReUI layout, two themes, password visibility, Enter, failed/successful login, signup, reset request/callback, Google, Apple hidden, sign-out; fictitious auth only',flush=True)
+   print(width,height,'PASS: ReUI layout, two themes, password visibility, Enter, failed/successful login, no public signup, reset request/callback, Google, Apple hidden, sign-out; fictitious auth only',flush=True)
    page.close()
   for width in [1440,390]:
    for invitation in ['valid','invalid']:
@@ -132,7 +129,7 @@ try:
      expect(page.locator('#lgAlt')).to_be_hidden();expect(page.locator('.studio-login-social')).to_be_hidden()
      assert page.evaluate('authCalls.length===0')
     else:
-     expect(page.locator('#lgEmail')).to_be_hidden();expect(page.locator('#login-signup')).to_be_hidden()
+     expect(page.locator('#lgEmail')).to_be_hidden();expect(page.locator('#login-signup')).to_have_count(0)
      expect(page.locator('#lgPassConfirm')).to_be_visible();expect(page.locator('#login-forgot')).to_be_hidden()
      page.locator('#lgPass').fill('Fictional-password-123');page.locator('#lgPassConfirm').fill('Different-password-123')
      page.get_by_role('button',name='Aceptar invitación',exact=True).click()

@@ -1,5 +1,19 @@
 # Login de Moderno.app · Versión 2
 
+## Revisión del Login (`v2.0.1`)
+
+El propietario pide usar la composición y los efectos originales de [auth-1](https://reui.io/preview/base/auth-1). La pantalla pública ofrece inicio de sesión por correo y Google y recuperación de contraseña. Se retiran la acción de alta pública, los selectores del encabezado y el rótulo de versión. Las invitaciones de equipo conservan su flujo separado.
+
+La ilustración original entregada se sirve desde `app/brand/login-cover.webp` en ambos temas. Se usan los dos SVG de la marca en el espacio original del símbolo de la plantilla. El tema se toma de la aplicación o del sistema. El panel lateral usa las columnas y el espacio originales de ReUI desde 768 px para cubrir tablet en orientación vertical. En móvil se usa la composición de una columna. Los tamaños de los controles y la tipografía Geist siguen siendo los de Base Nova.
+
+El componente original de la cuadrícula se carga cuando el Login está visible. Se restaura el fondo estático al ocultar el Login o al activar la preferencia de movimiento reducido. El paquete del navegador contiene únicamente la animación y sus dependencias. El formulario conserva los manejadores de la aplicación. El script de invitaciones deja de buscar el control retirado.
+
+El proceso de compilación sigue siendo `npm run build` desde `ui/login` con el bloque autorizado instalado. El despliegue comprueba también el WebP, los símbolos y el paquete de la cuadrícula en la web. Para revertir, revertir el cambio y usar el workflow habitual de publicación.
+
+La compilación, TypeScript y las 998 pruebas Node pasaron localmente. Chromium comprobó seis tamaños de 320 a 1440 px, los dos temas, la cuadrícula animada, el ajuste de movimiento reducido, las invitaciones y los flujos de acceso y recuperación con credenciales ficticias. Las pruebas de navegador se ejecutaron sin capturas.
+
+## Primera entrega (`v2.0.0`)
+
 El propietario aprueba adaptar la pantalla existente con `@reui/auth-1` y publicarla por el circuito habitual. Esta entrega inicia la etapa **Versión 2** (`v2.0.0`), sin sustituir la aplicación, su almacenamiento ni sus usuarios.
 
 ## Presentación
@@ -30,6 +44,6 @@ PHP no está instalado en este Cloud; sus comprobaciones se ejecutan mediante el
 
 ## Publicación y reversión
 
-Rama `codex/rediseno-reui-pro` → PR revisado → controles de CI → integración en `main` → workflow FTPS existente → comprobación de HTML, CSS, JavaScript y fuente servidos. La verificación de publicación incluye los nuevos archivos de Geist. Hasta completar esos pasos, este documento describe un candidato, no una versión publicada.
+La primera entrega se integró en el [PR #244](https://github.com/estudiomoderno/moderno.app/pull/244). [Despliegue y comprobación pública de `v2.0.0`](https://github.com/estudiomoderno/moderno.app/actions/runs/46167113491).
 
 Reversión: revertir el commit visual y publicar por el mismo procedimiento. No requiere restaurar datos ni cambiar usuarios, permisos, políticas o servicios. No forzar recargas de sesiones con borradores.

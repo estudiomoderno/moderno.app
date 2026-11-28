@@ -8,7 +8,20 @@ import { parseHTML } from 'linkedom';
 
 const dir=fileURLToPath(new URL('.',import.meta.url)),repo=path.resolve(dir,'../..');
 const run=(cmd,args)=>{const p=spawnSync(cmd,args,{cwd:dir,encoding:'utf8'});if(p.status!==0)throw Error(p.stderr||p.stdout);return p.stdout;};
-await build({entryPoints:[path.join(dir,'render.tsx')],outfile:path.join(dir,'.render.mjs'),bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',alias:{'@/components':path.join(dir,'vendor/components'),'@/lib':path.join(dir,'vendor/lib')}});
+const aliases = {'@/components':path.join(dir,'vendor/components'),'@/lib':path.join(dir,'vendor/lib')};
+await build({entryPoints:[path.join(dir,'render.tsx')],outfile:path.join(dir,'.render.mjs'),bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',alias:aliases});
+await build({
+  entryPoints: [path.join(dir, 'grid.tsx')],
+  outfile: path.join(repo, 'app/studio-login-grid.js'),
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  jsx: 'automatic',
+  alias: aliases,
+  define: {'process.env.NODE_ENV': '"production"'},
+  legalComments: 'eof',
+  banner: {js: '/*! Moderno.app Login · ReUI auth-1, licensed end product. https://reui.io/legal/license */'},
+});
 const rendered=JSON.parse(run(process.execPath,['.render.mjs']));
 const {document}=parseHTML('<html><body>'+rendered.page+'</body></html>');
 const one=selector=>{const el=document.querySelector(selector);if(!el)throw Error('Block contract changed: '+selector);return el;};
@@ -16,11 +29,18 @@ const attr=(el,values)=>{for(const [k,v] of Object.entries(values))el.setAttribu
 // Discard SSR resource hints; all finished-product assets are served locally.
 document.querySelectorAll('link[rel="preload"]').forEach(el=>el.remove());
 const layout=document.body.firstElementChild;layout.classList.add('studio-login-layout');
+const gridHost = document.createElement('div');
+attr(gridHost, {id: 'login-grid', class: 'contents', 'aria-hidden': 'true'});
+const staticGrid = layout.firstElementChild;
+staticGrid.before(gridHost);
+gridHost.append(staticGrid);
 const surface=one('[data-auth-surface]');attr(surface,{class:surface.className+' studio-login-panel','aria-label':'Inicio de sesión'});
+// Extend the original split layout to tablets using the same columns and gap.
+surface.parentElement.classList.add('md:grid-cols-[minmax(0,400px)_minmax(0,450px)]', 'md:gap-24');
 const heading=one('h1');heading.textContent='Iniciar sesión';heading.dataset.loginCopy='title';
 const subtitle=heading.nextElementSibling;subtitle.textContent='Te damos la bienvenida a Moderno.app.';subtitle.dataset.loginCopy='welcome';
 const logo=heading.parentElement.previousElementSibling;
-logo.outerHTML='<img class="studio-login-wordmark" src="/brand/modernoapp-grafito.svg?v=351" alt="Moderno.app" width="166" height="28">';
+logo.outerHTML = '<div class="size-8 shrink-0"><img class="studio-login-symbol size-8 object-contain dark:hidden" src="/brand/moderno_app_simbolo_negro.svg?v=201" alt="Moderno.app" width="32" height="32"><img class="studio-login-symbol hidden size-8 object-contain dark:block" src="/brand/moderno_app_simbolo_blanco.svg?v=201" alt="Moderno.app" width="32" height="32"></div>';
 const form=one('form');attr(form,{id:'lgAlt',onsubmit:'event.preventDefault();sbMailLogin()'});
 const email=one('#auth-1-identifier');attr(email,{id:'lgEmail',name:'email',type:'email',autocomplete:'username',inputmode:'email',autocapitalize:'none',spellcheck:'false',placeholder:'tu@estudio.com',required:''});
 attr(one('label[for="auth-1-identifier"]'),{for:'lgEmail','data-login-copy':'email'}).textContent='Correo electrónico';
@@ -29,6 +49,9 @@ const password=one('#auth-1-password');attr(password,{id:'lgPass',name:'password
 attr(one('label[for="auth-1-password"]'),{for:'lgPass','data-login-copy':'password'}).textContent='Contraseña';
 const forgot=one('label[for="lgPass"]').parentElement.querySelector('button');attr(forgot,{id:'login-forgot',onclick:'sbMailReset()','data-login-copy':'forgot'}).textContent='¿La has olvidado?';
 const toggle=one('button[aria-label="Show password"]');attr(toggle,{id:'login-password-toggle','aria-label':'Mostrar contraseña','aria-controls':'lgPass','aria-pressed':'false'});
+toggle.firstElementChild.setAttribute('data-login-password-icon', 'masked');
+toggle.insertAdjacentHTML('beforeend', rendered.eyeOff);
+attr(toggle.lastElementChild, {'data-login-password-icon': 'visible', hidden: ''});
 const submit=one('button[type="submit"]');submit.id='lg-mail';submit.innerHTML='<span data-login-copy="enter">Entrar</span>';
 // Keep every invitation field and selector used by the existing security flow.
 const confirm=email.closest('[data-slot="field"]').cloneNode(true);confirm.id='login-invite-confirm';confirm.hidden=true;
@@ -39,22 +62,25 @@ one('[data-slot="field-group"]').append(confirm);
 const note=document.createElement('div');attr(note,{id:'login-invite-note',class:'text-muted-foreground text-sm'});note.hidden=true;
 note.innerHTML='<p>Te han invitado al equipo. Crea tu contraseña o entra con Google usando la cuenta invitada.</p><strong></strong>'+rendered.link;
 note.querySelector('button').id='login-invite-existing';form.before(note);
-// Preserve the existing provider handlers. Apple remains disabled by the app.
+// Keep the template's Google button and the existing OAuth handler.
 const socialButtons=[...surface.querySelectorAll('button')].filter(el=>/^(Google|Apple)$/.test(el.textContent.trim()));
 if(socialButtons.length!==2)throw Error('Unexpected provider composition');
 const social=socialButtons[0].parentElement;social.classList.add('studio-login-social');
-for(const button of socialButtons){const provider=button.textContent.trim().toLowerCase();attr(button,{id:'lg-'+provider,onclick:`loginGo('${provider}')`});for(const child of [...button.childNodes])if(child.nodeType===3)child.remove();const span=document.createElement('span');span.dataset.loginCopy=provider;span.textContent='Continuar con '+(provider==='google'?'Google':'Apple');button.append(span);if(provider==='apple')button.style.display='none';}
+const [google, apple] = socialButtons;
+apple.remove();
+attr(google, {id: 'lg-google', onclick: "loginGo('google')"});
+for (const child of [...google.childNodes]) if (child.nodeType === 3) child.remove();
+google.append(document.createTextNode('Continuar con Google'));
+social.classList.remove('sm:grid-cols-2');
 const divider=social.previousElementSibling.querySelector('span');divider.dataset.loginCopy='or';divider.textContent='o continúa con';
-const signup=social.nextElementSibling;signup.id='login-signup';const signupButton=signup.querySelector('button');attr(signupButton,{onclick:'sbMailSignup()','data-login-copy':'signup'}).textContent='Crear cuenta';for(const child of [...signup.childNodes])if(child.nodeType===3)child.remove();const signupText=document.createElement('span');signupText.dataset.loginCopy='newAccount';signupText.textContent='¿Todavía no tienes cuenta? ';signup.prepend(signupText,document.createTextNode(' '));
+social.nextElementSibling.remove();
 const scene=one('section:not([data-auth-surface])');scene.classList.add('studio-login-scene');scene.setAttribute('aria-label','Inspiración de interiorismo');
-for(const img of scene.querySelectorAll('img')){img.src='/brand/login-interior.webp?v=365103';img.classList.add('studio-login-photo');attr(img,{width:'1086',height:'1448',decoding:'async'});}
-const footer=document.createElement('footer');footer.className='studio-login-footer text-muted-foreground text-xs';footer.textContent='Moderno.app · Versión 2';surface.append(footer);
+scene.classList.add('md:flex', 'md:justify-end');
+for(const img of scene.querySelectorAll('img')){img.src='/brand/login-cover.webp';img.classList.add('studio-login-photo');attr(img,{width:'640',height:'1251',decoding:'async'});}
 let index=await readFile(path.join(repo,'app/index.html'),'utf8');
 const oldLogin=index.slice(index.indexOf('<div id="loginScreen"'),index.indexOf('<div class="overlay" id="overlay"'));
-const oldDoc=parseHTML(oldLogin).document;const language=oldDoc.querySelector('.studio-login-language');
-if(!language)throw Error('Missing existing language selector');
-// Preserve the native language selector: it belongs to the existing app contract.
-const markup='<!-- ReUI auth-1: generated by ui/login/build.mjs; auth handlers remain in index.html. -->\n<div id="loginScreen" class="studio-login" style="display:grid" lang="es">\n<div class="studio-login-controls">'+language.outerHTML+rendered.theme+'</div>\n'+document.body.innerHTML+rendered.status+'\n</div>\n';
+if (!oldLogin) throw Error('Missing current login markup');
+const markup='<!-- ReUI auth-1: generated by ui/login/build.mjs; auth handlers remain in index.html. -->\n<div id="loginScreen" class="studio-login" style="display:grid" lang="es">\n'+document.body.innerHTML+rendered.status+'\n</div>\n';
 index=index.replace(/<!-- ReUI auth-1: generated[^\n]*\n/,'').replace(oldLogin,markup);
 await writeFile(path.join(repo,'app/index.html'),index);
 run(process.execPath,['node_modules/@tailwindcss/cli/dist/index.mjs','-i','theme.css','-o','.compiled.css','--minify']);
