@@ -28,6 +28,6 @@ docker run -d --name "$go" --network "$prefix" -p 127.0.0.1::9999 \
 authPort=$(docker port "$go" 9999/tcp | sed 's/.*://')
 mailPort=$(docker port "$mail" 8025/tcp | sed 's/.*://')
 for i in $(seq 1 90); do curl -fsS "http://127.0.0.1:$authPort/health" >/dev/null 2>&1 && break; if [ "$i" = 90 ]; then docker logs "$go" --tail 12; exit 1; fi; sleep .25; done
-docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres <supabase/migrations/20261129165144_altas_directas_protegidas.sql >/dev/null
+docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres <supabase/migrations/20261129171815_altas_directas_protegidas.sql >/dev/null
 docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres <SQL/aceptar-invitacion-estudio.sql >/dev/null
 MODERNO_TEST_DB="$db" MODERNO_TEST_AUTH="http://127.0.0.1:$authPort" MODERNO_TEST_MAIL="http://127.0.0.1:$mailPort" node scripts/alta-directa-integration.mjs
