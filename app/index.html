@@ -1023,8 +1023,8 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <link rel="stylesheet" href="/studio-login.css?v=2015">
 <script src="/team-invitation.js?v=202"></script>
 <script src="/studio-onboarding.js?v=2017"></script>
-<script src="/studio-password.js?v=2017"></script>
-<script src="/studio-login.js?v=2017" defer></script>
+<script src="/studio-password.js?v=2018"></script>
+<script src="/studio-login.js?v=2018" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
 <script src="/workflow-polish.js?v=3612"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
 <script src="/client-portal-site.js?v=365153"></script>
@@ -11532,7 +11532,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.17";
+const MODERNO_VER="v2.0.18";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13680,18 +13680,14 @@ function _lgVal(id){ const el=document.getElementById(id); return el? el.value :
 async function sbMailLogin(){
   if(!sb){ loginGo("mail"); return; }
   ModernoOnboarding.cancelGoogle();
-  const email=_lgVal("lgEmail").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""), pass=_lgVal("lgPass");
+  const email=_lgVal("lgEmail").trim().toLowerCase(), pass=_lgVal("lgPass");
   if(!email || !pass){ toast("Escribe tu correo y tu contraseña"); return; }
   const btn=document.getElementById("lg-mail");
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="lg-spin"></span> Entrando…'; }
-  let {error} = await sb.auth.signInWithPassword({email, password:pass});
-  if(error && !window.ModernoInvitations?.context() && (['invalid_credentials','email_not_confirmed'].includes(error.code)||/invalid.*(credentials|login)/i.test(error.message))){
-    const direct = await ModernoPasswordAccess.login({email:_lgVal("lgEmail").trim().toLowerCase(),password:pass});
-    if(!direct.error)error=null;
-  }
+  const {error} = await ModernoPasswordAccess.login({email, password:pass}, {allowDirect:!window.ModernoInvitations?.context()});
   if(btn){ btn.disabled=false; btn.textContent="Entrar"; }
   if(error){
-    if(error.code==="email_not_confirmed" && await window.ModernoRegistration?.resume(email)) return;
+    if(error.code==="email_not_confirmed" && await window.ModernoRegistration?.resume(email.normalize("NFD").replace(/[\u0300-\u036f]/g,""))) return;
     toast("⚠ " + (/confirm/i.test(error.message)
       ? "Confirma tu correo antes de entrar — revisa tu bandeja (y el spam)"
       : "Correo o contraseña incorrectos"));

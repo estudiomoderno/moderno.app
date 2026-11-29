@@ -47,6 +47,25 @@ window.ModernoPasswordAccess = (() => {
     return sb.auth.setSession({access_token: data.access_token, refresh_token: data.refresh_token});
   }
 
+  async function login({email, password}, {allowDirect = true} = {}) {
+    const legacyEmail = email.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const legacy = await sb.auth.signInWithPassword({email:legacyEmail, password});
+    const error = legacy.error;
+    if (!allowDirect || !error || (!['invalid_credentials', 'email_not_confirmed'].includes(error.code)
+      && !/invalid.*(credentials|login)/i.test(error.message))) return legacy;
+    const registered = await openSession('login', {email, password});
+    return registered.error ? legacy : registered;
+  }
+
+  async function signup(values) {
+    const created = await openSession('signup', values);
+    if (created.error?.code !== 'signup_unavailable') return created;
+    // An existing account or an interrupted signup can resume with its own password.
+    const existing = await login(values);
+    if (!existing.error || existing.error.status === 429 || existing.error.status >= 500) return existing;
+    return created;
+  }
+
   function finishRecovery() {
     recovery = false;
     const url = new URL(location.href);
@@ -86,7 +105,6 @@ window.ModernoPasswordAccess = (() => {
   return {
     direct, email, handleRecovery,
     beginRecovery: email => call('reset', {email}),
-    signup: values => openSession('signup', values),
-    login: values => openSession('login', values),
+    signup, login,
   };
 })();

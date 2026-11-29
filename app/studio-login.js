@@ -170,7 +170,11 @@
         const {error} = await window.ModernoPasswordAccess.signup({email, password:pass, name});
         if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
         if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
-        if (error) return registrationMessage('No se pudo iniciar el registro. Si ya tienes cuenta, inicia sesión.');
+        if (error?.code === 'signup_unavailable') {
+          document.getElementById('lgEmail').value = email;
+          return registrationMessage('Usa la contraseña de tu cuenta o recupera el acceso desde «Iniciar sesión».');
+        }
+        if (error) return registrationMessage('No se pudo completar el registro. Vuelve a intentarlo.');
         registerPassword.value = '';
       } catch {
         registrationMessage('No se pudo iniciar el registro. Comprueba la conexión.');
