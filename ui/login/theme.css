@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
-@source "./vendor";
-@source not "./vendor/app-shell-21";
+@source "./vendor/components/blocks/auth-1";
+@source "./vendor/components/ui/{button,card,field,input,input-group,input-otp,item,label,separator}.tsx";
+@source "./vendor/components/ui/svgs/{apple,appleDark,google}.tsx";
 @source "./render.tsx";
 @source "./verify-code.tsx";
 @source inline("md:flex md:justify-end md:gap-24 md:grid-cols-[minmax(0,400px)_minmax(0,450px)]");

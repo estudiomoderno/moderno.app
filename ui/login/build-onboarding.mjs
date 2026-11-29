@@ -59,15 +59,17 @@ ${primitives}
 ${theme.slice(theme.indexOf('@custom-variant dark'))}
 :host {
   display: block;
+  color-scheme: light;
+  font: 400 1rem/1.5 'Geist Variable', sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+}
+:host(#studio-onboarding) {
   position: fixed;
   inset: 0;
   z-index: 120;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color-scheme: light;
-  font: 400 1rem/1.5 'Geist Variable', sans-serif;
-  background: var(--background);
-  color: var(--foreground);
 }
 :host([hidden]) { display: none; }
 `);

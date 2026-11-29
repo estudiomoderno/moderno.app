@@ -226,6 +226,42 @@ export type OnboardingProps = {
   source = replaceSection(source, '                      {currentStepMeta.id === "goals"', '                      {currentStepMeta.id === "invite"');
   source = source.replaceAll(/^ +(?:sendInviteDigest|onSendInviteDigestChange)=.*\n/gm, '')
     .replace('                  <footer className="flex shrink-0 flex-col gap-2 pt-8">', '                  <footer className="flex shrink-0 flex-col gap-2 pt-8">\n                    {error && <p role="alert" className="text-destructive text-sm">{error}</p>}');
+  const toolbarStart = '      {/* Sticky toolbar */}';
+  const toolbarEnd = '      {/* Content */}';
+  const toolbar = source.slice(source.indexOf(toolbarStart), source.indexOf(toolbarEnd))
+    .replace(toolbarStart + '\n', '')
+    .trimEnd()
+    .replace('currentStep={isComplete ? TOTAL_STEPS : currentStep}', 'currentStep={currentStep}')
+    .replace('steps={ONBOARDING_STEPS}', 'steps={REGISTRATION_STEPS}')
+    .replace('statusLabel={isComplete ? "Workspace ready" : undefined}', 'statusLabel={statusLabel}')
+    .replace('canGoBack={!isComplete && !isSubmitting}', 'canGoBack={canGoBack}')
+    .replace('onBack={() => currentStep > 1 ? goToStep(currentStep - 1) : onCancel()}', 'onBack={onBack}');
+  source = replaceSection(source, toolbarStart, toolbarEnd, `      <RegistrationToolbar
+        currentStep={currentStep}
+        statusLabel={isComplete ? "Workspace ready" : undefined}
+        canGoBack={!isComplete && !isSubmitting}
+        onBack={() => currentStep > 1 ? goToStep(currentStep - 1) : onCancel()}
+      />
+
+`);
+  source += `
+
+const REGISTRATION_STEPS = [
+  { id: "account", value: 0, label: "Cuenta", title: "Crea tu cuenta gratis", description: "" },
+  ...ONBOARDING_STEPS,
+]
+
+export function RegistrationToolbar({ currentStep, onBack, statusLabel, canGoBack = true }: {
+  currentStep: number
+  onBack: () => void
+  statusLabel?: string
+  canGoBack?: boolean
+}) {
+  return (
+${toolbar}
+  )
+}
+`;
   return translate(source, {
     'Optional': 'Opcional', 'Profile details': 'Datos de la persona', 'Full name': 'Nombre completo',
     '>Timezone<': '>Zona horaria<', 'Select a timezone': 'Selecciona una zona horaria',
@@ -255,7 +291,7 @@ export async function writeOnboardingSources(destination, cwd) {
     });
     if (file.endsWith('/onboarding-stepper.tsx')) source = translate(source, {
       'Onboarding progress': 'Progreso del registro',
-      'currentStep / steps.length': '(currentStep + 1) / (steps.length + 1)',
+      'currentStep / steps.length': '(currentStep + 1) / steps.length',
     });
     if (file.endsWith('/onboarding-logo.tsx')) {
       source = replaceSection(source, '          <svg', '        </ItemMedia>',

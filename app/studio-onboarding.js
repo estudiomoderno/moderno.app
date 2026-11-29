@@ -162,6 +162,11 @@ window.ModernoOnboarding = (() => {
     return sendInvitations(setup, study, invitations);
   }
 
+  function loadView() {
+    module ??= import('/reui-onboarding.js?v=2015').catch(error => { module = null; throw error; });
+    return module;
+  }
+
   async function prepare(setup) {
     const host = document.getElementById('studio-onboarding');
     try {
@@ -186,8 +191,7 @@ window.ModernoOnboarding = (() => {
       };
       remember(setup.key, {draft, createdStudy: setup.createdStudy});
       remember(googleKey, null);
-      module ??= import('/reui-onboarding.js?v=2014').catch(error => { module = null; throw error; });
-      const {mountOnboarding} = await module;
+      const {mountOnboarding} = await loadView();
       assertActive(setup);
       const unmount = await mountOnboarding(host, {
         initial: draft,
@@ -227,6 +231,10 @@ window.ModernoOnboarding = (() => {
     beginGoogle: () => remember(googleKey, Date.now()),
     cancelGoogle: () => remember(googleKey, null),
     reset,
+    async mountStart(host, onBack) {
+      const {mountRegistrationProgress} = await loadView();
+      return mountRegistrationProgress(host, onBack);
+    },
     enter(user, greet, enter) {
       if (active?.user.id === user.id) return;
       if (active) reset();
