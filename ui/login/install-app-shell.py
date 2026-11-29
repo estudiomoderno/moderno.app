@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json
 import os
+import sys
 from urllib.request import Request, urlopen
 
 vendor = Path(__file__).resolve().parent / 'vendor'
@@ -11,12 +12,16 @@ primitives = (
     'skeleton', 'avatar', 'dialog', 'dropdown-menu', 'input', 'item', 'kbd', 'button',
 )
 
-def install(name):
+blocks = ('app-shell-2', 'kanban-board-6', 'event-calendar-1', 'ai-chat-1')
+
+def install(reference):
+    name = reference.removeprefix('@reui/')
     example = name == 'c-sidebar-1'
-    block = name == 'app-shell-2'
-    if block or example:
+    block = name in blocks
+    licensed = reference.startswith('@reui/')
+    if licensed or example:
         url = f'https://reui.io/r/base-nova/{name}.json'
-        headers = {'Authorization': 'Bearer ' + os.environ['REUI_LICENSE_KEY']} if block else {}
+        headers = {'Authorization': 'Bearer ' + os.environ['REUI_LICENSE_KEY']} if licensed else {}
         request = Request(url, headers=headers)
     else:
         request = Request(f'https://ui.shadcn.com/r/styles/base-nova/{name}.json')
@@ -28,9 +33,13 @@ def install(name):
             raise ValueError(f'Ruta no admitida en el registro de {name}')
         if block:
             root = Path('components/blocks') / name
-            if not path.is_relative_to(root):
+            if path.is_relative_to(root):
+                path = Path(name) / path.relative_to(root)
+            elif name != 'ai-chat-1' or not path.is_relative_to('components/ui/svgs'):
                 continue
-            path = Path(name) / path.relative_to(root)
+        elif licensed:
+            if not path.is_relative_to('components/reui'):
+                raise ValueError(f'Ruta ReUI inesperada para {name}')
         elif example:
             path = path.relative_to('components/examples')
         elif path.parent == Path('registry/base-nova/ui'):
@@ -40,7 +49,15 @@ def install(name):
         target = vendor / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(entry['content'].encode('utf8'))
+    return item.get('registryDependencies') or []
 
 if __name__ == '__main__':
+    pending = {'c-sidebar-1', '@reui/app-shell-2', *primitives}
+    if '--workspace' in sys.argv:
+        pending.update('@reui/' + block for block in blocks[1:])
+    visited = set()
     with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(install, ('c-sidebar-1', 'app-shell-2', *primitives)))
+        while pending:
+            visited.update(pending)
+            dependencies = list(pool.map(install, sorted(pending)))
+            pending = {dep for batch in dependencies for dep in batch} - visited

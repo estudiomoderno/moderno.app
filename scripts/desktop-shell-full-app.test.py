@@ -249,6 +249,8 @@ try:
    for view in routes:
     page.evaluate('(view)=>go(view)',view)
     assert page.evaluate('state.view')==view
+    if view in ['workspace','calendario']:
+     expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
     assert page.locator('#view').inner_text().strip(),view
     if view=='biblioteca':
      expect(page.locator('aside.sidebar [data-view=biblioteca]')).to_have_text('Productos')
@@ -322,9 +324,9 @@ try:
       expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
       assert sections.locator('[aria-current=page]').inner_text()=={'informes':'Resumen','facturas':'Ventas','presupuestos':'Presupuestos','contabilidad':'Gastos','prevision':'Previsión'}[view]
     if view=='workspace':
-     page.get_by_role('button',name='Todas las tareas',exact=True).click()
-     assert page.locator('.ws-full .kanban .task').count()>0
-     assert page.locator('.ws-full .kanban .task').first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(245, 245, 245)'
+     board=page.locator('[data-workspace-screen=workspace]')
+     expect(board.locator('[data-slot=kanban-board]')).to_be_visible()
+     expect(board.get_by_text('Tarea ficticia',exact=True)).to_be_visible()
     if len(sys.argv)>1 and view in ['home','proyectos','workspace','contabilidad']:
      page.wait_for_timeout(250)
      page.screenshot(path=str(Path(sys.argv[1])/f'neutral-{view}-{width}.png'),full_page=True)

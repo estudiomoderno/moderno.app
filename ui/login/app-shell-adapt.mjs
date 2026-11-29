@@ -96,14 +96,14 @@ import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
   mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
 }) {
   const { isMobile, open, openMobile } = useSidebar()
-  const { main, secondary } = navItems(workspace, run)`)
+  const { home, main, secondary } = navItems(workspace, run)`)
     .replace('<Sidebar collapsible="icon" variant="floating">', '<Sidebar collapsible="icon" variant="floating" {...mobileProps}>')
     .replace('            ReUI\n', '            Moderno.app\n')
     .replace('<SidebarTrigger className=', `<SidebarTrigger aria-expanded={isMobile ? openMobile : open}
           aria-label={isMobile ? "Cerrar menú" : open ? "Comprimir menú lateral" : "Desplegar menú lateral"} className=`)
     .replace('<SidebarContent>', '<SidebarContent role="navigation" aria-label="Menú principal">')
     .replace('<SearchForm />', '<SearchForm onRequest={requestSearch} />')
-    .replace('<NavMain />', '<NavMain key={workspace.settings ? "settings" : "app"} items={main} label={workspace.settings ? "Ajustes" : "Plataforma"} />')
+    .replace('<NavMain />', '<NavMain key={workspace.settings ? "settings" : "app"} home={home} items={main} label={workspace.settings ? "Ajustes" : "Workspace"} />')
     .replace('<NavSecondary />', '<NavSecondary items={secondary} />')
     .replace('<NavWorkspace />', '<AccountMenu account={workspace.account} commands={workspace.commands} run={run} />');
 }
@@ -187,13 +187,16 @@ function adaptMain(source) {
     .replace('<DropdownMenuItem key={child.id} render={<a href="#" />}>',
       '<DropdownMenuItem key={child.id} onClick={child.activate} aria-current={child.isActive ? "page" : undefined}>')
     .replace('const { state } = useSidebar()', 'const { state, isMobile } = useSidebar()')
+    .replace('useState(() => item.children.some((c) => c.isActive))', 'useState(() => item.id === "proyectos" || item.children.some(c => c.isActive))')
+    .replaceAll('<SidebarMenuItem>\n      {/* Sidebar */}', '<SidebarMenuItem className={item.id === "proyectos" ? "mt-2" : undefined}>\n      {/* Sidebar */}')
     .replace('  return state === "collapsed" ? (', `  const active = item.children.some(child => child.isActive)
   useEffect(() => { if (active) setOpen(true) }, [active])
 
   return !isMobile && state === "collapsed" ? (`)
     .replace('        render={<a href="#" />}\n', '        data-desktop-view={item.id}\n        aria-current={item.isActive ? "page" : undefined}\n        onClick={item.activate}\n')
     .replace('<SidebarMenuBadge>', '<SidebarMenuBadge aria-label={item.badge + " sin leer"}>')
-    .replace('export function NavMain()', 'export function NavMain({ items, label }: { items: NavItem[]; label: string })')
+    .replace('export function NavMain()', 'export function NavMain({ items, label, home }: { items: NavItem[]; label: string; home?: NavItem })')
+    .replace('    <SidebarGroup>\n      {/* Sidebar */}', '    <SidebarGroup>\n      {home && <SidebarMenu><LeafNavItem item={home} /></SidebarMenu>}\n      {/* Sidebar */}')
     .replace('        Platform\n', '        {label}\n')
     .replace('NAV_MAIN.map', 'items.map');
 }

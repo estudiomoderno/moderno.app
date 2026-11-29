@@ -89,7 +89,7 @@ export type NavItem = Omit<NavChild, 'activate'> & {
   children?: NavChild[];
 };
 
-export function navItems(workspace: Workspace, run: RunAction): { main: NavItem[]; secondary: NavItem[] } {
+export function navItems(workspace: Workspace, run: RunAction): { home?: NavItem; main: NavItem[]; secondary: NavItem[] } {
   const child = ({ view, label, current }: Route): NavChild => ({
     id: view, label, isActive: current, activate: () => run(() => workspace.navigate(view)),
   });
@@ -99,9 +99,8 @@ export function navItems(workspace: Workspace, run: RunAction): { main: NavItem[
     return { ...child(route), icon: <Icon aria-hidden="true" />, badge: count || undefined };
   };
   const { officeRoutes, workspaceRoutes, resources, settings, listProjects } = workspace;
-  const support = resources.find(route => route.view === 'soporte');
-  const secondary = resources.filter(route => route.view !== 'soporte').map(leaf);
-  if (settings) return { main: settings.map(leaf), secondary: support ? [...secondary, leaf(support)] : secondary };
+  const secondary = resources.map(leaf);
+  if (settings) return { main: settings.map(leaf), secondary };
 
   const mail = officeRoutes.find(route => route.view === 'mail');
   const tasks = workspaceRoutes.find(route => route.view === 'workspace');
@@ -111,7 +110,7 @@ export function navItems(workspace: Workspace, run: RunAction): { main: NavItem[
     activate: () => run(() => workspace.openProject(project.id)),
   }));
   if (listProjects) projects.unshift(child(listProjects));
-  const main = [leaf(workspace.home)];
+  const main: NavItem[] = [];
   if (office.length) main.push({
     id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
     isActive: office.some(route => route.current), children: office.map(child),
@@ -122,6 +121,5 @@ export function navItems(workspace: Workspace, run: RunAction): { main: NavItem[
   });
   if (mail) main.push(leaf(mail));
   if (tasks) main.push(leaf(tasks));
-  if (support) main.push(leaf(support));
-  return { main, secondary };
+  return { home: leaf(workspace.home), main, secondary };
 }
