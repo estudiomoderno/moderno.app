@@ -188,7 +188,7 @@ function adaptMain(source) {
       '<DropdownMenuItem key={child.id} onClick={child.activate} aria-current={child.isActive ? "page" : undefined}>')
     .replace('const { state } = useSidebar()', 'const { state, isMobile } = useSidebar()')
     .replace('useState(() => item.children.some((c) => c.isActive))', 'useState(() => item.id === "proyectos" || item.children.some(c => c.isActive))')
-    .replaceAll('<SidebarMenuItem>\n      {/* Sidebar */}', '<SidebarMenuItem className={item.id === "proyectos" ? "mt-2" : undefined}>\n      {/* Sidebar */}')
+    .replaceAll('<SidebarMenuItem>\n      {/* Sidebar */}', '<SidebarMenuItem className={item.id === "oficina" ? "mt-2" : undefined}>\n      {/* Sidebar */}')
     .replace('  return state === "collapsed" ? (', `  const active = item.children.some(child => child.isActive)
   useEffect(() => { if (active) setOpen(true) }, [active])
 

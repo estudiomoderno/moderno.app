@@ -4,6 +4,16 @@ import os,socket,subprocess,time,urllib.request
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
+
+def check_geist(locator,size,weight,line_height):
+ style=locator.evaluate("""async e=>{
+  await document.fonts.ready;
+  const s=getComputedStyle(e);
+  const loaded=[...document.fonts].some(face=>face.family.replaceAll('"','')==='Geist Variable'&&face.status==='loaded');
+  return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,loaded];
+ }""")
+ assert style==['"Geist Variable", sans-serif',size,weight,line_height,True],style
+
 with socket.socket() as sock:
  sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
@@ -53,7 +63,9 @@ try:
    expect(breadcrumb).to_have_text('Secretario')
    expect(header.get_by_role('link',name='Estudio ficticio')).to_be_visible()
    assert header.bounding_box()['height']==48
-   expect(page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')).to_be_visible()
+   welcome=page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')
+   expect(welcome).to_be_visible()
+   check_geist(welcome,'24px','600','32px')
    assert page.url==origin+'/es/'
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
@@ -62,13 +74,15 @@ try:
    main=menu.locator('[data-slot=sidebar-content] > [data-slot=sidebar-group]')
    label=main.locator('[data-slot=sidebar-group-label]')
    expect(label).to_have_text('Workspace')
-   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text(['Secretario','Oficina','Proyectos','Mail','Tareas'])
+   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text(['Secretario','Proyectos','Oficina','Mail','Tareas'])
    assert label.bounding_box()['y']>main.get_by_role('button',name='Secretario').bounding_box()['y']
    office=main.get_by_role('button',name='Oficina',exact=True)
    projects=main.get_by_role('button',name='Proyectos',exact=True)
    expect(office).to_have_attribute('aria-expanded','false')
    expect(projects).to_have_attribute('aria-expanded','true')
-   assert projects.bounding_box()['y']>=office.bounding_box()['y']+office.bounding_box()['height']+8
+   assert label.bounding_box()['y']<projects.bounding_box()['y']
+   project_group=projects.locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]').bounding_box()
+   assert office.bounding_box()['y']>=project_group['y']+project_group['height']+8
    expect(menu.get_by_role('button',name='Ver todos los proyectos',exact=True)).to_be_visible()
    expect(menu.locator('[data-slot=sidebar-content] > div:last-child [data-slot=sidebar-menu-button]')).to_have_text(['Plantillas','Tutoriales','Documentación','Soporte'])
    first_row=menu.locator('[data-slot=sidebar-header]')
@@ -183,6 +197,8 @@ try:
    board=page.locator('[data-workspace-screen=workspace]')
    expect(board.locator('[data-slot=kanban-board]')).to_be_visible()
    expect(board.get_by_text('Tarea ficticia',exact=True).first).to_be_visible()
+   check_geist(board.get_by_role('heading',name='Tareas',exact=True),'16px','600','24px')
+   check_geist(board.locator('[data-slot=item-title]').first,'14px','600','20px')
    expect(page.get_by_role('button',name='Todas las tareas',exact=True)).to_have_count(0)
    board.get_by_role('button',name='Filtros',exact=True).click()
    board.get_by_role('textbox',name='Buscar tareas').fill('no coincide')
