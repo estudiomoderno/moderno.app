@@ -60,6 +60,11 @@
       "git_blob": "2062884f29a8044fa48edf86605182eca29f8716",
       "adaptation": "Unchanged source."
     },
+    "icon-tile.tsx": {
+      "path": "registry-reui/bases/base/reui/icon-tile.tsx",
+      "git_blob": "476bf094eefdd9f33d55ea72fe4f20c72bd84634",
+      "adaptation": "Unchanged source."
+    },
     "event-calendar/event-calendar-lib.tsx": {
       "path": "registry-reui/bases/base/reui/event-calendar/event-calendar-lib.tsx",
       "git_blob": "0e65c641be3bd0991f75bc0d56bdd6fbd4b99293",

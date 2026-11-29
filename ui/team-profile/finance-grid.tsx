@@ -39,6 +39,7 @@ import {
 } from "@tanstack/react-table"
 import {
   CalendarDaysIcon,
+  EllipsisIcon,
   SignpostIcon,
 } from "lucide-react"
 
@@ -56,6 +57,8 @@ import {
   CardTitle,
 } from "./vendor/reui/card"
 import { CalendarPortal } from "./calendar-ui/portal"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./calendar-ui/dropdown-menu"
+import { InvoiceOverview } from "./finance-insights"
 
 export interface FinanceGridRow {
   id: string
@@ -70,6 +73,7 @@ export interface FinanceGridRow {
   projectCode: string
   projectName: string
   total: number
+  actions?: {key: string; label: string}[]
 }
 
 interface FinanceGridProps {
@@ -79,6 +83,7 @@ interface FinanceGridProps {
   locale?: string
   container?: HTMLElement
   onProject?: (projectId: string) => void
+  onAction?: (id: string, action: string) => void
 }
 
 const SEED = createFilterQuery<unknown>(
@@ -454,10 +459,12 @@ function TermReach({ hits, total }: { hits: number | null; total: number }) {
 }
 
 function FinanceGrid({
+  book,
   rows: sourceRows,
   currency = "EUR",
   locale = "es-ES",
   onProject,
+  onAction,
 }: FinanceGridProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const autoFit = useRef(true)
@@ -500,6 +507,7 @@ function FinanceGrid({
         const rowHeight = sampleRow?.getBoundingClientRect().height || FALLBACK_ROW_HEIGHT
         const chrome =
           heightOf('[data-slot="card-header"]') +
+          heightOf('[data-finance-overview]') +
           heightOf('[data-slot="data-grid-table"] thead') +
           heightOf('[data-slot="data-grid-table-foot"]') +
           heightOf('[data-slot="card-footer"]') +
@@ -609,6 +617,7 @@ function FinanceGrid({
             <div className="text-muted-foreground truncate text-xs">
               {row.original.date ? row.original.date.split("-").reverse().join("/") : "Sin fecha"}
             </div>
+            {row.original.dueDate && <div className="text-muted-foreground truncate text-xs">Vence {row.original.dueDate.split("-").reverse().join("/")}</div>}
           </div>
         ),
         size: 125,
@@ -631,7 +640,7 @@ function FinanceGrid({
       {
         accessorKey: "client",
         id: "client",
-        header: ({ column }) => <DataGridColumnHeader title="Cliente" column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title={book === "sales" ? "Cliente" : "Proveedor"} column={column} />,
         cell: ({ row }) => <span className="block min-w-0 truncate">{row.original.client}</span>,
         size: 134,
         enableSorting: true,
@@ -664,7 +673,17 @@ function FinanceGrid({
           />
         ),
         cell: ({ row }) => (
-          <span className="font-medium tabular-nums">{formatter.format(row.original.total)}</span>
+          <div className="flex items-center justify-end gap-1.5">
+            <span className="font-medium tabular-nums">{formatter.format(row.original.total)}</span>
+            {row.original.actions?.length ? <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7" aria-label={"Opciones de " + row.original.ref} />}>
+                <EllipsisIcon className="size-4" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-max min-w-40">
+                {row.original.actions.map(({key,label}) => <DropdownMenuItem key={key} onClick={() => onAction?.(row.original.id,key)}>{label}</DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu> : null}
+          </div>
         ),
         size: 104,
         enableSorting: true,
@@ -674,7 +693,7 @@ function FinanceGrid({
         },
       },
     ],
-    [formatter, onProject]
+    [book, formatter, onAction, onProject]
   )
 
   const table = useTable({
@@ -704,6 +723,9 @@ function FinanceGrid({
   const pageSizes = Array.from(
     new Set([pagination.pageSize, 10, 25, 50, 100])
   ).sort((a, b) => a - b)
+  const openCount = rows.filter(row => row.statusTone !== "paid" && row.status !== "none").length
+  const overdueCount = rows.filter(row => row.statusTone === "overdue").length
+  const paidCount = rows.filter(row => row.statusTone === "paid").length
 
   return (
     <DataGrid
@@ -716,7 +738,7 @@ function FinanceGrid({
       <Card className="w-full gap-0 p-0" ref={cardRef}>
         <CardHeader className="flex items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <CardTitle className="truncate text-sm font-medium">Facturas</CardTitle>
+            <CardTitle className="truncate text-sm font-medium">{book === "sales" ? "Facturas emitidas" : "Facturas recibidas"}</CardTitle>
             <CardDescription className="truncate text-xs tabular-nums">
               {rows.length} de {sourceRows.length} facturas
             </CardDescription>
@@ -744,6 +766,11 @@ function FinanceGrid({
             </Button>
           </CardAction>
         </CardHeader>
+        <InvoiceOverview cards={[
+          {title:"Importe de facturas", value:formatter.format(total), count:String(rows.length), note:"Importe con IVA", tone:"info"},
+          {title:book === "sales" ? "Por cobrar" : "Por pagar", value:String(openCount), note:overdueCount ? overdueCount + " vencidas" : "Documentos pendientes", tone:"warning"},
+          {title:book === "sales" ? "Cobradas" : "Pagadas", value:String(paidCount), note:"Documentos liquidados", tone:"success"},
+        ]} />
         <CardContent className="border-y px-0">
           <DataGridScrollArea>
             <DataGridTable footerContent={footer} />

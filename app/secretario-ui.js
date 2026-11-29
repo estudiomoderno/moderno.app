@@ -8,8 +8,11 @@ var ModernoSecretary=(()=>{
   const bridge=window.ModernoSecretaryBridge;
   if(!bridge)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;},corner:emptyCorner});
   const financeViews=['informes','facturas','contabilidad','presupuestos','prevision'];
-  const financeEnabled=config.financeEnabled!==false;
+  const financeLocal=config.financeEnabled===false&&config.financeNavigation===true;
+  const financeEnabled=config.financeEnabled!==false||financeLocal;
   const financeShortcuts=[['informes','Resumen'],['facturas','Facturas'],['contabilidad','Gastos'],['presupuestos','Presupuestos']];
+  const localFinanceShortcuts=[['informes','Resumen'],['facturas','Facturas emitidas'],['contabilidad','Facturas recibidas'],['presupuestos','Presupuestos'],['prevision','Previsión']];
+  if(financeLocal)document.body.classList.add('finance-local-navigation');
   const financeDesktopMedia=window.matchMedia?.('(min-width:1100px) and (hover:hover) and (pointer:fine)');
   const desktopFinance=()=>financeEnabled&&financeDesktopMedia?.matches&&document.body.classList.contains('desktop-shell')&&financeViews.includes(state.view);
   const supported=()=>financeEnabled&&financeViews.includes(state.view)||['proyecto','estancia','presedit'].includes(state.view);
@@ -182,6 +185,29 @@ var ModernoSecretary=(()=>{
     preview?.node.remove();preview=null;documentOpen=false;home=false;homePending=false;
     go(view,projectId);refresh();return state.view===view&&(projectId==null||state.currentProject===projectId);
   }
+  function localFinanceDestination(content){
+    const words=String(content).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/[¿?¡!.]/g,'').trim().replace(/^(?:(?:por favor[, ]*)?(?:abre|abrir|muestra|muestrame|ensena|ensename|ver|ve a|ir a|llevame a|quiero ver)\s+)(?:las? |los? |el )?/, '')
+      .replace(/\s*,?\s*por favor$/, '');
+    if(/^(?:facturas recibidas|facturas de proveedores|facturas por pagar|gastos|contabilidad)$/.test(words))return ['contabilidad','Facturas recibidas'];
+    if(/^(?:facturas(?: emitidas| por cobrar| de clientes)?|ventas)$/.test(words))return ['facturas','Facturas emitidas'];
+    if(/^(?:seguimiento(?: economico)?(?: por| de)? proyectos?|presupuestos? de proyectos?|finanzas de proyectos?)$/.test(words))return ['presupuestos','Seguimiento por proyecto','projects'];
+    if(/^(?:presupuestos?|documentos de presupuestos)$/.test(words))return ['presupuestos','Presupuestos','quotes'];
+    if(/^(?:prevision(?: de cobros?)?|cobros previstos)$/.test(words))return ['prevision','Previsión'];
+    if(/^(?:finanzas|resumen(?: de finanzas| financiero)?)$/.test(words))return ['informes','Resumen'];
+    return null;
+  }
+  function navigateLocalFinance(content){
+    const target=localFinanceDestination(content);
+    if(composer)composer.value='';
+    appendMessage('user',content);
+    if(!target){appendMessage('assistant','Pídeme abrir facturas emitidas, facturas recibidas, presupuestos, seguimiento por proyecto o previsión. Las consultas de IA de Finanzas están en pausa.');return;}
+    const [view,label,budget]=target;
+    if(!canView(view)||budget==='projects'&&(!canView('informes')||!canView('proyectos'))){appendMessage('assistant','Esa vista no está disponible con tu perfil.');return;}
+    if(!goDirect(view))return;
+    if(budget)window.ModernoPageBreadcrumbs?.selectBudgetMode(budget);
+    appendMessage('assistant','He abierto «'+label+'».');
+  }
   const expenseObserver=new MutationObserver(()=>{
     if(!expenseOverlay||expenseOverlay.classList.contains('open'))return;
     stopExpenseOverlay();refresh();
@@ -305,13 +331,14 @@ var ModernoSecretary=(()=>{
   }
   function showLauncher(mode){
     if((launcher?.dataset.mode??null)===mode)return;
-    launcher=mode==='finance'?modeButton('Modo IA',()=>changeFinanceMode(true)):mode==='project'?button('Modo IA',unfold,'secretary-reopen'):null;
+    const label=mode==='finance-local'?'Abrir Secretario':'Modo IA';
+    launcher=mode==='finance'?modeButton(label,()=>changeFinanceMode(true)):mode?button(label,unfold,'secretary-reopen'):null;
     if(launcher){
       launcher.id='secretary-reopen';launcher.classList.add('secretary-reopen');launcher.dataset.mode=mode;
-      launcher.lastChild.replaceWith(el('span','secretary-launch-label','Modo IA'));
-      launcher.title='Modo IA';launcher.setAttribute('aria-label','Modo IA');launcher.setAttribute('aria-controls','moderno-secretary');launcher.setAttribute('aria-expanded','false');
+      launcher.lastChild.replaceWith(el('span','secretary-launch-label',label));
+      launcher.title=label;launcher.setAttribute('aria-label',label);launcher.setAttribute('aria-controls','moderno-secretary');launcher.setAttribute('aria-expanded','false');
       launcher.disabled=!!financeTransition;
-      if(mode==='project')launcher.prepend(icon('launcher'));
+      if(mode!=='finance')launcher.prepend(icon('launcher'));
     }
     window.ModernoHeaderActions?.setSecretaryControl(launcher);
   }
@@ -1063,7 +1090,11 @@ var ModernoSecretary=(()=>{
       welcome.append(el('h1','',activeProject()?'Vamos con este proyecto.':'¿Qué hacemos hoy?'));
       welcome.append(el('p','',activeProject()?'Pregúntame por sus tareas, plazos o documentos.':'Preparamos un presupuesto, revisamos una factura o ponemos en orden lo pendiente.'));
       const prompts=el('div','secretary-prompts');
-      if(desktopFinance()){
+      if(financeLocal&&financeViews.includes(state.view)){
+        prompts.setAttribute('role','group');prompts.setAttribute('aria-label','Accesos directos');
+        for(const [view,label] of localFinanceShortcuts)if(canView(view))prompts.append(button(label,()=>navigateLocalFinance('Abre '+label),'secretary-prompt'));
+        if(canView('informes')&&canView('presupuestos')&&canView('proyectos'))prompts.append(button('Seguimiento por proyecto',()=>navigateLocalFinance('Abre seguimiento por proyecto'),'secretary-prompt'));
+      }else if(desktopFinance()){
         prompts.setAttribute('role','group');prompts.setAttribute('aria-label','Accesos directos');
         for(const [view,label] of [['presupuestos','Preparar presupuesto'],['facturas','Crear Factura'],['contabilidad','Añadir gasto']]){
           if(canView(view))prompts.append(button(label,()=>openFinanceGenerator(view),'secretary-prompt'));
@@ -1185,6 +1216,7 @@ var ModernoSecretary=(()=>{
     return target.href;
   }
   function sendQuery(session,input,signal){
+    if(financeLocal&&financeViews.includes(state.view))throw Error('Las consultas de IA de Finanzas están en pausa.');
     return fetch(endpoint(),{method:'POST',credentials:'omit',cache:'no-store',signal,
       // The function verifies the signed session against the project JWKS.
       headers:{'Content-Type':'application/json',apikey:SUPABASE_ANON_KEY},
@@ -1193,6 +1225,7 @@ var ModernoSecretary=(()=>{
   async function submitMessage(content,answerValues,{visibleContent=content,previous}={}){
     if(!supported()||busy||financeTransition||!content?.trim())return;
     checkIdentity();if(!ready()){setStatus('Inicia sesión para consultar al Secretario.');return;}
+    if(financeLocal&&financeViews.includes(state.view)){navigateLocalFinance(visibleContent);return;}
     if(!home&&!documentOpen){home=true;collapsed=false;refresh();}
     const captured=identity,epoch=generation,current=++requestCounter,originContext=currentContext();requestContext=originContext;contextInterrupted=false;
     const draftRequested=requestsDraft(content)||originContext.document?.kind==='draft'||
@@ -1343,7 +1376,7 @@ var ModernoSecretary=(()=>{
   }
   function refresh(){
     checkIdentity();
-    if(!ready()||!supported()){showLauncher(null);clearLayout();finishFinanceTransition();lastView=state.view;return;}
+    if(!ready()||!supported()){showLauncher(null);clearLayout();finishFinanceTransition();lastView=financeLocal&&!ready()?null:state.view;return;}
     if(nativeFinance&&financeViews.includes(state.view)){
       clearLayout();
       if(lastView!==state.view){questions=[];answers={};questionTarget=null;pendingAnswers={};}
@@ -1361,7 +1394,7 @@ var ModernoSecretary=(()=>{
     if(changedView){questions=[];answers={};questionTarget=null;pendingAnswers={};if(busy&&requestContext&&!sameContext(requestContext)){contextInterrupted=true;controller?.abort();}}
     lastView=state.view;lastProject=projectId;
     if(!panel)build();
-    if(cornerPresented&&!desktopFinance()){
+    if(cornerPresented&&!desktopFinance()&&!(financeLocal&&financeViews.includes(state.view))){
       panel.remove();showLauncher(null);
       document.body.classList.remove('secretary-home','secretary-lateral','secretary-folded','secretary-on','secretary-ai-finance');
       document.body.classList.toggle('secretary-previewing',!!preview);
@@ -1377,7 +1410,7 @@ var ModernoSecretary=(()=>{
     if(preview&&!preview.node.isConnected)document.getElementById('view')?.append(preview.node);
     panel.classList.toggle('is-home',home);panel.hidden=collapsed;panel.inert=!!financeTransition;
     const inFinance=financeViews.includes(state.view);
-    returnButton.hidden=home;exitButton.hidden=!inFinance;foldButton.hidden=inFinance;
+    returnButton.hidden=home;exitButton.hidden=!inFinance||financeLocal;foldButton.hidden=inFinance&&!financeLocal;
     panel.classList.toggle('has-mode-exit',inFinance);
     document.body.classList.toggle('secretary-ai-finance',inFinance);
     const project=activeProject(),name=secretaryName();
@@ -1388,7 +1421,7 @@ var ModernoSecretary=(()=>{
     // containing blocks. The central conversation remains ordinary view content.
     const mount=home?document.getElementById('view'):document.body;
     if(panel.parentElement!==mount)mount?.append(panel);
-    showLauncher(collapsed?'project':null);
+    showLauncher(collapsed?(inFinance&&financeLocal?'finance-local':'project'):null);
     updateBusy();position();schedulePosition();if(changedView&&!messages.length)drawThread();if(!feedbackError)loadFeedback();
   }
   const cornerConnected=()=>cornerPresented&&ready()&&['proyecto','estancia','presedit'].includes(state.view);
@@ -1454,6 +1487,9 @@ var ModernoSecretary=(()=>{
     const finance=event.target.closest?.('.desktop-finance,#ngFin>.nav-head');
     if(finance){if(financeEnabled&&!nativeFinance){event.preventDefault();event.stopImmediatePropagation();openFinance();}return;}
     if(event.target.closest?.('#page-route-bar')){home=false;homePending=false;}
+    if(financeLocal&&financeViews.includes(state.view)&&event.target.closest?.('#view'))queueMicrotask(()=>{
+      if(!expenseOverlay&&document.getElementById('overlay')?.classList.contains('open')){observeExpenseOverlay();refresh();}
+    });
   },true);
   window.addEventListener('resize',schedulePosition);
   financeDesktopMedia?.addEventListener?.('change',()=>requestAnimationFrame(()=>{if(panel?.isConnected)drawThread();}));
@@ -1470,5 +1506,5 @@ var ModernoSecretary=(()=>{
     const result=sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session?.user?.id&&session.user.id!==state.sessionUser?.id)reset();});authSubscription=result?.data?.subscription;
   }
   refresh();
-  return Object.freeze({enabled:true,openFinance,refresh,reset,corner});
+  return Object.freeze({enabled:true,openFinance,refresh,reset,corner,usesFinancePanel:()=>financeLocal&&ready()&&financeViews.includes(state.view)});
 })();

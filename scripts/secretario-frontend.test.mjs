@@ -120,12 +120,12 @@ test('production without an explicit gate does not install handlers or touch the
 
 test('published app keeps the canonical endpoint and pauses the Finance secretary',async()=>{
   const html=await readFile(new URL('../app/index.html',import.meta.url),'utf8');
-  const config='window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false});';
+  const config='window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false,financeNavigation:true});';
   assert.equal(html.split(config).length,2);
   assert.ok(html.indexOf(config)>html.indexOf('const SUPABASE_URL = "https://auth.moderno.app";'));
   assert.ok(html.includes('<script src="/secretario-bridge.js?v=5"></script>'));
- assert.ok(html.includes('<link rel="stylesheet" href="/brand/secretario.css?v=2016">'));
- assert.ok(html.indexOf(config)<html.indexOf('<script src="/secretario-ui.js?v=2016"></script>'));
+ assert.ok(html.includes('<link rel="stylesheet" href="/brand/secretario.css?v=2022">'));
+ assert.ok(html.indexOf(config)<html.indexOf('<script src="/secretario-ui.js?v=2022"></script>'));
   assert.doesNotMatch(config,/OPENAI|sk-/i);
 });
 
