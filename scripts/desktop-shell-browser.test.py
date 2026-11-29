@@ -59,7 +59,7 @@ try:
    lines=menu.locator('[data-slot=sidebar-group-label],button').evaluate_all("(nodes)=>nodes.map(e=>e.getAttribute('aria-label')||e.textContent.trim())")
    assert lines==[
     'Notificaciones (1)','Cerrar menú' if width<768 else 'Comprimir menú lateral','Secretario',
-    'Workspace','Tareas','Buscar proyecto','Recientes',
+    'Workspace','Tareas','Calendario','Buscar proyecto','Recientes',
     'Proyecto ficticio','Proyecto 9002','Proyecto 9004','Proyecto 9003',
     'Oficina','Agenda','Finanzas','Mail','Productos','Servicios',
     'Plantillas','Tutoriales','Documentación','Soporte','Perfil',
@@ -102,8 +102,11 @@ try:
     page.get_by_role('button',name='Comprimir menú lateral').click()
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
     page.wait_for_function("""Math.abs(document.querySelector('[data-slot=resizable-panel]:last-child').getBoundingClientRect().width-48)<1""")
-    page.get_by_role('button',name='Agenda',exact=True).click()
-    expect(header.get_by_role('heading',name='Agenda')).to_be_visible()
+    calendar=page.get_by_role('button',name='Calendario',exact=True)
+    calendar.click()
+    expect(header.get_by_role('heading',name='Calendario')).to_be_visible()
+    expect(calendar).to_have_attribute('aria-current','page')
+    expect(page.locator('#calendar-reui .calendar-component-host[data-reui-ready=true]')).to_be_visible()
     page.get_by_role('button',name='Desplegar menú lateral').click()
     expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
     page.wait_for_function("""document.querySelector('[data-slot=resizable-panel]:last-child').getBoundingClientRect().width>280""")
@@ -118,11 +121,14 @@ try:
     assert sheet.get_attribute('data-side')=='right'
     assert 'w-72' in sheet.get_attribute('class').split()
     assert 0<sheet.bounding_box()['width']<=min(width,384)+1
-    sheet.get_by_role('button',name='Agenda',exact=True).click()
-    expect(header.get_by_role('heading',name='Agenda')).to_be_visible()
+    calendar=sheet.get_by_role('button',name='Calendario',exact=True)
+    calendar.click()
+    expect(header.get_by_role('heading',name='Calendario')).to_be_visible()
     expect(sheet).to_be_hidden()
+    expect(page.locator('#calendar-reui .calendar-component-host[data-reui-ready=true]')).to_be_visible()
     trigger.click()
     expect(sheet).to_be_visible()
+    expect(calendar).to_have_attribute('aria-current','page')
     page.keyboard.press('Escape')
     expect(trigger).to_be_focused()
     expect(sheet).to_be_hidden()

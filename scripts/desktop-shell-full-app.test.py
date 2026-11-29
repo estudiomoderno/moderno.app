@@ -469,7 +469,7 @@ try:
      if view=='proyectos':
       page.get_by_role('button',name='Buscar proyecto',exact=True).click()
       page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
-     elif view in finance+['automatizaciones','plugins','integraciones','calendario']:page.evaluate('(view)=>go(view)',view)
+     elif view in finance+['automatizaciones','plugins','integraciones']:page.evaluate('(view)=>go(view)',view)
      else:reveal_route(page,view).click()
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
     assert page.evaluate('state.view')==view
