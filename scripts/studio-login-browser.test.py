@@ -11,14 +11,8 @@ auth_fixture="""
     window.authCalls=[];window.dbCalls=[];window.authError='Invalid credentials';
     window.fixtureUser={id:'login-user',email:'persona@example.invalid',email_confirmed_at:'2026-11-28T00:00:00Z',user_metadata:{name:'Persona ficticia'},app_metadata:{provider:'email'}};
     window.fixtureSession=null;
-    window.fixtureMembership=null;window.fixtureStudyName='Mi estudio';
+    window.fixtureMembership=null;window.fixtureStudyName='Mi estudio';window.fixtureCreatedStudies=0;
     const signIn=()=>{window.fixtureSession={user:fixtureUser,access_token:'fictitious-test-token'};fixtureAuthEvent('SIGNED_IN',fixtureSession);};
-    window.fixtureGoogle=(existing=false)=>{
-      fixtureUser.app_metadata.provider='google';fixtureUser.user_metadata={name:'Persona ficticia'};
-      fixtureMembership=existing?{estudio_id:'login-study',rol:'colaborador'}:null;
-      if(existing)window.fixtureRows=[];
-      signIn();
-    };
     const request=window.fetch;
     window.fetch=async (url,options)=>{
       if(new URL(url,location.origin).pathname!=='/functions/v1/alta-directa')return request(url,options);
@@ -57,13 +51,21 @@ auth_fixture="""
       }
       window.fixtureSession={user:fixtureUser,access_token:'fictitious-test-token'};
     }
+    const googleReturn=sessionStorage.getItem('fixture-google-return');
+    if(googleReturn){
+      sessionStorage.removeItem('fixture-google-return');
+      fixtureUser.app_metadata.provider='google';fixtureUser.user_metadata={name:'Persona ficticia'};
+      fixtureMembership=googleReturn==='existing'?{estudio_id:'login-study',rol:'colaborador'}:null;
+      window.fixtureRows=[];
+      window.fixtureSession={user:fixtureUser,access_token:'fictitious-test-token'};
+    }
     window.supabase={createClient(url,key){if(url!=='https://login-fixture.supabase.co')throw Error('Unexpected backend');return {auth:{
      getSession:async()=>({data:{session:fixtureSession},error:null}),
      onAuthStateChange:cb=>{window.fixtureAuthEvent=cb;return {data:{subscription:{unsubscribe(){}}}};},
      getUser:async()=>({data:{user:fixtureUser}}),
-     signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)signIn();return {error:authError?{message:authError,code:window.authErrorCode}:null};},
+     signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)signIn();return authError?{error:{message:authError,code:window.authErrorCode}}:{data:{user:fixtureUser,session:fixtureSession},error:null};},
      signUp:async args=>{authCalls.push({kind:'signup',args});return {data:{session:null},error:null};},
-     setSession:async tokens=>{if(tokens.access_token!=='fictitious-signup')throw Error('Unexpected access token');signIn();return {data:{session:fixtureSession},error:null};},
+     setSession:async tokens=>{if(tokens.access_token!=='fictitious-signup')throw Error('Unexpected access token');signIn();return {data:{user:fixtureUser,session:fixtureSession},error:null};},
      verifyOtp:async args=>{
       authCalls.push({kind:'verify',args});
       if(args.type==='recovery'&&args.token_hash==='fictitious-recovery-proof'){
@@ -97,6 +99,7 @@ auth_fixture="""
       if(name==='unirse_al_estudio'){
         if(fixtureMembership)return {data:{...fixtureMembership,nombre:fixtureStudyName,nuevo:false}};
         if(fixtureUser.user_metadata.moderno_studio_setup==='pending'||fixtureUser.app_metadata.provider==='google'){
+          fixtureCreatedStudies++;
           fixtureMembership={estudio_id:'new-study',rol:'admin'};return {data:{...fixtureMembership,nuevo:true}};
         }
         return {data:{estudio_id:'login-study',rol:'colaborador'}};
@@ -109,6 +112,30 @@ auth_fixture="""
       throw Error('Unexpected RPC '+name);
     },channel:()=>({on(){return this},subscribe(){return this}}),removeChannel:async()=>{}};}};
    """
+def fill_setup(wizard, custom_source=False):
+ expect(wizard.get_by_role('heading',name='Configuración del estudio',exact=True)).to_be_visible()
+ wizard.get_by_label('Nombre completo').fill('Lucía Martin')
+ wizard.get_by_label('Zona horaria').fill('Madrid')
+ wizard.get_by_role('option',name='Europa · Madrid',exact=True).click()
+ wizard.get_by_role('button',name='Continuar',exact=True).click()
+ expect(wizard.get_by_role('heading',name='Tipo de estudio',exact=True)).to_be_visible()
+ expect(wizard.get_by_role('button',name='Continuar',exact=True)).to_be_disabled()
+ expect(wizard.get_by_role('radio')).to_have_count(3)
+ wizard.get_by_role('radio',name='Arquitectura',exact=True).click()
+ wizard.get_by_role('button',name='Continuar',exact=True).click()
+ expect(wizard.get_by_role('heading',name='¿Cómo nos has conocido?',exact=True)).to_be_visible()
+ if custom_source:
+  wizard.get_by_role('button',name='Otro',exact=True).click()
+  wizard.get_by_label('¿Dónde conociste Moderno.app?').fill('Feria ficticia')
+  wizard.get_by_role('button',name='Continuar',exact=True).click()
+ else:
+  wizard.get_by_role('button',name='Omitir',exact=True).click()
+ wizard.get_by_label('Nombre del estudio',exact=False).fill('Estudio Ficticio')
+ wizard.get_by_role('button',name='2-10',exact=True).click()
+ wizard.get_by_role('button',name='Continuar',exact=True).click()
+ expect(wizard.get_by_text('Paso 6 de 6',exact=True)).to_be_visible()
+ expect(wizard.get_by_role('button',name='Crear espacio de trabajo',exact=True)).to_be_visible()
+
 try:
  for attempt in range(100):
   try:
@@ -236,16 +263,7 @@ try:
    page=browser.new_page(viewport={'width':width,'height':920},locale='es-ES',color_scheme='dark' if width==320 else 'light',reduced_motion='reduce')
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script(auth_fixture)
-   messages=[]
-   def route_registration(route):
-    request=route.request
-    if request.method=='POST' and request.url==origin+'/api/enviar-invitacion.php':
-     messages.append(request.post_data_json)
-     assert request.headers['authorization']=='Bearer fictitious-test-token'
-     route.fulfill(status=200,json={'ok':True})
-    elif request.url.startswith(origin+'/') and request.method in ['GET','HEAD']:route.continue_()
-    else:route.abort()
-   page.route('**/*',route_registration)
+   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
    page.goto(origin,wait_until='networkidle')
    page.emulate_media(color_scheme='dark')
    page.evaluate("document.body.classList.add('dark')")
@@ -287,16 +305,25 @@ try:
    page.locator('#register-name').fill('Persona ficticia')
    page.locator('#register-email').fill('persona@example.invalid')
    page.locator('#register-password').fill('Contraseña-ficticia-123')
-   page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
+   page.locator('#register-submit').click()
    expect(page.locator('#register-verify-step')).to_be_hidden()
    expect(page.locator('#register-password')).to_have_value('')
-   assert page.evaluate("authCalls.length===1&&authCalls[0].kind==='direct-signup'&&authCalls[0].email==='persona@example.invalid'")
+   assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
    wizard=page.locator('#studio-onboarding')
    expect(wizard.get_by_role('heading',name='Configuración del estudio',exact=True)).to_be_visible()
    expect(page.locator('#loginScreen')).to_be_hidden()
    expect(progress).to_be_hidden()
    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
+   if width==320:
+    wizard.get_by_role('button',name='Volver al paso anterior').click()
+    expect(wizard).to_be_hidden()
+    expect(page.get_by_role('heading',name='Crea tu cuenta gratis',exact=True)).to_be_visible()
+    assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
+    expect(page.locator('#register-password')).to_have_value('')
+    page.locator('#register-password').fill('Contraseña-ficticia-123')
+    page.locator('#register-submit').click()
+    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
    expect(page.locator('#register-status')).to_have_text('')
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
    assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
@@ -314,80 +341,57 @@ try:
       return shown?.complete && shown.naturalWidth > 0 && shown.getAttribute('src') !== initial;
     }''',arg=[preview_selector,initial_preview],timeout=12000)
    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
-   wizard.get_by_label('Nombre completo').fill('Lucía Martin')
-   wizard.get_by_label('Zona horaria').fill('Madrid')
-   wizard.get_by_role('option',name='Europa · Madrid',exact=True).click()
-   wizard.get_by_role('button',name='Continuar',exact=True).click()
-   expect(wizard.get_by_role('heading',name='Tipo de estudio',exact=True)).to_be_visible()
-   expect(wizard.get_by_role('button',name='Continuar',exact=True)).to_be_disabled()
-   expect(wizard.get_by_role('radio')).to_have_count(3)
-   wizard.get_by_role('radio',name='Arquitectura',exact=True).click()
-   wizard.get_by_role('button',name='Continuar',exact=True).click()
-   expect(wizard.get_by_role('heading',name='¿Cómo nos has conocido?',exact=True)).to_be_visible()
-   if width==768:
-    wizard.get_by_role('button',name='Otro',exact=True).click()
-    wizard.get_by_label('¿Dónde conociste Moderno.app?').fill('Feria ficticia')
-    wizard.get_by_role('button',name='Continuar',exact=True).click()
-   else:
-    wizard.get_by_role('button',name='Omitir',exact=True).click()
-   wizard.get_by_label('Nombre del estudio',exact=False).fill('Estudio Ficticio')
-   wizard.get_by_role('button',name='2-10',exact=True).click()
-   wizard.get_by_role('button',name='Continuar',exact=True).click()
-   expect(wizard.get_by_role('heading',name='Invita a miembros',exact=True)).to_be_visible()
-   expect(wizard.get_by_text('Paso 6 de 6',exact=True)).to_be_visible()
+   fill_setup(wizard,custom_source=width==768)
+   expect(wizard.locator('form input')).to_have_count(0)
+   expect(wizard.locator('form button')).to_have_count(1)
+   assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
+   assert page.evaluate("![...Object.values(sessionStorage),...Object.values(localStorage)].some(value=>value.includes('Contraseña-ficticia-123'))")
    if width==1440:
-    page.evaluate("sessionStorage.setItem('fixture-resume','true');sessionStorage.setItem('fixture-alias','true')")
-    page.reload(wait_until='networkidle')
-    expect(wizard.get_by_role('heading',name='Invita a miembros',exact=True)).to_be_visible()
-    wizard.get_by_label('Correo de la persona 1').fill('colaborador@example.invalid')
-    wizard.get_by_label('Rol de la persona 1',exact=True).click()
-    expect(wizard.get_by_role('option',name='Administrador',exact=False)).to_be_visible()
-    wizard.get_by_role('option',name='Colaborador',exact=False).click()
-    wizard.get_by_role('button',name='Añadir otra invitación').click()
-    wizard.get_by_label('Correo de la persona 2').fill('colaborador@example.invalid')
-    wizard.get_by_role('button',name='Crear espacio de trabajo').click()
-    expect(wizard.get_by_role('alert')).to_contain_text('correo diferente')
-    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
-    wizard.get_by_label('Correo de la persona 2').fill('')
-    page.evaluate("window.fixtureRenameError=true")
-    wizard.get_by_role('button',name='Crear espacio de trabajo').click()
+    page.evaluate('window.fixtureRenameError=true')
+    wizard.get_by_role('button',name='Crear espacio de trabajo',exact=True).click()
     expect(wizard.get_by_role('alert')).to_contain_text('No se pudo guardar el nombre')
-   wizard.get_by_role('button',name='Crear espacio de trabajo').click()
-   expect(wizard.get_by_role('heading',name='Estudio Ficticio ya está listo')).to_be_visible()
-   assert page.evaluate("dbCalls.filter(x=>x.name==='unirse_al_estudio').length===1")
-   assert page.evaluate("authCalls.some(x=>x.kind==='update'&&x.args.data?.timezone==='Europe/Madrid'&&x.args.data.moderno_studio_onboarding.type==='arquitectura'&&x.args.data.moderno_studio_onboarding.teamSize==='small')")
-   selected_source=page.evaluate("fixtureUser.user_metadata.moderno_studio_onboarding")
-   assert selected_source['discovery']==('other' if width==768 else None)
-   assert selected_source['discoveryOther']==('Feria ficticia' if width==768 else None)
-   if width==1440:
-    assert messages==[{'email':'colaborador@example.invalid','estudio_id':'new-study'}],messages
-    assert page.evaluate("dbCalls.some(x=>x.name==='app_equipo_invitar'&&x.args.p_role_id==='fixture-collaborator'&&!x.args.p_admin)")
-   else:assert messages==[]
-   page.evaluate("sessionStorage.removeItem('fixture-resume');sessionStorage.removeItem('fixture-alias');window.fixtureRows=[]")
-   wizard.get_by_role('button',name='Abrir espacio de trabajo').click()
+   wizard.get_by_role('button',name='Crear espacio de trabajo',exact=True).click()
    expect(wizard).to_be_hidden()
    page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='new-study'")
+   assert page.evaluate("authCalls.filter(x=>x.kind==='direct-signup').length===1&&authCalls[0].email==='persona@example.invalid'")
+   assert page.evaluate('fixtureCreatedStudies===1')
+   assert page.evaluate("!dbCalls.some(x=>x.name==='app_equipo_invitar')")
+   assert page.evaluate("authCalls.some(x=>x.kind==='update'&&x.args.data?.timezone==='Europe/Madrid'&&x.args.data.moderno_studio_onboarding.type==='arquitectura'&&x.args.data.moderno_studio_onboarding.teamSize==='small')")
+   selected_source=page.evaluate('fixtureUser.user_metadata.moderno_studio_onboarding')
+   assert selected_source['discovery']==('other' if width==768 else None)
+   assert selected_source['discoveryOther']==('Feria ficticia' if width==768 else None)
    assert page.evaluate("state.account.name==='Estudio Ficticio'&&state.account.studioDetails.type==='Arquitectura'&&state.sessionUser.mail==='persona@example.invalid'")
-   page.reload(wait_until='networkidle')
+   assert not errors,errors
+   print(width,'PASS: final confirmation creates one account and study without email or invitations',flush=True)
+   page.close()
+  for account in ['new','existing','cancelled']:
+   page=browser.new_page(viewport={'width':1100,'height':900},locale='es-ES',reduced_motion='reduce')
+   page.add_init_script(auth_fixture)
+   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
+   page.goto(origin,wait_until='networkidle')
    page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
    page.locator('#register-google').click()
+   wizard=page.locator('#studio-onboarding')
+   fill_setup(wizard)
+   assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
+   wizard.get_by_role('button',name='Crear espacio de trabajo',exact=True).click()
    page.wait_for_function("authCalls.some(x=>x.kind==='oauth'&&x.args.provider==='google')")
-   assert page.evaluate("authCalls.length===1&&authCalls[0].args.options.redirectTo.startsWith(location.origin)")
-   expect(page.locator('#register-verify-step')).to_be_hidden()
-   page.evaluate(f"fixtureGoogle({'true' if width==768 else 'false'})")
-   if width==768:
-    page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='login-study'")
-    expect(wizard).to_be_hidden()
-    assert page.evaluate("!dbCalls.some(x=>x.name==='rename')")
+   assert page.evaluate("authCalls.length===1&&!dbCalls.length")
+   target=page.evaluate("authCalls[0].args.options.redirectTo")
+   assert target.startswith(origin+'/?registro_google=')
+   if account!='cancelled':
+    page.evaluate("account=>sessionStorage.setItem('fixture-google-return',account)",account)
+   page.goto(target,wait_until='networkidle')
+   if account=='cancelled':
+    expect(wizard.get_by_text('Paso 6 de 6',exact=True)).to_be_visible()
+    assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
    else:
-    expect(wizard.get_by_role('heading',name='Configuración del estudio',exact=True)).to_be_visible()
-    expect(wizard.get_by_role('button',name='Volver al paso anterior')).to_be_visible()
-    assert page.evaluate("authCalls.every(x=>x.kind!=='verify')&&!dbCalls.some(x=>x.name==='unirse_al_estudio')")
-    wizard.get_by_role('button',name='Volver al paso anterior').click()
+    expected_study='new-study' if account=='new' else 'login-study'
+    page.wait_for_function("study=>!_accessLoading&&ESTUDIO_ID===study",arg=expected_study)
     expect(wizard).to_be_hidden()
-    expect(page.get_by_role('heading',name='Iniciar sesión')).to_be_visible()
-   assert not errors,errors
-   print(width,'PASS: direct registration without mail, Google, ReUI onboarding and optional invitations',flush=True)
+    assert page.evaluate("expected=>dbCalls.filter(x=>x.name==='rename').length===expected",1 if account=='new' else 0)
+   assert page.evaluate("!new URL(location.href).searchParams.has('registro_google')&&!sessionStorage.getItem('moderno:studio-registration:google')")
+   print(account,'PASS: Google starts only at final click and its return preserves the intended enrollment',flush=True)
    page.close()
   for scenario in ['existing','pending-direct','wrong-password']:
    page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
@@ -407,15 +411,18 @@ try:
    page.locator('#register-name').fill('Persona ficticia')
    page.locator('#register-email').fill('persona@example.invalid')
    page.locator('#register-password').fill('Contraseña-ficticia-123')
-   page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
+   page.locator('#register-submit').click()
    wizard=page.locator('#studio-onboarding')
+   fill_setup(wizard)
+   assert page.evaluate('authCalls.length===0&&dbCalls.length===0&&fixtureSession===null')
+   wizard.get_by_role('button',name='Crear espacio de trabajo',exact=True).click()
    if scenario=='existing':
     page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='login-study'")
     expect(wizard).to_be_hidden()
     assert page.evaluate("!dbCalls.some(x=>x.name==='rename')")
    elif scenario=='pending-direct':
-    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
-    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
+    page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='new-study'")
+    expect(wizard).to_be_hidden()
    else:
     expect(page.locator('#register-status')).to_have_text('Usa la contraseña de tu cuenta o recupera el acceso desde «Iniciar sesión».')
     expect(wizard).to_be_hidden()
@@ -423,8 +430,9 @@ try:
     expect(page.locator('#lgEmail')).to_have_value('persona@example.invalid')
     expect(page.get_by_role('button',name='¿La has olvidado?')).to_be_visible()
     assert page.evaluate('fixtureSession===null&&!dbCalls.length')
-   expected='direct-signup,password,direct-login' if scenario=='pending-direct' else 'direct-signup,password'
-   assert page.evaluate("authCalls.map(call=>call.kind).join(',')")==expected
+   expected=['direct-signup','password','direct-login','update'] if scenario=='pending-direct' else ['direct-signup','password']
+   observed=page.evaluate('authCalls.map(call=>call.kind)')
+   assert observed==expected,observed
    print(scenario,'PASS: registration conflict reuses the existing identity only with a valid password',flush=True)
    page.close()
   page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
