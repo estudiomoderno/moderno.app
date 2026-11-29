@@ -1023,7 +1023,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <link rel="stylesheet" href="/studio-login.css?v=2015">
 <script src="/team-invitation.js?v=202"></script>
 <script src="/studio-onboarding.js?v=2015"></script>
-<script src="/studio-login.js?v=2015" defer></script>
+<script src="/studio-login.js?v=2016" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
 <script src="/workflow-polish.js?v=3612"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
 <script src="/client-portal-site.js?v=365153"></script>
@@ -11531,7 +11531,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.15";
+const MODERNO_VER="v2.0.16";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13824,7 +13824,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/finance-grid.js?v=36757"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>
-<script src="/workspace-views.js?v=2013"></script>
+<script src="/workspace-views.js?v=2016"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -13834,9 +13834,10 @@ const renderBeforeShoppingAdd=render;
 render=function(...args){const started=Date.now();try{const result=renderBeforeShoppingAdd.apply(this,args);shoppingRoomAddEnhance();return result;}finally{efficiencyMetrics.record('render',{ms:Date.now()-started});}};
 shoppingRoomAddEnhance();
 </script>
-<link rel="stylesheet" href="/brand/secretario.css?v=13">
+<link rel="stylesheet" href="/brand/secretario.css?v=2016">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2013"></script>
+<script src="/secretario-ui.js?v=2016"></script>
+<script src="/secretario-corner.js?v=2016"></script>
 </body>
 </html>

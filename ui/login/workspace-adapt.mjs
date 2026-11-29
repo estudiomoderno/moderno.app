@@ -151,36 +151,32 @@ function threadsForTab(tabId: string, threads: ThreadRecord[]) {
 }
 
 `);
-  source = replaceSection(source, 'export function AiChat()', '  return (\n    // Every tooltip', `export function AiChat({ viewer }: ChatView) {
-  const [activeThreadId, setActiveThreadId] = useState(NEW_THREAD_ID)
-  const [sent, setSent] = useState<Record<string, ChatMessageRecord[]>>({})
+  source = replaceSection(source, 'export function AiChat()', '  return (\n    // Every tooltip', `export function AiChat({ viewer, session }: ChatView) {
+  const { activeId: activeThreadId, threads, draft, pending } = useSyncExternalStore(session.subscribe, session.getSnapshot)
   const [termsOpen, setTermsOpen] = useState(true)
   const [memoryOn, setMemoryOn] = useState(false)
   const [modelId, setModelId] = useState(MODELS[0].id)
   const activeModel = MODELS[0]
-  const streaming = false
-  const chats = Object.entries(sent).reverse().map(([id, messages]): ThreadRecord => ({
-    id, title: messages[0].parts[0].kind === "text" ? messages[0].parts[0].text.slice(0, 64) : "Conversación",
-    updatedLabel: "Hoy", recency: "today", pinned: false,
+  const streaming = pending !== null
+  const chats = threads.filter(thread => thread.turns.length).map((thread): ThreadRecord => ({
+    id: thread.id, title: thread.turns.find(turn => turn.kind === "asked")?.text.slice(0,64) ?? "Conversación",
+    updatedLabel: thread.at, recency: "today", pinned: Boolean(thread.pinned),
   }))
-  const transcript: TranscriptRecord = { messages: sent[activeThreadId] ?? [] }
+  const assistant = { name: "Secretario", initials: "S", avatar: "" }
+  const transcript: TranscriptRecord = {
+    messages: (threads.find(thread => thread.id === activeThreadId)?.turns ?? []).map(turn => ({
+      id: turn.id, role: turn.kind === "asked" ? "user" : "assistant",
+      author: turn.kind === "asked" ? viewer : assistant,
+      at: "",
+      parts: [{ kind: "text", text: turn.kind === "asked" ? turn.text : turn.lead }],
+    })),
+  }
   const title = chats.find(chat => chat.id === activeThreadId)?.title ?? "Secretario"
-  const liveLabel = ""
+  const liveLabel = pending?.label ?? ""
 
-  function handleSend(text: string) {
-    setSent(previous => ({
-      ...previous,
-      [activeThreadId]: [...(previous[activeThreadId] ?? []), {
-        id: crypto.randomUUID(), role: "user", author: viewer,
-        at: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
-        parts: [{ kind: "text", text }],
-      }],
-    }))
-  }
-  function handleSelectThread(id: string) { setActiveThreadId(id) }
-  function handleNewChat() {
-    if (transcript.messages.length) setActiveThreadId(crypto.randomUUID())
-  }
+  function handleSend(text: string) { void session.send(text) }
+  function handleSelectThread(id: string) { session.stop(); session.setActiveId(id) }
+  function handleNewChat() { session.newChat() }
   function handleCopyLink() {
     navigator.clipboard.writeText(window.location.origin + "/es/")
       .then(() => toast("Enlace copiado")).catch(() => toast.error("No se pudo copiar"))
@@ -197,10 +193,10 @@ function threadsForTab(tabId: string, threads: ThreadRecord[]) {
   }
 
 `);
-  source = replaceSection(source, '              onStop={() => {', '            />', '              onStop={() => {}}\n');
+  source = replaceSection(source, '              onStop={() => {', '            />', '              onStop={session.stop}\n              value={draft} onValueChange={session.setDraft}\n');
   source = replaceSection(source, '                  Make sure you agree', '                </AlertDescription>',
     '                  El Secretario aún no está conectado. Los mensajes se mantienen en esta sesión.\n');
-  return 'import { type ChatView } from "@/moderno-screens"\n' + translate(source
+  return 'import { useSyncExternalStore } from "react"\nimport { type ChatView } from "@/moderno-screens"\n' + translate(source
     .replace(/onClick=\{\(\) => toast\(`Exporting[^\n]+\}/, 'disabled={!transcript.messages.length} onClick={handleExport}')
     .replace('  title,\n  activeThreadId,', '  title,\n  activeThreadId,\n  threads,')
     .replace('  activeThreadId: string\n', '  activeThreadId: string\n  threads: ThreadRecord[]\n')
@@ -261,6 +257,11 @@ const transforms = {
     'Recent chats': 'Conversaciones recientes',
   }),
   'ai-chat-1/composer.tsx': source => translate(source
+    .replace('  onSend,\n  onStop,','  onSend,\n  onStop,\n  value,\n  onValueChange,')
+    .replace('  onStop: () => void\n','  onStop: () => void\n  value: string\n  onValueChange: (value: string) => void\n')
+    .replace('  const [value, setValue] = useState("")\n','')
+    .replace('    setValue("")\n','')
+    .replace('onChange={(event) => setValue(event.target.value)}','maxLength={6000} onChange={(event) => onValueChange(event.target.value)}')
     .replace('onClick={() => addChip(action.id, action.chip)}','disabled'), {
     'Ask anything, or describe what you want changed...': 'Escribe un mensaje…', 'Send message': 'Enviar mensaje', 'Stop generating': 'Detener respuesta',
     'Message ReUI Chat': 'Mensaje para el Secretario',

@@ -28,7 +28,7 @@ export type CalendarView = {
   onChange: (previous: AppEvent[], next: AppEvent[]) => void;
   onOpen: (event: AppEvent) => boolean;
 };
-export type ChatView = { viewer: PersonRecord };
+export type ChatView = { viewer: PersonRecord; session: import('./secretary-corner-entry').SecretaryCornerSession };
 
 export const calendarLanguage = {
   labels: {
