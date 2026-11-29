@@ -8,13 +8,12 @@ from urllib.request import Request, urlopen
 vendor = Path(__file__).resolve().parent / 'vendor'
 primitives = (
     'sidebar', 'sheet', 'tooltip', 'breadcrumb', 'use-mobile', 'separator',
-    'skeleton', 'avatar', 'dialog', 'dropdown-menu', 'scroll-area', 'empty',
-    'input-group', 'input', 'item', 'kbd', 'button', 'textarea',
+    'skeleton', 'avatar', 'dialog', 'dropdown-menu', 'input', 'item', 'kbd', 'button',
 )
 
 def install(name):
     example = name == 'c-sidebar-1'
-    block = name == 'app-shell-21'
+    block = name == 'app-shell-2'
     if block or example:
         url = f'https://reui.io/r/base-nova/{name}.json'
         headers = {'Authorization': 'Bearer ' + os.environ['REUI_LICENSE_KEY']} if block else {}
@@ -28,7 +27,10 @@ def install(name):
         if '..' in path.parts or path.is_absolute():
             raise ValueError(f'Ruta no admitida en el registro de {name}')
         if block:
-            path = Path('app-shell-21') / path.relative_to('components/blocks/app-shell-21')
+            root = Path('components/blocks') / name
+            if not path.is_relative_to(root):
+                continue
+            path = Path(name) / path.relative_to(root)
         elif example:
             path = path.relative_to('components/examples')
         elif path.parent == Path('registry/base-nova/ui'):
@@ -41,4 +43,4 @@ def install(name):
 
 if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(install, ('c-sidebar-1', 'app-shell-21', *primitives)))
+        list(pool.map(install, ('c-sidebar-1', 'app-shell-2', *primitives)))

@@ -5,6 +5,8 @@
  body.reui-shell-live .app > :is(aside.sidebar,#mHeader,#sbBackdrop),
  body.reui-shell-live .main > .topbar {display:none!important}
  #moderno-reui-shell {width:100%;height:100%;min-width:0}
+ #moderno-reui-shell [data-slot=sidebar-wrapper] {height:100%;min-height:0}
+ #moderno-reui-shell [data-reui-workspace] {min-height:0}
  html body.reui-shell-live:not(.portalmode) #moderno-reui-shell .project-tabs.project-dock {
   left:var(--shell-content-center,50%);
   max-width:calc(var(--shell-content-width,100vw) - 24px)
@@ -17,12 +19,11 @@
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
-  margin:0!important;padding:16px 16px 40px;padding-top:16px!important;overflow:auto;border:0;border-radius:0;
+  margin:0!important;padding:8px 0 40px;padding-top:8px!important;overflow:auto;border:0;border-radius:0;
   overscroll-behavior:contain;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
  }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
- #desktop-header [data-reui-app-actions] {display:flex;flex:none;align-items:center;gap:8px;min-height:36px}
- #desktop-header [data-reui-project-actions] {min-width:0}
+ #desktop-header [data-reui-project-actions] {min-width:min-content}
  html body.reui-shell-live #desktop-header #project-window-bar {
   position:relative;inset:auto;max-width:100%;margin:0;transition:none
  }

@@ -57,7 +57,8 @@ var ModernoDesktopShell=(()=>{
   const recentIds=typeof homeRecent==='function'?homeRecent().map(String):[];
   const projects=list.map(project=>({
    id:String(project.id),title:project.name||project.num||'Proyecto',updatedLabel:project.num||'',
-   search:normalize([project.name,project.num,project.client].filter(Boolean).join(' ')),pinned:false,
+   search:normalize([project.name,project.num,project.client].filter(Boolean).join(' ')),
+   href:ModernoRouter.path({view:'proyecto',project:project.id}),
   })).sort((a,b)=>a.title.localeCompare(b.title,'es',{sensitivity:'base'}));
   const unarchived=list.filter(project=>project.status!=='Archivado').map(project=>String(project.id));
   const orderedIds=[...new Set([...recentIds,...unarchived])].filter(id=>unarchived.includes(id));
@@ -71,10 +72,12 @@ var ModernoDesktopShell=(()=>{
  function account(){
   const member=state.sessionUser;
   const name=member.name||member.mail||'Cuenta';
+  const study=state.account?.name||'Moderno.app';
+  const initials=value=>value.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
   return {
-   name,initials:name.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(),
+   name,initials:initials(name),
    avatar:window.ModernoHeaderPresence?.photo?.(member.avatar)||'',
-   study:state.account?.name||'Moderno.app',email:member.mail||'',
+   study,studyInitials:initials(study),email:member.mail||'',
   };
  }
  function mountContent(container){
@@ -101,15 +104,16 @@ var ModernoDesktopShell=(()=>{
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
    settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
    resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
-   account:account(),canListProjects:allowed('proyectos'),
-   unread:(state.notifs||[]).filter(notification=>!notification.read).length,
+   account:account(),listProjects:allowed('proyectos')?{
+    view:'proyectos',label:'Ver todos los proyectos',current:state.view==='proyectos',href:ModernoRouter.path({view:'proyectos'}),
+   }:null,
    commands:[
     {label:'Perfil',run:()=>userModal()},
     {label:'Facturación',run:()=>SettingsUI.open('facturacion')},
-    {label:'Notificaciones',run:()=>SettingsUI.open('notificaciones')},
+    {label:'Notificaciones',run:()=>notifModal()},
     {label:'Cerrar sesión',run:()=>sbLogout()},
    ],
-   navigate,openProject,openNotifications:()=>notifModal(),mountContent,
+   navigate,openProject,mountContent,
   };
  }
  function notify(){document.dispatchEvent(new Event('moderno:app-shell'));}
@@ -147,7 +151,6 @@ var ModernoDesktopShell=(()=>{
  function recover(error){enabled=false;unmount();console.warn('Se conserva la navegación anterior de Moderno.app.',error);}
  function safeRefresh(){try{refresh();}catch(error){recover(error);}}
  desktop.addEventListener('change',safeRefresh);
- document.addEventListener('moderno:notification-count',()=>{if(mounted)safeRefresh();});
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  safeRefresh();
  return {refresh:safeRefresh,setEnabled(value){enabled=value===true;safeRefresh();}};

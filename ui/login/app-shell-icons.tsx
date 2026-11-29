@@ -1,10 +1,10 @@
 import {
   BellIcon, CheckIcon, ChevronRightIcon, CreditCardIcon, FolderIcon, LogOutIcon,
-  MoreHorizontalIcon, PanelLeftIcon, SearchIcon, UserIcon, XIcon,
+  EllipsisIcon, MoreHorizontalIcon, PanelLeftIcon, SearchIcon, UserIcon, XIcon,
 } from 'lucide-react';
 
 const icons = { BellIcon, CheckIcon, ChevronRightIcon, CreditCardIcon, FolderIcon, LogOutIcon,
-  MoreHorizontalIcon, PanelLeftIcon, SearchIcon, UserIcon, XIcon };
+  EllipsisIcon, MoreHorizontalIcon, PanelLeftIcon, SearchIcon, UserIcon, XIcon };
 
 export function IconPlaceholder({ lucide, className }: { lucide: keyof typeof icons, className?: string }) {
   const Icon = icons[lucide];
