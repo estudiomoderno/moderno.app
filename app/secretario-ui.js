@@ -7,10 +7,11 @@ var ModernoSecretary=(()=>{
   const bridge=window.ModernoSecretaryBridge;
   if(!bridge)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;}});
   const financeViews=['informes','facturas','contabilidad','presupuestos','prevision'];
+  const financeEnabled=config.financeEnabled!==false;
   const financeShortcuts=[['informes','Resumen'],['facturas','Facturas'],['contabilidad','Gastos'],['presupuestos','Presupuestos']];
   const financeDesktopMedia=window.matchMedia?.('(min-width:1100px) and (hover:hover) and (pointer:fine)');
-  const desktopFinance=()=>financeDesktopMedia?.matches&&document.body.classList.contains('desktop-shell')&&financeViews.includes(state.view);
-  const supported=()=>financeViews.includes(state.view)||['proyecto','estancia','presedit'].includes(state.view);
+  const desktopFinance=()=>financeEnabled&&financeDesktopMedia?.matches&&document.body.classList.contains('desktop-shell')&&financeViews.includes(state.view);
+  const supported=()=>financeEnabled&&financeViews.includes(state.view)||['proyecto','estancia','presedit'].includes(state.view);
   const owner=()=>JSON.stringify([ESTUDIO_ID||'',state.sessionUser?.id||'',_accessRole||'']);
   const ready=()=>!_accessLoading&&!!ESTUDIO_ID&&!!state.sessionUser?.id&&['admin','miembro','colaborador'].includes(_accessRole)&&!state.portalAnon;
   let identity=owner(),messages=[],panel=null,thread=null,composer=null,sendButton=null,stopButton=null,statusNode=null,titleNode=null,contextNode=null,announcementNode=null;
@@ -212,7 +213,7 @@ var ModernoSecretary=(()=>{
     home=true;homePending=false;refresh();return true;
   }
   function openFinance(){
-    checkIdentity();if(!ready()||financeTransition)return false;
+    checkIdentity();if(!financeEnabled||!ready()||financeTransition)return false;
     const first=financeViews.find(view=>canView(view));if(!first)return false;
     if(busyEditor(first,undefined,openFinance))return false;
     const opened=enterFinance(first);
@@ -250,6 +251,7 @@ var ModernoSecretary=(()=>{
   }
   function focusFinanceMode(enter){(enter?composer:launcher)?.focus({preventScroll:true});}
   async function changeFinanceMode(enter){
+    if(!financeEnabled)return;
     checkIdentity();
     const first=financeViews.find(view=>canView(view));
     if(!ready()||!first||financeTransition)return;
@@ -338,7 +340,7 @@ var ModernoSecretary=(()=>{
     if(!checkIdentity()||identity!==fromOwner||!ready())throw Error('La sesión ha cambiado. Vuelve a hacer la consulta.');
     if(action?.type==='navigate'){
       const target=bridge.navigation(action.payload,{projects:state.projects,canView});
-      const opensSecretary=action.payload.view==='finanzas'&&(!desktopFinance()||action.openImmediately!==true);
+      const opensSecretary=financeEnabled&&action.payload.view==='finanzas'&&(!desktopFinance()||action.openImmediately!==true);
       const ok=opensSecretary?openFinance():goDirect(target.view,target.projectId);
       if(!ok)throw Error('La navegación está esperando a que termines la edición abierta.');
       return 'Pantalla abierta.';
@@ -1187,7 +1189,7 @@ var ModernoSecretary=(()=>{
       body:JSON.stringify({session:session.access_token,payload:input})});
   }
   async function submitMessage(content,answerValues,{visibleContent=content,previous}={}){
-    if(busy||financeTransition||!content?.trim())return;
+    if(!supported()||busy||financeTransition||!content?.trim())return;
     checkIdentity();if(!ready()){setStatus('Inicia sesión para consultar al Secretario.');return;}
     if(!home&&!documentOpen){home=true;collapsed=false;refresh();}
     const captured=identity,epoch=generation,current=++requestCounter,originContext=currentContext();requestContext=originContext;contextInterrupted=false;
@@ -1392,7 +1394,7 @@ var ModernoSecretary=(()=>{
   document.addEventListener('click',event=>{
     if(!ready())return;
     const finance=event.target.closest?.('.desktop-finance,#ngFin>.nav-head');
-    if(finance){if(!nativeFinance){event.preventDefault();event.stopImmediatePropagation();openFinance();}return;}
+    if(finance){if(financeEnabled&&!nativeFinance){event.preventDefault();event.stopImmediatePropagation();openFinance();}return;}
     if(event.target.closest?.('#page-route-bar')){home=false;homePending=false;}
   },true);
   window.addEventListener('resize',schedulePosition);

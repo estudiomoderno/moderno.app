@@ -65,6 +65,7 @@ const FALLBACK_ASSIGNEE`)
     .replace('{BOARD_TITLE}', 'Tareas').replace('  BOARD_TITLE,\n','')
     .replace('function TicketCard({ ticket, isOverlay, ...props }', 'function TicketCard({ ticket, isOverlay, onOpen, ...props }')
     .replace('SUPPORT_ASSIGNEE_BY_ID.get(ticket.assigneeId) ?? FALLBACK_ASSIGNEE', 'ticket.assignee ?? FALLBACK_ASSIGNEE')
+    .replace('<AvatarImage src={assignee.avatar} alt={assignee.name} />', '<AvatarImage src={assignee.avatar || undefined} alt="" referrerPolicy="no-referrer" />')
     .replace('  ticket: SupportTicket\n  isOverlay?', '  ticket: BoardTask\n  onOpen?: (id: string) => void\n  isOverlay?')
     .replace('<KanbanItemHandle className="block">', `<KanbanItemHandle className="block" onClick={() => onOpen?.(ticket.id)}
           onKeyDown={event => { if (event.key === "Enter") onOpen?.(ticket.id) }}>`)
@@ -254,13 +255,16 @@ const transforms = {
   'ai-chat-1/data.ts': adaptChatData,
   'ai-chat-1/chat-thread.tsx': source => translate(source
     .replace(/  \/\/ Warms Shiki early[\s\S]*?  }, \[\]\)\n/, '')
-    .replace('return <CodeArtifact part={part} streaming={streaming} />','return null'), {
-    'How can I help you?': '¿En qué puedo ayudarte?', "Ask about the codebase, the data, or this week's release.": 'Escribe un mensaje para el Secretario.',
+    .replace('return <CodeArtifact part={part} streaming={streaming} />','return null')
+    .replace(/        <p className="text-muted-foreground text-sm">\n          Ask about the codebase, the data, or this week's release\.\n        <\/p>\n/, ''), {
+    'How can I help you?': '¿En qué puedo ayudarte?',
     'Recent chats': 'Conversaciones recientes',
   }),
   'ai-chat-1/composer.tsx': source => translate(source
     .replace('onClick={() => addChip(action.id, action.chip)}','disabled'), {
     'Ask anything, or describe what you want changed...': 'Escribe un mensaje…', 'Send message': 'Enviar mensaje', 'Stop generating': 'Detener respuesta',
+    'Message ReUI Chat': 'Mensaje para el Secretario',
+    'ReUI Chat can make mistakes. Check important info.': 'Moderno AI se puede equivocar. Los datos del área de trabajo no se utilizan para entrenar modelos.',
     'Context usage': 'Contexto de la conversación', 'Web search': 'Búsqueda web', 'Extended thinking': 'Razonamiento ampliado',
     'Add context': 'Añadir contexto', 'Dictate message': 'Dictar mensaje', 'Dismiss usage notice': 'Cerrar aviso de uso',
     'Upload files': 'Adjuntar archivos', 'Add screenshot': 'Añadir captura', 'From clipboard': 'Desde el portapapeles',

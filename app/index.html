@@ -11524,14 +11524,14 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.12";
+const MODERNO_VER="v2.0.13";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
    La anon public key está diseñada para ir en el cliente (protegida por RLS). */
 const SUPABASE_URL = "https://auth.moderno.app";
 const SUPABASE_ANON_KEY = "sb_publishable_MfUr7rezJhqiX1ujS295aA_aDF-YbLu";
-window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false});
+window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false});
 const MAIL_FUNCTION_URL = "https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/mail-connect";
 const MAIL_FUNCTION_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNncXR5bHZhYXB3YnV3cXZwanRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTY1NjAsImV4cCI6MjEwMzU3MjU2MH0.TR87W5BPvAAH4A9BrtmPd5aPVjX53HuS4CQm6bjtzOk";
 const sb = (SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PEGA_AQUI") && SUPABASE_ANON_KEY.length>40 && window.supabase)
@@ -13753,7 +13753,7 @@ function loginGo(prov){
 try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/"); }catch(e){}
 </script>
 <link rel="stylesheet" href="/team-presence.css?v=3561">
-<link rel="stylesheet" href="/brand/app-identity.css?v=2012">
+<link rel="stylesheet" href="/brand/app-identity.css?v=2013">
 <link rel="stylesheet" href="/brand/project-folio.css?v=3586">
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
@@ -13779,7 +13779,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2011">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2011">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2013">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=36612">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
 <link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
@@ -13803,7 +13803,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/finance-grid.js?v=36757"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>
-<script src="/workspace-views.js?v=2011"></script>
+<script src="/workspace-views.js?v=2013"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -13816,6 +13816,6 @@ shoppingRoomAddEnhance();
 <link rel="stylesheet" href="/brand/secretario.css?v=13">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=22"></script>
+<script src="/secretario-ui.js?v=2013"></script>
 </body>
 </html>
