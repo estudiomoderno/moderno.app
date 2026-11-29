@@ -7,16 +7,18 @@ from urllib.request import Request, urlopen
 
 vendor = Path(__file__).resolve().parent / 'vendor'
 primitives = (
-    'sidebar', 'sheet', 'tooltip', 'resizable', 'use-mobile', 'separator',
+    'sidebar', 'sheet', 'tooltip', 'breadcrumb', 'use-mobile', 'separator',
     'skeleton', 'avatar', 'dialog', 'dropdown-menu', 'scroll-area', 'empty',
     'input-group', 'input', 'item', 'kbd', 'button', 'textarea',
 )
 
 def install(name):
+    example = name == 'c-sidebar-1'
     block = name == 'app-shell-21'
-    if block:
+    if block or example:
         url = f'https://reui.io/r/base-nova/{name}.json'
-        request = Request(url, headers={'Authorization': 'Bearer ' + os.environ['REUI_LICENSE_KEY']})
+        headers = {'Authorization': 'Bearer ' + os.environ['REUI_LICENSE_KEY']} if block else {}
+        request = Request(url, headers=headers)
     else:
         request = Request(f'https://ui.shadcn.com/r/styles/base-nova/{name}.json')
     with urlopen(request, timeout=20) as response:
@@ -27,6 +29,8 @@ def install(name):
             raise ValueError(f'Ruta no admitida en el registro de {name}')
         if block:
             path = Path('app-shell-21') / path.relative_to('components/blocks/app-shell-21')
+        elif example:
+            path = path.relative_to('components/examples')
         elif path.parent == Path('registry/base-nova/ui'):
             path = Path('components/ui') / path.name
         else:
@@ -37,4 +41,4 @@ def install(name):
 
 if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(install, ('app-shell-21', *primitives)))
+        list(pool.map(install, ('c-sidebar-1', 'app-shell-21', *primitives)))

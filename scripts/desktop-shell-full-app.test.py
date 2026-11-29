@@ -8,8 +8,6 @@ import json,os,socket,subprocess,time,urllib.request,sys,re
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
-def settle_header(page):
- page.wait_for_function("""!document.querySelector('[data-slot=resizable-panel]:last-child').getAnimations().some(a=>a.playState==="running")""")
 finance=['facturas','presupuestos','contabilidad','informes','prevision']
 finance_tabs=['informes','facturas','presupuestos','contabilidad','prevision']
 def reveal_route(page,view):
@@ -33,7 +31,7 @@ def contrast_navigation(page):
    const ctx=document.createElement('canvas').getContext('2d');
    const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1)};
    const sample=()=>[...ctx.getImageData(0,0,1,1).data].slice(0,3);
-   paint(getComputedStyle(e.closest('[data-slot=sidebar]')).backgroundColor);
+   paint(getComputedStyle(e.closest('[data-slot=sidebar-inner]')).backgroundColor);
    paint(getComputedStyle(e).backgroundColor);
    const surface=sample();
    paint(getComputedStyle(e).color);
@@ -295,7 +293,7 @@ try:
       page.locator('#project-window-bar').wait_for(state='visible')
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
-     expect(page.locator('#desktop-header > div > h1')).to_be_visible()
+     expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_be_visible()
      if view in finance:
       sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
       assert sections.bounding_box()['height']==34
@@ -336,7 +334,7 @@ try:
     page.evaluate('ModernoPageBreadcrumbs.setEnabled(true)')
     assert page.locator('#page-route-bar').count()==1
     page.locator('aside.sidebar .nav-item[data-view="agenda"]').evaluate('(button)=>button.click()')
-    expect(page.locator('#desktop-header > div > h1')).to_have_text('Agenda')
+    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Agenda')
     assert page.locator('#page-route-bar').is_hidden()
     assert page.locator('#view>h1.big').count()==0
     expect(page.locator('.contact-category-tabs>button')).to_have_text(['Todos','Clientes','Proveedores','Contratistas','Técnicos','Team'])
@@ -493,7 +491,7 @@ try:
      assert page.evaluate('state.view')=='proyecto' and page.evaluate('state.currentProject')==9001
      page.locator('#ptM2').fill('24');assert '4.0 L' in page.locator('#ptRes').inner_text()
    if width>=1100:
-    expect(page.locator('#desktop-header > div > h1')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
+    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
     assert page.locator('#desktop-header [data-desktop-view=home]').count()==0
     page.get_by_role('button',name='Buscar proyecto',exact=True).click()
     page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
@@ -501,17 +499,15 @@ try:
     page.evaluate("go('proyecto',9001);projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
+    assert page.locator('[data-slot=sidebar-gap]').bounding_box()['width']==256,'El menú ReUI debe empezar abierto'
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-    settle_header(page)
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']<100
-    expect(page.get_by_role('button',name='Perfil')).to_be_visible()
+    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
+    expect(page.get_by_role('button',name='Perfil')).to_have_count(0)
     if len(sys.argv)>1:
      page.mouse.move(0,0)
      page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
     page.get_by_role('button',name='Desplegar menú lateral',exact=True).press('Enter')
-    settle_header(page)
     expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
     assert page.evaluate('document.querySelector("#ptM2")===originalCalculator')
     assert page.locator('#ptM2').input_value()=='24'

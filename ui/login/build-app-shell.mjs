@@ -9,12 +9,13 @@ import { adapt, sourceHashes } from './app-shell-adapt.mjs';
 const cwd = fileURLToPath(new URL('.', import.meta.url));
 const output = (asset) => new URL('../../app/' + asset, import.meta.url);
 const temp = await mkdtemp(new URL('.app-shell-', import.meta.url));
-const license = '/*! Moderno.app · ReUI app-shell-21, licensed end product. https://reui.io/legal/license */';
+const license = '/*! Moderno.app · ReUI c-sidebar-1 and project search, licensed end product. https://reui.io/legal/license */';
 const vendor = (name) => resolve(cwd, 'vendor/components/ui', name + '.tsx');
 
 try {
   for (const name of Object.keys(sourceHashes)) {
-    const original = await readFile(new URL('vendor/app-shell-21/components/' + name + '.tsx', import.meta.url), 'utf8');
+    const dir = name === 'c-sidebar-1' ? 'vendor/' : 'vendor/app-shell-21/components/';
+    const original = await readFile(new URL(dir + name + '.tsx', import.meta.url), 'utf8');
     await writeFile(temp + '/' + name + '.tsx', adapt(name, original));
   }
   await build({
@@ -43,11 +44,14 @@ try {
         onResolve({ filter: /^\.\/vendor\/reui\/button$/ }, ({ importer }) => {
           if (importer === resolve(cwd, '../team-profile/notifications.tsx')) return { path: vendor('button') };
         });
-        onLoad({ filter: /\/(sheet|dialog|dropdown-menu|tooltip)\.tsx$/ }, async ({ path }) => {
-          if (!['sheet','dialog','dropdown-menu','tooltip'].some(name=>path === vendor(name))) return;
+        onLoad({ filter: /\/(sheet|dialog|dropdown-menu|tooltip|sidebar)\.tsx$/ }, async ({ path }) => {
+          if (!['sheet','dialog','dropdown-menu','tooltip','sidebar'].some(name=>path === vendor(name))) return;
           const source = await readFile(path,'utf8');
-          const contents = source.replace(/<(\w+Primitive\.Portal)(?=[\s>])/g,
-            '<$1 container={document.getElementById("moderno-shell-popups")}');
+          const contents = path === vendor('sidebar')
+            ? source.replace('<SheetTitle>Sidebar</SheetTitle>', '<SheetTitle>Navegación</SheetTitle>')
+              .replace('Displays the mobile sidebar.', 'Abre una sección o un proyecto del estudio.')
+            : source.replace(/<(\w+Primitive\.Portal)(?=[\s>])/g,
+              '<$1 container={document.getElementById("moderno-shell-popups")}');
           return { contents, loader: 'tsx', resolveDir: dirname(path) };
         });
       },
