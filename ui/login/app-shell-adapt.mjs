@@ -167,8 +167,11 @@ export function ThreadSidebar({ collapsed = false, workspace, activeId, onSelect
         <SidebarGroup className="pt-4">
           {!collapsed && <SidebarGroupLabel>Workspace</SidebarGroupLabel>}
           <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">{routes(workspace.workspaceRoutes)}</SidebarMenu>
+          </SidebarGroupContent>
+          {!collapsed && workspace.canListProjects && <SidebarGroupLabel>Proyectos</SidebarGroupLabel>}
+          <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {routes(workspace.workspaceRoutes)}
               {workspace.canListProjects &&
                 <SidebarMenuItem>
                   <SidebarMenuButton tooltip={collapsed ? "Buscar proyecto" : undefined} aria-label="Buscar proyecto" onClick={onOpenSearch} className={itemClass}>

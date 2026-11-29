@@ -59,7 +59,7 @@ try:
    lines=menu.locator('[data-slot=sidebar-group-label],button').evaluate_all("(nodes)=>nodes.map(e=>e.getAttribute('aria-label')||e.textContent.trim())")
    assert lines==[
     'Notificaciones (1)','Cerrar menú' if width<768 else 'Comprimir menú lateral','Secretario',
-    'Workspace','Tareas','Calendario','Buscar proyecto','Recientes',
+    'Workspace','Tareas','Calendario','Proyectos','Buscar proyecto','Recientes',
     'Proyecto ficticio','Proyecto 9002','Proyecto 9004','Proyecto 9003',
     'Oficina','Agenda','Finanzas','Mail','Productos','Servicios',
     'Plantillas','Tutoriales','Documentación','Soporte','Perfil',
