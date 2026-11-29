@@ -17,6 +17,12 @@ on:
       - scripts/studio-login-browser.test.py
       - scripts/check-signup-configuration.mjs
       - app/brand/project-ui.css
+      - app/finance-grid.js
+      - app/page-breadcrumbs.js
+      - app/brand/finance-ui.css
+      - app/secretario-ui.js
+      - ui/team-profile/finance*.tsx
+      - scripts/finance-redesign-browser.test.py
       - scripts/projects-minimal-browser.test.py
       - scripts/browser_failure_capture.py
       - scripts/dev-server.mjs
@@ -80,6 +86,13 @@ jobs:
 
       - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
         run: python scripts/studio-login-browser.test.py
+
+      - name: Validar Finanzas y Secretario local con datos ficticios
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' scripts/finance-redesign-browser.test.py; then
+            python scripts/finance-redesign-browser.test.py
+          fi
 
       - name: Guardar diagnóstico visual solicitado
         if: ${{ failure() && inputs.diagnostico_visual && steps.browser_checks.outcome == 'failure' }}

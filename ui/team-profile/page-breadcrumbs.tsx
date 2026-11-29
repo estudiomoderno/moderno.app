@@ -6,6 +6,7 @@ import {
  BreadcrumbPage,
 } from './vendor/reui/breadcrumb';
 import {Button} from './vendor/reui/button';
+import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {
  CalculatorIcon,
  CalendarDaysIcon,
@@ -72,6 +73,8 @@ type FinanceToolbarProps={
  onCreate?:()=>boolean|void;
  actionLabel?:string;
  onShare?:()=>void;
+ budgetMode?:string|null;
+ onBudgetMode?:(value:string)=>void;
 };
 
 const financeIcons={informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,contabilidad:LandmarkIcon,presupuestos:FileTextIcon,prevision:ChartNoAxesCombinedIcon};
@@ -83,14 +86,15 @@ const routeIcons={
  plantillas:LayoutTemplateIcon,tutoriales:CirclePlayIcon,soporte:LifeBuoyIcon,ajustes:SettingsIcon,admin:ShieldCheckIcon,
 };
 
-export function FinanceToolbar({finance,current,search='',actionLabel='',onNavigate,onSearch,onCreate,onShare}:FinanceToolbarProps){
+export function FinanceToolbar({finance,current,search='',actionLabel='',onNavigate,onSearch,onCreate,onShare,budgetMode,onBudgetMode}:FinanceToolbarProps){
  const searchRef=React.useRef<HTMLInputElement>(null);
  const [activeFinance,setActiveFinance]=React.useState(current);
  const [financeSearch,setFinanceSearch]=React.useState(search);
  React.useEffect(()=>setActiveFinance(current),[current]);
  React.useEffect(()=>setFinanceSearch(search),[search]);
- return <div className="flex h-[34px] w-full min-w-0 items-center gap-3 font-sans">
-  <nav aria-label="Secciones de Finanzas" className="finance-sections flex h-[34px] shrink-0 overflow-hidden rounded-lg border bg-background shadow-xs">
+ return <div className="flex w-full min-w-0 flex-col gap-2 font-sans">
+  <div className="flex min-w-0 flex-wrap items-center gap-2">
+  <nav aria-label="Secciones de Finanzas" className="finance-sections flex h-[34px] max-w-full overflow-x-auto rounded-lg border bg-background shadow-xs">
    {finance.map(item=>{
     const Icon=financeIcons[item.view as keyof typeof financeIcons]??LayoutGridIcon;
     return <Button key={item.view} variant={activeFinance===item.view?'secondary':'ghost'} className="h-full rounded-none border-0 border-r px-3 text-[13px] font-medium leading-4 last:border-r-0" data-finance-view={item.view} aria-current={activeFinance===item.view?'page':undefined} onClick={()=>{const previous=activeFinance;setActiveFinance(item.view);if(onNavigate(item.view!)===false)setActiveFinance(previous)}}><Icon className="size-4" aria-hidden="true" />{item.label}</Button>;
@@ -104,5 +108,12 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
    {actionLabel&&<Button type="button" className="h-[34px] !bg-[#0666ff] px-3 text-[13px] !text-white hover:!bg-[#0055dc]" onClick={onCreate}><PlusIcon className="size-4" aria-hidden="true" />{actionLabel}</Button>}
    <Button type="button" variant="outline" size="icon" className="size-[34px]" aria-label="Compartir Finanzas" title="Compartir" onClick={onShare}><Share2Icon className="size-4" aria-hidden="true" /></Button>
   </div>
+  </div>
+  {budgetMode && <Tabs value={budgetMode} onValueChange={value=>onBudgetMode?.(String(value))}>
+   <TabsList aria-label="Vistas de presupuestos" className="max-w-full overflow-auto">
+    <TabsTrigger value="quotes" className="px-3 text-xs">Documentos</TabsTrigger>
+    <TabsTrigger value="projects" className="px-3 text-xs">Seguimiento por proyecto</TabsTrigger>
+   </TabsList>
+  </Tabs>}
  </div>;
 }

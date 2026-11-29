@@ -1,6 +1,8 @@
 /* Finance workspace — presentation only. Existing records, calculations,
    permissions, editors and router callbacks remain authoritative. */
 @media screen {
+  .finance-budget .finance-reui-grid-host { display:block;width:100%;min-width:0; }
+
   .finance-page {
     --finance-assistant-width: 0px;
     width: min(100%, calc(1540px - var(--finance-assistant-width)));

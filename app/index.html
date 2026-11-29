@@ -5853,14 +5853,23 @@ function syncObraContactos(p){
     .map(c=>({name:c.name, type:c.type, trade:c.trade||"", phone:c.phone||"", email:c.email||"", fiscal:c.fiscal||""}));
   const j=JSON.stringify(snap); if(JSON.stringify(p.obraContactos||[])!==j) p.obraContactos=snap;
 }
+function projectFinanceEntries(p){
+  const refs=new Set((state.invoices||[]).filter(f=>f.projectId===p.id).map(f=>f.ref).concat(planHitos(p).map(h=>h.invRef).filter(Boolean)));
+  return state.entries.filter(e=>e.link===p.num || e.pid===p.id || (e.link&&refs.has(e.link)));
+}
+function projectFinanceSpend(entries){
+  return entries.filter(e=>e.kind==="out").reduce((sum,e)=>sum+e.amount,0);
+}
+function projectFinanceMargin(project,spent){
+  return project.total&&spent ? project.total-spent : null;
+}
 function vProject(){
   const p = state.projects.find(x=>x.id===state.currentProject);
   if(!p) return vProjects();
   try{ syncObraContactos(p); }catch(e){}
   const b=BRAND[p.brand], pc=folderColors(p);
-  const _refsP=new Set((state.invoices||[]).filter(f=>f.projectId===p.id).map(f=>f.ref).concat(planHitos(p).map(h=>h.invRef).filter(Boolean)));
-  const fin = state.entries.filter(e=>e.link===p.num || e.pid===p.id || (e.link&&_refsP.has(e.link)));
-  const gastosProj = fin.filter(e=>e.kind==="out").reduce((s,e)=>s+e.amount,0);
+  const fin = projectFinanceEntries(p);
+  const gastosProj = projectFinanceSpend(fin);
   const cobrado = fin.filter(e=>e.status==="cobr"&&e.kind==="in").reduce((s,e)=>s+e.amount,0);
   const pend = fin.filter(e=>e.status==="pend"&&e.kind==="in").reduce((s,e)=>s+e.amount,0);
   const tb = projectTabKey(state.projTab||"proyecto");
@@ -6172,7 +6181,7 @@ ${tb!=="obra"?"":(function(){ ensureObra(p);
         <div class="fin-card" style="background:var(--card);margin:0"><span class="lab" style="background:var(--pend);color:var(--pend-ink)">Facturado pendiente</span><div class="val" style="font-size:21px">${fmt(pend)}</div></div>
         <div class="fin-card" style="background:var(--gold-soft);margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Previsto sin facturar</span><div class="val" style="font-size:21px">${fmt(planPrevisto(p))}</div></div>
         ${gastosProj?`<div class="fin-card" style="background:#F6DBD7;margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Gastos del proyecto — interno</span><div class="val" style="font-size:21px">−${fmt(gastosProj)}</div>
-        ${p.total?`<div style="font-size:11px;color:var(--red-ink);margin-top:3px">Margen del proyecto: ${fmt(p.total-gastosProj)}</div>`:""}</div>`:""}
+        ${p.total?`<div style="font-size:11px;color:var(--red-ink);margin-top:3px">Margen del proyecto: ${fmt(projectFinanceMargin(p,gastosProj))}</div>`:""}</div>`:""}
       </div>
       <h2 class="sec" style="margin-top:6px">Plan de pagos <span class="sec-note">Previsión de cobros del contrato. No pasa a Contabilidad hasta que emites la factura de cada hito.</span></h2>
       <div class="entry-col" style="margin-bottom:14px">
@@ -6291,9 +6300,9 @@ function vAgenda(){
 }
 
 /* Venta estimada: por proyecto activo, base ya facturada + hitos previstos sin facturar; aparte, presupuestos pendientes de aceptar */
-function ventaEstimada(){
+function ventaEstimada(valueOf=projValor){
   const projs=byBrand((state.projects||[]).filter(p=>!p.tpl && p.status!=="Archivado"));
-  const rows=projs.map(p=>{ const V=projValor(p); return {p, facturado:V.facturado, previsto:V.previsto, total:V.total}; }).filter(r=>r.total>0).sort((a,b)=>b.total-a.total);
+  const rows=projs.map(p=>{ const V=valueOf(p); return {p, facturado:V.facturado, previsto:V.previsto, total:V.total}; }).filter(r=>r.total>0).sort((a,b)=>b.total-a.total);
   const sum=k=>rows.reduce((s,r)=>s+r[k],0);
   const qs=byBrand(state.quotes||[]).filter(q=>(q.status||"pend")==="pend");
   const qsum=qs.reduce((s,q)=>s+(typeof q.sub==="number"?q.sub:(q.total||0)),0);
@@ -6557,16 +6566,65 @@ function legacyFinanceInvoiceGrid(book){
 }
 function financeGridComponentData(book){
   const sales=book==="sales";
-  const source=sales?byBrand(invoiceRows()):byBrand(state.entries||[]).filter(entry=>entry.kind==="out").map(entry=>({kind:"expense",e:entry,ref:entry.concept||"Factura recibida",date:financeDateISO(entry.date),client:entry.sup||entry.client||"Sin proveedor",brand:entry.brand,total:+entry.amount||0,pid:entry.pid||null}));
+  const invoices=sales?invoiceRows():[];
+  const invoiceIndexes=new Map(invoices.map((row,index)=>[row,index]));
+  const source=sales?byBrand(invoices):byBrand(state.entries||[]).filter(entry=>entry.kind==="out").map(entry=>({kind:"expense",e:entry,ref:entry.concept||"Factura recibida",date:financeDateISO(entry.date),client:entry.sup||entry.client||"Sin proveedor",brand:entry.brand,total:+entry.amount||0,pid:entry.pid||null}));
   const labels=sales?{cobr:["Cobrada","paid"],parc:["Cobrada en parte","partial"],venc:["Vencida","overdue"],pend:["Pendiente","pending"],none:["Sin estado","pending"]}:{cobr:["Pagada","paid"],pend:["Pendiente de pago","pending"]};
   const status=row=>sales?(entryStKey(row.e)||"none"):(row.e?.status==="cobr"?"cobr":"pend");
-  const rows=source.filter(row=>financeSearchMatch(row.ref,row.client,state.projects.find(project=>project.id===row.pid)?.name)).map((row,index)=>{const key=status(row),label=labels[key]||labels.none||labels.pend,project=row.pid&&state.projects.find(item=>item.id===row.pid);return {id:String(book)+":"+String(row.kind||"")+":"+String(row.ref||row.e?.id||index),ref:String(row.ref||"—"),date:String(row.date||""),dueDate:String(financeDateISO(row.e?.due||"")),status:key,statusLabel:label[0],statusTone:label[1],client:String(row.client||"Sin cliente"),projectId:project?String(project.id):"",projectCode:String(project?.num||""),projectName:String(project?.name||""),total:+row.total||0};});
-  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE()};
+  const actionsById=new Map();
+  const rows=source.filter(row=>financeSearchMatch(row.ref,row.client,state.projects.find(project=>project.id===row.pid)?.name)).map((row,index)=>{
+    const key=status(row),label=labels[key]||labels.none||labels.pend,project=row.pid&&state.projects.find(item=>item.id===row.pid);
+    const id=book+":"+row.kind+":"+String(row.kind==="doc"?row.i:row.e?.id??index);
+    const invoiceIndex=invoiceIndexes.get(row);
+    const actions=sales?[
+      {key:"documento",label:"Ver documento"}, ...(row.e?[{key:"cobros",label:"Cobros"}]:[]),
+      {key:"editar",label:"Editar"},{key:"mas",label:"Más opciones"},
+    ]:[{key:"documento",label:"Ver documento"},{key:"editar",label:"Editar"},{key:"eliminar",label:"Eliminar"}];
+    actionsById.set(id,{actions,invoiceIndex,entry:row.e});
+    return {id,actions,ref:String(row.ref||"—"),date:String(row.date||""),dueDate:String(financeDateISO(row.e?.due||"")),status:key,statusLabel:label[0],statusTone:label[1],client:String(row.client||"Sin cliente"),projectId:project?String(project.id):"",projectCode:String(project?.num||""),projectName:String(project?.name||""),total:+row.total||0};
+  });
+  function onAction(id,action){
+    if(!canView(sales?"facturas":"contabilidad")||_accessRole==="gestoria")return;
+    const selected=actionsById.get(id);
+    if(!selected?.actions.some(item=>item.key===action))return;
+    if(sales){const current=invoiceRows()[selected.invoiceIndex],original=invoices[selected.invoiceIndex];if(current?.kind===original?.kind&&current?.ref===original?.ref&&current?.e===original?.e&&current?.f===original?.f)return invoiceRowAction(selected.invoiceIndex,action);return;}
+    if(!state.entries.includes(selected.entry))return;
+    if(action==="documento")return gastoFile(selected.entry.id);
+    if(action==="editar")return editEntry(selected.entry.id);
+    if(action==="eliminar")return delEntry(selected.entry.id);
+  }
+  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction};
 }
 function financeInvoiceGrid(book){
   const data=financeGridComponentData(book);
   if(!data.rows.length)return `<div class="finance-empty"><b>Sin facturas</b><span>${book==="sales"?"Todavía no has emitido ninguna factura.":"Registra un gasto y adjunta su factura o justificante para verlo aquí."}</span></div>`;
   return `<div class="finance-reui-grid-host" data-finance-grid-book="${book}"></div>`;
+}
+function financeProjectBudgetData(){
+  if(!canView("informes")||!canView("proyectos"))return {rows:[],figures:[],format:fmt};
+  const values=new Map();
+  const totals=ventaEstimada(project=>{
+    const value=projValor({...project});
+    values.set(project.id,value);
+    return value;
+  });
+  const rows=byBrand(state.projects.filter(project=>values.has(project.id)))
+    .filter(project=>financeSearchMatch(project.num,project.name,project.client)).map(project=>{
+      const value=values.get(project.id);
+      const spent=projectFinanceSpend(projectFinanceEntries({...project}));
+      return {id:String(project.id),code:String(project.num||""),name:String(project.name||""),client:String(project.client||""),
+        contract:Number(project.total)||null,invoiced:value.facturado,planned:value.previsto,
+        spent:spent||null,margin:projectFinanceMargin(project,spent)};
+    });
+  return {rows,format:fmt,figures:[
+    {label:"Venta estimada",value:fmt(totals.total),note:"Proyectos activos · base sin IVA"},
+    {label:"Ya facturado",value:fmt(totals.facturado),note:"Facturación de los proyectos activos · base sin IVA"},
+    {label:"Previsto por facturar",value:fmt(totals.previsto),note:"Hitos de los planes de pago"},
+    {label:"Presupuestos pendientes",value:fmt(totals.quotesSum),note:"Pendientes de aceptar · fuera de la venta estimada"},
+  ]};
+}
+function vFinanceProjectBudget(){
+  return `<section class="finance-page finance-budget" data-ai-panel-ready="true"><div class="finance-reui-grid-host" data-finance-grid-budget></div></section>`;
 }
 function invoiceListHtml(){return financeInvoiceGrid("sales");}
 function invoiceRowAction(index,action){
@@ -10720,6 +10778,7 @@ function renderQuoteTransition(){
   document.querySelector('.quotes-results')?.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'ease-out'});
 }
 function vQuotesList(){
+  if(window.ModernoPageBreadcrumbs?.projectBudgetSelected?.()&&canView("informes")&&canView("proyectos"))return vFinanceProjectBudget();
   const F = state.qFilter = state.qFilter || {from:"",to:"",client:"",status:""};
   const qs = byBrand(state.quotes);
   const shown = qs.filter(q=> (!F.from||(q.date||"")>=F.from) && (!F.to||(q.date||"")<=F.to) && (!F.client||q.client===F.client) && (!F.status||(q.status||"pend")===F.status) && financeSearchMatch(q.ref,q.client,BRAND[q.brand]?.name,state.projects.find(p=>p.id===q.projectId)?.name));
@@ -11532,14 +11591,14 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.21";
+const MODERNO_VER="v2.0.22";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
    La anon public key está diseñada para ir en el cliente (protegida por RLS). */
 const SUPABASE_URL = "https://auth.moderno.app";
 const SUPABASE_ANON_KEY = "sb_publishable_MfUr7rezJhqiX1ujS295aA_aDF-YbLu";
-window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false});
+window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false,financeNavigation:true});
 const MAIL_FUNCTION_URL = "https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/mail-connect";
 const MAIL_FUNCTION_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNncXR5bHZhYXB3YnV3cXZwanRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5OTY1NjAsImV4cCI6MjEwMzU3MjU2MH0.TR87W5BPvAAH4A9BrtmPd5aPVjX53HuS4CQm6bjtzOk";
 const sb = (SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PEGA_AQUI") && SUPABASE_ANON_KEY.length>40 && window.supabase)
@@ -13803,19 +13862,19 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=365100"></script>
 <script src="/reui-app-shell.js?v=2012"></script>
-<script src="/desktop-shell.js?v=2010"></script>
+<script src="/desktop-shell.js?v=2022"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365144">
 <script src="/project-workspace.js?v=365145"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<link rel="stylesheet" href="/brand/reui/font.css?v=365133">
-<script src="/profile-component.js?v=36765"></script>
+<link rel="stylesheet" href="/brand/reui/font.css?v=2022">
+<script src="/profile-component.js?v=2022"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
-<link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=36753">
-<script src="/page-breadcrumbs.js?v=210"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=36757">
-<script src="/finance-grid.js?v=36757"></script>
+<link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2022">
+<script src="/page-breadcrumbs.js?v=2022"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2022">
+<script src="/finance-grid.js?v=2022"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>
 <script src="/workspace-views.js?v=2016"></script>
@@ -13828,10 +13887,10 @@ const renderBeforeShoppingAdd=render;
 render=function(...args){const started=Date.now();try{const result=renderBeforeShoppingAdd.apply(this,args);shoppingRoomAddEnhance();return result;}finally{efficiencyMetrics.record('render',{ms:Date.now()-started});}};
 shoppingRoomAddEnhance();
 </script>
-<link rel="stylesheet" href="/brand/secretario.css?v=2016">
+<link rel="stylesheet" href="/brand/secretario.css?v=2022">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2016"></script>
-<script src="/secretario-corner.js?v=2016"></script>
+<script src="/secretario-ui.js?v=2022"></script>
+<script src="/secretario-corner.js?v=2022"></script>
 </body>
 </html>

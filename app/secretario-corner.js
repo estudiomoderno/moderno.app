@@ -128,11 +128,12 @@ window.ModernoSecretaryCorner = (() => {
         sync();
       }).catch(error => recover(error,next));
     }
+    const financePanel=ModernoSecretary.usesFinancePanel?.();
     if (widget) {
       host.classList.toggle('dark',document.body.classList.contains('dark'));
-      host.hidden=view==='home';
+      host.hidden=view==='home'||Boolean(financePanel);
     }
-    document.body.classList.toggle('secretary-corner-visible',Boolean(widget)&&view!=='home');
+    document.body.classList.toggle('secretary-corner-visible',Boolean(widget)&&view!=='home'&&!financePanel);
   }
   const previous=render;
   render=function(){const result=previous.apply(this,arguments);sync();return result;};

@@ -2,6 +2,7 @@
 var ModernoPageBreadcrumbs=(()=>{
  'use strict';
  let enabled=true,routeHost=null,routeMount=null,routeComponent=null,financeBar=null,financeComponent=null,originalRoute=true,originalFinance=true,nativeFinance=null,pendingFocus=false;
+ let budgetMode='quotes';
  const media=window.matchMedia('(min-width:1100px)');
  const finance=[
   {view:'informes',label:'Resumen'},
@@ -27,11 +28,24 @@ var ModernoPageBreadcrumbs=(()=>{
   return false;
  }
  function search(value){state.financeSearch=String(value||'');render();setTimeout(safeRefresh,0);}
+ function allowsProjectBudget(){return canView('presupuestos')&&canView('informes')&&canView('proyectos');}
+ function selectBudgetMode(mode){
+  if(!allowsProjectBudget()||state.view!=='presupuestos'||state.qView==='nuevo'||!['quotes','projects'].includes(mode))return false;
+  if(budgetMode!==mode){
+   const keepFocus=financeBar?.contains(document.activeElement);
+   budgetMode=mode;render();
+   if(keepFocus)requestAnimationFrame(()=>{
+    const scope=financeBar?.querySelector('.route-component-host')?.shadowRoot||financeBar;
+    scope?.querySelector('[role="tab"][aria-selected="true"], [aria-label="Vistas de presupuestos"] [aria-pressed="true"]')?.focus();
+   });
+  }
+  return true;
+ }
  function newQuote(){
   if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de crear un presupuesto.');return false;}
   if(draftEditing()&&draftDirty()){draftExitModal('presupuestos');return false;}
   if(state.view==='presupuestos'&&state.qView==='nuevo')return true;
-  state.qView='nuevo';state.draft=null;
+  budgetMode='quotes';state.qView='nuevo';state.draft=null;
   if(state.view==='presupuestos')render();else go('presupuestos');setTimeout(safeRefresh,0);return state.view==='presupuestos';
  }
  function newInvoice(){
@@ -100,6 +114,14 @@ var ModernoPageBreadcrumbs=(()=>{
   const actionLabel=createLabel();
   if(actionLabel){const create=document.createElement('button');create.type='button';create.className='finance-fallback-new';create.textContent='+ '+actionLabel;create.addEventListener('click',createDocument);toolbar.append(create);}
   const send=document.createElement('button');send.type='button';send.className='finance-fallback-share';send.setAttribute('aria-label','Compartir Finanzas');send.title='Compartir';send.textContent='↗';send.addEventListener('click',share);toolbar.append(send);financeBar.append(toolbar);
+  if(state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()){
+   const views=document.createElement('nav');views.className='finance-fallback';views.setAttribute('aria-label','Vistas de presupuestos');
+   for(const [id,label] of [['quotes','Documentos'],['projects','Seguimiento por proyecto']]){
+    const item=document.createElement('button');item.type='button';item.textContent=label;item.setAttribute('aria-pressed',String(id===budgetMode));
+    item.addEventListener('click',()=>selectBudgetMode(id));views.append(item);
+   }
+   financeBar.append(views);
+  }
  }
  function refreshRoute(){
   const host=document.querySelector('#desktop-header .desktop-inset-breadcrumb');
@@ -131,7 +153,8 @@ var ModernoPageBreadcrumbs=(()=>{
     financeComponent=ModernoProfileComponent.mountFinanceToolbar(host,()=>{originalFinance=false;clearFinance();queueMicrotask(safeRefresh);},()=>{if(restoreFocus)host.shadowRoot?.querySelector('[data-finance-view="'+state.view+'"]')?.focus();});
    }
   }else if(financeBar.parentElement!==view)view.prepend(financeBar);
-  const props={finance:sections,current:state.view,search:state.financeSearch||'',actionLabel:createLabel(),onNavigate:navigate,onSearch:search,onCreate:createDocument,onShare:share};
+  const props={finance:sections,current:state.view,search:state.financeSearch||'',actionLabel:createLabel(),onNavigate:navigate,onSearch:search,onCreate:createDocument,onShare:share,
+   budgetMode:state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()?budgetMode:null,onBudgetMode:selectBudgetMode};
   if(financeComponent)financeComponent.update(props);else{fallbackFinance(sections);if(restoreFocus)financeBar.querySelector('[data-finance-view="'+state.view+'"]')?.focus();}
   if(restoreFocus)queueMicrotask(()=>{const host=financeBar?.querySelector('.route-component-host');(host?.shadowRoot||financeBar)?.querySelector('[data-finance-view="'+state.view+'"]')?.focus();});
  }
@@ -140,5 +163,5 @@ var ModernoPageBreadcrumbs=(()=>{
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  const originalEnable=ModernoDesktopShell.setEnabled;ModernoDesktopShell.setEnabled=function(){const result=originalEnable.apply(this,arguments);safeRefresh();return result;};
  media.addEventListener('change',safeRefresh);safeRefresh();
- return {refresh:safeRefresh,openGenerator,setEnabled(value){enabled=value===true;safeRefresh();}};
+ return {refresh:safeRefresh,openGenerator,selectBudgetMode,projectBudgetSelected:()=>budgetMode==='projects',setEnabled(value){enabled=value===true;safeRefresh();}};
 })();

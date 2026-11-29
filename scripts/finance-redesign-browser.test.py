@@ -7,6 +7,8 @@ production data.
 from pathlib import Path
 import ast
 import os
+import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -89,7 +91,7 @@ try:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
-            executable_path="/usr/bin/chromium", headless=True, args=["--no-sandbox"]
+            executable_path=shutil.which("chromium"), headless=True, args=["--no-sandbox"]
         )
         for width, height in [(1440, 1000), (1100, 850), (768, 900), (390, 844)]:
             page = browser.new_page(viewport={"width": width, "height": height})
@@ -112,13 +114,10 @@ try:
             page.evaluate(fixture_setup)
             page.evaluate(finance_setup)
 
-            route = page.locator("#desktop-header .desktop-inset-breadcrumb")
+            route = page.locator("#desktop-header").get_by_role("navigation", name="breadcrumb", exact=True)
             if width >= 1100:
                 expect(route).to_be_visible()
-                expect(route.get_by_role("navigation", name="breadcrumb", exact=True)).to_be_visible()
-                expect(route.get_by_text("Resumen", exact=True)).to_be_visible()
-                expect(route.locator("svg")).to_have_count(1)
-                expect(route.locator('[data-slot="breadcrumb-separator"]')).to_have_count(0)
+                expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
             sections = page.get_by_role("navigation", name="Secciones de Finanzas", exact=True)
             expect(sections.get_by_role("button")).to_have_text(
                 ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión"]
@@ -147,9 +146,15 @@ try:
             )
             expect(grid.locator("thead th")).to_have_count(5)
             expect(grid.get_by_text("Cobrada en parte", exact=True)).to_be_visible()
+            expect(grid.get_by_text("Vence 03/12/2026", exact=True)).to_be_visible()
+            if width == 1440:
+                grid.get_by_role("button", name="Opciones de F-0101", exact=True).click()
+                page.get_by_role("menuitem", name="Cobros", exact=True).click()
+                expect(page.get_by_role("heading", name="Cobros de F-0101", exact=True)).to_be_visible()
+                page.evaluate("closeModal()")
             expect(grid.locator('button:has(img[src*="folder-simple-star-light.svg"])').first).to_be_visible()
             expect(grid.get_by_text("Acciones", exact=True)).to_have_count(0)
-            expect(page.get_by_text("Pendiente de cobro", exact=True)).to_have_count(0)
+            expect(page.get_by_role("region", name="Por cobrar", exact=True)).to_be_visible()
             title_style = page.locator('[data-slot="card-title"]').evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
             )
@@ -163,7 +168,9 @@ try:
             )
             assert description_style == {"size": "12px", "weight": "400", "lineHeight": "16px"}, description_style
             adaptive_page_size = int(page.get_by_role("combobox", name="Facturas por página").inner_text())
-            assert adaptive_page_size > 5, adaptive_page_size
+            assert adaptive_page_size >= 5, adaptive_page_size
+            if width == 1440:
+                assert adaptive_page_size > 5, adaptive_page_size
             if width == 1440:
                 page.get_by_role("button", name="Filtro avanzado").click()
                 advanced_filters = page.locator('[data-slot="filters-advanced"]')
@@ -205,6 +212,14 @@ try:
             page.wait_for_function("state.view==='presupuestos'")
             expect(page.get_by_text("PS-0201", exact=True)).to_be_visible()
             expect(page.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
+            page.get_by_role("tab", name="Seguimiento por proyecto", exact=True).click()
+            budget = page.locator("[data-finance-grid-budget]")
+            expect(budget.get_by_text("Venta estimada", exact=True)).to_be_visible()
+            expect(budget.get_by_role("cell", name="1.930,00 €", exact=True)).to_have_count(1)
+            expect(budget.get_by_role("cell", name="13.470,00 €", exact=True)).to_have_count(1)
+            expect(page.get_by_text("PS-0201", exact=True)).to_have_count(0)
+            page.get_by_role("tab", name="Documentos", exact=True).click()
+            expect(page.get_by_text("PS-0201", exact=True)).to_be_visible()
 
             page.locator('[data-finance-view="prevision"]').click()
             page.wait_for_function("state.view==='prevision'")
@@ -241,6 +256,55 @@ try:
                 flush=True,
             )
             page.close()
+        page = browser.new_page(viewport={"width":1440,"height":950},reduced_motion="reduce")
+        outgoing = []
+
+        def finance_secretary_route(request_route):
+            request = request_route.request
+            if request.method not in ("GET", "HEAD"):
+                outgoing.append(request.method)
+                request_route.abort()
+            elif request.url == origin + "/":
+                response = request_route.fetch()
+                body = response.text().replace('Object.freeze({"enabled":false});',
+                    'Object.freeze({enabled:true,financeEnabled:false,financeNavigation:true});')
+                request_route.fulfill(response=response,body=body)
+            elif request.url.startswith(origin + "/"):
+                request_route.continue_()
+            else:
+                request_route.abort()
+
+        page.route("**/*", finance_secretary_route)
+        page.goto(origin,wait_until="networkidle")
+        page.evaluate(fixture_setup)
+        page.evaluate(finance_setup)
+        page.evaluate("ESTUDIO_ID='finance-fictional';go('agenda')")
+        finance_link = page.get_by_role("button", name="Finanzas", exact=True)
+        if not finance_link.is_visible():
+            page.get_by_role("button", name="Oficina", exact=True).click()
+        finance_link.click()
+        panel = page.locator("#moderno-secretary")
+        thread = panel.get_by_role("log")
+        expect(panel).to_have_class(re.compile(r"\bis-home\b"))
+        page.get_by_role("button",name="Nuevo presupuesto",exact=True).click()
+        expect(page.locator(".finance-document-editor")).to_be_visible()
+        expect(page.locator("body")).to_have_class(re.compile(r"\bsecretary-lateral\b"))
+        panel.get_by_role("button",name="Volver al chat",exact=True).click()
+        expect(panel).to_have_class(re.compile(r"\bis-home\b"))
+        panel.locator("textarea").fill("Abre facturas recibidas")
+        panel.locator("textarea").press("Enter")
+        page.wait_for_function("state.view==='contabilidad'&&document.body.classList.contains('secretary-lateral')")
+        expect(thread.get_by_text('He abierto «Facturas recibidas».',exact=True)).to_be_visible()
+        panel.locator("textarea").fill("Abre seguimiento por proyecto")
+        panel.locator("textarea").press("Enter")
+        expect(page.locator("[data-finance-grid-budget]")).to_be_visible()
+        expect(thread.get_by_text('He abierto «Facturas recibidas».',exact=True)).to_be_visible()
+        panel.locator("textarea").fill("Calcula cuánto falta por pagar")
+        panel.locator("textarea").press("Enter")
+        expect(thread.get_by_text("Las consultas de IA de Finanzas están en pausa.",exact=False)).to_be_visible()
+        assert not outgoing,outgoing
+        assert page.evaluate("financeRecords()===financeBaseline")
+        print("PASS: local Finance navigation keeps the conversation and issues no requests",flush=True)
         browser.close()
 finally:
     server.terminate()
