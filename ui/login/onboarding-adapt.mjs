@@ -25,8 +25,15 @@ function translate(source, copy) {
 
 function adaptData(source) {
   source = replaceSection(source, 'export type RoleValue', 'export type TeamSizeValue', 'export type RoleValue = "interiorismo" | "arquitectura" | "construccion"\n\n');
-  source = replaceSection(source, 'export type GoalValue', 'export type InviteRow', 'export type InviteRoleValue = "member" | "admin"\n\n');
-  source = replaceSection(source, '  {\n    id: "goals"', '  {\n    id: "invite"');
+  source = replaceSection(source, 'export type GoalValue', 'export type OnboardingPreviewMedia');
+  source = replaceSection(source, '  {\n    id: "goals"', ']\n\nexport const DISCOVERY_SOURCE_OPTIONS', `  {
+    id: "create",
+    value: 5,
+    label: "Crear espacio de trabajo",
+    title: "Crear espacio de trabajo",
+    description: "",
+  },
+`);
   source = replaceSection(source, 'export const ROLE_OPTIONS', 'export const TEAM_SIZE_OPTIONS', `export const ROLE_OPTIONS: OnboardingChoice<RoleValue>[] = [
   { value: "interiorismo", label: "Interiorismo", description: "" },
   { value: "arquitectura", label: "Arquitectura", description: "" },
@@ -34,15 +41,11 @@ function adaptData(source) {
 ]
 
 `);
-  source = replaceSection(source, 'export const GOAL_OPTIONS', 'export const INVITE_ROLE_OPTIONS');
-  source = replaceSection(source, '  {\n    value: "guest"', '  {\n    value: "member"');
-  source = replaceSection(source, 'export const DEFAULT_INVITES', 'export const ONBOARDING_PREVIEW_MEDIA',
-    'export const DEFAULT_INVITES: InviteRow[] = [{ id: "invite-1", email: "", role: "member" }]\n\n');
+  source = replaceSection(source, 'export const GOAL_OPTIONS', 'export const ONBOARDING_PREVIEW_MEDIA');
   let image = 0;
   source = source.replace(/(light:\s*)"https:[^"]+",\s*dark: "https:[^"]+",/g,
     (_, field) => field + '"/brand/reui-onboarding-' + ++image + '.jpg?v=2020",').replace('  dark: string\n', '');
   return translate(source, {
-    'value: 6,': 'value: 5,',
     '"Profile"': '"Perfil"', 'Set up your profile': 'Configuración del estudio',
     'Add the details teammates will see across the workspace.': 'Introduce tu nombre y la zona horaria en la que trabajas.',
     '"Role"': '"Tipo de estudio"', 'Choose your role': 'Tipo de estudio',
@@ -51,12 +54,8 @@ function adaptData(source) {
     'Tell us where ReUI first showed up for you. This step is optional.': 'Cuéntanos dónde descubriste Moderno.app.',
     '"Workspace"': '"Estudio"', 'Create your workspace': 'Tu estudio',
     'Name the shared space your team will use first.': 'Personaliza el espacio de trabajo de tu equipo.',
-    '"Invite"': '"Invitaciones"', 'Invite teammates': 'Invita a miembros',
-    'Add the people who should join this workspace.': 'Añade a las personas que trabajarán contigo en este estudio.',
     '"Podcast"': '"Pódcast"', '"Newsletter"': '"Boletín"', '"Friend / coworker"': '"Amistad o colega"',
     '"AI assistant"': '"Asistente de IA"', '"Billboard / outside"': '"Evento o publicidad exterior"', '"Other"': '"Otro"',
-    '"Member"': '"Colaborador"', 'Can create and update work.': 'Acceso a proyectos y tareas del estudio.',
-    '"Admin"': '"Administrador"', 'Can manage workspace settings.': 'Gestiona el estudio y sus permisos.',
     '"Just myself"': '"Solo yo"', '"501-1,000"': '"501–1000"', '"1,001-5,000"': '"1001–5000"', '"5,000+"': '"Más de 5000"',
   });
 }
@@ -65,10 +64,11 @@ function adaptOnboarding(source) {
   source = source.replace('useEffect, useState,','useEffect, useRef, useState,')
     .replace('import { Checkbox } from "@/components/ui/checkbox"\n', '')
     .replace('import { Switch } from "@/components/ui/switch"\n', '')
-    .replace('  GOAL_OPTIONS,\n', '').replace('  type GoalValue,\n', '')
+    .replace(/^  (?:DEFAULT_INVITES|GOAL_OPTIONS|INVITE_ROLE_OPTIONS|type GoalValue|type InviteRoleValue|type InviteRow),\n/gm, '')
     .replace('  optional?: boolean\n}) {\n  return (', '  optional?: boolean\n}) {\n  const heading = useRef<HTMLHeadingElement>(null)\n  useEffect(() => heading.current?.focus({ preventScroll: true }), [])\n  return (')
     .replace('<h1 className="text-foreground text-xl', '<h1 ref={heading} tabIndex={-1} className="text-foreground text-xl')
     .replace('  FieldContent,\n', '').replace('  FieldDescription,\n', '')
+    .replace('<p className="text-muted-foreground text-sm leading-5">{description}</p>', '{description && <p className="text-muted-foreground text-sm leading-5">{description}</p>}')
     .replace('ONBOARDING_PREVIEW_MEDIA.flatMap(\n      ({ light, dark }) => [light, dark]\n    )', 'ONBOARDING_PREVIEW_MEDIA.map(({ light }) => light)');
   source = replaceSection(source, '                    {/* Dark */}', '                  </motion.div>');
   source = replaceSection(source, 'const TIMEZONE_GROUPS', 'const STACK_LAYERS', `const timezones = ["UTC", ...Intl.supportedValuesOf("timeZone")]
@@ -97,9 +97,9 @@ export type OnboardingDraft = {
 }
 export type OnboardingProps = {
   initial: OnboardingDraft
+  autoCreate?: boolean
   onDraft: (draft: OnboardingDraft) => void
-  onCreate: (draft: OnboardingDraft, invites: InviteRow[]) => Promise<string | undefined>
-  onOpen: () => void
+  onCreate: (draft: OnboardingDraft) => Promise<void>
   onCancel: () => void
 }
 `);
@@ -126,26 +126,9 @@ export type OnboardingProps = {
     .replace('              autoComplete="organization"', '              autoComplete="organization" maxLength={120} required')
     .replace('            autoComplete="off"', '            autoComplete="off" maxLength={160}');
   source = replaceSection(source, '          <Field className="gap-2">\n            <FieldLabel htmlFor="onboarding-7-url">', '        </FieldGroup>\n\n        <FieldSet');
-  source = replaceSection(source, 'function GoalsStep', 'function InviteRoleSelect');
-  source = source.replaceAll(/^  (sendInviteDigest|onSendInviteDigestChange).*\n/gm, '');
-  source = replaceSection(source, '        <Field orientation="horizontal" className="gap-3">', '      </FieldGroup>\n    </FieldSet>\n  )\n}\n\nfunction SuccessIllustration');
-  source = source.replace('            Add another','            Añadir otra invitación');
-  source = source.replace(/            <Button\n              type="button"\n              variant="link"/, '            <Button\n              type="button"\n              variant="link"\n              disabled={invites.length >= 20}');
-  source = replaceSection(source, '  onReviewSetup,\n', '  return (\n    <div className="flex h-full', `  onOpen,
-  invitationNotice,
-}: {
-  workspaceName: string
-  onOpen: () => void
-  invitationNotice: string
-}) {
-  const displayName = workspaceName.trim() || "El estudio"
-
-`);
-  source = source.replace('<Button type="button" className="w-full">\n          Open {displayName}', '<Button type="button" className="w-full" onClick={onOpen}>\n          Abrir espacio de trabajo');
-  source = replaceSection(source, '        <Button\n          type="button"\n          variant="ghost"\n          className="w-full"\n          onClick={onReviewSetup}', '      </div>\n    </div>');
-  source = source.replace('            Your workspace is set up and ready for the first project.','            Tu espacio de trabajo está listo para tu primer proyecto.')
-    .replace('        </div>\n      </div>\n\n      <div className="mt-auto', '          {invitationNotice && <p role="status" className="text-muted-foreground mt-2 text-sm leading-6">{invitationNotice}</p>}\n        </div>\n      </div>\n\n      <div className="mt-auto');
-  source = replaceSection(source, 'export function Onboarding()', '  function handleAddInvite()', `export function Onboarding({ initial, onDraft, onCreate, onOpen, onCancel }: OnboardingProps) {
+  source = replaceSection(source, 'function GoalsStep', 'export function Onboarding()');
+  source = replaceSection(source, 'import {\n  Select,', 'import { Spinner }');
+  source = replaceSection(source, 'export function Onboarding()', '  function handleAddInvite()', `export function Onboarding({ initial, autoCreate, onDraft, onCreate, onCancel }: OnboardingProps) {
   const [currentStep, setCurrentStep] = useState(initial.step)
   const [fullName, setFullName] = useState(initial.fullName)
   const [timezone, setTimezone] = useState(initial.timezone)
@@ -154,13 +137,11 @@ export type OnboardingProps = {
   const [discoveryOther, setDiscoveryOther] = useState(initial.discoveryOther)
   const [workspaceName, setWorkspaceName] = useState(initial.workspaceName)
   const [teamSize, setTeamSize] = useState<TeamSizeValue | "">(initial.teamSize)
-  const [invites, setInvites] = useState<InviteRow[]>(DEFAULT_INVITES)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isComplete, setIsComplete] = useState(false)
   const [error, setError] = useState("")
-  const [invitationNotice, setInvitationNotice] = useState("")
   const [transitionDirection, setTransitionDirection] = useState<1 | -1>(1)
   const submitting = useRef(false)
+  const autoCreatePending = useRef(autoCreate)
   const shouldReduceMotion = useReducedMotion()
 
   const currentStepMeta = ONBOARDING_STEPS[currentStep - 1]
@@ -180,7 +161,7 @@ export type OnboardingProps = {
   }
 
 `);
-  source = replaceSection(source, '  function completeOnboarding()', '  return (\n    <div className="relative flex min-h-svh', `  async function completeOnboarding() {
+  source = replaceSection(source, '  function handleAddInvite()', '  return (\n    <div className="relative flex min-h-svh', `  async function completeOnboarding() {
     if (submitting.current) return
     submitting.current = true
     setIsSubmitting(true)
@@ -188,9 +169,7 @@ export type OnboardingProps = {
     setTransitionDirection(1)
     onDraft(draft)
     try {
-      const notice = await onCreate(draft, invites)
-      setInvitationNotice(notice ?? "")
-      setIsComplete(true)
+      await onCreate(draft)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "No se pudo configurar el estudio. Vuelve a intentarlo.")
     } finally {
@@ -198,6 +177,13 @@ export type OnboardingProps = {
       setIsSubmitting(false)
     }
   }
+
+  useEffect(() => {
+    if (autoCreatePending.current && isFinalStep) {
+      autoCreatePending.current = false
+      void completeOnboarding()
+    }
+  }, [])
 
   function handleSkip() {
     if (!canSkip) return
@@ -217,14 +203,16 @@ export type OnboardingProps = {
   }
 
 `);
-  source = source.replace('canGoBack={!isComplete && currentStep > 1}', 'canGoBack={!isComplete && !isSubmitting}')
-    .replace('onBack={() => goToStep(currentStep - 1)}', 'onBack={() => currentStep > 1 ? goToStep(currentStep - 1) : onCancel()}');
-  source = replaceSection(source, '                    onReviewSetup={() => {', '                  />', '                    onOpen={onOpen}\n                    invitationNotice={invitationNotice}\n');
+  source = replaceSection(source, '              {isComplete ? (', '                <motion.form');
+  source = source.replace('                </motion.form>\n              )}', '                </motion.form>');
   source = replaceSection(source, '                          jobTitle={jobTitle}', '                        />',
     '                          timezone={timezone}\n                          onFullNameChange={setFullName}\n                          onTimezoneChange={setTimezone}\n');
   source = source.replace('                          workspaceSlug={workspaceSlug}\n', '').replace('                          onWorkspaceSlugChange={setWorkspaceSlug}\n', '');
-  source = replaceSection(source, '                      {currentStepMeta.id === "goals"', '                      {currentStepMeta.id === "invite"');
-  source = source.replaceAll(/^ +(?:sendInviteDigest|onSendInviteDigestChange)=.*\n/gm, '')
+  source = replaceSection(source, '                      {currentStepMeta.id === "goals"', '                    </div>\n                  </div>\n\n                  <footer');
+  source = source
+    .replace('                      <StepHeading', '                      {!isFinalStep && <StepHeading')
+    .replace('optional={currentStepMeta.optional}\n                      />', 'optional={currentStepMeta.optional}\n                      />}')
+    .replace('disabled={!canContinue || isSubmitting}', 'disabled={!canContinue || isSubmitting}\n                      autoFocus={isFinalStep}')
     .replace('                  <footer className="flex shrink-0 flex-col gap-2 pt-8">', '                  <footer className="flex shrink-0 flex-col gap-2 pt-8">\n                    {error && <p role="alert" className="text-destructive text-sm">{error}</p>}');
   const toolbarStart = '      {/* Sticky toolbar */}';
   const toolbarEnd = '      {/* Content */}';
@@ -233,13 +221,12 @@ export type OnboardingProps = {
     .trimEnd()
     .replace('currentStep={isComplete ? TOTAL_STEPS : currentStep}', 'currentStep={currentStep}')
     .replace('steps={ONBOARDING_STEPS}', 'steps={REGISTRATION_STEPS}')
-    .replace('statusLabel={isComplete ? "Workspace ready" : undefined}', 'statusLabel={statusLabel}')
-    .replace('canGoBack={!isComplete && !isSubmitting}', 'canGoBack={canGoBack}')
-    .replace('onBack={() => currentStep > 1 ? goToStep(currentStep - 1) : onCancel()}', 'onBack={onBack}');
+    .replace('          statusLabel={isComplete ? "Workspace ready" : undefined}\n', '')
+    .replace('canGoBack={!isComplete && currentStep > 1}', 'canGoBack={canGoBack}')
+    .replace('onBack={() => goToStep(currentStep - 1)}', 'onBack={onBack}');
   source = replaceSection(source, toolbarStart, toolbarEnd, `      <RegistrationToolbar
         currentStep={currentStep}
-        statusLabel={isComplete ? "Workspace ready" : undefined}
-        canGoBack={!isComplete && !isSubmitting}
+        canGoBack={!isSubmitting}
         onBack={() => currentStep > 1 ? goToStep(currentStep - 1) : onCancel()}
       />
 
@@ -251,10 +238,9 @@ const REGISTRATION_STEPS = [
   ...ONBOARDING_STEPS,
 ]
 
-export function RegistrationToolbar({ currentStep, onBack, statusLabel, canGoBack = true }: {
+export function RegistrationToolbar({ currentStep, onBack, canGoBack = true }: {
   currentStep: number
   onBack: () => void
-  statusLabel?: string
   canGoBack?: boolean
 }) {
   return (
@@ -271,10 +257,7 @@ ${toolbar}
     'Where did you hear about ReUI?': '¿Dónde conociste Moderno.app?', 'Type the source': 'Escribe cómo nos conociste',
     'Workspace setup': 'Configuración del estudio', 'Workspace name': 'Nombre del estudio',
     'How many people will use this workspace?': '¿Cuántas personas trabajan en tu estudio?',
-    'Workspace team size': 'Tamaño del equipo', 'Invite teammates': 'Invita a miembros',
-    '>Email<': '>Correo electrónico<', '>Role<': '>Rol<', 'Invitee {index + 1} email': 'Correo de la persona {index + 1}',
-    'Invitee {index + 1} role': 'Rol de la persona {index + 1}', 'teammate@company.com': 'persona@estudio.com',
-    '{displayName} is ready': '{displayName} ya está listo', 'Workspace ready': 'Espacio de trabajo listo',
+    'Workspace team size': 'Tamaño del equipo',
     '"Create workspace"': '"Crear espacio de trabajo"', '"Continue"': '"Continuar"', '>\n                        Skip': '>\n                        Omitir',
   });
 }

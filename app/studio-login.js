@@ -167,14 +167,7 @@
       register.setAttribute('aria-busy', 'true');
       registrationMessage('');
       try {
-        const {error} = await window.ModernoPasswordAccess.signup({email, password:pass, name});
-        if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
-        if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
-        if (error?.code === 'signup_unavailable') {
-          document.getElementById('lgEmail').value = email;
-          return registrationMessage('Usa la contraseña de tu cuenta o recupera el acceso desde «Iniciar sesión».');
-        }
-        if (error) return registrationMessage('No se pudo completar el registro. Vuelve a intentarlo.');
+        await window.ModernoOnboarding.startPassword({email, password:pass, name});
         registerPassword.value = '';
       } catch {
         registrationMessage('No se pudo iniciar el registro. Comprueba la conexión.');
@@ -191,20 +184,13 @@
       sending = true;
       registerButton.disabled = registerGoogle.disabled = true;
       registrationMessage('');
-      let redirecting = false;
       try {
-        window.ModernoOnboarding.beginGoogle();
-        const {data, error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: routeAuthRedirect()}});
-        redirecting = !error && Boolean(data?.url);
-        if (!redirecting) registrationMessage('No se pudo abrir Google. Vuelve a intentarlo.');
+        await window.ModernoOnboarding.startGoogle(document.getElementById('register-name').value.trim());
       } catch {
-        registrationMessage('No se pudo abrir Google. Comprueba la conexión.');
+        registrationMessage('No se pudo abrir la configuración del estudio. Vuelve a intentarlo.');
       } finally {
-        if (!redirecting) {
-          window.ModernoOnboarding.cancelGoogle();
-          sending = false;
-          registerButton.disabled = registerGoogle.disabled = false;
-        }
+        sending = false;
+        registerButton.disabled = registerGoogle.disabled = false;
       }
     });
 

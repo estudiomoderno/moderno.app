@@ -6,6 +6,7 @@ window.ModernoOnboarding = (() => {
   const sizes = ['solo', 'small', 'team', 'department', 'midmarket', 'company', 'enterprise', 'global'];
   let active;
   let module;
+  let retryPassword;
 
   function stored(key) {
     try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
@@ -21,7 +22,7 @@ window.ModernoOnboarding = (() => {
   function canStart(user) {
     const googleTime = stored(googleKey);
     return user.user_metadata?.moderno_studio_setup === 'pending' || Boolean(stored(prefix + user.id))
-      || (user.app_metadata?.provider === 'google' && googleTime && Date.now() - googleTime < 20 * 60_000);
+      || (user.app_metadata?.provider === 'google' && typeof googleTime === 'number' && Date.now() - googleTime < 20 * 60_000);
   }
 
   function reset() {
@@ -59,56 +60,73 @@ window.ModernoOnboarding = (() => {
     setup.enter(user, setup.greet);
   }
 
-  function invitationsToSend(rows, user) {
-    const invitations = rows.filter(row => row.email.trim()).map(row => ({
-      email: row.email.trim().toLowerCase(),
-      role: row.role,
-    }));
-    const emails = new Set();
-    for (const {email, role} of invitations) {
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !['member', 'admin'].includes(role)) {
-        throw Error('Revisa el correo y el rol de cada invitación.');
-      }
-      if (email === window.ModernoPasswordAccess.email(user)?.toLowerCase() || emails.has(email)) {
-        throw Error('Usa un correo diferente para cada persona invitada y excluye el tuyo.');
-      }
-      emails.add(email);
-    }
-    return invitations;
+  function initialDraft(fullName = '', preferredTimezone) {
+    const timezone = preferredTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return {
+      step: 1, fullName, timezone: Intl.supportedValuesOf('timeZone').includes(timezone) ? timezone : 'UTC',
+      role: '', discoverySource: '', discoveryOther: '', workspaceName: '', teamSize: '',
+    };
   }
 
-  async function sendInvitations(setup, study, invitations) {
-    if (!invitations.length) return;
-    let team;
-    try { team = await sb.rpc('app_equipo', {p_estudio: study}); }
-    catch { team = {error: true}; }
-    assertActive(setup);
-    const collaborator = team.data?.roles?.find(role => role.perfil === 'colaborador')?.id;
-    let pending = 0;
-    for (const {email, role} of invitations) {
+  function saveDraft(setup) {
+    if (setup.key) remember(setup.key, {draft: setup.draft, createdStudy: setup.createdStudy});
+  }
+
+  function takeGoogleReturn() {
+    const url = new URL(location.href);
+    const state = url.searchParams.get('registro_google');
+    if (!state) return;
+    const saved = stored(googleKey);
+    remember(googleKey, null);
+    url.searchParams.delete('registro_google');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    if (saved?.state === state && Date.now() - saved.startedAt < 20 * 60_000) return saved.draft;
+  }
+
+  async function continueWithGoogle(draft) {
+    const state = crypto.randomUUID();
+    const redirect = new URL(routeAuthRedirect());
+    redirect.searchParams.set('registro_google', state);
+    remember(googleKey, {state, startedAt: Date.now(), draft});
+    if (stored(googleKey)?.state !== state) throw Error('Permite que el navegador guarde el progreso para continuar con Google.');
+    try {
+      const {data, error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: redirect.href}});
+      if (error || !data?.url) throw Error('No se pudo abrir Google. Vuelve a intentarlo.');
+    } catch {
+      remember(googleKey, null);
+      throw Error('No se pudo abrir Google. Vuelve a intentarlo.');
+    }
+  }
+
+  async function registerPassword(setup) {
+    const credentials = setup.credentials;
+    setup.acquiringSession = true;
+    try {
+      const {data, error} = await ModernoPasswordAccess.signup({...credentials, name: setup.draft.fullName.trim()});
       assertActive(setup);
-      const admin = role === 'admin';
-      try {
-        if (team.error || (!admin && !collaborator)) throw Error('Rol no disponible');
-        const {error} = await sb.rpc('app_equipo_invitar', {
-          p_estudio: study, p_email: email, p_role_id: admin ? null : collaborator, p_admin: admin,
-        });
-        assertActive(setup);
-        if (error) throw error;
-        const session = await sb.auth.getSession();
-        assertActive(setup);
-        if (session.error || session.data?.session?.user?.id !== setup.user.id) throw Error('Sesión no disponible');
-        await sendTeamInvitationMail(session.data.session, email, study);
-      } catch {
-        pending++;
+      if (error?.code === 'weak_password' || error?.code === 'signup_unavailable') {
+        retryPassword = {email: credentials.email, draft: setup.draft};
+        reset();
+        showLogin(true);
+        document.getElementById('lgEmail').value = credentials.email;
+        window.ModernoRegistration.showError(error.code === 'weak_password' ? 'Elige una contraseña más segura.'
+          : 'Usa la contraseña de tu cuenta o recupera el acceso desde «Iniciar sesión».');
+        return false;
       }
+      if (error?.status === 429) throw Error('Hay demasiados intentos. Espera un momento.');
+      if (error || !data?.user?.id) throw Error('No se pudo completar el registro. Vuelve a intentarlo.');
+      setup.user = data.user;
+      setup.credentials = null;
+      setup.key = prefix + setup.user.id;
+      setup.enter = sbEnter;
+      saveDraft(setup);
+      return true;
+    } finally {
+      setup.acquiringSession = false;
     }
-    assertActive(setup);
-    return pending ? 'No se confirmó el envío de ' + pending + (pending === 1 ? ' invitación. ' : ' invitaciones. ')
-      + 'Puedes revisarlo en Ajustes → Equipo.' : undefined;
   }
 
-  async function create(setup, draft, rows) {
+  async function create(setup, draft) {
     const fullName = draft.fullName.trim();
     const workspaceName = draft.workspaceName.trim();
     if (!fullName || fullName.length > 120 || !workspaceName || workspaceName.length > 120
@@ -117,8 +135,9 @@ window.ModernoOnboarding = (() => {
       throw Error('Revisa el nombre, la zona horaria, el tipo de estudio y el tamaño del equipo.');
     }
 
+    if (setup.google) return continueWithGoogle(draft);
+    if (setup.credentials && !await registerPassword(setup)) return;
     const user = await verifiedUser(setup);
-    const invitations = invitationsToSend(rows, user);
     const current = await membership(user);
     assertActive(setup);
     let study = setup.createdStudy;
@@ -136,7 +155,7 @@ window.ModernoOnboarding = (() => {
         return;
       }
       study = setup.createdStudy = data.estudio_id;
-      remember(setup.key, {draft: setup.draft, createdStudy: study});
+      saveDraft(setup);
     }
 
     const {data: role, error: roleError} = await sb.rpc('app_rol', {p_estudio: study});
@@ -158,17 +177,60 @@ window.ModernoOnboarding = (() => {
     assertActive(setup);
     if (profile.error || profile.data?.user?.id !== user.id) throw Error('No se pudo guardar tu perfil. Vuelve a intentarlo.');
 
-    setup.user = profile.data.user;
-    return sendInvitations(setup, study, invitations);
+    open(setup, profile.data.user);
   }
 
   function loadView() {
-    module ??= import('/reui-onboarding.js?v=2020').catch(error => { module = null; throw error; });
+    module ??= import('/reui-onboarding.js?v=2021').catch(error => { module = null; throw error; });
     return module;
   }
 
-  async function prepare(setup) {
+  async function mount(setup) {
     const host = document.getElementById('studio-onboarding');
+    const {mountOnboarding} = await loadView();
+    assertActive(setup);
+    const unmount = await mountOnboarding(host, {
+      initial: setup.draft,
+      autoCreate: setup.autoCreate,
+      onDraft(next) {
+        host.scrollTop = 0;
+        setup.draft = next;
+        saveDraft(setup);
+      },
+      onCreate: next => create(setup, next),
+      onCancel() {
+        reset();
+        if (setup.user) void sbLogout();
+        else {
+          showLogin(true);
+          window.ModernoRegistration.showError('');
+        }
+      },
+    });
+    if (setup !== active) { unmount(); return; }
+    const app = document.querySelector('body > .app');
+    const previousInert = app?.inert;
+    if (app) app.inert = true;
+    setup.unmount = () => {
+      if (app) app.inert = previousInert;
+      unmount();
+    };
+    host.hidden = false;
+    showLogin(false);
+    globalThis.ModernoAppLoading?.refresh();
+  }
+
+  async function start(setup) {
+    reset();
+    active = setup;
+    try { await mount(setup); }
+    catch (error) {
+      if (setup === active) reset();
+      throw error;
+    }
+  }
+
+  async function prepare(setup) {
     try {
       const user = await verifiedUser(setup);
       const current = await membership(user);
@@ -181,43 +243,10 @@ window.ModernoOnboarding = (() => {
         return;
       }
 
-      const timezones = Intl.supportedValuesOf('timeZone');
-      const timezone = user.user_metadata?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const draft = setup.draft = saved?.draft ?? {
-        step: 1,
-        fullName: user.user_metadata?.full_name || user.user_metadata?.name || '',
-        timezone: timezones.includes(timezone) ? timezone : 'UTC',
-        role: '', discoverySource: '', discoveryOther: '', workspaceName: '', teamSize: '',
-      };
-      remember(setup.key, {draft, createdStudy: setup.createdStudy});
+      setup.draft ??= saved?.draft ?? initialDraft(user.user_metadata?.full_name || user.user_metadata?.name, user.user_metadata?.timezone);
+      saveDraft(setup);
       remember(googleKey, null);
-      const {mountOnboarding} = await loadView();
-      assertActive(setup);
-      const unmount = await mountOnboarding(host, {
-        initial: draft,
-        onDraft(next) {
-          host.scrollTop = 0;
-          setup.draft = next;
-          remember(setup.key, {draft: next, createdStudy: setup.createdStudy});
-        },
-        onCreate: (next, rows) => create(setup, next, rows),
-        onOpen: () => open(setup, setup.user),
-        onCancel() {
-          reset();
-          void sbLogout();
-        },
-      });
-      if (setup !== active) { unmount(); return; }
-      const app = document.querySelector('body > .app');
-      const previousInert = app?.inert;
-      if (app) app.inert = true;
-      setup.unmount = () => {
-        if (app) app.inert = previousInert;
-        unmount();
-      };
-      host.hidden = false;
-      showLogin(false);
-      globalThis.ModernoAppLoading?.refresh();
+      await mount(setup);
     } catch {
       if (setup !== active) return;
       reset();
@@ -228,7 +257,18 @@ window.ModernoOnboarding = (() => {
   }
 
   return {
-    beginGoogle: () => remember(googleKey, Date.now()),
+    startPassword({email, password, name}) {
+      const draft = retryPassword?.email === email ? retryPassword.draft : initialDraft(name);
+      retryPassword = null;
+      return start({credentials:{email, password}, draft});
+    },
+    startGoogle: name => start({google:true, draft:initialDraft(name)}),
+    resumeGoogle() {
+      const draft = takeGoogleReturn();
+      if (!draft) return false;
+      void start({google:true, draft}).catch(() => window.ModernoRegistration?.showError('No se pudo continuar con Google. Vuelve a intentarlo.'));
+      return true;
+    },
     cancelGoogle: () => remember(googleKey, null),
     reset,
     async mountStart(host, onBack) {
@@ -236,14 +276,16 @@ window.ModernoOnboarding = (() => {
       return mountRegistrationProgress(host, onBack);
     },
     enter(user, greet, enter) {
-      if (active?.user.id === user.id) return;
+      if (active?.user?.id === user.id || active?.acquiringSession) return;
       if (active) reset();
-      if (window.ModernoInvitations?.context() || !canStart(user)) {
+      const returned = takeGoogleReturn();
+      const draft = user.app_metadata?.provider === 'google' ? returned : undefined;
+      if (window.ModernoInvitations?.context() || (!draft && !canStart(user))) {
         remember(googleKey, null);
         enter(user, greet);
         return;
       }
-      const setup = active = {user, greet, enter, key: prefix + user.id};
+      const setup = active = {user, greet, enter, key: prefix + user.id, draft, autoCreate:Boolean(draft)};
       // Auth callbacks must return before making any further calls to Supabase.
       setTimeout(() => { if (setup === active) void prepare(setup); }, 0);
     },

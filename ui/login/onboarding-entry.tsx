@@ -7,7 +7,7 @@ async function mount(host: HTMLElement, content: ReactNode) {
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/brand/reui-onboarding.css?v=2015';
+  style.href = '/brand/reui-onboarding.css?v=2021';
   const outlet = document.createElement('div');
   outlet.id = 'moderno-onboarding-popups';
   try {
