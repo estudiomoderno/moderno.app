@@ -183,7 +183,7 @@ function adaptMain(source) {
   return source.replace('import { useState }', 'import { useEffect, useState }')
     .replace('import { NAV_MAIN, type NavChild, type NavItem } from "./data"', 'import { type NavChild, type NavItem } from "@/moderno-workspace"')
     .replace('<SidebarMenuSubButton render={<a href="#" />} isActive={child.isActive}>',
-      '<SidebarMenuSubButton render={<button type="button" />} data-desktop-view={child.id} isActive={child.isActive} aria-current={child.isActive ? "page" : undefined} onClick={child.activate}>')
+      '<SidebarMenuSubButton render={<button type="button" />} className="w-full" data-desktop-view={child.id} isActive={child.isActive} aria-current={child.isActive ? "page" : undefined} onClick={child.activate}>')
     .replace('<DropdownMenuItem key={child.id} render={<a href="#" />}>',
       '<DropdownMenuItem key={child.id} onClick={child.activate} aria-current={child.isActive ? "page" : undefined}>')
     .replace('const { state } = useSidebar()', 'const { state, isMobile } = useSidebar()')

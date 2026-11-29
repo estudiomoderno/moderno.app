@@ -23,7 +23,7 @@
   overscroll-behavior:contain;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
  }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
- #desktop-header [data-reui-project-actions] {min-width:0}
+ #desktop-header [data-reui-project-actions] {min-width:min-content}
  html body.reui-shell-live #desktop-header #project-window-bar {
   position:relative;inset:auto;max-width:100%;margin:0;transition:none
  }
