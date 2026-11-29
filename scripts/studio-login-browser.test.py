@@ -25,6 +25,7 @@ auth_fixture="""
       const payload=JSON.parse(options.body), {action,email,password,name}=payload;
       if(action==='signup'){
         authCalls.push({kind:'direct-signup',email,name});
+        if(window.fixtureSignupConflict)return Response.json({error:'signup_unavailable'},{status:409});
         fixtureUser.app_metadata.moderno_direct_signup=true;
         fixtureUser.app_metadata.moderno_contact_email=email;
         fixtureUser.email='00000000-0000-0000-0000-000000000000@acceso.moderno.invalid';
@@ -376,6 +377,44 @@ try:
     expect(page.get_by_role('heading',name='Iniciar sesión')).to_be_visible()
    assert not errors,errors
    print(width,'PASS: direct registration without mail, Google, ReUI onboarding and optional invitations',flush=True)
+   page.close()
+  for scenario in ['existing','pending-direct','wrong-password']:
+   page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
+   setup="window.fixtureSignupConflict=true;window.fixtureRows=[];"
+   if scenario=='existing':
+    setup+="window.authError=null;fixtureMembership={estudio_id:'login-study',rol:'colaborador'};"
+   if scenario=='pending-direct':
+    setup+="""window.fixturePasswordAccess=true;
+      fixtureUser.app_metadata.moderno_direct_signup=true;
+      fixtureUser.app_metadata.moderno_contact_email=fixtureUser.email;
+      fixtureUser.email='00000000-0000-0000-0000-000000000000@acceso.moderno.invalid';
+      fixtureUser.user_metadata.moderno_studio_setup='pending';"""
+   page.add_init_script(auth_fixture+'\n'+setup)
+   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
+   page.goto(origin,wait_until='networkidle')
+   page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
+   page.locator('#register-name').fill('Persona ficticia')
+   page.locator('#register-email').fill('persona@example.invalid')
+   page.locator('#register-password').fill('Contraseña-ficticia-123')
+   page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
+   wizard=page.locator('#studio-onboarding')
+   if scenario=='existing':
+    page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='login-study'")
+    expect(wizard).to_be_hidden()
+    assert page.evaluate("!dbCalls.some(x=>x.name==='rename')")
+   elif scenario=='pending-direct':
+    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
+    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
+   else:
+    expect(page.locator('#register-status')).to_have_text('Usa la contraseña de tu cuenta o recupera el acceso desde «Iniciar sesión».')
+    expect(wizard).to_be_hidden()
+    page.get_by_role('button',name='Iniciar sesión',exact=True).click()
+    expect(page.locator('#lgEmail')).to_have_value('persona@example.invalid')
+    expect(page.get_by_role('button',name='¿La has olvidado?')).to_be_visible()
+    assert page.evaluate('fixtureSession===null&&!dbCalls.length')
+   expected='direct-signup,password,direct-login' if scenario=='pending-direct' else 'direct-signup,password'
+   assert page.evaluate("authCalls.map(call=>call.kind).join(',')")==expected
+   print(scenario,'PASS: registration conflict reuses the existing identity only with a valid password',flush=True)
    page.close()
   page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
   page.add_init_script("sessionStorage.setItem('fixture-resume','true');\n"+auth_fixture)
