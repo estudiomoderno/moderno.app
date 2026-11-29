@@ -55,7 +55,7 @@ try:
     page.evaluate('document.querySelector(".main").scrollTop=120')
     assert abs(page.locator('.project-tabs').first.bounding_box()['y']-toolbar['y'])<1
     page.evaluate('document.querySelector(".main").scrollTop=0')
-    assert page.locator('[data-slot=resizable-panel]').first.bounding_box()['width']==248
+    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']==248
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
    if width<1100:
@@ -73,7 +73,7 @@ try:
    tabs=page.locator('#project-window-bar [role=tab]');expect(tabs).to_have_count(2)
    heading=page.locator('#desktop-header');expect(heading).to_be_visible()
    expect(heading.locator('[data-profile-trigger],.ha-team-group,.ha-notification-host')).to_have_count(0)
-   bar=page.locator('#project-window-bar');rail=page.locator('[data-slot=resizable-panel]').first
+   bar=page.locator('#project-window-bar');rail=page.locator('[data-slot=resizable-panel]').last
    expected_tabs=tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')
    routes=['proyectos','workspace','agenda','calendario','informes','facturas','presupuestos','contabilidad','prevision','catalogo','biblioteca','plantillas','tutoriales','soporte','utilidades','automatizaciones','integraciones','plugins','mail','conversaciones','ajustes','admin']
    for view in routes:
@@ -102,12 +102,14 @@ try:
    if output:page.screenshot(path=str(output/f'global-header-editor-{width}.png'),full_page=True)
    page.evaluate("go('agenda')")
    # Revisiting Projects restores its open windows and their saved room and section.
-   page.get_by_role('button',name='Proyectos',exact=True).click();expect(tabs).to_have_count(2)
+   page.get_by_role('button',name='Buscar proyecto',exact=True).click()
+   page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
    page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
    page.locator('#project-window-9002').click();assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002&&state.projTab==='tareas'")
    page.get_by_role('button',name='Agenda',exact=True).click()
    expect(bar).to_have_count(0)
-   page.get_by_role('button',name='Proyectos',exact=True).click();expect(tabs).to_have_count(2)
+   page.get_by_role('button',name='Buscar proyecto',exact=True).click()
+   page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
    assert rail.bounding_box()['width']==48,'The navigation must remain collapsed after changing views'
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
@@ -124,7 +126,7 @@ try:
    page.locator('#rmName').fill('Borrador ficticio')
    page.locator('#project-window-9002').dispatch_event('click');expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
    assert page.evaluate("state.view==='estancia'&&state.currentProject===9001")
-   page.get_by_role('button',name='Proyectos',exact=True).dispatch_event('click');expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
+   page.locator('#project-window-bar').get_by_role('button',name='Ver todos los proyectos',exact=True).dispatch_event('click');expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
    page.evaluate('closeModal()')
    assert page.evaluate('records()===baseline')
    # The layout fallback keeps the same navigation when the enhanced component is unavailable.

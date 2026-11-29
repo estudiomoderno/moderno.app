@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef } from 'react';
 import {
   ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
-  BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon,
+  BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
 } from 'lucide-react';
 import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from './vendor/components/ui/sidebar';
 
 const icons = {
+  home: HouseIcon,
   informes: ChartNoAxesCombinedIcon,
   agenda: ContactRoundIcon,
   mail: MailIcon,
@@ -51,17 +52,21 @@ export type Project = {
 
 export type Workspace = {
   title: string;
-  routes: Route[];
+  home: Route;
+  settings: Route[] | null;
+  workspaceRoutes: Route[];
+  officeRoutes: Route[];
   resources: Route[];
   projects: Project[];
   recent: Project[];
   projectId: string;
   account: { name: string; initials: string; avatar: string; study: string; plan: string };
   commands: { label: string; run: () => void }[];
-  canCreate: boolean;
+  canListProjects: boolean;
+  unread: number;
   navigate: (view: string) => void;
   openProject: (id: string) => void;
-  newProject: () => void;
+  openNotifications: () => void;
   mountContent: (container: HTMLDivElement) => () => void;
 };
 
