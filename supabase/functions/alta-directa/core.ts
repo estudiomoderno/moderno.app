@@ -9,7 +9,15 @@ type AuthReply = {
   code?: string;
   user?: { id: string };
 };
-type Account = { login: string | null; already_verified: boolean; legacy_password: boolean; known_device: boolean; limited: boolean };
+type Account = {
+  login: string | null;
+  mailbox_registered: boolean;
+  already_verified: boolean;
+  legacy_password: boolean;
+  mailbox_proof_only: boolean;
+  known_device: boolean;
+  limited: boolean;
+};
 
 const suffix = '@acceso.moderno.invalid';
 const mailbox = (input: unknown) => {
@@ -85,6 +93,30 @@ export function createPasswordRegistration(settings: Settings, network = fetch) 
     return reply(200, { token_hash: link.data.hashed_token });
   }
 
+  async function sendReset(email: string, context: Account) {
+    const target = new URL('/', settings.appOrigin);
+    let path = '/auth/v1/recover';
+    let payload: { email: string; create_user?: boolean } = { email };
+    if (context.login && !context.legacy_password) {
+      if (!context.known_device) return reply(200, { accepted: true });
+      if (!context.mailbox_registered) {
+        const created = await api('/auth/v1/admin/users', {
+          email, email_confirm: false, app_metadata: { moderno_mailbox_proof: true },
+        }, settings.serviceKey);
+        if (!created.ok) return reply(created.status >= 500 ? 503 : 200, { accepted: true });
+      } else if (!context.already_verified && !context.mailbox_proof_only) {
+        // An OTP could confirm an older signup whose password was chosen by someone else.
+        return reply(200, { accepted: true });
+      }
+      target.searchParams.set('recuperar', 'registro');
+      path = '/auth/v1/otp';
+      payload = { email, create_user: false };
+    }
+    const reset = await api<AuthReply>(path + '?redirect_to=' + encodeURIComponent(target.href), payload, settings.publicKey);
+    if (reset.status === 429) return reply(429, { error: 'rate_limit' });
+    return reply(reset.status >= 500 ? 503 : 200, { accepted: true });
+  }
+
   return async function handler(request: Request) {
     if (request.headers.get('origin') !== settings.appOrigin) return reply(403, { error: 'origin' });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
@@ -115,15 +147,7 @@ export function createPasswordRegistration(settings: Settings, network = fetch) 
         if (!context.data.login) return reply(401, { error: 'invalid_credentials' });
         return await passwordLogin(context.data.login, data.password, device);
       }
-      if (data.action === 'reset') {
-        const direct = context.data.login && context.data.known_device && !context.data.legacy_password;
-        const target = new URL('/', settings.appOrigin);
-        if (direct) target.searchParams.set('recuperar', 'registro');
-        const path = (direct ? '/auth/v1/otp' : '/auth/v1/recover') + '?redirect_to=' + encodeURIComponent(target.href);
-        const reset = await api<AuthReply>(path, { email, ...(direct ? { create_user: true } : {}) }, settings.publicKey);
-        if (reset.status === 429) return reply(429, { error: 'rate_limit' });
-        return reply(reset.status >= 500 ? 503 : 200, { accepted: true });
-      }
+      if (data.action === 'reset') return await sendReset(email, context.data);
 
       if (context.data.login || context.data.already_verified) return reply(409, { error: 'signup_unavailable' });
       // The public address is strictly a contact address. The verified database

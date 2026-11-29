@@ -73,8 +73,10 @@ declare
   momento timestamptz := date_trunc('minute', clock_timestamp());
   total integer;
   acceso text;
+  correo_registrado boolean;
   correo_confirmado boolean;
   password_anterior boolean;
+  solo_prueba_correo boolean;
   dispositivo_conocido boolean;
   max_por_contacto integer;
 begin
@@ -107,10 +109,14 @@ begin
     into acceso,dispositivo_conocido from moderno_registro.cuentas c
     join auth.users u on u.id=c.usuario and u.email=c.acceso
     where c.contacto=p_email;
-  select true, coalesce(u.encrypted_password,'')<>'' into correo_confirmado,password_anterior
-    from auth.users u where u.email=p_email and u.email_confirmed_at is not null
-    order by u.created_at limit 1;
-  return jsonb_build_object('login',acceso,'already_verified',coalesce(correo_confirmado,false),
+  select true, u.email_confirmed_at is not null,
+    u.email_confirmed_at is not null and coalesce(u.encrypted_password,'')<>'',
+    u.raw_app_meta_data->'moderno_mailbox_proof'='true'::jsonb and coalesce(u.encrypted_password,'')=''
+    into correo_registrado,correo_confirmado,password_anterior,solo_prueba_correo
+    from auth.users u where u.email=p_email
+    order by u.email_confirmed_at nulls last, u.created_at limit 1;
+  return jsonb_build_object('login',acceso,'mailbox_registered',coalesce(correo_registrado,false),
+    'already_verified',coalesce(correo_confirmado,false),'mailbox_proof_only',coalesce(solo_prueba_correo,false),
     'legacy_password',coalesce(password_anterior,false),'known_device',coalesce(dispositivo_conocido,false),'limited',false);
 end $$;
 revoke all on function public.app_altas_directas_contexto(text,text,text) from public, anon, authenticated;

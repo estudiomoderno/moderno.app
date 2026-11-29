@@ -86,3 +86,13 @@ assert.equal((await call('login',{email,password})).status,401);
 assert.equal((await call('login',{email,password:replacement})).status,200);
 assert.equal(pg("begin;set local role authenticated;select set_config('request.jwt.claim.sub',:'user',true);select public.app_aceptar_invitacion(:'study')->>'estudio_id';commit;",{user:otp.data.user.id,study:invitedStudy}).split('\n').filter(line=>line===invitedStudy).length,1);
 console.log('PASS: mailbox and known browser proof, password actually changed, existing invitation accepted by its real recipient.');
+
+const pendingEmail='pending@example.invalid';
+const pending=await gotrue('/signup',{email:pendingEmail,password});
+assert.equal(pending.status,200);
+assert.equal(pending.data.access_token,undefined);
+assert.equal((await call('signup',{email:pendingEmail,name:'New study',password:replacement})).status,200);
+assert.equal((await call('reset',{email:pendingEmail})).status,200);
+assert.equal(pg("select email_confirmed_at is null from auth.users where email=:'email';",{email:pendingEmail}),'t');
+assert.equal(await stats(),2,'Only the earlier password signup should send mail to this unverified mailbox.');
+console.log('PASS: direct password recovery does not confirm a legacy pending password signup.');
