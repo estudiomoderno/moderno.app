@@ -278,7 +278,11 @@ try:
         page.goto(origin,wait_until="networkidle")
         page.evaluate(fixture_setup)
         page.evaluate(finance_setup)
-        page.evaluate("ESTUDIO_ID='finance-fictional';ModernoSecretary.openFinance()")
+        page.evaluate("ESTUDIO_ID='finance-fictional';go('agenda')")
+        finance_link = page.get_by_role("button", name="Finanzas", exact=True)
+        if not finance_link.is_visible():
+            page.get_by_role("button", name="Oficina", exact=True).click()
+        finance_link.click()
         panel = page.locator("#moderno-secretary")
         thread = panel.get_by_role("log")
         expect(panel).to_have_class(re.compile(r"\bis-home\b"))

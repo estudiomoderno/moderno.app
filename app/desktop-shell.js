@@ -28,6 +28,9 @@ var ModernoDesktopShell=(()=>{
  const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
  function navigate(view){
   if(view==='home'){go('home');return;}
+  if(view==='informes'&&window.MODERNO_SECRETARY_CONFIG?.financeNavigation===true&&window.ModernoSecretary?.enabled){
+   ModernoSecretary.openFinance();return;
+  }
   if(settingsActive()&&view.startsWith('settings:')){
    settingsButtons().find(button=>settingsKey(button)===view)?.click();
   }else original(view==='informes'?financeRoute():view)?.click();
