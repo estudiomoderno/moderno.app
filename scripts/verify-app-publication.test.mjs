@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {verifyPublication} from './verify-app-publication.mjs';
 
 const expectedAssets=[
+ 'studio-password.js',
  'secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css',
  'studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'),
@@ -27,7 +28,7 @@ test('publication checks every public entry/module with no credentials and a fix
   assert.equal(url.hostname,'app.moderno.app');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(url.searchParams.get('publication'),'fictional-revision');
   const name=url.pathname==='/'?'index.html':url.pathname.slice(1);seen.push(name);return new Response(name);
  }});
- assert.equal(seen.length,168);assert.ok(expectedAssets.every(name=>seen.includes(name)));
+ assert.equal(seen.length,169);assert.ok(expectedAssets.every(name=>seen.includes(name)));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{

@@ -167,18 +167,11 @@
       register.setAttribute('aria-busy', 'true');
       registrationMessage('');
       try {
-        const {data, error} = await sb.auth.signUp({
-          email,
-          password: pass,
-          options: {emailRedirectTo: routeAuthRedirect(), data: {full_name: name, moderno_studio_setup: 'pending'}},
-        });
+        const {error} = await window.ModernoPasswordAccess.signup({email, password:pass, name});
         if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
         if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
         if (error) return registrationMessage('No se pudo iniciar el registro. Si ya tienes cuenta, inicia sesión.');
         registerPassword.value = '';
-        // SIGNED_IN opens the setup when Auth returns an authenticated session.
-        if (data?.session?.user) return;
-        registrationMessage('Te hemos enviado un enlace. Ábrelo desde tu correo para continuar con la configuración del estudio.');
       } catch {
         registrationMessage('No se pudo iniciar el registro. Comprueba la conexión.');
       } finally {

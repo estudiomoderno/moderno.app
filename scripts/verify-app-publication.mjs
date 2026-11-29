@@ -9,7 +9,7 @@ files.push('mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','bran
 files.push('brand/finance-icons/folder-simple-star-light.svg');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
 files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
-files.push('studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
+files.push('studio-password.js','studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'));
 files.push('brand/tasks-identity.css','brand/app-identity.css');
 files.push('secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css');

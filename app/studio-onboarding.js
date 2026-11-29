@@ -69,7 +69,7 @@ window.ModernoOnboarding = (() => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !['member', 'admin'].includes(role)) {
         throw Error('Revisa el correo y el rol de cada invitación.');
       }
-      if (email === user.email.toLowerCase() || emails.has(email)) {
+      if (email === window.ModernoPasswordAccess.email(user)?.toLowerCase() || emails.has(email)) {
         throw Error('Usa un correo diferente para cada persona invitada y excluye el tuyo.');
       }
       emails.add(email);
