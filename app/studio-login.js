@@ -13,7 +13,7 @@
     let gridLoading;
 
     function loadReui() {
-      gridLoading ??= import('/studio-login-grid.js?v=202').catch(error => {
+      gridLoading ??= import('/studio-login-grid.js?v=2015').catch(error => {
         gridLoading = undefined;
         throw error;
       });
@@ -61,15 +61,38 @@
     const registerButton = document.getElementById('register-submit');
     const registerGoogle = document.getElementById('register-google');
     const message = document.getElementById('register-status');
+    const progress = document.getElementById('registration-progress');
     const pendingKey = `${LS_KEY}:signup-otp`;
     let sending = false;
     let openingVerification = false;
+    let loadingProgress;
+    let progressReady = false;
+
+    function registrationBack() {
+      if (sending) return;
+      const target = verification.hidden ? 'register-open' : 'lgEmail';
+      showStep(login, document.getElementById(target));
+    }
+
+    function syncRegistrationProgress() {
+      if (!progress) return;
+      const active = !registration.hidden || !verification.hidden;
+      if (active && !loadingProgress && window.ModernoOnboarding?.mountStart) {
+        loadingProgress = window.ModernoOnboarding.mountStart(progress, registrationBack).then(() => {
+          progressReady = true;
+          syncRegistrationProgress();
+        }).catch(() => { loadingProgress = undefined; });
+      }
+      progress.hidden = !active || !progressReady;
+      screen.classList.toggle('studio-registration-flow', !progress.hidden);
+    }
 
     function showStep(step, focus) {
       login.hidden = step !== login;
       registration.hidden = step !== registration;
       verification.hidden = step !== verification;
       if (step !== verification) gridModule?.hideVerification();
+      syncRegistrationProgress();
       screen.scrollTop = 0;
       focus?.focus();
     }
@@ -125,9 +148,7 @@
       registrationMessage('');
       showStep(registration, document.getElementById('register-name'));
     });
-    document.getElementById('register-back').addEventListener('click', () => {
-      if (!sending) showStep(login, document.getElementById('register-open'));
-    });
+    document.getElementById('register-back').addEventListener('click', registrationBack);
     const registerPassword = document.getElementById('register-password');
     const registerToggle = document.getElementById('register-password-toggle');
     registerToggle.addEventListener('click', () => revealPassword(registerPassword, registerToggle));
