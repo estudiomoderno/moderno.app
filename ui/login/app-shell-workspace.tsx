@@ -60,7 +60,7 @@ export type Workspace = {
   projects: Project[];
   recent: Project[];
   projectId: string;
-  account: { name: string; initials: string; avatar: string; study: string; plan: string };
+  account: { name: string; initials: string; avatar: string; study: string; email: string };
   commands: { label: string; run: () => void }[];
   canListProjects: boolean;
   unread: number;
@@ -77,8 +77,8 @@ export function WorkspaceContent({ mount }: { mount: Workspace['mountContent'] }
 }
 
 export function WorkspaceRoutes({
-  routes, collapsed, navigate, rowClass,
-}: { routes: Route[]; collapsed: boolean; navigate: Workspace['navigate']; rowClass: string }) {
+  routes, navigate,
+}: { routes: Route[]; navigate: Workspace['navigate'] }) {
   return routes.map(({ view, label, current, count }) => {
     const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
     return (
@@ -88,14 +88,12 @@ export function WorkspaceRoutes({
           aria-current={current ? 'page' : undefined}
           aria-label={label}
           isActive={current}
-          tooltip={collapsed ? label : undefined}
           onClick={() => navigate(view)}
-          className={rowClass}
         >
           <Icon aria-hidden="true" />
           <span>{label}</span>
         </SidebarMenuButton>
-        {!collapsed && !!count && <SidebarMenuBadge>{count > 99 ? '99+' : count}</SidebarMenuBadge>}
+        {!!count && <SidebarMenuBadge>{count > 99 ? '99+' : count}</SidebarMenuBadge>}
       </SidebarMenuItem>
     );
   });

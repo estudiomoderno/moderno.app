@@ -71,11 +71,10 @@ var ModernoDesktopShell=(()=>{
  function account(){
   const member=state.sessionUser;
   const name=member.name||member.mail||'Cuenta';
-  const plan=String(state.account?.plan||state.account?.subscription?.plan||state.account?.tier||'Free');
   return {
    name,initials:name.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(),
    avatar:window.ModernoHeaderPresence?.photo?.(member.avatar)||'',
-   study:state.account?.name||'Moderno.app',plan:/plan$/i.test(plan)?plan:plan+' plan',
+   study:state.account?.name||'Moderno.app',email:member.mail||'',
   };
  }
  function mountContent(container){

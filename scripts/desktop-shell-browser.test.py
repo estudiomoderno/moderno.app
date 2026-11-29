@@ -49,14 +49,17 @@ try:
     applySessionUI();drawBrandSwitch();showLogin(false);routeParse();go(state.view);
    }""")
    header=page.locator('#desktop-header')
-   expect(header.get_by_role('heading',name='Secretario')).to_be_visible()
+   breadcrumb=header.locator('[data-slot=breadcrumb-page]')
+   expect(breadcrumb).to_have_text('Secretario')
+   expect(header.get_by_role('link',name='Estudio ficticio')).to_be_visible()
+   assert header.bounding_box()['height']==48
    expect(page.locator('#view')).to_be_empty()
    assert page.url==origin+'/es/'
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
-   menu=(drawer if width<768 else page.locator('#moderno-reui-shell')).locator('[data-slot=sidebar]:not([aria-hidden=true] *)')
+   menu=drawer if width<768 else page.locator('#moderno-reui-shell [data-slot=sidebar][data-variant=inset]')
    expect(menu.get_by_role('button',name='Secretario')).to_have_attribute('aria-current','page')
-   lines=menu.locator('[data-slot=sidebar-group-label],button').evaluate_all("(nodes)=>nodes.map(e=>e.getAttribute('aria-label')||e.textContent.trim())")
+   lines=menu.locator('[data-slot=sidebar-group-label],button:visible').evaluate_all("(nodes)=>nodes.map(e=>e.getAttribute('aria-label')||e.textContent.trim())")
    assert lines==[
     'Notificaciones (1)','Cerrar menú' if width<768 else 'Comprimir menú lateral','Secretario',
     'Workspace','Tareas','Calendario','Proyectos','Buscar proyecto','Recientes',
@@ -67,7 +70,11 @@ try:
    first_row=menu.locator('[data-slot=sidebar-header]')
    assert first_row.locator('img[src*="moderno_app_simbolo_negro.svg"]:visible').count()==1
    assert 'Moderno.app' not in first_row.inner_text()
-   expect(menu.locator('[data-slot=sidebar-separator]')).to_have_count(0)
+   expect(menu.locator('[data-slot=sidebar-separator]')).to_have_count(1)
+   tasks=menu.get_by_role('button',name='Tareas',exact=True)
+   assert tasks.bounding_box()['height']==32
+   assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='14px'
+   assert menu.get_by_role('button',name='Perfil').bounding_box()['height']==48
    menu.get_by_role('button',name='Notificaciones (1)').click()
    expect(page.locator('#modalBox')).to_contain_text('Aviso ficticio')
    page.get_by_role('button',name='Marcar leídas y cerrar').click()
@@ -88,42 +95,34 @@ try:
    assert header.locator('.ha-team-group,.ha-component-host,[data-profile-trigger],button[aria-label^=Notificaciones]').count()==0
    assert page.locator('.topbar button:has(#nBadge)').is_hidden()
    if width>=768:
-    sidebar=page.locator('#moderno-reui-shell [data-slot=resizable-panel]').last
-    handle=page.get_by_role('separator',name='Ancho del menú lateral')
-    assert abs(sidebar.bounding_box()['width']-248)<1
-    assert sidebar.bounding_box()['x']>page.locator('.main').bounding_box()['width']
-    assert header.bounding_box()['height']==56
-    panel=handle.bounding_box()
-    page.mouse.move(panel['x']+panel['width']/2,panel['y']+panel['height']/2)
-    page.mouse.down()
-    page.mouse.move(panel['x']+panel['width']/2-64,panel['y']+panel['height']/2,steps=8)
-    page.mouse.up()
-    assert sidebar.bounding_box()['width']>280
-    page.get_by_role('button',name='Comprimir menú lateral').click()
-    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    page.wait_for_function("""Math.abs(document.querySelector('[data-slot=resizable-panel]:last-child').getBoundingClientRect().width-48)<1""")
-    calendar=page.get_by_role('button',name='Calendario',exact=True)
+    gap=menu.locator('[data-slot=sidebar-gap]')
+    assert gap.bounding_box()['width']==256
+    assert menu.bounding_box()['x']>=header.bounding_box()['x']+header.bounding_box()['width']-1
+    expect(page.locator('[data-slot=sidebar-inset]')).to_be_visible()
+    menu.get_by_role('button',name='Comprimir menú lateral').click()
+    expand=header.get_by_role('button',name='Desplegar menú lateral')
+    expect(expand).to_be_focused()
+    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
+    expect(page.get_by_role('button',name='Calendario',exact=True)).to_have_count(0)
+    expand.press('Enter')
+    expect(menu.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
+    calendar=menu.get_by_role('button',name='Calendario',exact=True)
     calendar.click()
-    expect(header.get_by_role('heading',name='Calendario')).to_be_visible()
+    expect(breadcrumb).to_have_text('Calendario')
     expect(calendar).to_have_attribute('aria-current','page')
     expect(page.locator('#calendar-reui .calendar-component-host[data-reui-ready=true]')).to_be_visible()
-    page.get_by_role('button',name='Desplegar menú lateral').click()
-    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-    page.wait_for_function("""document.querySelector('[data-slot=resizable-panel]:last-child').getBoundingClientRect().width>280""")
    else:
     trigger=page.get_by_role('button',name='Abrir menú')
-    assert header.bounding_box()['height']==48
-    expect(page.locator('[data-slot=resizable-handle]')).to_have_count(0)
     trigger.click()
     sheet=page.get_by_role('dialog',name='Navegación')
     expect(sheet).to_be_visible()
-    assert sheet.get_attribute('data-slot')=='sheet-content'
+    assert sheet.get_attribute('data-slot')=='sidebar'
     assert sheet.get_attribute('data-side')=='right'
-    assert 'w-72' in sheet.get_attribute('class').split()
+    assert sheet.get_attribute('data-mobile')=='true'
     assert 0<sheet.bounding_box()['width']<=min(width,384)+1
     calendar=sheet.get_by_role('button',name='Calendario',exact=True)
     calendar.click()
-    expect(header.get_by_role('heading',name='Calendario')).to_be_visible()
+    expect(breadcrumb).to_have_text('Calendario')
     expect(sheet).to_be_hidden()
     expect(page.locator('#calendar-reui .calendar-component-host[data-reui-ready=true]')).to_be_visible()
     trigger.click()
@@ -138,17 +137,17 @@ try:
    search=finder.get_by_role('textbox',name='Buscar proyecto')
    search.fill('PR-9001')
    search.press('Enter')
-   expect(header.locator(':scope > div > h1')).to_have_text('Proyecto ficticio')
+   expect(breadcrumb).to_have_text('Proyecto ficticio')
    expect(finder).to_be_hidden()
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    page.get_by_role('button',name='Buscar proyecto',exact=True).click()
    finder.get_by_role('button',name='Ver todos los proyectos').click()
-   expect(header.get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
+   expect(breadcrumb).to_have_text('Proyectos')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    page.get_by_role('button',name='Secretario').click()
    expect(page.locator('#view')).to_be_empty()
    page.evaluate("document.body.classList.add('dark')")
-   assert header.evaluate('e=>getComputedStyle(e).backgroundColor')=='oklch(0.145 0 0)'
+   assert page.locator('[data-slot=sidebar-inset]').evaluate('e=>getComputedStyle(e).backgroundColor')=='oklch(0.145 0 0)'
    if width<768:
     page.get_by_role('button',name='Abrir menú').click()
     logo_scope=page.get_by_role('dialog',name='Navegación')

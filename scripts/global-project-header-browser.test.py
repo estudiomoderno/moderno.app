@@ -44,6 +44,7 @@ try:
    }""")
    assert page.evaluate('sb===null')
    if width>=1100:
+    gap=page.locator('[data-slot=sidebar-gap]')
     toolbar=page.locator('.project-tabs').first.bounding_box()
     winbar=page.locator('#project-window-bar').bounding_box()
     assert 900<=toolbar['y']<=928,toolbar
@@ -55,14 +56,15 @@ try:
     page.evaluate('document.querySelector(".main").scrollTop=120')
     assert abs(page.locator('.project-tabs').first.bounding_box()['y']-toolbar['y'])<1
     page.evaluate('document.querySelector(".main").scrollTop=0')
-    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']==248
+    assert gap.bounding_box()['width']==256
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
+    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
    if width<1100:
     expect(page.locator('#project-window-bar')).to_have_count(0)
     expect(page.locator('#desktop-header')).to_be_visible()
     if width>=768:
-     expect(page.get_by_role('separator',name='Ancho del menú lateral')).to_be_visible()
+     expect(page.locator('[data-slot=sidebar][data-variant=inset]')).to_be_visible()
     else:
      expect(page.get_by_role('button',name='Abrir menú')).to_be_visible()
     page.evaluate("go('agenda');go('facturas')")
@@ -73,7 +75,7 @@ try:
    tabs=page.locator('#project-window-bar [role=tab]');expect(tabs).to_have_count(2)
    heading=page.locator('#desktop-header');expect(heading).to_be_visible()
    expect(heading.locator('[data-profile-trigger],.ha-team-group,.ha-notification-host')).to_have_count(0)
-   bar=page.locator('#project-window-bar');rail=page.locator('[data-slot=resizable-panel]').last
+   bar=page.locator('#project-window-bar')
    expected_tabs=tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')
    routes=['proyectos','workspace','agenda','calendario','informes','facturas','presupuestos','contabilidad','prevision','catalogo','biblioteca','plantillas','tutoriales','soporte','utilidades','automatizaciones','integraciones','plugins','mail','conversaciones','ajustes','admin']
    for view in routes:
@@ -86,8 +88,8 @@ try:
      assert bar.bounding_box()['x']>=heading.bounding_box()['x']
     else:
      expect(bar).to_have_count(0)
-    assert rail.bounding_box()['y']==0 and rail.bounding_box()['height']==1000
-    expect(heading.get_by_role('heading')).to_be_visible()
+    assert gap.bounding_box()['width']==0
+    expect(heading.locator('[data-slot=breadcrumb-page]')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
     if view=='proyectos':
      expect(page.locator('#page-route-bar')).to_have_count(0)
@@ -102,6 +104,8 @@ try:
    if output:page.screenshot(path=str(output/f'global-header-editor-{width}.png'),full_page=True)
    page.evaluate("go('agenda')")
    # Revisiting Projects restores its open windows and their saved room and section.
+   page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
+   expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
    page.get_by_role('button',name='Buscar proyecto',exact=True).click()
    page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
    page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
@@ -110,15 +114,14 @@ try:
    expect(bar).to_have_count(0)
    page.get_by_role('button',name='Buscar proyecto',exact=True).click()
    page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
-   assert rail.bounding_box()['width']==48,'The navigation must remain collapsed after changing views'
-   page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
-   expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-   assert rail.bounding_box()['width']==48 and bar.bounding_box()['x']>=heading.bounding_box()['x']
+   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
+   assert bar.bounding_box()['x']>=heading.bounding_box()['x']
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-   assert rail.bounding_box()['width']==248 and bar.bounding_box()['x']>=heading.bounding_box()['x']
+   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===256")
+   assert bar.bounding_box()['x']>=heading.bounding_box()['x']
    if output:page.screenshot(path=str(output/f'global-header-sidebar-expanded-{width}.png'),full_page=True)
    page.evaluate('(()=>{document.querySelector(".main").scrollTop=1000})()');assert bar.bounding_box()['y']>=heading.bounding_box()['y']
    # An open form blocks both the tabs and the home button.
