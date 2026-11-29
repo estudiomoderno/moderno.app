@@ -18,6 +18,11 @@
  body.reui-shell-live #syncTag[data-base-ui-inert] {visibility:hidden}
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  .reui-workspace-ui {font-family:"Geist Variable",sans-serif}
+ .reui-workspace-ui :is(input,textarea)[data-slot]:focus:not([aria-invalid="true"]) {outline:none;box-shadow:none}
+ .reui-workspace-ui :is([data-slot="input"],[data-slot="textarea"]):focus:not([aria-invalid="true"]),
+ .reui-workspace-ui [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):not(:has([aria-invalid="true"])) {
+  border-color:var(--shell-input);box-shadow:none
+ }
  [data-workspace-screen] {min-width:0}
  [data-workspace-screen=home], [data-workspace-screen=calendario] {height:max(26rem,calc(100dvh - 72px))}
  html body.reui-shell-live #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) {padding-bottom:0}

@@ -492,6 +492,19 @@ test('HTTP authentication/CORS gates happen before provider or source reads',asy
  assert.equal((await h(http(request(),{session:''}))).status,401);assert.equal(used,false);
  const disabled=handler({env:{...env,SECRETARY_ENABLED:'false'},authenticate:async()=>{used=true;}});assert.equal((await disabled(http())).status,503);assert.equal(used,false);
 });
+test('pausing Finance rejects all its views before authentication or model calls',async()=>{
+ const h=handler({env:productionEnv,financeEnabled:false,authenticate:async()=>assert.fail('unexpected authentication'),
+  planner:async()=>assert.fail('unexpected model call')});
+ for(const view of ['informes','facturas','contabilidad','presupuestos','prevision']){
+  const incoming=productionHttp({...request(),context:{view}});
+  const result=await h(incoming),body=await result.json();
+  assert.equal(result.status,503);
+  assert.equal(body.error.code,'disabled');
+  assert.equal(result.headers.get('access-control-allow-origin'),'https://app.moderno.app');
+ }
+ const project=handler({env:productionEnv,financeEnabled:false,actorId:PILOT_USER});
+ assert.equal((await project(productionHttp(request(),{session:''}))).status,401);
+});
 test('production accepts only the exact app origin, a present Origin and the pilot user',async()=>{
  const allowed=handler({env:productionEnv,actorId:PILOT_USER});
  assert.equal((await allowed(productionHttp())).status,200);

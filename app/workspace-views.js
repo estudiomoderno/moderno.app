@@ -10,6 +10,7 @@ var ModernoWorkspaceViews=(()=>{
  ];
  const weekdays=[0,6], fridaySaturday=[5,6];
  const screens=new Map();
+ const teamAvatars=new Map();
  let owner='', assets, failed=false, popups=null;
  const identity=()=>JSON.stringify([typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const active=view=>!_accessLoading&&state.view===view&&
@@ -36,8 +37,45 @@ var ModernoWorkspaceViews=(()=>{
   result.setDate(result.getDate()+days);
   return result;
  }
+ function assigneePhotos(){
+  const photo=window.ModernoHeaderPresence?.photo||(()=> '');
+  const roster=teamMembers();
+  const viewer=state.sessionUser;
+  const records=(state.users||[]).filter(member=>member&&!member.removed);
+  const presence=teamPresence?.snapshot();
+  if(presence?.study===ESTUDIO_ID&&presence.key===viewer?.mail){
+   for(const member of presence.members){
+    teamAvatars.set(member.user,{name:normalize(member.name),avatar:photo(member.avatar)});
+   }
+  }
+  const resolved=new Map();
+  return name=>{
+   const key=normalize(name);
+   if(!key)return '';
+   if(!resolved.has(key)){
+    const matching=roster.filter(member=>normalize(member.name)===key||normalize(member.email)===key);
+    let url='';
+    if(matching.length<2){
+     const email=normalize(matching[0]?.email);
+     if(email?email===normalize(viewer?.mail):[viewer?.name,viewer?.mail].some(value=>normalize(value)===key))url=photo(viewer?.avatar);
+     if(!url){
+      const stored=records.filter(member=>email?normalize(member.email)===email:normalize(member.name)===key);
+      if(stored.length===1)url=photo(stored[0].avatar)||photo(stored[0].avatar_url);
+     }
+     if(!url){
+      const label=normalize(matching[0]?.name)||key;
+      const peers=[...teamAvatars.values()].filter(member=>member.name===label);
+      if(peers.length===1)url=peers[0].avatar;
+     }
+    }
+    resolved.set(key,url);
+   }
+   return resolved.get(key);
+  };
+ }
  function board(scope){
   const columns=new Set(KCOLS.map(([name])=>name)), map=new Map(), tasks=[];
+  const photoFor=assigneePhotos();
   for(const project of scopedProjects()){
    for(const [index,task] of (project.tasks||[]).entries()){
     const id=project.id+':'+index+':'+(task.id??'');
@@ -49,7 +87,7 @@ var ModernoWorkspaceViews=(()=>{
      search:normalize([task.title,project.name,project.num,project.client,...taskAssignees(task)].join(' ')),
      priority:task.important?'high':'normal',slaTimer:date?fmtDate.format(date):'Sin fecha',
      slaState:column==='listo'?'cleared':!date?'paused':due.kind==='overdue'?'risk':due.kind==='today'?'watch':'normal',
-     assignee:name?{id:name,name,initials:initials(name),avatar:'',role:''}:undefined,
+     assignee:name?{id:name,name,initials:initials(name),avatar:photoFor(name),role:''}:undefined,
     });
    }
   }
@@ -179,8 +217,8 @@ var ModernoWorkspaceViews=(()=>{
  }
  function load(){
   assets??=Promise.all([
-   ['link','href','/brand/reui-workspace.css?v=2011'],
-   ['script','src','/reui-workspace.js?v=2011'],
+   ['link','href','/brand/reui-workspace.css?v=2013'],
+   ['script','src','/reui-workspace.js?v=2013'],
   ].map(([tag,attr,url])=>new Promise((resolve,reject)=>{
    const element=document.createElement(tag);
    if(tag==='link')element.rel='stylesheet';
@@ -212,6 +250,7 @@ var ModernoWorkspaceViews=(()=>{
    const scope=identity(), view=state.view, slot=document.querySelector(selector);
    if(scope!==owner){
     for(const key of screens.keys())clear(key);
+    teamAvatars.clear();
     owner=scope;
    }
    for(const key of screens.keys())if(key!==view&&key!=='home')clear(key);
@@ -247,6 +286,7 @@ var ModernoWorkspaceViews=(()=>{
  vCalendar=function(){return !failed&&active('calendario')?markup('calendario'):calendarView.apply(this,arguments);};
  const renderView=render;
  render=function(){const result=renderView.apply(this,arguments);refresh();return result;};
+ document.addEventListener('moderno:team-presence',()=>{if(active('workspace'))refresh();});
  refresh();
  return {home:()=>!failed&&active('home')?markup('home'):''};
 })();

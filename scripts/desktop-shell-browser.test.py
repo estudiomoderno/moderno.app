@@ -44,13 +44,15 @@ try:
    page.goto(origin,wait_until='networkidle');page.wait_for_function('!!window.ModernoDesktopShell')
    page.evaluate("""()=>{
     if(sb!==null)throw Error('Backend must be disabled');
-    state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',prov:'email'};
+    window.profilePhoto='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',prov:'email',avatar:profilePhoto};
     state.onboarded=true;state.myRole='admin';_accessRole='admin';_accessLoading=false;
     state.account.name='Estudio ficticio';state.account.apiToken='';state.account.billContacts=[];
     BRAND.cm.name='Espacio ficticio';
     const project=structuredClone(state.projects[0]);
     Object.assign(project,{id:9001,num:'PR-9001',name:'Proyecto ficticio',tpl:false,client:'Cliente ficticio',brand:'cm',files:[{id:'text-original',name:'Contrato ficticio.txt',body:'Texto ficticio'},{id:'plan-original',cat:'plano',name:'Plano ficticio.pdf',data:'data:application/pdf;base64,ZmljdGl0aW91cw=='},{id:'image-original',cat:'plano',name:'Imagen ficticia.png',data:'data:image/png;base64,ZmljdGl0aW91cw=='},'Archivo histórico.txt'],notes:'Nota histórica ficticia',rooms:[{id:8001,kind:'estancia',name:'Estancia ficticia',sections:[{id:'section-fixture',name:'General',items:[]}]}],tasks:[{id:'task-fixture',title:'Tarea ficticia',type:'Diseño',col:'pend',who:['Persona ficticia'],amount:null,acc:false,subs:[],comments:[],files:[]}],links:{drive:'',rayon:''}});
     state.projects=[project,...[9002,9003,9004,9005].map(id=>({...structuredClone(project),id,num:'PR-'+id,name:'Proyecto '+id}))];
+    state.projects[0].tasks[0].assignees=['Persona ficticia'];
     for(const id of [9005,9003,9004,9002,9001])homeRemember(id);
     state.clients=[{name:'Cliente ficticio',type:'Cliente',brand:'cm',email:'cliente@example.invalid'},{name:'Persona ficticia',type:'Team',brand:'cm',email:'persona@example.invalid'}];
     state.users=[{name:'Persona ficticia',email:'persona@example.invalid',role:'Administrador'}];
@@ -66,6 +68,7 @@ try:
    welcome=page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')
    expect(welcome).to_be_visible()
    check_geist(welcome,'24px','600','32px')
+   expect(page.get_by_text('Escribe un mensaje para el Secretario',exact=False)).to_have_count(0)
    assert page.url==origin+'/es/'
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
@@ -188,6 +191,14 @@ try:
    # The three official blocks replace the panels on their normal routes.
    chat=page.locator('[data-workspace-screen=home]')
    editor=chat.locator('textarea')
+   expect(chat.get_by_text('Moderno AI se puede equivocar. Los datos del área de trabajo no se utilizan para entrenar modelos.',exact=True)).to_be_visible()
+   expect(chat.get_by_text('ReUI Chat can make mistakes.',exact=False)).to_have_count(0)
+   editor.focus()
+   expect(editor).to_be_focused()
+   assert editor.evaluate("""e=>{
+    const input=getComputedStyle(e),group=getComputedStyle(e.closest('[data-slot=input-group]'));
+    return input.outlineStyle==='none'&&input.borderTopWidth==='0px'&&input.boxShadow==='none'&&group.boxShadow==='none';
+   }""")
    editor.fill('Mensaje ficticio de la sesión')
    editor.press('Enter')
    expect(chat.get_by_text('Mensaje ficticio de la sesión',exact=True).last).to_be_visible()
@@ -199,9 +210,31 @@ try:
    expect(board.get_by_text('Tarea ficticia',exact=True).first).to_be_visible()
    check_geist(board.get_by_role('heading',name='Tareas',exact=True),'16px','600','24px')
    check_geist(board.locator('[data-slot=item-title]').first,'14px','600','20px')
+   card=board.locator('[data-slot=kanban-item-handle]').filter(has_text='PR-9001')
+   photo=card.locator('[data-slot=avatar] img')
+   expect(photo).to_have_attribute('src',page.evaluate('profilePhoto'))
+   assert photo.evaluate('img=>img.complete&&img.naturalWidth>0')
+   if width==1440:
+    peer=board.locator('[data-slot=kanban-item-handle]').filter(has_text='PR-9002')
+    page.evaluate("""()=>{
+     state.users.push({name:'Compañera ficticia',email:'compañera@example.invalid'});
+     state.projects[1].tasks[0].assignees=['Compañera ficticia'];
+     window.peerPresent=true;
+     teamPresence={snapshot:()=>({
+      study:ESTUDIO_ID,key:state.sessionUser.mail,members:peerPresent?[{user:'peer-fixture',name:'Compañera ficticia',avatar:profilePhoto}]:[],
+     })};
+     render();
+    }""")
+    peer_photo=peer.locator('[data-slot=avatar] img')
+    expect(peer_photo).to_have_attribute('src',page.evaluate('profilePhoto'))
+    page.evaluate("peerPresent=false;document.dispatchEvent(new Event('moderno:team-presence'))")
+    expect(peer_photo).to_be_visible()
+    expect(board.locator('[data-slot=kanban-item-handle]').filter(has_text='PR-9003').get_by_text('Sin responsable')).to_be_visible()
    expect(page.get_by_role('button',name='Todas las tareas',exact=True)).to_have_count(0)
    board.get_by_role('button',name='Filtros',exact=True).click()
-   board.get_by_role('textbox',name='Buscar tareas').fill('no coincide')
+   filter_field=board.get_by_role('textbox',name='Buscar tareas')
+   filter_field.fill('no coincide')
+   assert filter_field.evaluate("e=>getComputedStyle(e).boxShadow==='none'&&getComputedStyle(e).outlineStyle==='none'")
    expect(board.get_by_text('Tarea ficticia',exact=True)).to_have_count(0)
    board.get_by_role('button',name='Filtros',exact=True).click()
    if width==1440:

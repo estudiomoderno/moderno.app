@@ -40,6 +40,17 @@ test('probe fails closed for another endpoint or malformed public configuration'
   await assert.rejects(checkSecretaryGateway({html:html.replace('sb_publishable_fixture','not-a-public-key'),fetcher:f.fetcher}),/no reconocida/);
   assert.equal(f.calls.length,0);
 });
+test('a published Finance pause is checked without a session or payload data',async()=>{
+  const f=fixture(),paused=html.replace('feedbackEnabled:false','feedbackEnabled:false,financeEnabled:false');
+  const result=await checkSecretaryGateway({html:paused,fetcher:async(url,options)=>{
+    const normal=await f.fetcher(url,options);
+    if(options.method!=='POST'||!JSON.parse(options.body).context)return normal;
+    assert.deepEqual(JSON.parse(options.body),{context:{view:'informes'}});
+    return {...normal,status:503,json:async()=>({error:{code:'disabled'}})};
+  }});
+  assert.deepEqual(result,{ok:true,preflight:200,gateway:401,finance:503});
+  await assert.rejects(checkSecretaryGateway({html:paused,fetcher:fixture().fetcher}),/pausa.*no está activa/);
+});
 
 test('probe rejects incomplete preflight and gateway responses before reporting healthy',async()=>{
   for(const changes of [

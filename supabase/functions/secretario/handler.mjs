@@ -1,6 +1,7 @@
 import {SecretarioError,validateEnvironment,requestPlan,runSecretary} from './core.mjs';
 
 const INPUT_LIMIT=48000,TRANSPORT_LIMIT=131072,SESSION_LIMIT=65536;
+const FINANCE_VIEWS=new Set(['informes','facturas','contabilidad','presupuestos','prevision']);
 function allowedOrigins(env,deployment){
  const values=String(env.SECRETARY_ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
  if(!values.length)throw new SecretarioError('not_configured','Falta configurar el origen del Secretario.',503);
@@ -47,7 +48,7 @@ async function readBody(request,signal){
 /** authenticate must cryptographically validate the token against the project's
  * JWKS and return a user-scoped Supabase client. No admin client or
  * user_metadata authorization. */
-export function createSecretaryHandler({env,authenticate,fetchImpl=fetch,now=Date.now,uuid=()=>crypto.randomUUID(),planner,logger,timeoutMs=25000}){
+export function createSecretaryHandler({env,authenticate,financeEnabled=true,fetchImpl=fetch,now=Date.now,uuid=()=>crypto.randomUUID(),planner,logger,timeoutMs=25000}){
  const rates=new Map();
  return async request=>{
   const requestId=uuid(),origin=request.headers.get('Origin'),started=now();let allowed=[],stage='gateway',inputBytes=0,timedOut=false;
@@ -70,6 +71,7 @@ export function createSecretaryHandler({env,authenticate,fetchImpl=fetch,now=Dat
    // A bounded body envelope avoids proxy header limits. Keep the legacy bearer
    // fallback for rollout, and reject conflicting credentials.
    const body=await readBody(request,controller.signal),{input,privateSession}=body;inputBytes=body.inputBytes;mark('body_validated');
+   if(!financeEnabled&&FINANCE_VIEWS.has(input?.context?.view))throw new SecretarioError('disabled','El Secretario de Finanzas está en pausa.',503);
    const auth=request.headers.get('Authorization')||'',legacy=/^Bearer ([^\s]{20,8192})$/.exec(auth)?.[1]||'';
    if(auth&&!legacy||privateSession&&legacy&&legacy!==privateSession)throw new SecretarioError('unauthorized','Inicia sesión de nuevo para continuar.',401);
    const token=privateSession||legacy;
