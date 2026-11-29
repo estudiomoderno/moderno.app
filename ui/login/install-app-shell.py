@@ -12,7 +12,8 @@ primitives = (
     'skeleton', 'avatar', 'dialog', 'dropdown-menu', 'input', 'item', 'kbd', 'button',
 )
 
-blocks = ('app-shell-2', 'kanban-board-6', 'event-calendar-1', 'ai-chat-1')
+workspace_blocks = ('kanban-board-6', 'event-calendar-1', 'ai-chat-1')
+blocks = ('app-shell-2', *workspace_blocks, 'onboarding-7')
 
 def install(reference):
     name = reference.removeprefix('@reui/')
@@ -54,7 +55,9 @@ def install(reference):
 if __name__ == '__main__':
     pending = {'c-sidebar-1', '@reui/app-shell-2', *primitives}
     if '--workspace' in sys.argv:
-        pending.update('@reui/' + block for block in blocks[1:])
+        pending.update('@reui/' + block for block in workspace_blocks)
+    if '--onboarding' in sys.argv:
+        pending = {'@reui/onboarding-7'}
     visited = set()
     with ThreadPoolExecutor(max_workers=8) as pool:
         while pending:

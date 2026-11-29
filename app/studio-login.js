@@ -151,7 +151,7 @@
         const {data, error} = await sb.auth.signUp({
           email,
           password: pass,
-          options: {emailRedirectTo: routeAuthRedirect(), data: {full_name: name, moderno_auth_flow: 'signup-otp'}},
+          options: {emailRedirectTo: routeAuthRedirect(), data: {full_name: name, moderno_auth_flow: 'signup-otp', moderno_studio_setup: 'pending'}},
         });
         if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
         if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
@@ -176,6 +176,7 @@
       registrationMessage('');
       let redirecting = false;
       try {
+        window.ModernoOnboarding.beginGoogle();
         const {data, error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: routeAuthRedirect()}});
         redirecting = !error && Boolean(data?.url);
         if (!redirecting) registrationMessage('No se pudo abrir Google. Vuelve a intentarlo.');
@@ -183,6 +184,7 @@
         registrationMessage('No se pudo abrir Google. Comprueba la conexión.');
       } finally {
         if (!redirecting) {
+          window.ModernoOnboarding.cancelGoogle();
           sending = false;
           registerButton.disabled = registerGoogle.disabled = false;
         }
@@ -190,6 +192,10 @@
     });
 
     window.ModernoRegistration = {
+      showError(text) {
+        registrationMessage(text);
+        showStep(registration);
+      },
       resume(email) {
         // Older signups still confirm through the link in their own email.
         try {
