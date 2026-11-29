@@ -2,10 +2,11 @@
    No conversation, document or credential is written to browser storage. */
 var ModernoSecretary=(()=>{
   'use strict';
+  const emptyCorner=Object.freeze({present(){},connected:()=>false,navigate:()=>false,ask:async()=>[],stop(){}});
   const config=window.MODERNO_SECRETARY_CONFIG;
-  if(config?.enabled!==true)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;}});
+  if(config?.enabled!==true)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;},corner:emptyCorner});
   const bridge=window.ModernoSecretaryBridge;
-  if(!bridge)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;}});
+  if(!bridge)return Object.freeze({enabled:false,refresh(){},reset(){},openFinance(){return false;},corner:emptyCorner});
   const financeViews=['informes','facturas','contabilidad','presupuestos','prevision'];
   const financeEnabled=config.financeEnabled!==false;
   const financeShortcuts=[['informes','Resumen'],['facturas','Facturas'],['contabilidad','Gastos'],['presupuestos','Presupuestos']];
@@ -14,6 +15,7 @@ var ModernoSecretary=(()=>{
   const supported=()=>financeEnabled&&financeViews.includes(state.view)||['proyecto','estancia','presedit'].includes(state.view);
   const owner=()=>JSON.stringify([ESTUDIO_ID||'',state.sessionUser?.id||'',_accessRole||'']);
   const ready=()=>!_accessLoading&&!!ESTUDIO_ID&&!!state.sessionUser?.id&&['admin','miembro','colaborador'].includes(_accessRole)&&!state.portalAnon;
+  let cornerPresented=false,cornerThread=null;
   let identity=owner(),messages=[],panel=null,thread=null,composer=null,sendButton=null,stopButton=null,statusNode=null,titleNode=null,contextNode=null,announcementNode=null;
   let collapsed=false,home=false,homePending=false,lastView=null,lastProject=null,busy=false,controller=null,generation=0,unavailable=false,authSubscription=null;
   let documentOpen=false,preview=null,returnButton=null,exitButton=null,foldButton=null,launcher=null;
@@ -150,7 +152,7 @@ var ModernoSecretary=(()=>{
     return avatar;
   }
   function reset(){
-    resetCharacter();
+    resetCharacter();cornerThread=null;
     clearTimeout(revealingReply?.timer);revealingReply=null;pendingBubble=null;
     finishFinanceTransition();nativeFinance=false;questionTarget=null;
     generation++;controller?.abort();messages.forEach(record=>record.pageController?.abort());controller=null;busy=false;messages=[];actions.clear();questions=[];answers={};pendingAnswers={};contextTrimmed=false;historyStart=0;
@@ -594,7 +596,7 @@ var ModernoSecretary=(()=>{
     frame();
   }
   function appendMessage(role,content,response,automatic=false){
-    const record={role,content:labelText(content,12000),response,owner:identity,...(automatic===true?{automatic:true}:{})};
+    const record={role,content:labelText(content,12000),response,owner:identity,cornerThread:cornerPresented?cornerThread:null,...(automatic===true?{automatic:true}:{})};
     if(role==='assistant'){
       if(activeActivity){record.activity=activeActivity;activeActivity=null;}
       if(response&&record.content&&!collapsed&&!financeTransition&&!document.hidden&&!characterMotion?.matches)revealReply(record);
@@ -803,7 +805,7 @@ var ModernoSecretary=(()=>{
     const values=questions.map(answerLabel);
     const receipt=questions.every(question=>question.id.startsWith('receivable_'));
     const message=receipt?values.join('\n'):questions.map((question,index)=>question.prompt+' '+values[index]).join('\n');
-    submitMessage(message,{...answers},{visibleContent:values.join('\n')});
+    return submitMessage(message,{...answers},{visibleContent:values.join('\n')});
   }
   function conversationCommand(value){
     if(!desktopFinance())return '';
@@ -828,18 +830,18 @@ var ModernoSecretary=(()=>{
     if(command==='cancel'){composer.value='';cancelConversationOperation(value);return;}
     if(busy)return;
     if(command==='return'){composer.value='';returnToConversation();return;}
-    if(!value){if(questions.length&&questions.every(question=>answers[question.id]))sendAnswers();return;}
+    if(!value){if(questions.length&&questions.every(question=>answers[question.id]))return sendAnswers();return;}
     const target=openQuestion();
     const matched=target&&bridge.clarificationAnswer([target],value);
     if(target&&(questionTarget===target.id&&target.freeText!==false||questions.length>1&&matched)){
       if(value.length>1000){setStatus('Escribe una respuesta de hasta 1.000 caracteres para esta pregunta.');return;}
       answers[target.id]=matched?.[target.id]??value;
       questionTarget=null;
-      if(questions.every(question=>answers[question.id]))sendAnswers();
+      if(questions.every(question=>answers[question.id]))return sendAnswers();
       else {composer.value='';drawThread();composer.focus({preventScroll:true});}
       return;
     }
-    submitMessage(value,bridge.clarificationAnswer(questions,value)||undefined);
+    return submitMessage(value,bridge.clarificationAnswer(questions,value)||undefined);
   }
   function drawQuestions(container,response){
     if(response!==messages.at(-1)?.response||!questions.length)return;
@@ -1196,7 +1198,7 @@ var ModernoSecretary=(()=>{
     const draftRequested=requestsDraft(content)||originContext.document?.kind==='draft'||
       questions.length>0&&requestsDraft(messages.findLast(item=>item.role==='user'&&!item.automatic)?.content);
     let history;
-    const relevant=messages.slice(historyStart),previousQuery=relevant.findLast(item=>item.role==='assistant'&&item.response);
+    const relevant=messages.slice(historyStart).filter(item=>!cornerPresented||item.cornerThread===cornerThread),previousQuery=relevant.findLast(item=>item.role==='assistant'&&item.response);
     const previousData=previousQuery?.response?.preserveQueryContext
       ?relevant.findLast(item=>item.role==='assistant'&&item.response&&!item.response.preserveQueryContext):previousQuery;
     const receivableContext=previous?previous.receivableContext:previousData?.response?.receivableContext;
@@ -1359,6 +1361,15 @@ var ModernoSecretary=(()=>{
     if(changedView){questions=[];answers={};questionTarget=null;pendingAnswers={};if(busy&&requestContext&&!sameContext(requestContext)){contextInterrupted=true;controller?.abort();}}
     lastView=state.view;lastProject=projectId;
     if(!panel)build();
+    if(cornerPresented&&!desktopFinance()){
+      panel.remove();showLauncher(null);
+      document.body.classList.remove('secretary-home','secretary-lateral','secretary-folded','secretary-on','secretary-ai-finance');
+      document.body.classList.toggle('secretary-previewing',!!preview);
+      document.body.classList.toggle('secretary-document-open',viewingDocument);
+      if(preview&&!preview.node.isConnected)document.getElementById('view')?.append(preview.node);
+      updateBusy();
+      return;
+    }
     document.body.classList.add('secretary-on');document.body.classList.toggle('secretary-home',home&&!collapsed);
     document.body.classList.toggle('secretary-lateral',!home&&!collapsed);document.body.classList.toggle('secretary-folded',collapsed);
     document.body.classList.toggle('secretary-previewing',!!preview);
@@ -1380,6 +1391,53 @@ var ModernoSecretary=(()=>{
     showLauncher(collapsed?'project':null);
     updateBusy();position();schedulePosition();if(changedView&&!messages.length)drawThread();if(!feedbackError)loadFeedback();
   }
+  const cornerConnected=()=>cornerPresented&&ready()&&['proyecto','estancia','presedit'].includes(state.view);
+  function cornerReplies(records){
+    return records.filter(record=>record.role==='assistant').map(record=>{
+      const shortcuts=[];
+      // These callbacks use the existing live scope, permission and source-version checks.
+      for(const action of record.response?.actions||[]){
+        if(actions.get(action.id)?.done)continue;
+        shortcuts.push({label:action.type==='prepare_draft'?'Abrir borrador':labelText(action.label,120)||'Abrir',
+          run:()=>{
+            if(!actions.get(action.id)?.done)runAction(action,record.owner);
+            return actions.get(action.id)?.message||'';
+          }});
+      }
+      for(const source of (record.response?.sources||[]).slice(0,80)){
+        shortcuts.push({label:labelText(source.label,180)||'Abrir fuente',run:()=>openSource(source,record.owner)});
+      }
+      const followUps=(record.response?.questions||[]).flatMap(question=>(question.options||[]).map(option=>option.label)).slice(0,8);
+      return {lead:record.content,actions:shortcuts,followUps};
+    });
+  }
+  const corner=Object.freeze({
+    present(enabled){
+      if(cornerPresented===enabled)return;
+      cornerPresented=enabled;
+      refresh();
+    },
+    connected:cornerConnected,
+    navigate(view){return ready()&&goDirect(view);},
+    async ask(text,threadId){
+      if(!cornerConnected()||busy)return [];
+      if(cornerThread!==threadId){
+        questions=[];answers={};pendingAnswers={};questionTarget=null;
+        cornerThread=threadId;
+      }
+      if(!panel)build();
+      const question=openQuestion();
+      if(questions.length>1&&question&&question.freeText!==false)questionTarget=question.id;
+      const index=messages.length,scope=identity;
+      composer.value=text;
+      await submitComposer({preventDefault(){}});
+      if(scope!==owner())return [];
+      const replies=cornerReplies(messages.slice(index));
+      const next=openQuestion();
+      return replies.length||!next?replies:[{lead:next.prompt}];
+    },
+    stop(){controller?.abort();}
+  });
   const previousRender=render;
   render=function(){panel?.remove();const result=previousRender.apply(this,arguments);refresh();return result;};
   const previousGo=go;
@@ -1412,5 +1470,5 @@ var ModernoSecretary=(()=>{
     const result=sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||session?.user?.id&&session.user.id!==state.sessionUser?.id)reset();});authSubscription=result?.data?.subscription;
   }
   refresh();
-  return Object.freeze({enabled:true,openFinance,refresh,reset});
+  return Object.freeze({enabled:true,openFinance,refresh,reset,corner});
 })();

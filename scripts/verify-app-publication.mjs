@@ -12,6 +12,7 @@ files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
 files.push('studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'));
 files.push('brand/tasks-identity.css','brand/app-identity.css');
+files.push('secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css');
 files.push('secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css');
 for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');

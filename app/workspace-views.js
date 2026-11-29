@@ -210,15 +210,15 @@ var ModernoWorkspaceViews=(()=>{
  }
  function chat(){
   const member=state.sessionUser, name=member.name||member.mail||'Usuario';
-  return {viewer:{name,initials:initials(name),avatar:window.ModernoHeaderPresence?.photo?.(member.avatar)||''}};
+  return {viewer:{name,initials:initials(name),avatar:window.ModernoHeaderPresence?.photo?.(member.avatar)||''},session:window.ModernoSecretaryCorner};
  }
  function markup(view){
   return '<div id="moderno-workspace-view" data-screen="'+view+'"></div>';
  }
  function load(){
   assets??=Promise.all([
-   ['link','href','/brand/reui-workspace.css?v=2013'],
-   ['script','src','/reui-workspace.js?v=2013'],
+   ['link','href','/brand/reui-workspace.css?v=2016'],
+   ['script','src','/reui-workspace.js?v=2016'],
   ].map(([tag,attr,url])=>new Promise((resolve,reject)=>{
    const element=document.createElement(tag);
    if(tag==='link')element.rel='stylesheet';
@@ -258,6 +258,7 @@ var ModernoWorkspaceViews=(()=>{
     if(!active(view)&&view==='home')clear('home');
     return;
    }
+   if(view==='home'&&!window.ModernoSecretaryCorner)return;
    if(!window.ModernoReuiWorkspace){load();return;}
    if(!popups){
     popups=document.createElement('div');
@@ -286,6 +287,7 @@ var ModernoWorkspaceViews=(()=>{
  vCalendar=function(){return !failed&&active('calendario')?markup('calendario'):calendarView.apply(this,arguments);};
  const renderView=render;
  render=function(){const result=renderView.apply(this,arguments);refresh();return result;};
+ document.addEventListener('moderno:secretary-corner-ready',refresh);
  document.addEventListener('moderno:team-presence',()=>{if(active('workspace'))refresh();});
  refresh();
  return {home:()=>!failed&&active('home')?markup('home'):''};

@@ -13,7 +13,7 @@ primitives = (
 )
 
 workspace_blocks = ('kanban-board-6', 'event-calendar-1', 'ai-chat-1')
-blocks = ('app-shell-2', *workspace_blocks, 'onboarding-7')
+blocks = ('app-shell-2', *workspace_blocks, 'onboarding-7', 'ai-chat-13')
 
 def install(reference):
     name = reference.removeprefix('@reui/')
@@ -58,6 +58,8 @@ if __name__ == '__main__':
         pending.update('@reui/' + block for block in workspace_blocks)
     if '--onboarding' in sys.argv:
         pending = {'@reui/onboarding-7'}
+    if '--secretary-corner' in sys.argv:
+        pending = {'@reui/ai-chat-13'}
     visited = set()
     with ThreadPoolExecutor(max_workers=8) as pool:
         while pending:

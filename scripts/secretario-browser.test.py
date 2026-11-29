@@ -230,6 +230,90 @@ try:
             options["executable_path"] = executable
         browser = playwright.chromium.launch(**options)
         viewports = [(1440, 1000)] if desktop_only else [(1440, 1000), (390, 844)]
+        for width,height in [(1440,1000),(768,1024),(390,844)]:
+            page=browser.new_page(viewport={"width":width,"height":height},locale="es-ES",reduced_motion="reduce")
+            errors, corner_requests = [], []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.add_init_script(fake_sdk)
+
+            def corner_route(route):
+                request=route.request
+                if request.url==endpoint and request.method=="OPTIONS":
+                    route.fulfill(status=204,headers=cors_headers)
+                elif request.url==endpoint and request.method=="POST":
+                    body=request.post_data_json
+                    corner_requests.append(body['payload'])
+                    route.fulfill(status=200,headers=cors_headers,json={"requestId":"corner-fixture","status":"answer",
+                        "message":"El proyecto ficticio tiene una revisión pendiente.","sources":[],"questions":[],"trace":[],
+                        "actions":[{"id":"nav","type":"navigate","label":"Abrir segundo proyecto","payload":{"view":"proyecto","projectId":"9002"},"openImmediately":True}]})
+                elif request.url.startswith(origin+"/") and request.method in ("GET","HEAD"):
+                    route.continue_()
+                else:
+                    route.abort()
+
+            page.route("**/*",corner_route)
+            page.goto(origin,wait_until="networkidle")
+            page.evaluate(fixture)
+            page.evaluate(setup.replace("go('informes');ModernoSecretary.openFinance();","go('home');"))
+            home=page.locator('#ai-chat-1-composer')
+            expect(home).to_be_visible()
+            corner=page.locator('#moderno-secretario-corner')
+            expect(corner).to_be_hidden()
+            page.evaluate("go('workspace')")
+            launcher=corner.get_by_role('button',name='Secretario',exact=True)
+            expect(launcher).to_be_visible()
+            expect(corner.get_by_role('dialog')).to_be_hidden()
+            bounds=launcher.bounding_box()
+            assert launcher.evaluate("e=>getComputedStyle(e).insetInlineEnd==='16px'")
+            assert 15<=width-bounds['x']-bounds['width']<=32,bounds
+            assert abs(bounds['y']+bounds['height']-(height-16))<2,bounds
+            assert not corner_requests,corner_requests
+            page.evaluate("go('calendario')")
+            expect(launcher).to_be_visible()
+            launcher.click()
+            popup=corner.get_by_role('dialog',name='Secretario',exact=True)
+            expect(popup).to_be_visible()
+            composer=popup.get_by_role('textbox',name='Escribe un mensaje',exact=False)
+            expect(composer).to_be_visible()
+            composer.fill('Borrador ficticio en el calendario')
+            page.evaluate("go('home')")
+            expect(corner).to_be_hidden()
+            expect(home).to_have_value('Borrador ficticio en el calendario')
+            home.fill('Abre Tareas')
+            home.press('Enter')
+            page.wait_for_function("state.view==='workspace'")
+            expect(popup).to_be_visible()
+            expect(popup.get_by_text('Abre Tareas',exact=True)).to_be_visible()
+            expect(popup.get_by_text('Pantalla abierta.',exact=True)).to_be_visible()
+            popup.get_by_role('button',name='Plegar chat').click()
+            expect(popup).to_be_hidden()
+            restore=corner.get_by_role('button',name='Restaurar chat')
+            expect(restore).to_be_visible()
+            page.evaluate("go('agenda')")
+            expect(restore).to_be_visible()
+            restore.click()
+            expect(popup).to_be_visible()
+            expect(popup.get_by_text('Abre Tareas',exact=True)).to_be_visible()
+            page.evaluate("document.body.classList.add('dark')")
+            assert popup.evaluate("e=>getComputedStyle(e).colorScheme==='dark'")
+            page.evaluate("()=>{state.projects.push({...structuredClone(state.projects.find(p=>p.id===9001)),id:9002,num:'PR-9002',name:'Segundo proyecto ficticio'});go('proyecto',9001);}")
+            expect(page.locator('#moderno-secretary')).to_be_hidden()
+            composer.fill('Resume el proyecto ficticio')
+            composer.press('Enter')
+            expect(popup.get_by_text('El proyecto ficticio tiene una revisión pendiente.')).to_be_visible()
+            assert len(corner_requests)==1 and str(corner_requests[0]['context']['projectId'])=='9001',corner_requests
+            page.wait_for_function("state.view==='proyecto'&&state.currentProject===9002")
+            expect(popup).to_be_visible()
+            expect(popup.get_by_text('Resume el proyecto ficticio',exact=True)).to_be_visible()
+            page.evaluate("()=>{state.sessionUser.id='33333333-3333-4333-8333-333333333333';render();}")
+            expect(launcher).to_be_visible()
+            expect(popup).to_be_hidden()
+            launcher.click()
+            expect(popup.get_by_text('Resume el proyecto ficticio',exact=True)).to_have_count(0)
+            assert not errors,errors
+            print(width,"PASS: ai-chat-13, default fold, original controls, shared draft, route actions and existing project query",flush=True)
+            page.close()
+
         for width, height in viewports:
             page = browser.new_page(viewport={"width": width, "height": height}, locale="es-ES")
             errors, requests, forbidden_writes, pending = [], [], [], []
@@ -241,6 +325,9 @@ try:
 
             def route(request_route):
                 request = request_route.request
+                if request.url.startswith(origin+"/reui-secretario-corner.js"):
+                    request_route.abort()
+                    return
                 if request.url == endpoint:
                     if request.method == "OPTIONS":
                         assert request.headers.get("origin") == origin
