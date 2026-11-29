@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
 def settle_header(page):
- page.wait_for_function("""!document.querySelector('[data-slot=resizable-panel]').getAnimations().some(a=>a.playState==="running")""")
+ page.wait_for_function("""!document.querySelector('[data-slot=resizable-panel]:last-child').getAnimations().some(a=>a.playState==="running")""")
 finance=['facturas','presupuestos','contabilidad','informes','prevision']
 finance_tabs=['informes','facturas','presupuestos','contabilidad','prevision']
 def reveal_route(page,view):
@@ -28,7 +28,7 @@ def contrast_total(page):
   return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
  a,b=sorted(map(luminance,colors));assert (b+.05)/(a+.05)>=4.5,colors
 def contrast_navigation(page):
- for selector in ['#moderno-reui-shell [data-desktop-view=proyectos]:not([aria-hidden=true] *)','#moderno-reui-shell [data-desktop-view=workspace]:not([aria-hidden=true] *)']:
+ for selector in ['#moderno-reui-shell [data-desktop-view=agenda]:not([aria-hidden=true] *)','#moderno-reui-shell [data-desktop-view=workspace]:not([aria-hidden=true] *)']:
   rgb=page.locator(selector).evaluate("""e=>{
    const ctx=document.createElement('canvas').getContext('2d');
    const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1)};
@@ -291,7 +291,7 @@ try:
      page.get_by_role('button',name='Cancelar',exact=True).click()
     neutral_canvas(page)
     if width>=1100:
-     if view in ['home','proyectos']:
+     if view=='proyectos':
       page.locator('#project-window-bar').wait_for(state='visible')
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
@@ -466,7 +466,10 @@ try:
    page.evaluate("window.fixtureRecords=()=>JSON.stringify({projects:state.projects,clients:state.clients,entries:state.entries,invoices:state.invoices,quotes:state.quotes,library:state.library,docs:state.docs});window.fixtureBaseline=fixtureRecords()")
    for view in routes:
     if width>=1100:
-     if view in finance+['automatizaciones','plugins','integraciones']:page.evaluate('(view)=>go(view)',view)
+     if view=='proyectos':
+      page.get_by_role('button',name='Buscar proyecto',exact=True).click()
+      page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
+     elif view in finance+['automatizaciones','plugins','integraciones','calendario']:page.evaluate('(view)=>go(view)',view)
      else:reveal_route(page,view).click()
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
     assert page.evaluate('state.view')==view
@@ -492,16 +495,18 @@ try:
    if width>=1100:
     expect(page.locator('#desktop-header > div > h1')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
     assert page.locator('#desktop-header [data-desktop-view=home]').count()==0
-    page.locator('#moderno-reui-shell [data-desktop-view=proyectos]:not([aria-hidden=true] *)').click();assert page.evaluate('state.view')=='proyectos'
+    page.get_by_role('button',name='Buscar proyecto',exact=True).click()
+    page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
+    assert page.evaluate('state.view')=='proyectos'
     page.evaluate("go('proyecto',9001);projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('[data-slot=resizable-panel]').first.bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
+    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']==248,'El menú ReUI debe empezar abierto'
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     settle_header(page)
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    assert page.locator('[data-slot=resizable-panel]').first.bounding_box()['width']<100
-    expect(page.get_by_role('button',name='Cuenta')).to_be_visible()
+    assert page.locator('[data-slot=resizable-panel]').last.bounding_box()['width']<100
+    expect(page.get_by_role('button',name='Perfil')).to_be_visible()
     if len(sys.argv)>1:
      page.mouse.move(0,0)
      page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
@@ -563,7 +568,7 @@ try:
     page.screenshot(path=str(Path(sys.argv[1])/f'project-overview-dark-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.remove('dark')")
    if width>=1100:
-    page.get_by_role('button',name='Cuenta').click()
+    page.get_by_role('button',name='Perfil').click()
     page.get_by_role('menuitem',name='Facturación',exact=True).click()
     page.evaluate("SettingsUI.open('cuenta')")
     assert page.evaluate('state.view')=='ajustes'

@@ -21,6 +21,7 @@ try {
     absWorkingDir: cwd,
     entryPoints: ['app-shell-entry.tsx'],
     bundle: true,
+    nodePaths: [resolve(cwd, 'node_modules')],
     minify: true,
     outfile: fileURLToPath(output('reui-app-shell.js')),
     banner: { js: license },
@@ -28,6 +29,7 @@ try {
     legalComments: 'eof',
     alias: {
       '@/app-shell-source': temp,
+      '@/moderno-notifications': '../team-profile/notifications.tsx',
       '@/moderno-workspace': './app-shell-workspace.tsx',
       '@/components/ui': './vendor/components/ui',
       '@/hooks': './vendor/hooks',
@@ -37,7 +39,10 @@ try {
     },
     plugins: [{
       name: 'workspace-popup-container',
-      setup({ onLoad }) {
+      setup({ onLoad, onResolve }) {
+        onResolve({ filter: /^\.\/vendor\/reui\/button$/ }, ({ importer }) => {
+          if (importer === resolve(cwd, '../team-profile/notifications.tsx')) return { path: vendor('button') };
+        });
         onLoad({ filter: /\/(sheet|dialog|dropdown-menu|tooltip)\.tsx$/ }, async ({ path }) => {
           if (!['sheet','dialog','dropdown-menu','tooltip'].some(name=>path === vendor(name))) return;
           const source = await readFile(path,'utf8');
@@ -59,6 +64,8 @@ try {
 @import "shadcn/tailwind.css";
 @source ".";
 @source "../app-shell-workspace.tsx";
+@source "../../team-profile/notifications.tsx";
+@source "../../team-profile/vendor/reui/badge.tsx";
 @source "../vendor/components/ui";
 @custom-variant dark (&:where(body.dark, body.dark *));
 ${light}

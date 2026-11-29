@@ -4181,7 +4181,7 @@ function folderColors(p){
 }
 
 const state = {
-  brandFilter:"all", view:"proyectos", currentProject:null,
+  brandFilter:"all", view:"home", currentProject:null,
   counters:{ cm:68, em:12 },
   invCounter:37, quoteCounter:19,
   projects:[
@@ -4485,7 +4485,6 @@ function applyRoleNav(){
 }
 function go(view, arg){
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
-  if(view==="home"&&canView("proyectos"))view="proyectos";
   if(view!=="proyectos")state.showArchived=false;
   if(!canView(view)){ toast("No tienes acceso a esta sección"); view="home"; arg=undefined; }
   if(view==="proyectos" && state.view!=="proyectos") state.projQ="";
@@ -4508,14 +4507,13 @@ drawBrandSwitch();
 function render(){
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
-  if(state.view==='home'&&canView('proyectos'))state.view='proyectos';
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
   if(_accessLoading&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>'+(_accessError?'No se ha podido abrir el estudio':'Conectando con tu estudio')+'</h1><p>'+ModernoDaily.escape(_accessError||'Comprobando el acceso y cargando tus datos.')+'</p>'+(_accessError?'<p>Tus copias se conservan. Puedes descargar los cambios desde el estado de sincronización.</p>':'')+'<button class="btn btn-ghost" '+(_accessConnecting?'disabled':'')+' onclick="cloudLoad()">'+(_accessConnecting?'Conectando…':'Reintentar conexión')+'</button>'+((typeof ModernoInvitations!=='undefined'&&ModernoInvitations.context()&&_accessError)?'<button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión y usar la cuenta invitada</button>':'');return;}
   if((_accessRole==='contratista'||_accessRole==='cliente')&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>Acceso al proyecto</h1><p>Abre el enlace de proyecto que te ha compartido el estudio.</p><button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión</button>';return;}
   if(_accessRole==="gestoria"&&state.view!=="ajustes"){ V.innerHTML=vGestoria();applyRoleNav();return; }
   if(!canView(state.view))state.view=canView('proyectos')?'proyectos':'home';
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
-  const r = {home:vHome, workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
+  const r = {home:()=>canView("proyectos")?"":vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   const projectsEntering=state.view==='proyectos'&&!V.querySelector('.projects-identity');
   V.innerHTML = r();
   wire();
@@ -4542,7 +4540,7 @@ function obrasRetrasadas(){
   }).filter(Boolean);
 }
 function notif(txt,view,arg){ state.notifs.unshift({txt,when:new Date().toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),read:false,view,arg}); notifBadge(); }
-function notifBadge(){ const b=document.getElementById("nBadge"); if(!b) return; const n=state.notifs.filter(x=>!x.read).length; b.textContent=n; b.style.display=n?"grid":"none"; }
+function notifBadge(){ const b=document.getElementById("nBadge"); const n=state.notifs.filter(x=>!x.read).length; if(b){ b.textContent=n; b.style.display=n?"grid":"none"; } document.dispatchEvent(new Event("moderno:notification-count")); }
 const ROLES = {
   "Administrador":"Acceso total: proyectos, listas, contactos, finanzas, facturas, ajustes y usuarios.",
   "Colaborador":"Trabaja en proyectos, tareas y listas de compra. No ve Finanzas ni márgenes internos.",
@@ -11527,7 +11525,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.5";
+const MODERNO_VER="v2.0.6";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13781,8 +13779,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
  .has-team-presence .projects-header{top:0!important}
 }
 </style>
-<link rel="stylesheet" href="/brand/reui-app-shell.css?v=205">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=205">
+<link rel="stylesheet" href="/brand/reui-app-shell.css?v=206">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=206">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=36612">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
 <link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
@@ -13790,8 +13788,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=365100"></script>
-<script src="/reui-app-shell.js?v=205"></script>
-<script src="/desktop-shell.js?v=205"></script>
+<script src="/reui-app-shell.js?v=206"></script>
+<script src="/desktop-shell.js?v=206"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365144">
 <script src="/project-workspace.js?v=365145"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">

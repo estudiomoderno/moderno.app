@@ -5,9 +5,9 @@ var ModernoDesktopShell=(()=>{
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
  const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
- const routes=[
-  ['informes','Finanzas'],['agenda','Agenda'],['mail','Mail'],['calendario','Calendario'],
-  ['workspace','Tareas'],['biblioteca','Productos'],['catalogo','Servicios'],['proyectos','Proyectos'],
+ const workspaceRoutes=[['workspace','Tareas']];
+ const officeRoutes=[
+  ['agenda','Agenda'],['informes','Finanzas'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
  ];
  const resources=[
   ['plantillas','Plantillas'],['tutoriales','Tutoriales'],['documentacion','Documentación'],['soporte','Soporte'],
@@ -27,6 +27,7 @@ var ModernoDesktopShell=(()=>{
  }
  const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
  function navigate(view){
+  if(view==='home'){go('home');return;}
   if(settingsActive()&&view.startsWith('settings:')){
    settingsButtons().find(button=>settingsKey(button)===view)?.click();
   }else original(view==='informes'?financeRoute():view)?.click();
@@ -39,9 +40,9 @@ var ModernoDesktopShell=(()=>{
  }
  function title(){
   if(projectView())return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
-  const titles={facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
+  const titles={home:'Secretario',calendario:'Calendario',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
    ajustes:'Ajustes',admin:'Administración',integraciones:'Integraciones',automatizaciones:'Automatizaciones',plugins:'Plugins'};
-  return titles[state.view]||routes.find(([view])=>view===state.view)?.[1]||
+  return titles[state.view]||[...workspaceRoutes,...officeRoutes].find(([view])=>view===state.view)?.[1]||
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';
  }
  function sections(items){
@@ -79,29 +80,37 @@ var ModernoDesktopShell=(()=>{
  }
  function mountContent(container){
   container.append(content);
-  const syncOffset=()=>document.body.style.setProperty('--desktop-sidebar-width',container.getBoundingClientRect().left+'px');
-  const observer=new ResizeObserver(syncOffset);
+  const syncPane=()=>{
+   const {left,width}=container.getBoundingClientRect();
+   document.body.style.setProperty('--shell-content-center',left+width/2+'px');
+   document.body.style.setProperty('--shell-content-width',width+'px');
+  };
+  const observer=new ResizeObserver(syncPane);
   observer.observe(container);
-  syncOffset();
+  syncPane();
   queueMicrotask(notify);
   return ()=>{
    observer.disconnect();
-   document.body.style.removeProperty('--desktop-sidebar-width');
+   document.body.style.removeProperty('--shell-content-center');
+   document.body.style.removeProperty('--shell-content-width');
    if(container.contains(content))position.after(content);
   };
  }
  function snapshot(){
   const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};
   return {
-   title:title(),routes:settingsActive()?settingsRoutes():sections(routes),resources:sections(resources),projects,recent:settingsActive()?[]:recent,
-   projectId:projectView()?String(state.currentProject):'',account:account(),canCreate:allowed('proyectos'),
+   title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
+   settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
+   resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
+   account:account(),canListProjects:allowed('proyectos'),
+   unread:(state.notifs||[]).filter(notification=>!notification.read).length,
    commands:[
     {label:'Perfil',run:()=>userModal()},
     {label:'Facturación',run:()=>SettingsUI.open('facturacion')},
     {label:'Notificaciones',run:()=>SettingsUI.open('notificaciones')},
     {label:'Cerrar sesión',run:()=>sbLogout()},
    ],
-   navigate,openProject,newProject:()=>newProject(),mountContent,
+   navigate,openProject,openNotifications:()=>notifModal(),mountContent,
   };
  }
  function notify(){document.dispatchEvent(new Event('moderno:app-shell'));}
@@ -139,6 +148,7 @@ var ModernoDesktopShell=(()=>{
  function recover(error){enabled=false;unmount();console.warn('Se conserva la navegación anterior de Moderno.app.',error);}
  function safeRefresh(){try{refresh();}catch(error){recover(error);}}
  desktop.addEventListener('change',safeRefresh);
+ document.addEventListener('moderno:notification-count',()=>{if(mounted)safeRefresh();});
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  safeRefresh();
  return {refresh:safeRefresh,setEnabled(value){enabled=value===true;safeRefresh();}};

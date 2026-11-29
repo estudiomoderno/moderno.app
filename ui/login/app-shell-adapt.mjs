@@ -44,9 +44,10 @@ const transforms = {
     workspace.navigate(view)
   }
 
-  function handleNewChat() {
+  function handleOpenNotifications() {
+    if (!mobileNavOpen) { workspace.openNotifications(); return }
+    pendingNotifications.current = true
     setMobileNavOpen(false)
-    workspace.newProject()
   }
 
   function handleOpenSearch() {
@@ -55,7 +56,24 @@ const transforms = {
   }
 
 `);
+    source = source.replace('  const [sidebarOpen,', '  const pendingNotifications = useRef(false)\n  const [sidebarOpen,');
     source = source.replaceAll('onOpenSearch={() => setSearchOpen(true)}', 'onOpenSearch={handleOpenSearch}');
+    source = source.replaceAll('onNewChat={handleNewChat}', 'onOpenNotifications={handleOpenNotifications}');
+    source = between(source, '              <MobileHeader', '              {main}', '              <MobileHeader />\n');
+    source = source.replace('<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>',
+      `<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen} onOpenChangeComplete={open => {
+            if (!open && pendingNotifications.current) {
+              pendingNotifications.current = false
+              workspace.openNotifications()
+            }
+          }}>`);
+    const sidebar = source.indexOf('            {/* One mounted panel');
+    const separator = source.indexOf('            {/* One hairline divider:');
+    const content = source.indexOf('            <ResizablePanel minSize={360}');
+    const end = source.indexOf('          </ResizablePanelGroup>',content);
+    if (sidebar < 0 || separator < sidebar || content < separator || end < content) throw Error('Cambió la disposición de ReUI');
+    source = source.slice(0,sidebar)+source.slice(content,end)+'\n'+source.slice(separator,content)+source.slice(sidebar,separator)+source.slice(end);
+    source = source.replaceAll('data-panel]:first-child','data-panel]:last-child').replace('side="left"','side="right"');
     source = source.replaceAll(/      threads=\{threads\}\n      activeId=\{activeThreadId\}\n      activeWorkspaceId=\{activeWorkspaceId\}/g,
       '      workspace={workspace}\n      onNavigate={handleNavigate}\n      activeId={projectId}');
     source = source.replaceAll(/      onTogglePin=\{handleTogglePin\}\n      onSelectWorkspace=\{setActiveWorkspaceId\}\n/g, '');
@@ -67,7 +85,7 @@ const transforms = {
       .replace('<SheetTitle>Chats</SheetTitle>', '<SheetTitle>Navegación</SheetTitle>')
       .replace('Switch between your conversations.', 'Abre una sección o un proyecto del estudio.')
       .replace('title="Drag to resize. Click to collapse."', 'title="Arrastra para ajustar el ancho. Pulsa para plegar o desplegar." aria-label="Ancho del menú lateral"')
-      .replace('onNewChat={handleNewChat}\n              />', 'onNewChat={workspace.canCreate ? handleNewChat : undefined}\n              />');
+      .replace('          onSelect={handleSelectThread}\n        />', '          onSelect={handleSelectThread}\n          onList={workspace.canListProjects ? () => handleNavigate("proyectos") : undefined}\n        />');
   },
   'site-header': source => {
     const start = source.indexOf('    <header className=');
@@ -83,55 +101,23 @@ ${heading}      <div data-reui-project-actions />
 `;
   },
   'mobile-header': source => {
-    source = source.replace('onNewChat: () => void', 'onNewChat?: () => void')
-      .replace('aria-label="Open chats"', 'aria-label="Abrir menú"')
-      .replace('ReUI Chat', 'Moderno.app')
-      .replace('aria-label="Search chats"', 'aria-label="Buscar proyecto"')
-      .replace('aria-label="New chat"', 'aria-label="Crear proyecto"');
-    const start = source.lastIndexOf('      <Button');
-    return source.slice(0,start) + source.slice(start).replace('<Button','{onNewChat && <Button').replace('</Button>','</Button>}');
+    source = between(source, 'export function MobileHeader({', '  return (', 'export function MobileHeader() {\n');
+    return between(source, '      <span className="min-w-0 flex-1', '    </div>')
+      .replace('aria-label="Open chats"', 'aria-label="Abrir menú"');
   },
   'thread-sidebar': source => {
     const title = source.slice(source.indexOf('function ThreadTitle'),source.indexOf('function RailThreadMenu'));
     const part = source.slice(source.indexOf('  if (collapsed) {',source.indexOf('export function ThreadSidebar')));
-    const railStart = part.indexOf('        <SidebarContent');
-    const railEnd = part.indexOf('      </Sidebar>\n    )',railStart);
-    const railContent = part.slice(railStart,railEnd);
-    const firstRailButtonEnd = railContent.indexOf('            <SidebarMenuItem>\n              <SidebarMenuButton\n                tooltip="Projects"');
-    if (firstRailButtonEnd < 0) throw Error('Cambió el menú compacto de ReUI');
-    let rail = part.slice(0,railStart) + railContent.slice(0,firstRailButtonEnd)
-      + `            <WorkspaceRoutes routes={workspace.routes} collapsed rowClass={railClass} navigate={onNavigate} />
-          </SidebarMenu>
-          <SidebarSeparator className="mx-2 my-1 w-auto" />
-          <SidebarMenu className="gap-0.5 px-2">
-            {workspace.recent.length > 0 && <SidebarMenuItem><RecentProjects workspace={workspace} onSelect={onSelect} rowClass={railClass} /></SidebarMenuItem>}
-          </SidebarMenu>
-        </SidebarContent>
-        <SidebarFooter className="gap-1 px-2 pb-3">
-          <SidebarMenu className="gap-0.5">
-            <WorkspaceRoutes routes={workspace.resources} collapsed rowClass={railClass} navigate={onNavigate} />
-          </SidebarMenu>
-          <NavUser collapsed workspace={workspace} />
-        </SidebarFooter>
-` + part.slice(railEnd,part.indexOf('  return (\n    <Sidebar collapsible=',railEnd));
-    rail = rail
+    const railHeader = part.slice(0,part.indexOf('        <SidebarContent'))
       .replaceAll('Expand sidebar','Desplegar menú lateral')
-      .replaceAll('New chat','Crear proyecto').replaceAll('New Chat','Crear proyecto')
-      .replaceAll('Search chats','Buscar proyecto').replace('<span>Search</span>','<span>Buscar proyecto</span>');
-    const create = rail.indexOf('            <SidebarMenuItem>\n              <SidebarMenuButton\n                tooltip="Crear proyecto"');
-    const createEnd = rail.indexOf('            </SidebarMenuItem>',create)+'            </SidebarMenuItem>'.length;
-    rail = rail.slice(0,create)+'            {workspace.canCreate &&\n'+rail.slice(create,createEnd)+'}'+rail.slice(createEnd);
-
-    const expandedStart = part.indexOf('  return (\n    <Sidebar collapsible=',railEnd);
-    const expandedHeader = part.slice(expandedStart,part.indexOf('      {/* Two equal tabs:',expandedStart))
-      .replace('ReUI Chat','Moderno.app').replace('Search chats','Buscar proyecto')
+      .replaceAll('PanelLeftIcon','PanelRightIcon')
+      .replace('</SidebarHeader>', '<Notifications count={workspace.unread} onOpen={onOpenNotifications} />\n        </SidebarHeader>');
+    const expandedStart = part.indexOf('  return (\n    <Sidebar collapsible=');
+    const header = part.slice(expandedStart,part.indexOf('      {/* Two equal tabs:',expandedStart));
+    const expandedHeader = between(header,'          <span className="min-w-0 flex-1','          <Button\n            variant="ghost"\n            size="icon-sm"\n            aria-label={isMobile',
+      '          <span className="flex-1" aria-hidden="true" />\n          <Notifications count={workspace.unread} onOpen={onOpenNotifications} />\n')
+      .replaceAll('PanelLeftIcon','PanelRightIcon')
       .replace('isMobile ? "Close chats" : "Collapse sidebar"','isMobile ? "Cerrar menú" : "Comprimir menú lateral"');
-    const primaryStart = part.indexOf('        <SidebarMenu className="gap-0.5 px-2">',expandedStart);
-    const primary = part.slice(primaryStart,part.indexOf('          <SidebarMenuItem>\n            <SidebarMenuButton className=',primaryStart))
-      .replace('          <SidebarMenuItem>', '          {workspace.canCreate && <SidebarMenuItem>')
-      .replace('          </SidebarMenuItem>', '          </SidebarMenuItem>}')
-      .replace('              isActive={activeId === NEW_THREAD_ID}\n','')
-      .replace('New Chat','Crear proyecto');
     const classes = [...part.matchAll(/className="(hover:bg-foreground\/5 data-active:bg-foreground\/10 data-active:hover:bg-foreground\/12[^"]*)"/g)];
     const railClass = classes[0][1];
     const rowClass = classes.find(match=>match[1].endsWith('bg-foreground/12'))[1];
@@ -139,10 +125,11 @@ ${heading}      <div data-reui-project-actions />
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel,
-  SidebarGroupContent, SidebarSeparator, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+  SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { FolderIcon } from "lucide-react"
+import { FolderIcon, SearchIcon } from "lucide-react"
 import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
+import { Notifications } from "@/moderno-notifications"
 import { NavUser } from "./nav-user"
 import { ReuiMark } from "./reui-mark"
 import { WorkspaceRoutes, type Workspace } from "@/moderno-workspace"
@@ -154,44 +141,78 @@ function RecentProjects({ workspace, onSelect, rowClass }: {
   workspace: Workspace; onSelect: (id: string) => void; rowClass: string
 }) {
   return <DropdownMenu>
-    <DropdownMenuTrigger render={<SidebarMenuButton tooltip="Proyectos recientes" aria-label="Proyectos recientes" className={rowClass} />}>
-      <FolderIcon aria-hidden="true" /><span>Proyectos recientes</span>
+    <DropdownMenuTrigger render={<SidebarMenuButton tooltip="Recientes" aria-label="Recientes" className={rowClass} />}>
+      <FolderIcon aria-hidden="true" /><span>Recientes</span>
     </DropdownMenuTrigger>
-    <DropdownMenuContent side="right" align="start" className="w-64 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:py-2">
+    <DropdownMenuContent side="left" align="start" className="w-64 [&_[data-slot=dropdown-menu-item]]:gap-3 [&_[data-slot=dropdown-menu-item]]:py-2">
       {workspace.recent.map(project => <DropdownMenuItem key={project.id} onClick={() => onSelect(project.id)}>{project.title}</DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>
 }
 
-export function ThreadSidebar({ collapsed = false, workspace, activeId, onSelect, onNavigate, onNewChat, onToggle, onOpenSearch }: {
+export function ThreadSidebar({ collapsed = false, workspace, activeId, onSelect, onNavigate, onOpenNotifications, onToggle, onOpenSearch }: {
   collapsed?: boolean; workspace: Workspace; activeId: string; onSelect: (id: string) => void;
-  onNavigate: (view: string) => void; onNewChat: () => void; onToggle: () => void; onOpenSearch: () => void
+  onNavigate: (view: string) => void; onOpenNotifications: () => void; onToggle: () => void; onOpenSearch: () => void
 }) {
   const { isMobile } = useSidebar()
-${rail}${expandedHeader}      <SidebarContent>
-${primary}          <WorkspaceRoutes routes={workspace.routes} collapsed={false} rowClass={rowClass} navigate={onNavigate} />
-        </SidebarMenu>
-        {workspace.recent.length > 0 && <>
-          <SidebarSeparator className="mx-0 my-3" />
-          <SidebarGroup className="py-1">
-            <SidebarGroupLabel>Proyectos recientes</SidebarGroupLabel>
+  const itemClass = collapsed ? railClass : rowClass
+  const routes = (items: Workspace['workspaceRoutes'], className = itemClass) =>
+    <WorkspaceRoutes routes={items} collapsed={collapsed} rowClass={className} navigate={onNavigate} />
+  const navigation = <SidebarContent>
+    {workspace.settings ? (
+      <SidebarMenu className="gap-0.5 px-2">{routes(workspace.settings)}</SidebarMenu>
+    ) : (
+      <>
+        <SidebarMenu className="gap-0.5 px-2 pt-2">{routes([workspace.home])}</SidebarMenu>
+        <SidebarGroup className="pt-4">
+          {!collapsed && <SidebarGroupLabel>Workspace</SidebarGroupLabel>}
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {routes(workspace.workspaceRoutes)}
+              {workspace.canListProjects &&
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip={collapsed ? "Buscar proyecto" : undefined} aria-label="Buscar proyecto" onClick={onOpenSearch} className={itemClass}>
+                    <SearchIcon aria-hidden="true" /><span>Buscar proyecto</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              }
+              {collapsed && workspace.recent.length > 0 && <SidebarMenuItem><RecentProjects workspace={workspace} onSelect={onSelect} rowClass={railClass} /></SidebarMenuItem>}
+            </SidebarMenu>
+          </SidebarGroupContent>
+          {!collapsed && workspace.canListProjects && <>
+            <SidebarGroupLabel>Recientes</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
                 {workspace.recent.map(project => <SidebarMenuItem key={project.id} className="group/row">
                   <SidebarMenuButton isActive={project.id === activeId} className={rowClass} onClick={() => onSelect(project.id)} aria-label={project.title}>
-                    <FolderIcon aria-hidden="true" />
-                    <ThreadTitle title={project.title} />
+                    <FolderIcon aria-hidden="true" /><ThreadTitle title={project.title} />
                   </SidebarMenuButton>
                 </SidebarMenuItem>)}
               </SidebarMenu>
             </SidebarGroupContent>
-          </SidebarGroup>
-        </>}
-      </SidebarContent>
+          </>}
+        </SidebarGroup>
+        <SidebarGroup className="pt-4">
+          {!collapsed && <SidebarGroupLabel>Oficina</SidebarGroupLabel>}
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">{routes(workspace.officeRoutes)}</SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </>
+    )}
+    <SidebarMenu className="gap-0.5 px-2 pt-4">
+      {routes(workspace.resources, collapsed ? railClass : "text-muted-foreground hover:text-foreground " + rowClass)}
+    </SidebarMenu>
+  </SidebarContent>
+${railHeader}        {navigation}
+        <SidebarFooter className="gap-1 px-2 pb-3">
+          <NavUser collapsed workspace={workspace} />
+        </SidebarFooter>
+      </Sidebar>
+    )
+  }
+${expandedHeader}      {navigation}
       <SidebarFooter className="gap-2">
-        <SidebarMenu className="gap-0.5">
-          <WorkspaceRoutes routes={workspace.resources} collapsed={false} rowClass={"text-muted-foreground hover:text-foreground " + rowClass} navigate={onNavigate} />
-        </SidebarMenu>
         <NavUser workspace={workspace} />
       </SidebarFooter>
     </Sidebar>
@@ -211,7 +232,7 @@ import { type Workspace } from "@/moderno-workspace"
 import { ReuiMark } from "./reui-mark"
 
 function WorkspaceMenuContent({ workspace, isMobile }: { workspace: Workspace; isMobile: boolean }) {
-  return <DropdownMenuContent side={isMobile ? "bottom" : "right"} align="end" className="w-56">
+  return <DropdownMenuContent side={isMobile ? "bottom" : "left"} align="end" className="w-56">
     <DropdownMenuGroup>
       <DropdownMenuLabel>{workspace.account.name}</DropdownMenuLabel>
       {workspace.commands.map(({ label, run }) => <DropdownMenuItem key={label} onClick={run}>{label}</DropdownMenuItem>)}
@@ -225,13 +246,19 @@ export function NavUser({ collapsed = false, workspace }: { collapsed?: boolean;
 ${layout
       .replaceAll('ACCOUNT.', 'account.')
       .replaceAll('activeWorkspace.name','account.study').replaceAll('activeWorkspace.tier','account.plan')
-      .replaceAll('Account and workspace menu','Cuenta').replaceAll('Open workspace menu','Cuenta')
+      .replaceAll('Account and workspace menu','Perfil').replaceAll('Open workspace menu','Perfil')
       .replace(/<WorkspaceAvatar[^>]*\/>/g, '<ReuiMark className="block size-3!" />')
       .replaceAll(/activeWorkspaceId=\{activeWorkspaceId\}\s*onSelectWorkspace=\{onSelectWorkspace\}/g, 'workspace={workspace}')}
 `;
   },
   'chat-search-dialog': source => source
-    .replace('import { type ThreadRecord } from "./data"', 'import { type Project as ThreadRecord } from "@/moderno-workspace"')
+    .replace('import { type ThreadRecord } from "./data"', 'import { type Project as ThreadRecord } from "@/moderno-workspace"\nimport { Button } from "@/components/ui/button"')
+    .replace('  threads,\n  onSelect,', '  threads,\n  onSelect,\n  onList,')
+    .replace('  threads: ThreadRecord[]', '  onList?: () => void\n  threads: ThreadRecord[]')
+    .replace('        </ScrollArea>', `        </ScrollArea>
+        {onList && <div className="p-2">
+          <Button variant="ghost" onClick={() => { handleOpenChange(false); onList() }}>Ver todos los proyectos</Button>
+        </div>}`)
     .replace('thread.title.toLowerCase().includes(term)', 'thread.search.includes(term)')
     .replace('query.trim().toLowerCase()', 'query.trim().toLowerCase().normalize("NFD").replace(/\\p{Diacritic}/gu,"")')
     .replaceAll('Search chats and projects','Buscar proyecto')
