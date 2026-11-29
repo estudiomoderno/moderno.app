@@ -40,7 +40,7 @@ function adaptData(source) {
     'export const DEFAULT_INVITES: InviteRow[] = [{ id: "invite-1", email: "", role: "member" }]\n\n');
   let image = 0;
   source = source.replace(/(light:\s*)"https:[^"]+",\s*dark: "https:[^"]+",/g,
-    (_, field) => field + '"/brand/reui-onboarding-' + ++image + '.jpg",').replace('  dark: string\n', '');
+    (_, field) => field + '"/brand/reui-onboarding-' + ++image + '.jpg?v=2019",').replace('  dark: string\n', '');
   return translate(source, {
     'value: 6,': 'value: 5,',
     '"Profile"': '"Perfil"', 'Set up your profile': 'Configuración del estudio',

@@ -301,7 +301,18 @@ try:
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
    assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
    expect(wizard.locator('header img')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
-   page.wait_for_function("Array.from(document.querySelector('#studio-onboarding').shadowRoot.querySelectorAll('img[src$=\".jpg\"]')).filter(i=>i.complete&&i.naturalWidth===1080).length>=3")
+   preview_selector='img[src*="/brand/reui-onboarding-"]'
+   page.wait_for_function('''selector => {
+     const preview = document.querySelector('#studio-onboarding').shadowRoot.querySelectorAll(selector);
+     const loaded = new Set(Array.from(preview).filter(image => image.complete && image.naturalWidth > 0).map(image => image.src));
+     return loaded.size === 3;
+   }''',arg=preview_selector)
+   if width==1440:
+    initial_preview=wizard.locator(preview_selector).first.get_attribute('src')
+    page.wait_for_function('''([selector, initial]) => {
+      const shown = document.querySelector('#studio-onboarding').shadowRoot.querySelector(selector);
+      return shown?.complete && shown.naturalWidth > 0 && shown.getAttribute('src') !== initial;
+    }''',arg=[preview_selector,initial_preview],timeout=12000)
    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
    wizard.get_by_label('Nombre completo').fill('Lucía Martin')
    wizard.get_by_label('Zona horaria').fill('Madrid')
