@@ -174,8 +174,10 @@
         });
         if (error?.status === 429) return registrationMessage('Hay demasiados intentos. Espera un momento.');
         if (error?.code === 'weak_password') return registrationMessage('Elige una contraseña más segura.');
-        if (error || data?.session) return registrationMessage('No se pudo iniciar el registro. Si ya tienes cuenta, inicia sesión.');
+        if (error) return registrationMessage('No se pudo iniciar el registro. Si ya tienes cuenta, inicia sesión.');
         registerPassword.value = '';
+        // SIGNED_IN opens the setup when Auth returns an authenticated session.
+        if (data?.session?.user) return;
         registrationMessage('Te hemos enviado un enlace. Ábrelo desde tu correo para continuar con la configuración del estudio.');
       } catch {
         registrationMessage('No se pudo iniciar el registro. Comprueba la conexión.');

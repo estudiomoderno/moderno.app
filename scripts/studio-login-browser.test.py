@@ -28,7 +28,14 @@ auth_fixture="""
      onAuthStateChange:cb=>{window.fixtureAuthEvent=cb;return {data:{subscription:{unsubscribe(){}}}};},
      getUser:async()=>({data:{user:fixtureUser}}),
      signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)signIn();return {error:authError?{message:authError,code:window.authErrorCode}:null};},
-     signUp:async args=>{authCalls.push({kind:'signup',args});return {data:{session:null},error:null};},
+     signUp:async args=>{
+      authCalls.push({kind:'signup',args});
+      if(!window.fixtureDirectSignup)return {data:{session:null},error:null};
+      Object.assign(fixtureUser.user_metadata,args.options.data);
+      window.fixtureRows=[];
+      signIn();
+      return {data:{session:fixtureSession},error:null};
+     },
      verifyOtp:async args=>{authCalls.push({kind:'verify',args});if(args.token!=='714625')return {error:{status:403}};window.fixtureRows=[];fixtureUser.user_metadata.moderno_studio_setup='pending';signIn();return {data:{session:fixtureSession},error:null};},
      resend:async args=>{authCalls.push({kind:'resend',args});return {data:{},error:null};},
      resetPasswordForEmail:async(email,args)=>{authCalls.push({kind:'reset',email,args});return {error:null};},
@@ -242,12 +249,15 @@ try:
    page.locator('#register-name').fill('Persona ficticia')
    page.locator('#register-email').fill('persona@example.invalid')
    page.locator('#register-password').fill('Contraseña-ficticia-123')
+   direct_signup=width==768
+   if direct_signup:page.evaluate("window.fixtureDirectSignup=true")
    page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
-   expect(page.locator('#register-status')).to_contain_text('Te hemos enviado un enlace')
+   if not direct_signup:
+    expect(page.locator('#register-status')).to_contain_text('Te hemos enviado un enlace')
+    expect(progress.get_by_text('Paso 1 de 6',exact=True)).to_be_visible()
    expect(page.locator('#register-verify-step')).to_be_hidden()
-   expect(progress.get_by_text('Paso 1 de 6',exact=True)).to_be_visible()
+   expect(page.locator('#register-password')).to_have_value('')
    assert page.evaluate("authCalls.some(x=>x.kind==='signup'&&x.args.options.data.moderno_studio_setup==='pending'&&!x.args.options.data.moderno_auth_flow&&x.args.email==='persona@example.invalid')")
-   assert page.locator('#register-password').input_value()==''
    assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')&&authCalls.every(x=>x.kind!=='verify')")
    if width==1440:
     # A code already sent before this release remains usable.
@@ -265,7 +275,7 @@ try:
     expect(page.get_by_role('status').filter(has_text='El código no es válido')).to_be_visible()
     otp.fill('714625')
     page.get_by_role('button',name='Verificar',exact=True).click()
-   else:
+   elif not direct_signup:
     # The fixture session is the authenticated return from the email link.
     page.evaluate("sessionStorage.setItem('fixture-resume','true')")
     page.reload(wait_until='networkidle')
@@ -274,6 +284,9 @@ try:
    expect(page.locator('#loginScreen')).to_be_hidden()
    expect(progress).to_be_hidden()
    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
+   if direct_signup:
+    expect(page.locator('#register-status')).to_have_text('')
+    assert page.evaluate("authCalls.map(call=>call.kind).join(',')==='signup'")
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
    assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
    expect(wizard.locator('header img')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
@@ -352,7 +365,8 @@ try:
     expect(wizard).to_be_hidden()
     expect(page.get_by_role('heading',name='Iniciar sesión')).to_be_visible()
    assert not errors,errors
-   print(width,'PASS: signup by link, pending OTP, Google, ReUI onboarding and optional invitations',flush=True)
+   registration_path='direct session' if direct_signup else 'pending OTP' if width==1440 else 'email link'
+   print(width,f'PASS: {registration_path}, Google, ReUI onboarding and optional invitations',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
