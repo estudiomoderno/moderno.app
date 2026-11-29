@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyPublication} from './verify-app-publication.mjs';
+import {verifyDirectSignupEndpoint,verifyPublication} from './verify-app-publication.mjs';
 
 const expectedAssets=[
+ 'studio-password.js',
  'secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css',
  'studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'),
@@ -27,10 +28,31 @@ test('publication checks every public entry/module with no credentials and a fix
   assert.equal(url.hostname,'app.moderno.app');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(url.searchParams.get('publication'),'fictional-revision');
   const name=url.pathname==='/'?'index.html':url.pathname.slice(1);seen.push(name);return new Response(name);
  }});
- assert.equal(seen.length,168);assert.ok(expectedAssets.every(name=>seen.includes(name)));
+ assert.equal(seen.length,169);assert.ok(expectedAssets.every(name=>seen.includes(name)));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{
  await assert.rejects(verifyPublication({readResource:async()=>Buffer.from('expected'),fetchResource:async()=>new Response('old or intermediary page')}),/no coincide/);
  await assert.rejects(verifyPublication({readResource:async()=>Buffer.from('expected'),fetchResource:async()=>new Response('missing',{status:404})}),/HTTP 404/);
+});
+
+test('the direct signup deployment probe uses no real account and requires the actual handler response',async()=>{
+ const origin='https://app.moderno.app';
+ const headers={'Access-Control-Allow-Origin':origin};
+ const methods=[];
+ await verifyDirectSignupEndpoint({fetchResource:async(url,options)=>{
+  assert.equal(url,'https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/alta-directa');
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.headers.Origin,origin);
+  methods.push(options.method);
+  if(options.method==='OPTIONS')return new Response(null,{status:204,headers});
+  assert.equal(options.body,'{}');
+  return Response.json({error:'input'},{status:400,headers});
+ }});
+ assert.deepEqual(methods,['OPTIONS','POST']);
+ await assert.rejects(verifyDirectSignupEndpoint({fetchResource:async()=>new Response(null,{status:204})}),/no acepta peticiones/);
+ await assert.rejects(verifyDirectSignupEndpoint({fetchResource:async(_url,{method})=>method==='OPTIONS'
+  ? new Response(null,{status:204,headers})
+  : new Response('Bad Request',{status:400,headers}),
+ }),/no devolvió la respuesta esperada/);
 });

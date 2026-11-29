@@ -7,6 +7,10 @@ on:
       - app/index.html
       - app/studio-login.css
       - app/studio-login.js
+      - app/studio-password.js
+      - supabase/functions/alta-directa/**
+      - supabase/migrations/**_altas_directas_protegidas.sql
+      - scripts/alta-directa-integration.*
       - app/studio-onboarding.js
       - app/reui-onboarding.js
       - app/brand/reui-onboarding*
@@ -49,6 +53,13 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/studio-login.js app/studio-onboarding.js ui/login/verify-code.tsx scripts/check-signup-configuration.mjs; then
             node scripts/check-signup-configuration.mjs
+          fi
+
+      - name: Comprobar el alta directa en GoTrue y un buzón ficticio
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/studio-password.js supabase/functions/alta-directa supabase/migrations/*altas_directas_protegidas.sql scripts/alta-directa-integration.*; then
+            bash scripts/alta-directa-integration.sh
           fi
 
       - name: Preparar Python

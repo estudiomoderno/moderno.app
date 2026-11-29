@@ -19,8 +19,41 @@ auth_fixture="""
       if(existing)window.fixtureRows=[];
       signIn();
     };
+    const request=window.fetch;
+    window.fetch=async (url,options)=>{
+      if(new URL(url,location.origin).pathname!=='/functions/v1/alta-directa')return request(url,options);
+      const payload=JSON.parse(options.body), {action,email,password,name}=payload;
+      if(action==='signup'){
+        authCalls.push({kind:'direct-signup',email,name});
+        fixtureUser.app_metadata.moderno_direct_signup=true;
+        fixtureUser.app_metadata.moderno_contact_email=email;
+        fixtureUser.email='00000000-0000-0000-0000-000000000000@acceso.moderno.invalid';
+        fixtureUser.user_metadata={full_name:name,moderno_studio_setup:'pending'};
+        fixtureRows=[];
+        return Response.json({access_token:'fictitious-signup',refresh_token:'fictitious-refresh'});
+      }
+      if(action==='login'){
+        if(!window.fixturePasswordAccess)return Response.json({error:'invalid_credentials'},{status:401});
+        authCalls.push({kind:'direct-login',email});
+        return Response.json({access_token:'fictitious-signup',refresh_token:'fictitious-refresh'});
+      }
+      if(action==='recover'){
+        authCalls.push({kind:'direct-recover'});
+        return Response.json({token_hash:'fictitious-recovery-proof'});
+      }
+      if(action==='reset'){
+        authCalls.push({kind:'reset',email});
+        return Response.json({accepted:true});
+      }
+      throw Error('Unexpected direct auth action');
+    };
     if(sessionStorage.getItem('fixture-resume')==='true'){
       fixtureUser.user_metadata.moderno_studio_setup='pending';
+      if(sessionStorage.getItem('fixture-alias')==='true'){
+        fixtureUser.app_metadata.moderno_direct_signup=true;
+        fixtureUser.app_metadata.moderno_contact_email=fixtureUser.email;
+        fixtureUser.email='00000000-0000-0000-0000-000000000000@acceso.moderno.invalid';
+      }
       window.fixtureSession={user:fixtureUser,access_token:'fictitious-test-token'};
     }
     window.supabase={createClient(url,key){if(url!=='https://login-fixture.supabase.co')throw Error('Unexpected backend');return {auth:{
@@ -29,7 +62,18 @@ auth_fixture="""
      getUser:async()=>({data:{user:fixtureUser}}),
      signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)signIn();return {error:authError?{message:authError,code:window.authErrorCode}:null};},
      signUp:async args=>{authCalls.push({kind:'signup',args});return {data:{session:null},error:null};},
-     verifyOtp:async args=>{authCalls.push({kind:'verify',args});if(args.token!=='714625')return {error:{status:403}};window.fixtureRows=[];fixtureUser.user_metadata.moderno_studio_setup='pending';signIn();return {data:{session:fixtureSession},error:null};},
+     setSession:async tokens=>{if(tokens.access_token!=='fictitious-signup')throw Error('Unexpected access token');signIn();return {data:{session:fixtureSession},error:null};},
+     verifyOtp:async args=>{
+      authCalls.push({kind:'verify',args});
+      if(args.type==='recovery'&&args.token_hash==='fictitious-recovery-proof'){
+        fixtureUser.app_metadata.moderno_direct_signup=true;
+        fixtureUser.app_metadata.moderno_contact_email=fixtureUser.email;
+        fixtureUser.email='00000000-0000-0000-0000-000000000000@acceso.moderno.invalid';
+        fixtureRows=[];signIn();return {data:{session:fixtureSession},error:null};
+      }
+      if(args.token!=='714625')return {error:{status:403}};
+      fixtureRows=[];fixtureUser.user_metadata.moderno_studio_setup='pending';signIn();return {data:{session:fixtureSession},error:null};
+     },
      resend:async args=>{authCalls.push({kind:'resend',args});return {data:{},error:null};},
      resetPasswordForEmail:async(email,args)=>{authCalls.push({kind:'reset',email,args});return {error:null};},
      updateUser:async args=>{authCalls.push({kind:'update',args});Object.assign(fixtureUser.user_metadata,args.data);return {data:{user:fixtureUser},error:null};},
@@ -243,37 +287,16 @@ try:
    page.locator('#register-email').fill('persona@example.invalid')
    page.locator('#register-password').fill('Contraseña-ficticia-123')
    page.get_by_role('button',name='Crear cuenta gratis',exact=True).click()
-   expect(page.locator('#register-status')).to_contain_text('Te hemos enviado un enlace')
    expect(page.locator('#register-verify-step')).to_be_hidden()
-   expect(progress.get_by_text('Paso 1 de 6',exact=True)).to_be_visible()
-   assert page.evaluate("authCalls.some(x=>x.kind==='signup'&&x.args.options.data.moderno_studio_setup==='pending'&&!x.args.options.data.moderno_auth_flow&&x.args.email==='persona@example.invalid')")
-   assert page.locator('#register-password').input_value()==''
-   assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')&&authCalls.every(x=>x.kind!=='verify')")
-   if width==1440:
-    # A code already sent before this release remains usable.
-    page.evaluate("sessionStorage.setItem(LS_KEY+':signup-otp','persona@example.invalid')")
-    page.reload(wait_until='networkidle')
-    page.evaluate("window.authError='Email not confirmed';window.authErrorCode='email_not_confirmed'")
-    page.locator('#lgEmail').fill('persona@example.invalid')
-    page.locator('#lgPass').fill('Contraseña-ficticia-123')
-    page.locator('#lg-mail').click()
-    expect(page.get_by_role('heading',name='Verifica tu correo',exact=True)).to_be_visible()
-    expect(page.locator('[data-slot=input-otp-slot]')).to_have_count(6)
-    otp=page.get_by_label('Código',exact=True)
-    otp.fill('137532')
-    page.get_by_role('button',name='Verificar',exact=True).click()
-    expect(page.get_by_role('status').filter(has_text='El código no es válido')).to_be_visible()
-    otp.fill('714625')
-    page.get_by_role('button',name='Verificar',exact=True).click()
-   else:
-    # The fixture session is the authenticated return from the email link.
-    page.evaluate("sessionStorage.setItem('fixture-resume','true')")
-    page.reload(wait_until='networkidle')
+   expect(page.locator('#register-password')).to_have_value('')
+   assert page.evaluate("authCalls.length===1&&authCalls[0].kind==='direct-signup'&&authCalls[0].email==='persona@example.invalid'")
+   assert page.evaluate("!dbCalls.some(x=>x.name==='unirse_al_estudio')")
    wizard=page.locator('#studio-onboarding')
    expect(wizard.get_by_role('heading',name='Configuración del estudio',exact=True)).to_be_visible()
    expect(page.locator('#loginScreen')).to_be_hidden()
    expect(progress).to_be_hidden()
    expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
+   expect(page.locator('#register-status')).to_have_text('')
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
    assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
    expect(wizard.locator('header img')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
@@ -301,7 +324,7 @@ try:
    expect(wizard.get_by_role('heading',name='Invita a miembros',exact=True)).to_be_visible()
    expect(wizard.get_by_text('Paso 6 de 6',exact=True)).to_be_visible()
    if width==1440:
-    page.evaluate("sessionStorage.setItem('fixture-resume','true')")
+    page.evaluate("sessionStorage.setItem('fixture-resume','true');sessionStorage.setItem('fixture-alias','true')")
     page.reload(wait_until='networkidle')
     expect(wizard.get_by_role('heading',name='Invita a miembros',exact=True)).to_be_visible()
     wizard.get_by_label('Correo de la persona 1').fill('colaborador@example.invalid')
@@ -328,11 +351,11 @@ try:
     assert messages==[{'email':'colaborador@example.invalid','estudio_id':'new-study'}],messages
     assert page.evaluate("dbCalls.some(x=>x.name==='app_equipo_invitar'&&x.args.p_role_id==='fixture-collaborator'&&!x.args.p_admin)")
    else:assert messages==[]
-   page.evaluate("sessionStorage.removeItem('fixture-resume');window.fixtureRows=[]")
+   page.evaluate("sessionStorage.removeItem('fixture-resume');sessionStorage.removeItem('fixture-alias');window.fixtureRows=[]")
    wizard.get_by_role('button',name='Abrir espacio de trabajo').click()
    expect(wizard).to_be_hidden()
    page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='new-study'")
-   assert page.evaluate("state.account.name==='Estudio Ficticio'&&state.account.studioDetails.type==='Arquitectura'")
+   assert page.evaluate("state.account.name==='Estudio Ficticio'&&state.account.studioDetails.type==='Arquitectura'&&state.sessionUser.mail==='persona@example.invalid'")
    page.reload(wait_until='networkidle')
    page.get_by_role('button',name='Regístrate Gratis',exact=True).click()
    page.locator('#register-google').click()
@@ -352,7 +375,16 @@ try:
     expect(wizard).to_be_hidden()
     expect(page.get_by_role('heading',name='Iniciar sesión')).to_be_visible()
    assert not errors,errors
-   print(width,'PASS: signup by link, pending OTP, Google, ReUI onboarding and optional invitations',flush=True)
+   print(width,'PASS: direct registration without mail, Google, ReUI onboarding and optional invitations',flush=True)
    page.close()
+  page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
+  page.add_init_script("sessionStorage.setItem('fixture-resume','true');\n"+auth_fixture)
+  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
+  page.goto(origin+'/?recuperar=registro',wait_until='networkidle')
+  expect(page.locator('#np1')).to_be_visible()
+  assert page.evaluate("authCalls.map(call=>call.kind).join(',')==='direct-recover,verify'&&!dbCalls.some(call=>call.name==='unirse_al_estudio')")
+  assert page.evaluate("!new URL(location.href).searchParams.has('recuperar')")
+  print('PASS: direct recovery callback opens password reset without opening a study for the email proof session',flush=True)
+  page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

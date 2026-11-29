@@ -9,7 +9,7 @@ files.push('mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','bran
 files.push('brand/finance-icons/folder-simple-star-light.svg');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
 files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
-files.push('studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
+files.push('studio-password.js','studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'));
 files.push('brand/tasks-identity.css','brand/app-identity.css');
 files.push('secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css');
@@ -18,6 +18,23 @@ for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+export async function verifyDirectSignupEndpoint({fetchResource=fetch}={}){
+  const origin='https://app.moderno.app';
+  const url='https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/alta-directa';
+  const options={redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)};
+  const preflight=await fetchResource(url,{...options,method:'OPTIONS',headers:{
+    Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type',
+  }});
+  if(preflight.status!==204||preflight.headers.get('access-control-allow-origin')!==origin){
+    throw Error('El alta directa no acepta peticiones de Moderno.app (HTTP '+preflight.status+').');
+  }
+  // The handler rejects the missing device before it can access Auth or the database.
+  const response=await fetchResource(url,{...options,method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+  const body=response.status===400?await response.json().catch(()=>null):null;
+  if(body?.error!=='input'||response.headers.get('access-control-allow-origin')!==origin){
+    throw Error('El alta directa no devolvió la respuesta esperada (HTTP '+response.status+').');
+  }
+}
 export async function verifyPublication({fetchResource=fetch,readResource=name=>readFile(new URL('../app/'+name,import.meta.url)),revision='check'}={}){
   // Fixed public origin and resources, no authentication or arbitrary target URLs.
   for(const name of files){
@@ -33,7 +50,16 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   let failure;
   for(let attempt=1;attempt<=3;attempt++){
-    try{await verifyPublication({revision:process.env.GITHUB_SHA||'check'});failure=null;break;}
+    try{
+      if(process.argv[2]==='--direct-signup'){
+        await verifyDirectSignupEndpoint();
+        console.log('Alta directa disponible desde Moderno.app.');
+      }else{
+        await verifyPublication({revision:process.env.GITHUB_SHA||'check'});
+      }
+      failure=null;
+      break;
+    }
     catch(error){failure=error;console.error('Comprobación '+attempt+': '+error.message);if(attempt<3)await new Promise(r=>setTimeout(r,10000));}
   }
   if(failure)process.exitCode=1;

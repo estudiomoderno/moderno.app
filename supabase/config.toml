@@ -21,3 +21,8 @@ verify_jwt = false
 # fail closed before any study data or model call.
 [functions.secretario]
 verify_jwt = false
+
+# Public sign-up and password verification use GoTrue. The recovery exchange
+# verifies the real mailbox session with Auth.getUser inside the handler.
+[functions.alta-directa]
+verify_jwt = false

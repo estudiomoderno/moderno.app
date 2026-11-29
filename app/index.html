@@ -1022,8 +1022,9 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <link rel="stylesheet" href="/shopping-cards.css?v=365119">
 <link rel="stylesheet" href="/studio-login.css?v=2015">
 <script src="/team-invitation.js?v=202"></script>
-<script src="/studio-onboarding.js?v=2015"></script>
-<script src="/studio-login.js?v=2016" defer></script>
+<script src="/studio-onboarding.js?v=2017"></script>
+<script src="/studio-password.js?v=2017"></script>
+<script src="/studio-login.js?v=2017" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
 <script src="/workflow-polish.js?v=3612"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
 <script src="/client-portal-site.js?v=365153"></script>
@@ -11531,7 +11532,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.16";
+const MODERNO_VER="v2.0.17";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11556,7 +11557,7 @@ ModernoMail.configure({
 function sbUserToSession(u){
   const md = u.user_metadata || {};
   return { id:typeof u.id==='string'?u.id:null, name: md.full_name || md.name || (u.email||"").split("@")[0] || "Usuario",
-           mail: u.email || "", prov: (u.app_metadata && u.app_metadata.provider) || "email",
+           mail: (globalThis.ModernoPasswordAccess?.email(u) || u.email || ""), prov: (u.app_metadata && u.app_metadata.provider) || "email",
            avatar: md.avatar_url || md.picture || "" };
 }
 function applySessionUI(){
@@ -13641,12 +13642,15 @@ if(sb){
   const _ptk = (_pm && _pm[2].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")) || _wantCliToken || null;
   if(!_ptk) showLogin(true);
   sb.auth.getSession().then(({data})=>{
-    if(data?.session?.user) _ptk ? sbEnter(data.session.user, false) : ModernoOnboarding.enter(data.session.user, false, sbEnter);
-    else if(_ptk) portalAnonBoot(_ptk);
-    else showLogin(true);
+    if(!ModernoPasswordAccess.handleRecovery(data?.session)){
+      if(data?.session?.user) _ptk ? sbEnter(data.session.user, false) : ModernoOnboarding.enter(data.session.user, false, sbEnter);
+      else if(_ptk) portalAnonBoot(_ptk);
+      else showLogin(true);
+    }
     globalThis.ModernoAppLoading?.sessionReady();
   });
   sb.auth.onAuthStateChange((ev, session)=>{
+    if(session?.user && ["SIGNED_IN","PASSWORD_RECOVERY"].includes(ev) && ModernoPasswordAccess.handleRecovery(session))return;
     if(ev==="SIGNED_IN" && session && session.user){
       if(_ptk||ESTUDIO_ID)sbEnter(session.user,true);
       else ModernoOnboarding.enter(session.user,true,sbEnter);
@@ -13680,7 +13684,11 @@ async function sbMailLogin(){
   if(!email || !pass){ toast("Escribe tu correo y tu contraseña"); return; }
   const btn=document.getElementById("lg-mail");
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="lg-spin"></span> Entrando…'; }
-  const {error} = await sb.auth.signInWithPassword({email, password:pass});
+  let {error} = await sb.auth.signInWithPassword({email, password:pass});
+  if(error && !window.ModernoInvitations?.context() && (['invalid_credentials','email_not_confirmed'].includes(error.code)||/invalid.*(credentials|login)/i.test(error.message))){
+    const direct = await ModernoPasswordAccess.login({email:_lgVal("lgEmail").trim().toLowerCase(),password:pass});
+    if(!direct.error)error=null;
+  }
   if(btn){ btn.disabled=false; btn.textContent="Entrar"; }
   if(error){
     if(error.code==="email_not_confirmed" && await window.ModernoRegistration?.resume(email)) return;
@@ -13689,24 +13697,11 @@ async function sbMailLogin(){
       : "Correo o contraseña incorrectos"));
   }
 }
-async function sbMailSignup(){
-  if(window.ModernoInvitations?.context())return ModernoInvitations.submit();
-  if(!sb){ loginGo("mail"); return; }
-  const email=_lgVal("lgEmail").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""), pass=_lgVal("lgPass");
-  if(!email || pass.length<8){ toast("Escribe tu correo y una contraseña de al menos 8 caracteres"); return; }
-  const {error} = await sb.auth.signUp({email, password:pass, options:{ emailRedirectTo: routeAuthRedirect() }});
-  if(error){
-    toast("⚠ " + (/(already|registered)/i.test(error.message)
-      ? "Ese correo ya tiene cuenta — usa Entrar o recupera la contraseña" : error.message));
-    return;
-  }
-  toast("📬 Te hemos enviado un correo para confirmar tu cuenta — hasta entonces no podrás entrar");
-}
 function sbMailReset(){
   if(!sb){ toast("La recuperación estará disponible con la autenticación real"); return; }
   const pre=_lgVal("lgEmail").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   modal(`<h3>🔑 Recuperar contraseña</h3>
-  <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</p>
+  <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Escribe el correo de tu cuenta. Si te registraste sin confirmar el correo, solicita y abre el enlace en un navegador donde ya hayas iniciado sesión.</p>
   <label>Tu correo</label><input id="rstMail" type="email" placeholder="correo@ejemplo.com" value="${pre.replace(/"/g,"&quot;")}">
   <div class="modal-foot">
     <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
@@ -13719,9 +13714,12 @@ async function sbMailResetGo(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast("Escribe un correo válido"); return; }
   const btn=document.getElementById("rstGoBtn");
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="lg-spin"></span> Enviando…'; }
-  const {error} = await sb.auth.resetPasswordForEmail(email, { redirectTo: routeAuthRedirect() });
+  routeAuthRedirect();
+  const {error} = window.ModernoInvitations?.context()
+    ? await sb.auth.resetPasswordForEmail(email, {redirectTo:routeAuthRedirect()})
+    : await ModernoPasswordAccess.beginRecovery(_lgVal("rstMail").trim().toLowerCase());
   closeModal();
-  toast(error ? "⚠ "+error.message : "📬 Si ese correo tiene cuenta, te hemos enviado un enlace — revisa la bandeja y el spam");
+  toast(error ? "⚠ No se pudo solicitar la recuperación. Vuelve a intentarlo." : "📬 Si ese correo tiene cuenta, te hemos enviado un enlace — revisa la bandeja y el spam");
 }
 function passResetModal(){
   modal(`<h3>🔑 Elige tu nueva contraseña</h3>
