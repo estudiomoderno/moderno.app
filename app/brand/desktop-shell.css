@@ -13,7 +13,7 @@
   right:max(14px,calc(100vw - var(--shell-content-center,50vw) - var(--shell-content-width,100vw)/2 + 14px));
   max-width:calc(var(--shell-content-width,100vw) - 28px)
  }
- body.reui-shell-live:has(#moderno-shell-popups [data-slot=sidebar][data-mobile=true][data-open]) #syncTag {visibility:hidden}
+ body.reui-shell-live #syncTag[data-base-ui-inert] {visibility:hidden}
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;

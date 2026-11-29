@@ -72,8 +72,13 @@ def check_header_actions(page,width):
   expect(toggle).to_have_attribute('aria-expanded','false')
   expect(toggle).to_be_focused()
  page.evaluate("document.body.classList.add('dark')")
- expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_blanco.svg"]:visible').first).to_be_visible()
- expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible')).to_have_count(0)
+ if width<768:toggle.click()
+ sidebar=page.locator('[data-slot=sidebar][data-mobile=true]' if width<768 else '#moderno-reui-shell [data-slot=sidebar-inner]')
+ expect(sidebar.locator('img[src*="moderno_app_simbolo_blanco.svg"]:visible').first).to_be_visible()
+ expect(sidebar.locator('img[src*="moderno_app_simbolo_negro.svg"]:visible')).to_have_count(0)
+ if width<768:
+  page.keyboard.press('Escape')
+  expect(toggle).to_be_focused()
  page.evaluate("document.body.classList.remove('dark')")
 def check_finances(page,width):
  # Exercise both original ReUI and native recovery without touching stored records.
@@ -84,7 +89,7 @@ def check_finances(page,width):
  page.evaluate("go('home')")
  if width<768:page.get_by_role('button',name='Abrir menú').click()
  page.get_by_role('button',name='Finanzas',exact=True).click()
- assert page.evaluate('state.view')=='informes'
+ page.wait_for_function("state.view==='informes'")
  assert page.locator('#ngFin>.nav-head>.nav-group-label').text_content().strip()=='Finanzas'
  assert page.locator('#ngFin>.nav-head').get_attribute('aria-expanded') is None
  assert page.locator('#ngFin>.nav-sub').is_hidden()
@@ -144,7 +149,7 @@ def check_finances(page,width):
  page.evaluate("window.financeOriginalAccess=myAccessLevel;myAccessLevel=()=>_accessRole==='miembro'?'miembro':financeOriginalAccess();_accessRole='miembro';state.myRole='miembro';render()")
  if width<768:page.get_by_role('button',name='Abrir menú').click()
  page.get_by_role('button',name='Finanzas',exact=True).click()
- assert page.evaluate('state.view')=='presupuestos'
+ page.wait_for_function("state.view==='presupuestos'")
  expect(sections.get_by_role('button')).to_have_text(['Presupuestos','Previsión'])
  page.evaluate("_accessRole='colaborador';render()")
  assert page.locator('#page-route-bar.is-finance').count()==0
