@@ -9,28 +9,28 @@ import { adapt, sourceHashes } from './app-shell-adapt.mjs';
 const cwd = fileURLToPath(new URL('.', import.meta.url));
 const output = (asset) => new URL('../../app/' + asset, import.meta.url);
 const temp = await mkdtemp(new URL('.app-shell-', import.meta.url));
-const license = '/*! Moderno.app · ReUI c-sidebar-1 and project search, licensed end product. https://reui.io/legal/license */';
+const license = '/*! Moderno.app · ReUI Pro app-shell-2, licensed end product. https://reui.io/legal/license */';
 const vendor = (name) => resolve(cwd, 'vendor/components/ui', name + '.tsx');
 
 try {
   for (const name of Object.keys(sourceHashes)) {
-    const dir = name === 'c-sidebar-1' ? 'vendor/' : 'vendor/app-shell-21/components/';
+    const dir = name === 'c-sidebar-1' ? 'vendor/' : 'vendor/app-shell-2/components/';
     const original = await readFile(new URL(dir + name + '.tsx', import.meta.url), 'utf8');
     await writeFile(temp + '/' + name + '.tsx', adapt(name, original));
   }
-  await build({
+  const bundle = await build({
     absWorkingDir: cwd,
     entryPoints: ['app-shell-entry.tsx'],
     bundle: true,
     nodePaths: [resolve(cwd, 'node_modules')],
     minify: true,
+    metafile: true,
     outfile: fileURLToPath(output('reui-app-shell.js')),
     banner: { js: license },
     jsx: 'automatic',
     legalComments: 'eof',
     alias: {
       '@/app-shell-source': temp,
-      '@/moderno-notifications': '../team-profile/notifications.tsx',
       '@/moderno-workspace': './app-shell-workspace.tsx',
       '@/components/ui': './vendor/components/ui',
       '@/hooks': './vendor/hooks',
@@ -40,10 +40,7 @@ try {
     },
     plugins: [{
       name: 'workspace-popup-container',
-      setup({ onLoad, onResolve }) {
-        onResolve({ filter: /^\.\/vendor\/reui\/button$/ }, ({ importer }) => {
-          if (importer === resolve(cwd, '../team-profile/notifications.tsx')) return { path: vendor('button') };
-        });
+      setup({ onLoad }) {
         onLoad({ filter: /\/(sheet|dialog|dropdown-menu|tooltip|sidebar)\.tsx$/ }, async ({ path }) => {
           if (!['sheet','dialog','dropdown-menu','tooltip','sidebar'].some(name=>path === vendor(name))) return;
           const source = await readFile(path,'utf8');
@@ -63,14 +60,15 @@ try {
   const light = loginTheme.slice(loginTheme.indexOf('@theme inline'),loginTheme.indexOf('@layer base')).trim();
   const dark = sharedTheme.slice(sharedTheme.indexOf(':host(.dark)'),sharedTheme.indexOf('}',sharedTheme.indexOf(':host(.dark)'))+1)
     .replace(':host(.dark)', 'body.dark .reui-shell-ui');
+  const primitiveSources = Object.keys(bundle.metafile.inputs)
+    .filter(path => path.startsWith('vendor/components/ui/'))
+    .sort().map(path => `@source "../${path}";`).join('\n');
   const css = `@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @source ".";
 @source "../app-shell-workspace.tsx";
-@source "../../team-profile/notifications.tsx";
-@source "../../team-profile/vendor/reui/badge.tsx";
-@source "../vendor/components/ui";
+${primitiveSources}
 @custom-variant dark (&:where(body.dark, body.dark *));
 ${light}
 ${dark}

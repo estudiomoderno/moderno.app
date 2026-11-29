@@ -10,12 +10,20 @@ from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 finance=['facturas','presupuestos','contabilidad','informes','prevision']
 finance_tabs=['informes','facturas','presupuestos','contabilidad','prevision']
+def expand_group(page,label):
+ group=page.get_by_role('navigation',name='Menú principal').get_by_role('button',name=label,exact=True)
+ if group.get_attribute('aria-expanded')=='false':group.click()
+def open_projects(page):
+ expand_group(page,'Proyectos')
+ page.get_by_role('navigation',name='Menú principal').get_by_role('button',name='Ver todos los proyectos',exact=True).click()
 def reveal_route(page,view):
  if view in finance:
-  if page.locator('#page-route-bar.is-finance').count()==0:page.get_by_role('button',name='Finanzas',exact=True).click()
+  if page.locator('#page-route-bar.is-finance').count()==0:
+   expand_group(page,'Oficina')
+   page.get_by_role('button',name='Finanzas',exact=True).click()
   return page.locator('#page-route-bar [data-finance-view="'+view+'"]')
  button=page.locator('#moderno-reui-shell [data-desktop-view="'+view+'"]:not([aria-hidden=true] *)')
- button.evaluate('(b)=>{const d=b.closest("details");if(d)d.open=true;}')
+ if view in ['agenda','calendario','biblioteca','catalogo']:expand_group(page,'Oficina')
  return button
 def contrast_total(page):
  colors=page.locator('.project-tab-panel>.entry-col>.entry:last-child').evaluate('(e)=>[getComputedStyle(e).backgroundColor,getComputedStyle(e.querySelector(".amt")).color]')
@@ -26,6 +34,7 @@ def contrast_total(page):
   return sum(v*w for v,w in zip(values,[.2126,.7152,.0722]))
  a,b=sorted(map(luminance,colors));assert (b+.05)/(a+.05)>=4.5,colors
 def contrast_navigation(page):
+ expand_group(page,'Oficina')
  for selector in ['#moderno-reui-shell [data-desktop-view=agenda]:not([aria-hidden=true] *)','#moderno-reui-shell [data-desktop-view=workspace]:not([aria-hidden=true] *)']:
   rgb=page.locator(selector).evaluate("""e=>{
    const ctx=document.createElement('canvas').getContext('2d');
@@ -88,6 +97,7 @@ def check_finances(page,width):
   page.evaluate('(y)=>window.agendaToolbarY=y',page.locator('.contact-toolbar').bounding_box()['y'])
  page.evaluate("go('home')")
  if width<768:page.get_by_role('button',name='Abrir menú').click()
+ expand_group(page,'Oficina')
  page.get_by_role('button',name='Finanzas',exact=True).click()
  page.wait_for_function("state.view==='informes'")
  assert page.locator('#ngFin>.nav-head>.nav-group-label').text_content().strip()=='Finanzas'
@@ -148,6 +158,7 @@ def check_finances(page,width):
  # Access changes must not expose restricted sections; use the actual native canView().
  page.evaluate("window.financeOriginalAccess=myAccessLevel;myAccessLevel=()=>_accessRole==='miembro'?'miembro':financeOriginalAccess();_accessRole='miembro';state.myRole='miembro';render()")
  if width<768:page.get_by_role('button',name='Abrir menú').click()
+ expand_group(page,'Oficina')
  page.get_by_role('button',name='Finanzas',exact=True).click()
  page.wait_for_function("state.view==='presupuestos'")
  expect(sections.get_by_role('button')).to_have_text(['Presupuestos','Previsión'])
@@ -470,8 +481,7 @@ try:
    for view in routes:
     if width>=1100:
      if view=='proyectos':
-      page.get_by_role('button',name='Buscar proyecto',exact=True).click()
-      page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
+      open_projects(page)
      elif view in finance+['automatizaciones','plugins','integraciones']:page.evaluate('(view)=>go(view)',view)
      else:reveal_route(page,view).click()
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
@@ -498,17 +508,16 @@ try:
    if width>=1100:
     expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
     assert page.locator('#desktop-header [data-desktop-view=home]').count()==0
-    page.get_by_role('button',name='Buscar proyecto',exact=True).click()
-    page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click()
+    open_projects(page)
     assert page.evaluate('state.view')=='proyectos'
     page.evaluate("go('proyecto',9001);projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('[data-slot=sidebar-gap]').bounding_box()['width']==256,'El menú ReUI debe empezar abierto'
+    assert page.locator('[data-slot=sidebar-gap]').bounding_box()['width']==260,'El menú ReUI debe empezar abierto'
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
-    expect(page.get_by_role('button',name='Perfil')).to_have_count(0)
+    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
+    expect(page.get_by_role('button',name='Perfil')).to_be_visible()
     if len(sys.argv)>1:
      page.mouse.move(0,0)
      page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
@@ -526,6 +535,7 @@ try:
    if width>=1100:
     expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible').first).to_be_visible()
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
+    expand_group(page,'Oficina')
     page.get_by_role('button',name='Finanzas',exact=True).click()
     assert page.evaluate('state.view')=='informes'
     expect(page.get_by_role('button',name='Finanzas',exact=True)).to_have_attribute('aria-current','page')

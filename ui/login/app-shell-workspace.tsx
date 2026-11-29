@@ -1,11 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
   ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
   BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
 } from 'lucide-react';
-import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from './vendor/components/ui/sidebar';
 
 const icons = {
   home: HouseIcon,
@@ -47,7 +46,7 @@ export type Project = {
   title: string;
   updatedLabel: string;
   search: string;
-  pinned: boolean;
+  href: string;
 };
 
 export type Workspace = {
@@ -60,41 +59,69 @@ export type Workspace = {
   projects: Project[];
   recent: Project[];
   projectId: string;
-  account: { name: string; initials: string; avatar: string; study: string; email: string };
+  account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
   commands: { label: string; run: () => void }[];
-  canListProjects: boolean;
-  unread: number;
+  listProjects: (Route & { href: string }) | null;
   navigate: (view: string) => void;
   openProject: (id: string) => void;
-  openNotifications: () => void;
   mountContent: (container: HTMLDivElement) => () => void;
 };
 
-export function WorkspaceContent({ mount }: { mount: Workspace['mountContent'] }) {
+export function WorkspaceContent({ mount, className }: { mount: Workspace['mountContent']; className: string }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mount(host.current!), [mount]);
-  return <div ref={host} data-reui-workspace className="flex min-h-0 flex-1 flex-col" />;
+  return <div ref={host} data-reui-workspace className={className} />;
 }
 
-export function WorkspaceRoutes({
-  routes, navigate,
-}: { routes: Route[]; navigate: Workspace['navigate'] }) {
-  return routes.map(({ view, label, current, count }) => {
-    const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
-    return (
-      <SidebarMenuItem key={view}>
-        <SidebarMenuButton
-          data-desktop-view={view}
-          aria-current={current ? 'page' : undefined}
-          aria-label={label}
-          isActive={current}
-          onClick={() => navigate(view)}
-        >
-          <Icon aria-hidden="true" />
-          <span>{label}</span>
-        </SidebarMenuButton>
-        {!!count && <SidebarMenuBadge>{count > 99 ? '99+' : count}</SidebarMenuBadge>}
-      </SidebarMenuItem>
-    );
+export function Marks({ size }: { size: string }) {
+  return <>
+    <img className={size + " object-contain dark:hidden"} src="/brand/moderno_app_simbolo_negro.svg?v=36747" alt="" />
+    <img className={size + " object-contain hidden dark:block"} src="/brand/moderno_app_simbolo_blanco.svg?v=36747" alt="" />
+  </>;
+}
+
+export type RunAction = (action: () => void) => void;
+export type NavChild = { id: string; label: string; isActive: boolean; activate: () => void };
+export type NavItem = Omit<NavChild, 'activate'> & {
+  icon: ReactNode;
+  activate?: () => void;
+  badge?: number;
+  children?: NavChild[];
+};
+
+export function navItems(workspace: Workspace, run: RunAction): { main: NavItem[]; secondary: NavItem[] } {
+  const child = ({ view, label, current }: Route): NavChild => ({
+    id: view, label, isActive: current, activate: () => run(() => workspace.navigate(view)),
   });
+  const leaf = (route: Route): NavItem => {
+    const { view, count } = route;
+    const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
+    return { ...child(route), icon: <Icon aria-hidden="true" />, badge: count || undefined };
+  };
+  const { officeRoutes, workspaceRoutes, resources, settings, listProjects } = workspace;
+  const support = resources.find(route => route.view === 'soporte');
+  const secondary = resources.filter(route => route.view !== 'soporte').map(leaf);
+  if (settings) return { main: settings.map(leaf), secondary: support ? [...secondary, leaf(support)] : secondary };
+
+  const mail = officeRoutes.find(route => route.view === 'mail');
+  const tasks = workspaceRoutes.find(route => route.view === 'workspace');
+  const office = [...officeRoutes.filter(route => route.view !== 'mail'), ...workspaceRoutes.filter(route => route.view !== 'workspace')];
+  const projects: NavChild[] = workspace.recent.map(project => ({
+    id: 'proyecto:' + project.id, label: project.title, isActive: project.id === workspace.projectId,
+    activate: () => run(() => workspace.openProject(project.id)),
+  }));
+  if (listProjects) projects.unshift(child(listProjects));
+  const main = [leaf(workspace.home)];
+  if (office.length) main.push({
+    id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
+    isActive: office.some(route => route.current), children: office.map(child),
+  });
+  if (projects.length) main.push({
+    id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
+    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects,
+  });
+  if (mail) main.push(leaf(mail));
+  if (tasks) main.push(leaf(tasks));
+  if (support) main.push(leaf(support));
+  return { main, secondary };
 }

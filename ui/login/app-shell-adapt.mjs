@@ -1,17 +1,22 @@
-// Compile the verified registry sources. Moderno supplies records and actions
-// to ReUI's components, including the sidebar, the inset and the search dialog.
+// Bind verified ReUI Pro source to Moderno's router and records at build time.
 import { createHash } from 'node:crypto';
 
 export const sourceHashes = {
+  'app-shell': '7ea398f86b57d5bf9d6a3c32f53352ae7f791ff532499d831caa9414c0a75294',
+  'app-sidebar': 'ead7f5ce3e8035680ddf890c37c8579e69ef84f93b402afd83ce33b09b02181e',
+  'app-header': 'ed4018b33e0a49f7723d6b9c0d8aa3c8bd94375938240b9a6832f1ade49ea918',
+  'logo': 'c853bc70e8145ceebbdfd4ade374d58a7a70095ea7f5c2b41bae1e60604e5115',
+  'nav-main': '37b874adb7259086df953a22d7225578305b6953ab069bca7f92beffb06dc61c',
+  'nav-secondary': 'e78e8388061b22f6fb219d0bb87aab705b5f2e2a82910d5e35eb3cbff4096ff0',
+  'search-form': '24035798330f1570b525a2e78b2db985acfdcd5073c7df126ec4c8104eeed58b',
   'c-sidebar-1': '32d8095081d9d1b8f21187b62f65aa0c8c5a9321f8bd6b5226730fc329a021a6',
-  'chat-search-dialog': 'd9c5e5a91538b573bf8611716a87733ac4fb83c2b8caf4cfddf3e71612fd5793',
 };
 
 function between(source, from, to, replacement = '') {
   const start = source.indexOf(from);
-  const end = source.indexOf(to, Math.max(start, 0) + from.length);
+  const end = source.indexOf(to, start + from.length);
   if (start < 0 || end < 0) throw Error('Cambió la estructura de ReUI: ' + from);
-  return source.slice(0,start) + replacement + source.slice(end);
+  return source.slice(0, start) + replacement + source.slice(end);
 }
 
 export function adapt(name, source) {
@@ -21,176 +26,261 @@ export function adapt(name, source) {
   return transforms[name](source);
 }
 
-function adaptSidebar(source) {
-  const imports = between(source.slice(0,source.indexOf('interface Workspace')), 'import {\n  Card,', 'import {\n  DropdownMenu,')
-    .replace('useState, type ReactNode','useRef, useState, type RefObject')
-    .replace('  DropdownMenuShortcut,\n','')
-    .replace('  SidebarGroupAction,\n','').replace('  SidebarMenuAction,\n','').replace('  SidebarMenuBadge,\n','')
-    .replace('  SidebarTrigger,','  SidebarTrigger,\n  useSidebar,');
+function adaptShell(source) {
+  const layout = source.slice(source.indexOf('      {/* Sidebar */}'), source.indexOf('    </SidebarProvider>'));
+  const provider = source.replace('export function AppShell()', 'export function AppShell({ workspace }: { workspace: Workspace })')
+    .replace('import { SidebarInset, SidebarProvider }', 'import { SidebarInset, SidebarProvider, useSidebar }')
+    .replace('    <SidebarProvider\n', '    <SidebarProvider\n      style={{ "--sidebar-width": "260px" } as CSSProperties}\n')
+    .replace(layout, '      <ShellContent workspace={workspace} />\n');
+  const content = between(layout, '          <div className="grid auto-rows-min', '        </div>\n      </SidebarInset>')
+    .replace('<div className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2">\n        </div>',
+      '<WorkspaceContent className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2" mount={workspace.mountContent} />')
+    .replace('<AppSidebar />', '<AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps} />')
+    .replace('<SidebarInset>', '<SidebarInset role="presentation" className="min-w-0">')
+    .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} />');
+  return `import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { WorkspaceContent, type Workspace } from "@/moderno-workspace"
+import { SearchDialog } from "./search-form"
 
-  // Keep the registry's tile dimensions and supply the two official logo assets.
-  const mark = between(source.slice(source.indexOf('function BrandMark('),source.indexOf('// Header switcher.')), '      <svg', '    </span>',
-    `      <img className="size-3 object-contain dark:hidden" src="/brand/moderno_app_simbolo_negro.svg?v=36747" alt="" />
-      <img className="size-3 object-contain hidden dark:block" src="/brand/moderno_app_simbolo_blanco.svg?v=36747" alt="" />
-`).replace('bg-sidebar-primary text-sidebar-primary-foreground ','');
-
-  const workspaceNav = between(source.slice(source.indexOf('function WorkspaceNav()'),source.indexOf('// Project rows,')),
-    '          {NAV.map','        </SidebarMenu>', '          <WorkspaceRoutes routes={items} navigate={navigate} />\n')
-    .replace('function WorkspaceNav()', 'function WorkspaceNav({ label, items, navigate }: { label?: string; items: Route[]; navigate: Workspace["navigate"] })')
-    .replace('<SidebarGroupLabel>Workspace</SidebarGroupLabel>', '{label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}');
-
-  let projectNav = source.slice(source.indexOf('function ProjectNav()'),source.indexOf('// Footer account menu.'));
-  projectNav = between(projectNav, '      <SidebarGroupAction', '      <SidebarGroupContent>')
-    .replace('function ProjectNav()', 'function ProjectNav({ workspace, search, select }: { workspace: Workspace; search: () => void; select: (id: string) => void })')
-    .replace('>Projects</SidebarGroupLabel>', '>Proyectos</SidebarGroupLabel>');
-  projectNav = between(projectNav, '          {PROJECTS.map', '    </SidebarGroup>', `          <SidebarMenuItem>
-            <SidebarMenuButton aria-label="Buscar proyecto" onClick={search}>
-              <SearchIcon aria-hidden="true" />
-              <span>Buscar proyecto</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroupContent>
-      <SidebarGroupLabel>Recientes</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {workspace.recent.map(project => (
-            <SidebarMenuItem key={project.id}>
-              <SidebarMenuButton isActive={project.id === workspace.projectId} onClick={() => select(project.id)} aria-label={project.title}>
-                <FolderIcon aria-hidden="true" />
-                <span>{project.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroupContent>
-`);
-
-  const account = source.slice(source.indexOf('function AccountMenu()'),source.indexOf('// One run in the deployment list.'))
-    .replace('function AccountMenu()', 'function AccountMenu({ workspace, run }: { workspace: Workspace; run: (action: () => void) => void })')
-    .replace('size="lg"', 'size="lg" aria-label="Perfil"')
-    .replace('<AvatarImage src="https://github.com/shadcn.png" alt="" />','<AvatarImage src={workspace.account.avatar || undefined} alt="" />')
-    .replace('<AvatarFallback>NR</AvatarFallback>','<AvatarFallback>{workspace.account.initials}</AvatarFallback>')
-    .replaceAll('Nadia Rahman','{workspace.account.name}')
-    .replace('nadia@reui.io','{workspace.account.email}')
-    .replace('side="right" align="end"','side="left" align="end"')
-    .replace(/<DropdownMenuItem>([\s\S]*?)<\/DropdownMenuItem>/g, (item) => {
-      const labels = { Profile:'Perfil', Billing:'Facturación', Notifications:'Notificaciones', 'Sign out':'Cerrar sesión' };
-      const [original,label] = Object.entries(labels).find(([name]) => item.includes('\n                '+name+'\n')) ?? [];
-      if (!original) throw Error('Cambió el menú de cuenta de ReUI');
-      return item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = workspace.commands.find(command => command.label === "'+label+'"); if (action) run(action.run) }}>')
-        .replace('\n                '+original+'\n','\n                '+label+'\n')
-        .replace(/                <DropdownMenuShortcut>.*<\/DropdownMenuShortcut>\n/,'');
-    });
-
-  let workbench = source.slice(source.indexOf('function Workbench('),source.indexOf('// The full anatomy'));
-  workbench = workbench
-    .replace('function Workbench({ workspaceName }: { workspaceName: string }) {', `function Workbench({ workspace, headerTrigger }: { workspace: Workspace; headerTrigger: RefObject<HTMLButtonElement | null> }) {
-  const { isMobile, open, openMobile } = useSidebar()`)
-    .replace('<SidebarInset className="min-w-0 overflow-hidden">','<SidebarInset role="presentation" className="min-w-0 overflow-hidden md:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:mr-0 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:mr-2">')
-    .replace('<header className=', '<header id="desktop-header" className=')
-    .replace('<SidebarTrigger className="-ml-1" />', `<SidebarTrigger ref={headerTrigger} className="-ml-1" aria-expanded={isMobile ? openMobile : open}
-          aria-label={isMobile ? "Abrir menú" : open ? "Ocultar menú" : "Desplegar menú lateral"} />`)
-    .replace('<Breadcrumb className="min-w-0">','<Breadcrumb className="min-w-0 flex-1">')
-    .replace('<BreadcrumbLink href="#" className="truncate">',`<BreadcrumbLink href="/es/" className="truncate" onClick={event => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                workspace.navigate("home")
-              }}>`)
-    .replace('{workspaceName}','{workspace.account.study}')
-    .replace('>Deployments</BreadcrumbPage>',' className="block truncate">{workspace.title}</BreadcrumbPage>')
-    .replace('<BreadcrumbItem>\n              <BreadcrumbPage', '<BreadcrumbItem className="min-w-0">\n              <BreadcrumbPage');
-  workbench = between(workbench,'        <Button variant="outline"', '      </header>',
-    '        <div data-reui-project-actions />\n        <div className="desktop-actions" data-reui-app-actions />\n');
-  workbench = between(workbench,'      <div className="flex-1 overflow-auto p-4">', '    </SidebarInset>',
-    '      <WorkspaceContent mount={workspace.mountContent} />\n');
-
-  // The inset follows the sidebar in the DOM for the registry's peer selectors.
-  const pattern = source.slice(source.indexOf('export function Pattern()'))
-    .replace('export function Pattern() {\n  const [workspace, setWorkspace] = useState<Workspace>(WORKSPACES[0])',
-      'export function Pattern({ workspace }: { workspace: Workspace }) {')
-    .replace('className="relative h-dvh min-h-0 w-full overflow-hidden"', 'className="relative h-dvh min-h-0 w-full overflow-hidden [&>[data-slot=sidebar]]:order-last"');
-  let layout = between(pattern, '      <Sidebar variant=', '    </SidebarProvider>', '      <Layout workspace={workspace} />\n');
-  if (!layout.includes('<Layout workspace={workspace} />')) throw Error('Cambió el proveedor de ReUI');
-
-  const regionalSidebar = between(pattern.slice(pattern.indexOf('      <Sidebar variant='),pattern.indexOf('    </SidebarProvider>')),
-    '          <WorkspaceSwitcher', '        </SidebarHeader>', `          <div className="flex items-center gap-2">
-            <BrandMark className="size-8 rounded-lg [&>img]:size-4" />
-            <span className="flex-1" aria-hidden="true" />
-            <Notifications count={workspace.unread} onOpen={() => run(workspace.openNotifications)} />
-            <SidebarTrigger aria-expanded={isMobile ? openMobile : open}
-              aria-label={isMobile ? "Cerrar menú" : "Comprimir menú lateral"}
-              onClick={() => { if (!isMobile) requestAnimationFrame(() => headerTrigger.current?.focus()) }} />
-          </div>
-`)
-    .replace('<Sidebar variant="inset" className="absolute h-full">','<Sidebar variant="inset" side="right" className="absolute h-full" {...mobileProps}>')
-    .replace('aria-label="Workspace"', 'aria-label="Menú principal" {...collapsedProps}')
-    .replace('<WorkspaceNav />\n          <ProjectNav />', `{workspace.settings ? <WorkspaceNav items={workspace.settings} navigate={navigate} /> : <>
-            <WorkspaceNav items={[workspace.home]} navigate={navigate} />
-            <WorkspaceNav label="Workspace" items={workspace.workspaceRoutes} navigate={navigate} />
-            {workspace.canListProjects && <ProjectNav workspace={workspace} search={() => run(() => setSearchOpen(true))} select={select} />}
-            <WorkspaceNav label="Oficina" items={workspace.officeRoutes} navigate={navigate} />
-          </>}
-          <WorkspaceNav items={workspace.resources} navigate={navigate} />`)
-    .replace('<SidebarHeader>', '<SidebarHeader {...collapsedProps}>').replace('<SidebarFooter>', '<SidebarFooter {...collapsedProps}>')
-    .replace('<AccountMenu />', '<AccountMenu workspace={workspace} run={run} />')
-    .replace('<Workbench workspaceName={workspace.name} />','<Workbench workspace={workspace} headerTrigger={headerTrigger} />');
-
-  layout += `
-function Layout({ workspace }: { workspace: Workspace }) {
-  const { isMobile, open, openMobile, setOpenMobile } = useSidebar()
-  const headerTrigger = useRef<HTMLButtonElement>(null)
+` + provider + `
+function ShellContent({ workspace }: { workspace: Workspace }) {
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+  const trigger = useRef<HTMLButtonElement>(null)
   const pending = useRef<(() => void) | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  const collapsedProps = !isMobile && !open ? { inert: true, "aria-hidden": true as const } : {}
 
   function run(action: () => void) {
     if (!isMobile || !openMobile) { action(); return }
     pending.current = action
     setOpenMobile(false)
   }
+
+  function requestSearch() { run(() => setSearchOpen(true)) }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return
+      event.preventDefault()
+      requestSearch()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [isMobile, openMobile, setOpenMobile])
+
   const mobileProps = isMobile ? {
     onOpenChangeComplete(next: boolean) {
       if (next) return
-      headerTrigger.current?.focus()
+      trigger.current?.focus()
       const action = pending.current
       pending.current = null
       action?.()
     },
   } : {}
-  const navigate = (view: string) => run(() => workspace.navigate(view))
-  const select = (id: string) => run(() => workspace.openProject(id))
 
   return <>
-${regionalSidebar}
-      <ChatSearchDialog open={searchOpen} onOpenChange={setSearchOpen} threads={workspace.projects} onSelect={select}
-        onList={workspace.canListProjects ? () => navigate("proyectos") : undefined} />
+${content}
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} workspace={workspace} />
   </>
 }
 `;
-  return imports + `import { FolderIcon, SearchIcon } from "lucide-react"
-import { Notifications } from "@/moderno-notifications"
-import { WorkspaceContent, WorkspaceRoutes, type Route, type Workspace } from "@/moderno-workspace"
-import { ChatSearchDialog } from "./chat-search-dialog"
+}
 
-` + mark + workspaceNav + projectNav + account + workbench + layout;
+function adaptSidebar(source) {
+  return source.replace('  SidebarTrigger,','  SidebarTrigger,\n  useSidebar,')
+    .replace('import { NavWorkspace } from "./nav-workspace"', `import { AccountMenu } from "./c-sidebar-1"
+import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
+    .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps }: {
+  workspace: Workspace
+  run: RunAction
+  requestSearch: () => void
+  mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
+}) {
+  const { isMobile, open, openMobile } = useSidebar()
+  const { main, secondary } = navItems(workspace, run)`)
+    .replace('<Sidebar collapsible="icon" variant="floating">', '<Sidebar collapsible="icon" variant="floating" {...mobileProps}>')
+    .replace('            ReUI\n', '            Moderno.app\n')
+    .replace('<SidebarTrigger className=', `<SidebarTrigger aria-expanded={isMobile ? openMobile : open}
+          aria-label={isMobile ? "Cerrar menú" : open ? "Comprimir menú lateral" : "Desplegar menú lateral"} className=`)
+    .replace('<SidebarContent>', '<SidebarContent role="navigation" aria-label="Menú principal">')
+    .replace('<SearchForm />', '<SearchForm onRequest={requestSearch} />')
+    .replace('<NavMain />', '<NavMain key={workspace.settings ? "settings" : "app"} items={main} label={workspace.settings ? "Ajustes" : "Plataforma"} />')
+    .replace('<NavSecondary />', '<NavSecondary items={secondary} />')
+    .replace('<NavWorkspace />', '<AccountMenu account={workspace.account} commands={workspace.commands} run={run} />');
+}
+
+function adaptHeader(source) {
+  return `import { type RefObject } from "react"
+import { useSidebar } from "@/components/ui/sidebar"
+import { Marks, type Workspace } from "@/moderno-workspace"
+
+` + source.replace('export function AppHeader() {', `export function AppHeader({ workspace, trigger }: {
+  workspace: Workspace
+  trigger: RefObject<HTMLButtonElement | null>
+}) {
+  const { openMobile } = useSidebar()`)
+    .replace('<header className=', '<header id="desktop-header" className=')
+    .replace('<SidebarTrigger className=', '<SidebarTrigger ref={trigger} aria-label="Abrir menú" aria-expanded={openMobile} className=')
+    .replace('<Breadcrumb>', '<Breadcrumb className="min-w-0">')
+    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href="/es/" className="flex items-center gap-2" onClick={event => {
+                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                workspace.navigate("home")
+              }}>`)
+    .replace('<AvatarImage src="https://github.com/vercel.png" />\n                  <AvatarFallback>VC</AvatarFallback>',
+      '<AvatarFallback><Marks size="size-3" /></AvatarFallback>')
+    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href={workspace.listProjects?.href || "/es/"} className="flex items-center gap-2" onClick={event => {
+                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                workspace.navigate(workspace.listProjects ? "proyectos" : "home")
+              }}>`)
+    .replace('<AvatarImage src="https://github.com/shadcn.png" />\n                  <AvatarFallback>CN</AvatarFallback>',
+      '<AvatarFallback>{workspace.account.studyInitials}</AvatarFallback>')
+    .replace('                @shadcn\n', '                <span className="truncate">{workspace.account.study}</span>\n')
+    .replace('  AvatarImage,\n', '')
+    .replace('<BreadcrumbPage>Projects</BreadcrumbPage>', '<BreadcrumbPage className="block truncate">{workspace.title}</BreadcrumbPage>')
+    .replaceAll('<BreadcrumbItem>', '<BreadcrumbItem className="min-w-0">')
+    .replace('<BreadcrumbList>', '<BreadcrumbList className="flex-nowrap">')
+    .replace('<div className="flex items-center gap-2 pr-4 pl-2">', '<div className="flex min-w-0 items-center gap-2 pr-4 pl-2">')
+    .replace('    </header>', '      <div data-reui-project-actions />\n    </header>');
+}
+
+function adaptAccount(source) {
+  const account = source.slice(source.indexOf('function AccountMenu()'), source.indexOf('// One run in the deployment list.'));
+  return `import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
+import { type RunAction, type Workspace } from "@/moderno-workspace"
+
+` + account.replace('function AccountMenu()', 'export function AccountMenu({ account, commands, run }: { account: Workspace["account"]; commands: Workspace["commands"]; run: RunAction })')
+    .replace('size="lg"', 'size="lg" aria-label="Perfil"')
+    .replace('<Avatar>', '<Avatar className="group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:shrink-0">')
+    .replace('<AvatarImage src="https://github.com/shadcn.png" alt="" />', '<AvatarImage src={account.avatar || undefined} alt="" />')
+    .replace('<AvatarFallback>NR</AvatarFallback>', '<AvatarFallback>{account.initials}</AvatarFallback>')
+    .replaceAll('Nadia Rahman', '{account.name}')
+    .replace('nadia@reui.io', '{account.email}')
+    .replace('className="grid min-w-0 flex-1 text-left leading-tight"', 'className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden"')
+    .replace('className="ml-auto opacity-60"', 'className="ml-auto opacity-60 group-data-[collapsible=icon]:hidden"')
+    .replace(/<DropdownMenuItem>([\s\S]*?)<\/DropdownMenuItem>/g, item => {
+      const labels = { Profile: 'Perfil', Billing: 'Facturación', Notifications: 'Notificaciones', 'Sign out': 'Cerrar sesión' };
+      const [original, label] = Object.entries(labels).find(([name]) => item.includes('\n                ' + name + '\n')) ?? [];
+      if (!original) throw Error('Cambió el perfil de ReUI');
+      return item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "' + label + '"); if (action) run(action.run) }}>')
+        .replace('\n                ' + original + '\n', '\n                ' + label + '\n')
+        .replace(/                <DropdownMenuShortcut>.*<\/DropdownMenuShortcut>\n/, '');
+    });
+}
+
+function adaptMain(source) {
+  return source.replace('import { useState }', 'import { useEffect, useState }')
+    .replace('import { NAV_MAIN, type NavChild, type NavItem } from "./data"', 'import { type NavChild, type NavItem } from "@/moderno-workspace"')
+    .replace('<SidebarMenuSubButton render={<a href="#" />} isActive={child.isActive}>',
+      '<SidebarMenuSubButton render={<button type="button" />} data-desktop-view={child.id} isActive={child.isActive} aria-current={child.isActive ? "page" : undefined} onClick={child.activate}>')
+    .replace('<DropdownMenuItem key={child.id} render={<a href="#" />}>',
+      '<DropdownMenuItem key={child.id} onClick={child.activate} aria-current={child.isActive ? "page" : undefined}>')
+    .replace('const { state } = useSidebar()', 'const { state, isMobile } = useSidebar()')
+    .replace('  return state === "collapsed" ? (', `  const active = item.children.some(child => child.isActive)
+  useEffect(() => { if (active) setOpen(true) }, [active])
+
+  return !isMobile && state === "collapsed" ? (`)
+    .replace('        render={<a href="#" />}\n', '        data-desktop-view={item.id}\n        aria-current={item.isActive ? "page" : undefined}\n        onClick={item.activate}\n')
+    .replace('<SidebarMenuBadge>', '<SidebarMenuBadge aria-label={item.badge + " sin leer"}>')
+    .replace('export function NavMain()', 'export function NavMain({ items, label }: { items: NavItem[]; label: string })')
+    .replace('        Platform\n', '        {label}\n')
+    .replace('NAV_MAIN.map', 'items.map');
+}
+
+function adaptSearch(source) {
+  const base = between(source, 'export function SearchForm', '\n  return (\n', 'export function SearchForm({ onRequest }: { onRequest: () => void }) {')
+    .replace('useEffect, useId, useState, type ComponentProps','useId, useRef, useState')
+    .replace('<form {...props}>','<div>')
+    .replace('id="search"', 'aria-label="Buscar proyecto" aria-haspopup="dialog"')
+    .replace('onClick={() => setOpen(true)}', 'onClick={onRequest}')
+    .replace('Search...', 'Buscar proyecto…');
+  const boundary = base.indexOf('      <Dialog open');
+  const trigger = base.slice(0, boundary) + '    </div>\n  )\n}\n';
+  const dialog = base.slice(boundary, base.indexOf('    </form>', boundary))
+    .replace('onOpenChange={setOpen}', `onOpenChange={handleOpenChange}
+        onOpenChangeComplete={visible => { if (visible) searchInput.current?.focus({ preventScroll: true }) }}`)
+    .replace('<DialogContent className=', '<DialogContent initialFocus={searchInput} className=')
+    .replace(/        <DialogHeader[\s\S]*?<\/DialogHeader>\n/, '')
+    .replace('          <div className="relative', `          <DialogHeader className="sr-only">
+            <DialogTitle>Buscar proyecto</DialogTitle>
+            <DialogDescription>Busca por nombre, número o cliente.</DialogDescription>
+          </DialogHeader>
+          <div className="relative`)
+    .replace('placeholder="Type to search..."\n              aria-label="Search"', `ref={searchInput}
+              placeholder="Busca por nombre, número o cliente…"
+              aria-label="Buscar proyecto"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && results.length) select(results[0].id) }}`)
+    .replace('        </DialogContent>', `          {term && (
+            <div className="max-h-64 overflow-y-auto" aria-label="Proyectos encontrados">
+              {results.length ? results.map(project => (
+                <Item key={project.id} size="xs" render={<a href={project.href} onClick={event => {
+                  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  select(project.id)
+                }} />}>
+                  <ItemMedia variant="icon"><FolderIcon aria-hidden="true" /></ItemMedia>
+                  <ItemContent><ItemTitle>{project.title}</ItemTitle><ItemDescription>{project.updatedLabel}</ItemDescription></ItemContent>
+                </Item>
+              )) : <p className="px-2 py-2 text-sm text-muted-foreground" role="status">Sin resultados</p>}
+            </div>
+          )}
+        </DialogContent>`);
+  return `import { FolderIcon } from "lucide-react"
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { type Workspace } from "@/moderno-workspace"
+
+` + trigger + `
+export function SearchDialog({ open, onOpenChange, workspace }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  workspace: Workspace
+}) {
+  const [query, setQuery] = useState("")
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchInputId = useId()
+  const term = query.trim().toLowerCase().normalize("NFD").replace(/\\p{Diacritic}/gu, "")
+  const results = term ? workspace.projects.filter(project => project.search.includes(term)) : []
+  function handleOpenChange(next: boolean) {
+    if (!next) setQuery("")
+    onOpenChange(next)
+  }
+  function select(id: string) {
+    handleOpenChange(false)
+    workspace.openProject(id)
+  }
+  return (
+${dialog}
+  )
+}
+`;
 }
 
 const transforms = {
-  'c-sidebar-1': adaptSidebar,
-  'chat-search-dialog': source => source
-    .replace('import { type ThreadRecord } from "./data"', 'import { type Project as ThreadRecord } from "@/moderno-workspace"\nimport { Button } from "@/components/ui/button"')
-    .replace('  threads,\n  onSelect,', '  threads,\n  onSelect,\n  onList,')
-    .replace('  threads: ThreadRecord[]', '  onList?: () => void\n  threads: ThreadRecord[]')
-    .replace('        </ScrollArea>', `        </ScrollArea>
-        {onList && <div className="p-2">
-          <Button variant="ghost" onClick={() => { handleOpenChange(false); onList() }}>Ver todos los proyectos</Button>
-        </div>}`)
-    .replace('thread.title.toLowerCase().includes(term)', 'thread.search.includes(term)')
-    .replace('query.trim().toLowerCase()', 'query.trim().toLowerCase().normalize("NFD").replace(/\\p{Diacritic}/gu,"")')
-    .replaceAll('Search chats and projects','Buscar proyecto')
-    .replace('Search chats','Buscar proyecto').replace('Find a conversation by title.', 'Busca por nombre, número o cliente.')
-    .replace('No Matches','Sin resultados').replace('Try a different word from the chat title.','Prueba otra búsqueda.')
-    .replace('} results','} resultados').replace('                Pinned','                Destacados').replace('                Recent','                Proyectos')
-    .replace('lucide="MessageSquareIcon"','lucide="FolderIcon"').replace('>Enter</Kbd>','>Intro</Kbd>'),
+  'app-shell': adaptShell,
+  'app-sidebar': adaptSidebar,
+  'app-header': adaptHeader,
+  'nav-main': adaptMain,
+  'nav-secondary': source => source
+    .replace('import { NAV_SECONDARY, type SecondaryItem } from "./data"', 'import { type NavItem } from "@/moderno-workspace"')
+    .replace('item: SecondaryItem', 'item: NavItem')
+    .replace('render={<a href="#" />}', 'data-desktop-view={item.id} aria-current={item.isActive ? "page" : undefined} isActive={item.isActive} onClick={item.activate}')
+    .replace('export function NavSecondary()', 'export function NavSecondary({ items }: { items: NavItem[] })')
+    .replace('NAV_SECONDARY.map', 'items.map'),
+  'search-form': adaptSearch,
+  'logo': source => 'import { Marks } from "@/moderno-workspace"\n' + between(source, '        <svg', '      </ItemMedia>', '        <Marks size="size-4" />\n')
+    .replace('bg-primary text-primary-foreground', 'bg-sidebar-accent'),
+  'c-sidebar-1': adaptAccount,
 };

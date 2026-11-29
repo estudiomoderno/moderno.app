@@ -5,6 +5,11 @@ from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
+def open_projects(page):
+ sidebar=page.get_by_role('navigation',name='Menú principal')
+ group=sidebar.get_by_role('button',name='Proyectos',exact=True)
+ if group.get_attribute('aria-expanded')=='false':group.click()
+ sidebar.get_by_role('button',name='Ver todos los proyectos',exact=True).click()
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://ui-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -56,15 +61,15 @@ try:
     page.evaluate('document.querySelector(".main").scrollTop=120')
     assert abs(page.locator('.project-tabs').first.bounding_box()['y']-toolbar['y'])<1
     page.evaluate('document.querySelector(".main").scrollTop=0')
-    assert gap.bounding_box()['width']==256
+    assert gap.bounding_box()['width']==260
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
+    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
    if width<1100:
     expect(page.locator('#project-window-bar')).to_have_count(0)
     expect(page.locator('#desktop-header')).to_be_visible()
     if width>=768:
-     expect(page.locator('[data-slot=sidebar][data-variant=inset]')).to_be_visible()
+     expect(page.locator('[data-slot=sidebar][data-variant=floating]')).to_be_visible()
     else:
      expect(page.get_by_role('button',name='Abrir menú')).to_be_visible()
     page.evaluate("go('agenda');go('facturas')")
@@ -88,7 +93,7 @@ try:
      assert bar.bounding_box()['x']>=heading.bounding_box()['x']
     else:
      expect(bar).to_have_count(0)
-    assert gap.bounding_box()['width']==0
+    assert gap.bounding_box()['width']==64
     expect(heading.locator('[data-slot=breadcrumb-page]')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
     if view=='proyectos':
@@ -106,21 +111,19 @@ try:
    # Revisiting Projects restores its open windows and their saved room and section.
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-   page.get_by_role('button',name='Buscar proyecto',exact=True).click()
-   page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
+   open_projects(page);expect(tabs).to_have_count(2)
    page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
    page.locator('#project-window-9002').click();assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002&&state.projTab==='tareas'")
    page.get_by_role('button',name='Agenda',exact=True).click()
    expect(bar).to_have_count(0)
-   page.get_by_role('button',name='Buscar proyecto',exact=True).click()
-   page.get_by_role('dialog',name='Buscar proyecto').get_by_role('button',name='Ver todos los proyectos').click();expect(tabs).to_have_count(2)
+   open_projects(page);expect(tabs).to_have_count(2)
    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===0")
+   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
    assert bar.bounding_box()['x']>=heading.bounding_box()['x']
    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===256")
+   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===260")
    assert bar.bounding_box()['x']>=heading.bounding_box()['x']
    if output:page.screenshot(path=str(output/f'global-header-sidebar-expanded-{width}.png'),full_page=True)
    page.evaluate('(()=>{document.querySelector(".main").scrollTop=1000})()');assert bar.bounding_box()['y']>=heading.bounding_box()['y']
