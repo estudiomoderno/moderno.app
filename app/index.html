@@ -4513,7 +4513,7 @@ function render(){
   if(_accessRole==="gestoria"&&state.view!=="ajustes"){ V.innerHTML=vGestoria();applyRoleNav();return; }
   if(!canView(state.view))state.view=canView('proyectos')?'proyectos':'home';
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
-  const r = {home:()=>canView("proyectos")?"":vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
+  const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   const projectsEntering=state.view==='proyectos'&&!V.querySelector('.projects-identity');
   V.innerHTML = r();
   wire();
@@ -4917,7 +4917,7 @@ function vCalendar(){
     const k = iso(d);
     const tt = tasks.filter(x=>x.t.due===k).map(x=>`<span class="ev" style="background:var(--gold)" title="${x.pr.num} ${x.pr.name}" onclick="taskModal(${x.pr.id},${x.i})">☑ ${x.t.title}</span>`);
     const ob = obraEv.filter(x=>x.d===k).map(x=>`<span class="ev" style="background:#F2C4A0" title="${x.tip}" onclick="state.projTab='obra';go('proyecto',${x.pr.id})">${x.t}</span>`);
-    const ev = C.events.filter(e=>e.date===k).map(e=>`<span class="ev" style="background:${e.src==='g'?'#E8F0FE':e.src==='a'?'#EFEFEF':'var(--card)'};border:1px solid #E2E2E0;cursor:pointer" title="Ver actividad" onclick="WorkflowPolish.eventInfo('${e.date}')">${e.title}</span>`);
+    const ev = C.events.filter(e=>e.date===k).map(e=>`<span class="ev" style="background:${e.src==='g'?'#E8F0FE':e.src==='a'?'#EFEFEF':'var(--card)'};border:1px solid #E2E2E0;cursor:pointer" title="Ver actividad" onclick="WorkflowPolish.eventInfo('${k}')">${ModernoDaily.escape(e.title)}</span>`);
     return [...tt,...ev].join("");
   };
   /* Fases de obra con inicio y fin: una barra continua que ocupa todos sus días (como Google Calendar) */
@@ -5447,11 +5447,10 @@ function wsDrop(ev,col){
   if(t.col!==col){ const before=projectChangeStart(p);t.col=col;projectChangeEnd(p,before); render(); toast(t.title+" → "+KCOLS.find(k=>k[0]===col)[1]); }
   dragging=null;
 }
-function wsNewTask(col){
-  const projs = state.projects.filter(p=>!p.tpl && p.status!=="Archivado");
+function wsNewTask(col,projs=state.projects.filter(p=>!p.tpl && p.status!=="Archivado")){
   modal(`<h3>Nueva tarea</h3>
   <label>¿En qué proyecto?</label>
-  <select id="wsP">${projs.map(p=>`<option value="${p.id}">${p.num} ${p.name}</option>`).join("")}</select>
+  <select id="wsP">${projs.map(p=>`<option value="${ModernoDaily.escape(p.id)}">${ModernoDaily.escape(p.num)} ${ModernoDaily.escape(p.name)}</option>`).join("")}</select>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
   <button class="btn btn-dark" onclick="taskModal(+document.getElementById('wsP').value,-1,'${col}')">Continuar</button></div>`);
 }
@@ -11525,7 +11524,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.10";
+const MODERNO_VER="v2.0.11";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13779,8 +13778,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
  .has-team-presence .projects-header{top:0!important}
 }
 </style>
-<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2010">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2010">
+<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2011">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2011">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=36612">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
 <link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
@@ -13788,7 +13787,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=365100"></script>
-<script src="/reui-app-shell.js?v=2010"></script>
+<script src="/reui-app-shell.js?v=2011"></script>
 <script src="/desktop-shell.js?v=2010"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365144">
 <script src="/project-workspace.js?v=365145"></script>
@@ -13803,7 +13802,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/finance-ui.css?v=36757">
 <script src="/finance-grid.js?v=36757"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
-<script src="/calendar-ui.js?v=36748"></script>
+<script src="/calendar-ui.js?v=2011"></script>
+<script src="/workspace-views.js?v=2011"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'));
 if(!sb)ModernoAppLoading.sessionReady();

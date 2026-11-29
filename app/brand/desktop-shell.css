@@ -17,6 +17,10 @@
  }
  body.reui-shell-live #syncTag[data-base-ui-inert] {visibility:hidden}
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
+ .reui-workspace-ui {font-family:"Geist Variable",sans-serif}
+ [data-workspace-screen] {min-width:0}
+ [data-workspace-screen=home], [data-workspace-screen=calendario] {height:max(26rem,calc(100dvh - 72px))}
+ html body.reui-shell-live #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) {padding-bottom:0}
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
   margin:0!important;padding:8px 0 40px;padding-top:8px!important;overflow:auto;border:0;border-radius:0;
@@ -33,6 +37,7 @@
 }
 @media print {
  #moderno-shell-popups,
+ #moderno-workspace-popups,
  #moderno-reui-shell [data-slot=sidebar],
  #moderno-reui-shell #desktop-header {display:none!important}
  #moderno-reui-shell,

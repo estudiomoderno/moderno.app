@@ -5,7 +5,7 @@ var ModernoCalendarUI=(()=>{
  const views={mes:'month',semana:'week',dia:'day',dias:'days',agenda:'agenda'};
  const workViews=new Map();let phaseDraft=null;
  const isWork=()=>state.view==='proyecto'&&state.projTab==='calobra';
- const isCalendar=()=>state.view==='calendario'||isWork();
+ const isCalendar=()=>isWork()||state.view==='calendario'&&!document.querySelector('#moderno-workspace-view');
  function config(){if(!isWork())return state.cal;const key=JSON.stringify([typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID,state.sessionUser?.id||state.sessionUser?.mail,state.currentProject]);if(!workViews.has(key))workViews.set(key,{view:'mes',off:0,pid:state.currentProject,showTasks:false,showObra:true,events:[]});return workViews.get(key);}
  const identity=()=>JSON.stringify([typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.myRole,state.brandFilter,isWork()?'work:'+state.currentProject:'calendar']);
  const iso=d=>WorkflowPolish.iso(d),date=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return null;const d=new Date(s+'T00:00:00');return Number.isFinite(d.getTime())&&iso(d)===s?d:null;};

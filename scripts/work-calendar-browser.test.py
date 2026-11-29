@@ -1,5 +1,6 @@
 """Work calendar presentation and actions in the full app, with fictitious records and no external writes."""
 from pathlib import Path
+from datetime import datetime,timezone
 import ast,os,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
@@ -22,6 +23,7 @@ try:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
   for width,height in [(1440,1000),(1100,850),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',timezone_id='Europe/Madrid');errors=[];writes=[]
+   page.clock.set_fixed_time(datetime(2026,10,22,12,tzinfo=timezone.utc))
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if not r.request.url.startswith(origin+'/'):r.abort();return
