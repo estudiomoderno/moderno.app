@@ -111,13 +111,13 @@ export function navItems(workspace: Workspace, run: RunAction): { home?: NavItem
   }));
   if (listProjects) projects.unshift(child(listProjects));
   const main: NavItem[] = [];
-  if (office.length) main.push({
-    id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
-    isActive: office.some(route => route.current), children: office.map(child),
-  });
   if (projects.length) main.push({
     id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
     isActive: Boolean(workspace.projectId || listProjects?.current), children: projects,
+  });
+  if (office.length) main.push({
+    id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
+    isActive: office.some(route => route.current), children: office.map(child),
   });
   if (mail) main.push(leaf(mail));
   if (tasks) main.push(leaf(tasks));

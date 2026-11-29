@@ -9,6 +9,7 @@ files.push('mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','bran
 files.push('brand/finance-icons/folder-simple-star-light.svg');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
 files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
+files.push('brand/tasks-identity.css','brand/app-identity.css');
 files.push('secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css');
 for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');

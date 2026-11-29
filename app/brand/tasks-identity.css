@@ -6,7 +6,7 @@
 @font-face{font-family:Acorn;src:url('/brand/acorn/acorn-4.ttf') format('truetype');font-style:normal;font-weight:200;font-display:swap}
 @media screen {
  #mHeader .mlogo svg{display:block;width:100%;height:100%;font-synthesis:none}
- body:not(.portalmode) .main :is(h1,h2,h3,h4),body:not(.portalmode) #modalBox :is(h1,h2,h3,h4),html body:not(.portalmode) .main .ws-full h1.big{font-family:Acorn,Georgia,serif;font-weight:600;font-synthesis:none}
+ body:not(.portalmode) .main :is(h1,h2,h3,h4):not(:where(.reui-workspace-ui *)),body:not(.portalmode) #modalBox :is(h1,h2,h3,h4),html body:not(.portalmode) .main .ws-full h1.big{font-family:Acorn,Georgia,serif;font-weight:600;font-synthesis:none}
  body:not(.portalmode) .sidebar .new-brand{margin:0;flex-shrink:0;line-height:0}
  body:not(.portalmode) .sidebar .logo.new-brand{display:block;width:170px;max-width:100%}
  body:not(.portalmode) .sidebar .logo-mini.new-brand{display:none;width:30px}
