@@ -90,7 +90,9 @@ window.ModernoOnboarding = (() => {
     remember(googleKey, {state, startedAt: Date.now(), draft});
     if (stored(googleKey)?.state !== state) throw Error('Permite que el navegador guarde el progreso para continuar con Google.');
     try {
-      const {data, error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: redirect.href}});
+      const {data, error} = await sb.auth.signInWithOAuth({
+        provider: 'google', options: {redirectTo: redirect.href, queryParams: {prompt: 'select_account'}},
+      });
       if (error || !data?.url) throw Error('No se pudo abrir Google. Vuelve a intentarlo.');
     } catch {
       remember(googleKey, null);

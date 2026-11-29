@@ -430,8 +430,9 @@ try:
     expect(page.locator('#lgEmail')).to_have_value('persona@example.invalid')
     expect(page.get_by_role('button',name='¿La has olvidado?')).to_be_visible()
     assert page.evaluate('fixtureSession===null&&!dbCalls.length')
-   expected='direct-signup,password,direct-login' if scenario=='pending-direct' else 'direct-signup,password'
-   assert page.evaluate("authCalls.map(call=>call.kind).join(',')")==expected
+   expected=['direct-signup','password','direct-login','update'] if scenario=='pending-direct' else ['direct-signup','password']
+   observed=page.evaluate('authCalls.map(call=>call.kind)')
+   assert observed==expected,observed
    print(scenario,'PASS: registration conflict reuses the existing identity only with a valid password',flush=True)
    page.close()
   page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
