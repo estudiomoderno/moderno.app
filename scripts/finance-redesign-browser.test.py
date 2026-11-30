@@ -118,10 +118,12 @@ try:
             if width >= 1100:
                 expect(route).to_be_visible()
                 expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
-            sections = page.get_by_role("navigation", name="Secciones de Finanzas", exact=True)
-            expect(sections.get_by_role("button")).to_have_text(
+            sections = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
+            expect(sections.get_by_role("tab")).to_have_text(
                 ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión"]
             )
+            expect(sections).to_have_attribute("data-variant", "line")
+            expect(sections.get_by_role("tab", selected=True)).to_have_text("Resumen")
 
             expect(page.locator(".finance-overview")).to_be_visible()
             summary = page.locator(".finance-overview")
@@ -147,6 +149,16 @@ try:
             expect(grid.locator("thead th")).to_have_count(5)
             expect(grid.get_by_text("Cobrada en parte", exact=True)).to_be_visible()
             expect(grid.get_by_text("Vence 03/12/2026", exact=True)).to_be_visible()
+            search = page.get_by_role("searchbox", name="Buscar en Finanzas")
+            page.get_by_role("search", name="Buscar en Finanzas").get_by_role("button", name="Buscar", exact=True).click()
+            expect(search).to_be_focused()
+            search.press_sequentially("F-0101")
+            expect(search).to_be_focused()
+            expect(search).to_have_value("F-0101")
+            expect(grid.get_by_text("F-0101", exact=True)).to_be_visible()
+            expect(grid.get_by_text("F-0102", exact=True)).to_have_count(0)
+            search.fill("")
+            expect(grid.get_by_text("F-0102", exact=True)).to_be_visible()
             if width == 1440:
                 grid.get_by_role("button", name="Opciones de F-0101", exact=True).click()
                 page.get_by_role("menuitem", name="Cobros", exact=True).click()
@@ -248,13 +260,24 @@ try:
             expect(quotes).to_have_class(re.compile(r"\bdark\b"))
             assert quotes.locator('[data-slot="card"]').evaluate("node=>getComputedStyle(node).backgroundColor") != light_quotes
             page.evaluate("document.body.classList.remove('dark')")
-            page.get_by_role("tab", name="Seguimiento por proyecto", exact=True).click()
+            budget_tabs = page.get_by_role("tablist", name="Vistas de presupuestos")
+            expect(budget_tabs).to_have_attribute("data-variant", "line")
+            documents_tab = budget_tabs.get_by_role("tab", name="Documentos")
+            project_tab = budget_tabs.get_by_role("tab", name="Seguimiento por proyecto")
+            documents_tab.press("ArrowRight")
+            expect(project_tab).to_be_focused()
+            expect(documents_tab).to_have_attribute("aria-selected", "true")
+            page.keyboard.press("Space")
+            expect(project_tab).to_have_attribute("aria-selected", "true")
+            expect(project_tab).to_be_focused()
             budget = page.locator("[data-finance-grid-budget]")
             expect(budget.get_by_text("Venta estimada", exact=True)).to_be_visible()
             expect(budget.get_by_role("cell", name="1.930,00 €", exact=True)).to_have_count(1)
             expect(budget.get_by_role("cell", name="13.470,00 €", exact=True)).to_have_count(1)
             expect(page.get_by_text("PS-0201", exact=True)).to_have_count(0)
-            page.get_by_role("tab", name="Documentos", exact=True).click()
+            page.keyboard.press("ArrowLeft")
+            page.keyboard.press("Enter")
+            expect(documents_tab).to_be_focused()
             expect(page.get_by_text("PS-0201", exact=True)).to_be_visible()
 
             page.locator('[data-finance-view="prevision"]').click()

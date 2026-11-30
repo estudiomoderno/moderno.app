@@ -17,20 +17,21 @@
  html body.desktop-shell:not(.portalmode) #view>.contact-toolbar{margin:-6px 0 14px}
  #page-route-bar.is-finance{display:flex;flex-direction:column;align-items:stretch;width:100%;min-height:34px;min-width:0;margin:-6px 0 14px;font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif}
  #page-route-bar.is-finance>.route-component-host{display:block;width:100%;min-width:0;line-height:0}
- #page-route-bar .finance-fallback-toolbar{display:flex;align-items:center;gap:12px;width:100%;height:34px}
- #page-route-bar .finance-fallback{display:flex;flex:none;align-items:center;height:34px;gap:0;border:1px solid #dedede;border-radius:8px;background:#fff;overflow:hidden;white-space:nowrap}
- #page-route-bar .finance-fallback button{display:flex;align-items:center;gap:7px;height:32px;margin:0;padding:0 12px;border:0;border-right:1px solid #dedede;border-radius:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+ #page-route-bar .finance-fallback-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+ #page-route-bar .finance-fallback{display:flex;flex:none;align-items:center;max-width:100%;width:fit-content;height:34px;border:1px solid var(--ui-line);border-radius:8px;background:var(--app-surface);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
+ #page-route-bar .finance-fallback::-webkit-scrollbar{display:none}
+ #page-route-bar .finance-fallback button{display:flex;align-items:center;gap:7px;height:32px;margin:0;padding:0 12px;border:0;border-right:1px solid var(--ui-line);border-radius:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
  #page-route-bar .finance-fallback button:last-child{border-right:0}
- #page-route-bar .finance-fallback button[aria-current=page],#page-route-bar .finance-fallback button:hover{background:var(--app-control)}
+ #page-route-bar .finance-fallback button[aria-current=page],#page-route-bar .finance-fallback button[aria-pressed=true],#page-route-bar .finance-fallback button:hover{background:var(--app-control)}
  #page-route-bar .finance-fallback button:focus-visible{outline:2px solid var(--app-outline);outline-offset:-2px}
  #page-route-bar .finance-fallback-icon{font-size:14px;line-height:1}
- #page-route-bar .finance-fallback-search{display:flex;flex:1;max-width:576px;min-width:220px;height:34px}
- #page-route-bar .finance-fallback-search button,#page-route-bar .finance-fallback-search input{height:34px;box-sizing:border-box;border:1px solid #dedede;background:#fff;color:#202020;font:inherit}
+ #page-route-bar .finance-fallback-search{display:flex;flex:1 1 220px;max-width:576px;min-width:0;height:34px}
+ #page-route-bar .finance-fallback-search button,#page-route-bar .finance-fallback-search input{height:34px;box-sizing:border-box;border:1px solid var(--ui-line);background:var(--app-surface);color:var(--ink);font:inherit}
  #page-route-bar .finance-fallback-search button{padding:0 13px;border-radius:8px 0 0 8px;cursor:pointer}
- #page-route-bar .finance-fallback-search input{flex:1;min-width:0;margin-left:-1px;padding:0 11px;border-radius:0 8px 8px 0;outline:0}
+ #page-route-bar .finance-fallback-search input{flex:1;min-width:0;margin-left:-1px;padding:0 11px;border-radius:0 8px 8px 0}
  #page-route-bar .finance-fallback-new,#page-route-bar .finance-fallback-share{flex:none;height:34px;border-radius:8px;font:inherit;cursor:pointer}
- #page-route-bar .finance-fallback-new{margin-left:auto;padding:0 13px;border:1px solid #0666ff;background:#0666ff;color:#fff}
- #page-route-bar .finance-fallback-share{display:grid;place-items:center;width:34px;padding:0;border:1px solid #dedede;background:#fff;color:#171717;font-size:18px}
+ #page-route-bar .finance-fallback-new{margin-left:auto;padding:0 13px;border:1px solid var(--ink);background:var(--ink);color:var(--app-surface)}
+ #page-route-bar .finance-fallback-share{display:grid;place-items:center;width:34px;padding:0;border:1px solid var(--ui-line);background:var(--app-surface);color:var(--ink);font-size:18px}
  body:has(dialog[open]) #page-route-bar{visibility:hidden}
 }
 @media screen and (max-width:1099px){
