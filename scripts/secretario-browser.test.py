@@ -1220,6 +1220,11 @@ try:
             # Date/tax-only changes in a new editor are protected like line edits.
             page.evaluate("""()=>{state.draft=null;state.fView='nuevo';go('facturas')}""")
             page.wait_for_function("state.draft&&state.view==='facturas'")
+            if width <= 1100:
+                page.wait_for_function("""()=>{
+                  const main=document.querySelector('#moderno-reui-shell .main'),panel=document.querySelector('#moderno-secretary');
+                  return panel&&!panel.hidden&&main.getBoundingClientRect().bottom<panel.getBoundingClientRect().top;
+                }""")
             page.locator(".finance-document-editor").get_by_role("button", name="+30 días", exact=True).click()
             assert page.evaluate("!!state.draft.due&&draftDirty()")
             page.locator("#secretary-message").fill("Abre facturas")

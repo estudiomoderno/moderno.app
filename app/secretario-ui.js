@@ -1380,6 +1380,10 @@ var ModernoSecretary=(()=>{
     }
     panel.style.setProperty('--secretary-top',top+'px');
     panel.style.setProperty('--secretary-bottom',bottom+'px');
+    if(window.innerWidth<=1100&&document.querySelector('#view [data-document-editor]')){
+      const panelTop=panel.getBoundingClientRect().top;
+      if(panelTop>0)document.body.style.setProperty('--secretary-document-reserve',(window.innerHeight-panelTop+8)+'px');
+    }
   }
   function refresh(){
     checkIdentity();

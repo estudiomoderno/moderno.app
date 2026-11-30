@@ -87,6 +87,14 @@
 .document-pdf-creativa .document-pdf-chapter td { border-left: 2mm solid #252525; }
 .document-pdf-creativa .document-pdf-totals { border: 0; background: var(--pdf-tint); }
 
+body:has([data-document-editor]) #toast { pointer-events: none; }
+@media(max-width: 1100px) {
+  html body.reui-shell-live.secretary-lateral.secretary-document-open #moderno-reui-shell .main:has([data-document-editor]) {
+    margin-bottom: var(--secretary-document-reserve, calc(min(400px, 45dvh) + 56px)) !important;
+  }
+  body.secretary-lateral.secretary-document-open #view:has([data-document-editor]) { padding-bottom: 0; }
+  body.secretary-lateral.secretary-document-open [data-document-editor] { --document-toolbar-position: static; }
+}
 @media(max-width: 640px) {
   #overlay:has(.document-preview) { padding: 0; }
   #modalBox:has(.document-preview) { width: 100%; max-height: 100dvh; border-radius: 0; }
