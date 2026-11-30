@@ -97,20 +97,24 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
   if(!sections)return;
   const bounds=sections.getBoundingClientRect();
   const target=tab.getBoundingClientRect();
-  if(target.left<bounds.left+3)sections.scrollLeft+=target.left-bounds.left-3;
-  else if(target.right>bounds.right-3)sections.scrollLeft+=target.right-bounds.right+3;
+  if(target.left<bounds.left+3)sections.scrollTo({left:sections.scrollLeft+target.left-bounds.left-3,behavior:'instant'});
+  else if(target.right>bounds.right-3)sections.scrollTo({left:sections.scrollLeft+target.right-bounds.right+3,behavior:'instant'});
  }
  React.useLayoutEffect(()=>{
   const sections=sectionsRef.current;
-  if(!sections)return;
+  const list=sections?.querySelector('[role="tablist"]');
+  if(!sections||!list)return;
   const reveal=()=>{
-   const tab=sections.querySelector<HTMLElement>('[aria-selected="true"]');
+   const tab=list.querySelector<HTMLElement>('[aria-current="page"]');
    if(tab)revealTab(tab);
   };
   reveal();
+  // The host is reattached during route rendering. Recheck after the browser restores its scroll position.
+  const frame=requestAnimationFrame(reveal);
   const observer=new ResizeObserver(reveal);
   observer.observe(sections);
-  return ()=>observer.disconnect();
+  observer.observe(list);
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[current]);
  return <div className="flex w-full min-w-0 flex-col gap-2 font-sans">
   {/* ReUI navbar-1 header with its line Tabs and the Finance action group. */}

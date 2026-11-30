@@ -6338,15 +6338,22 @@ function vPrevision(){
   const meses=[]; displayed.forEach(r=>{ const k=r.h.due?r.h.due.slice(0,7):"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
   const mesLabel=k=>k==="sin"?"Sin fecha prevista":(MESES[+k.slice(5,7)-1]+" "+k.slice(0,4));
   const enMes=k=>k===hoy.slice(0,7);
+  const projectCount=new Set(rows.map(r=>r.p.id)).size;
+  const figures=[
+    {title:"Previsto sin facturar",value:fmt(total),note:`${rows.length} hito${rows.length===1?"":"s"} en ${projectCount} proyecto${projectCount===1?"":"s"}`,tone:"info"},
+    {title:"Con fecha vencida",value:fmt(vencido),note:vencido?"toca emitir factura":"todo al día",tone:"warning"},
+    {title:"Este mes",value:fmt(rows.filter(r=>r.h.due&&enMes(r.h.due.slice(0,7))).reduce((s,r)=>s+(+r.h.amount||0),0)),note:"",tone:"info"},
+  ];
   return `<section class="finance-page finance-forecast" data-ai-panel-ready="true">
   <header class="finance-page-heading"><div><p class="finance-eyebrow">Tesorería prevista</p><h1 class="big">Previsión</h1>
   <p class="sub">Cobros planificados todavía no facturados, ordenados por su fecha prevista.</p></div><p class="finance-heading-note">Esta vista proyecta hitos de proyectos. No representa un saldo bancario ni movimientos contables confirmados.</p></header>
   ${planMigrateBanner()}
   <h2 class="sec">Calendario de cobros previstos</h2>
+  <div data-finance-forecast-overview="${ModernoDaily.escape(JSON.stringify(figures))}"></div>
   <div class="fin-cards" style="margin-bottom:16px">
-    <div class="fin-card" style="background:var(--ink);color:#fff"><span class="lab" style="background:rgba(255,255,255,.15)">Previsto sin facturar</span><div class="val">${fmt(total)}</div><div style="font-size:11px;opacity:.75;margin-top:3px">${rows.length} hito${rows.length===1?"":"s"} en ${new Set(rows.map(r=>r.p.id)).size} proyecto${new Set(rows.map(r=>r.p.id)).size===1?"":"s"}</div></div>
-    <div class="fin-card" style="background:${vencido?"#F6DBD7":"var(--card)"}"><span class="lab" style="background:rgba(255,255,255,.7)">Con fecha vencida</span><div class="val" style="${vencido?"color:var(--red-ink)":""}">${fmt(vencido)}</div><div style="font-size:11px;color:var(--ink-faint);margin-top:3px">${vencido?"toca emitir factura":"todo al día"}</div></div>
-    <div class="fin-card" style="background:var(--gold-soft)"><span class="lab" style="background:rgba(255,255,255,.7)">Este mes</span><div class="val">${fmt(rows.filter(r=>r.h.due&&enMes(r.h.due.slice(0,7))).reduce((s,r)=>s+(+r.h.amount||0),0))}</div></div>
+    <div class="fin-card" style="background:var(--ink);color:#fff"><span class="lab" style="background:rgba(255,255,255,.15)">${figures[0].title}</span><div class="val">${figures[0].value}</div><div style="font-size:11px;opacity:.75;margin-top:3px">${figures[0].note}</div></div>
+    <div class="fin-card" style="background:${vencido?"#F6DBD7":"var(--card)"}"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[1].title}</span><div class="val" style="${vencido?"color:var(--red-ink)":""}">${figures[1].value}</div><div style="font-size:11px;color:var(--ink-faint);margin-top:3px">${figures[1].note}</div></div>
+    <div class="fin-card" style="background:var(--gold-soft)"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[2].title}</span><div class="val">${figures[2].value}</div></div>
   </div>
   ${WorkflowPolish.forecastControls()}
   ${WorkflowPolish.forecastState().view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
@@ -11701,7 +11708,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.28";
+const MODERNO_VER="v2.0.29";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13978,7 +13985,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2028"></script>
+<script src="/profile-component.js?v=2029"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2026">
 <script src="/document-pdf.js?v=2026"></script>
 <script src="/document-editor.js?v=2026"></script>
@@ -13987,8 +13994,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2028">
 <script src="/page-breadcrumbs.js?v=2028"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2028">
-<script src="/finance-grid.js?v=2027"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2029">
+<script src="/finance-grid.js?v=2029"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>
 <script src="/workspace-views.js?v=2016"></script>

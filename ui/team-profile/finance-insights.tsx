@@ -13,6 +13,8 @@ import { DataGridColumnHeader } from "./vendor/reui/data-grid/data-grid-column-h
 import { DataGridPagination } from "./vendor/reui/data-grid/data-grid-pagination"
 import { DataGridScrollArea } from "./vendor/reui/data-grid/data-grid-scroll-area"
 import { DataGridTable } from "./vendor/reui/data-grid/data-grid-table"
+import { CalendarPortal } from "./calendar-ui/portal"
+import { FinanceCardList, FinanceSortMenu, useFinanceMobile } from "./finance-responsive"
 
 // ReUI Pro Invoice Manager: status dots and counts above the filtered ledger.
 const bookTones = {
@@ -21,10 +23,11 @@ const bookTones = {
   success: {dot: "bg-success", badge: "success-light"},
 } as const
 
-export function InvoiceOverview({cards}: {
+export function InvoiceOverview({cards, highlightTotal}: {
   cards: {title: string; value: string; note: string; count?: string; tone: keyof typeof bookTones}[]
+  highlightTotal: boolean
 }) {
-  return <div data-finance-overview className="grid gap-3 px-4 pt-1 pb-3 sm:grid-cols-3">
+  return <div data-finance-overview data-highlight-total={highlightTotal || undefined} className="finance-overview-cards grid gap-3 px-4 pt-1 pb-3 sm:grid-cols-3">
     {cards.map(({title, value, note, count, tone}) => <section key={title} aria-label={title}
       className="bg-card flex min-w-0 flex-col gap-2 rounded-lg border p-3 pt-2">
       <div className="flex items-center gap-2">
@@ -52,6 +55,14 @@ export interface ProjectFinanceRow {
   margin: number | null
 }
 
+const projectMetrics = [
+  ["contract", "Contrato"],
+  ["invoiced", "Facturado (base)"],
+  ["planned", "Previsto (base)"],
+  ["spent", "Gastos registrados"],
+  ["margin", "Margen registrado"],
+] as const
+
 const projectTones = [
   {card: "border-violet-500/20 bg-violet-500/5", tile: "border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-400", icon: FolderKanbanIcon},
   {card: "border-emerald-500/20 bg-emerald-500/5", tile: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", icon: ReceiptTextIcon},
@@ -61,12 +72,14 @@ const projectTones = [
 
 // ReUI Pro Project Budget: tinted tiles, responsive swipe row and project grid.
 // Currency values and differences come from the existing Moderno project functions.
-export function ProjectFinanceGrid({rows, figures, format, onProject}: {
+export function ProjectFinanceGrid({rows, figures, format, onProject, container}: {
   rows: ProjectFinanceRow[]
   figures: {label: string; value: string; note: string}[]
   format: (value: number) => string
   onProject: (id: string) => void
+  container?: HTMLElement
 }) {
+  const mobile = useFinanceMobile()
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState({pageIndex: 0, pageSize: 10})
   const columns = useMemo<ColumnDef<DataGridFeatures, ProjectFinanceRow>[]>(() => [
@@ -82,13 +95,7 @@ export function ProjectFinanceGrid({rows, figures, format, onProject}: {
       </div>,
       size: 230,
     },
-    ...([
-      ["contract", "Contrato"],
-      ["invoiced", "Facturado (base)"],
-      ["planned", "Previsto (base)"],
-      ["spent", "Gastos registrados"],
-      ["margin", "Margen registrado"],
-    ] as const).map(([key, label]): ColumnDef<DataGridFeatures, ProjectFinanceRow> => ({
+    ...projectMetrics.map(([key, label]): ColumnDef<DataGridFeatures, ProjectFinanceRow> => ({
       id: key,
       accessorFn: row => row[key] ?? undefined,
       header: ({column}) => <DataGridColumnHeader title={label} column={column} />,
@@ -106,16 +113,17 @@ export function ProjectFinanceGrid({rows, figures, format, onProject}: {
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
   })
-  return <div className="w-full font-sans">
+  const emptyMessage = "No hay proyectos activos que coincidan"
+  return <CalendarPortal.Provider value={container}><div className="w-full font-sans">
     <DataGrid table={table} recordCount={rows.length} tableLayout={{dense: true}}
       i18n={{labels:{rowsPerPage:"Por página", previousPage:"Página anterior", nextPage:"Página siguiente"}}}
-      emptyMessage="No hay proyectos activos que coincidan">
-      <Card className="@container w-full gap-0 p-0">
+      emptyMessage={emptyMessage}>
+      <Card className="finance-ledger @container w-full gap-0 p-0" data-mobile={mobile || undefined}>
         <CardHeader className="px-4 py-3">
           <CardTitle className="text-sm font-medium">Seguimiento por proyecto</CardTitle>
           <CardDescription className="text-xs">El margen del proyecto usa el contrato y los gastos registrados.</CardDescription>
         </CardHeader>
-        <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-3 @min-[840px]:grid @min-[840px]:grid-cols-4 @min-[840px]:overflow-visible">
+        <div className="finance-project-figures no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-3 @min-[840px]:grid @min-[840px]:grid-cols-4 @min-[840px]:overflow-visible">
           {figures.map(({label, value, note}, index) => {
             const {card, tile, icon: Icon} = projectTones[index]
             return <article key={label} className={cn("flex w-72 shrink-0 snap-start flex-col gap-3 rounded-lg border p-3 @min-[840px]:w-auto", card)}>
@@ -131,12 +139,27 @@ export function ProjectFinanceGrid({rows, figures, format, onProject}: {
           })}
         </div>
         <CardContent className="border-y px-0">
-          <DataGridScrollArea><DataGridTable /></DataGridScrollArea>
+          {mobile ? <>
+            <div className="finance-ledger-controls flex justify-end px-3 pt-2">
+              <FinanceSortMenu choices={[["project", "Proyecto"], ...projectMetrics]} sorting={sorting} onChange={table.setSorting} />
+            </div>
+            <FinanceCardList rows={table.getRowModel().rows} page={pagination.pageIndex} emptyMessage={emptyMessage} renderRow={project => <>
+              <Button variant="ghost" className="min-h-11 w-fit max-w-full whitespace-normal px-0 text-start"
+                onClick={() => onProject(project.id)}><span className="wrap-anywhere">{project.code} {project.name}</span></Button>
+              {project.client && <span className="wrap-anywhere text-xs text-muted-foreground">{project.client}</span>}
+              <dl className="grid gap-1 border-t pt-2 text-sm">
+                {projectMetrics.map(([key, label]) => <div key={key} className="flex flex-wrap justify-between gap-x-2">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="ms-auto wrap-anywhere tabular-nums">{project[key] == null ? "—" : format(project[key])}</dd>
+                </div>)}
+              </dl>
+            </>} />
+          </> : <DataGridScrollArea><DataGridTable /></DataGridScrollArea>}
         </CardContent>
-        <CardFooter className="flex flex-wrap gap-2 border-t-0 px-4 py-2.5">
-          <DataGridPagination sizes={[10, 25, 50]} />
+        <CardFooter className="finance-ledger-footer flex flex-wrap gap-2 border-t-0 px-4 py-2.5">
+          <DataGridPagination sizes={[10, 25, 50]} moreLimit={mobile ? 3 : undefined} />
         </CardFooter>
       </Card>
     </DataGrid>
-  </div>
+  </div></CalendarPortal.Provider>
 }
