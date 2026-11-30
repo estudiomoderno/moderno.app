@@ -20,6 +20,7 @@ on:
       - app/agenda-grid.js
       - app/brand/agenda-ui.css
       - ui/team-profile/agenda-grid.tsx
+      - ui/team-profile/agenda-grid-tools.tsx
       - scripts/agenda-browser.test.py
       - app/finance-grid.js
       - app/page-breadcrumbs.js
@@ -101,7 +102,7 @@ jobs:
       - name: Validar Agenda y sus operaciones con contactos ficticios
         if: github.event_name == 'pull_request'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/agenda-grid.js app/brand/agenda-ui.css ui/team-profile/agenda-grid.tsx scripts/agenda-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/agenda-grid.js app/brand/agenda-ui.css 'ui/team-profile/agenda-grid*.tsx' scripts/agenda-browser.test.py; then
             python scripts/agenda-browser.test.py
           fi
 

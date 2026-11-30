@@ -18,6 +18,7 @@
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./agenda-grid.tsx";
+@source "./agenda-grid-tools.tsx";
 @source "./vendor/reui/**/*.tsx";
 @source "./calendar-pattern.tsx";
 @custom-variant dark (&:is(.dark *));
