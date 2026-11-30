@@ -290,7 +290,7 @@ export function DocumentForm(form: DocumentFormProps) {
                 <InvoiceSection title="Importes y condiciones">
                   <div className="grid min-w-0 gap-5 lg:grid-cols-[1fr_21rem] lg:items-start">
                     <div className="flex min-w-0 flex-col gap-4">
-                      {form.adjustments.map(adj => <div key={adj.id} className="grid grid-cols-[1fr_5rem_auto] items-center gap-3">
+                      {form.adjustments.map(adj => <div key={adj.id} className="document-adjustment grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-3">
                         <label className="text-sm font-medium" htmlFor={"document-toggle-" + adj.id}>{adj.label}</label>
                         <NumericField label={adj.label + " (%)"} value={adj.percent} max={adj.id === "disc" ? 100 : undefined}
                           onCommit={value => onField("percent:" + adj.id, value)} />

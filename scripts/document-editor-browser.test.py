@@ -63,7 +63,7 @@ try:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
-        for width, height in ((1440, 1000), (820, 900), (390, 844)):
+        for width, height in ((1440, 1000), (820, 900), (390, 844), (320, 568)):
             page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
             page.set_default_timeout(25000)
             errors = []
@@ -100,6 +100,10 @@ try:
             quantity.fill('2')
             expect(editor.locator('[data-document-totals]')).to_contain_text('782,28')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+            assert editor.locator('.document-editor-host').evaluate("""host=>{
+                const toolbar=host.shadowRoot.querySelector('.document-form-toolbar');
+                return toolbar.scrollWidth<=toolbar.clientWidth+1;
+            }""")
             light = editor.locator('[data-slot=card]').evaluate('node=>getComputedStyle(node).backgroundColor')
             page.evaluate("document.body.classList.add('dark')")
             expect(editor.locator('.document-editor-host')).to_have_class(re.compile('dark'))
