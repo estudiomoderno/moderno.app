@@ -686,7 +686,7 @@ try:
             else:
                 answer.locator(".secretary-invoice").filter(has_text="FC-0001").get_by_role("button", name="Abrir factura").click()
                 expect(page.locator(".finance-document-editor")).to_contain_text("Editando FC-0001")
-                expect(page.locator("#document-brand")).to_contain_text("Espacio Olivo")
+                expect(page.locator("#document-customer")).to_have_value("Espacio Olivo")
                 expect(page.locator(".document-editor-host")).to_be_visible()
                 assert_secretary_clearance(page)
                 panel.get_by_role("button", name="Volver al chat", exact=True).click()
