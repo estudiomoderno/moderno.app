@@ -1,5 +1,7 @@
 """Validate Agenda against fictitious records with the backend disabled."""
 import ast
+import csv
+import io
 import os
 from pathlib import Path
 import shutil
@@ -40,6 +42,38 @@ agenda_setup = """()=>{
   window.fixtureAgendaBaseline=fixtureAgendaRecords();
 }"""
 
+def csv_names(download):
+    content = download.path().read_text(encoding="utf-8-sig")
+    reader = csv.DictReader(io.StringIO(content), delimiter=";")
+    assert reader.fieldnames == ["ID", "Nombre", "Razón social", "Tipo", "Especialidad", "Teléfono", "Email",
+                                 "NIF/CIF", "Dirección", "Código postal", "Ciudad", "País", "Notas"]
+    return {row["Nombre"] for row in reader}
+
+
+GRID_LAYOUT = """element=>{
+    const root=element.getRootNode(),main=root.host.closest('.main');
+    const viewport=element.querySelector('[data-slot=scroll-area-viewport]');
+    const rows=element.querySelectorAll('tbody tr[data-row-id]');
+    const bottom=viewport.getBoundingClientRect().bottom;
+    const footer=element.querySelector('[data-slot=frame-panel-footer]');
+    const table=viewport.querySelector('table');
+    const header=table.tHead.getBoundingClientRect();
+    const usableBottom=bottom-(viewport.scrollWidth>viewport.clientWidth?11:0);
+    return { count:rows.length, room:usableBottom-rows[rows.length-1]?.getBoundingClientRect().bottom,
+      rowHeight:rows[0]?.getBoundingClientRect().height, height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
+      xOverflow:viewport.scrollWidth>viewport.clientWidth+1, headerTop:header.top,
+      frameGap:main.getBoundingClientRect().bottom-parseFloat(getComputedStyle(main).paddingBottom)-element.getBoundingClientRect().bottom,
+      footerBottom:footer.getBoundingClientRect().bottom, mainOverflow:main.scrollHeight-main.clientHeight };
+}"""
+
+def check_auto_layout(frame):
+    layout = frame.evaluate(GRID_LAYOUT)
+    assert layout["count"] > 1, layout
+    assert -1 <= layout["room"] < layout["rowHeight"] + 1, layout
+    assert abs(layout["frameGap"]) < 2 and layout["mainOverflow"] <= 1, layout
+    assert layout["scrollHeight"] <= layout["height"] + 1, layout
+    return layout
+
 
 with socket.socket() as local_socket:
     local_socket.bind(("127.0.0.1", 0))
@@ -71,6 +105,9 @@ try:
             writes = []
             errors = []
             page.on("pageerror",lambda error:errors.append(str(error)))
+            page.on("console",lambda message:errors.append(message.text) if
+                    (message.type=="error" and ("Failed to load resource" not in message.text or
+                     message.location["url"].startswith(origin))) or "Perfil ReUI no disponible" in message.text else None)
 
             def route(request_route):
                 request = request_route.request
@@ -89,6 +126,19 @@ try:
             frame = page.locator("[data-agenda-grid] [data-slot=frame]").first
             grid = frame.get_by_role("table")
             expect(grid).to_be_visible()
+            headers = grid.locator("thead th[data-col-id]")
+            assert headers.evaluate_all("cells=>cells.map(cell=>cell.dataset.colId)") == [
+                "select","contact","num","type","phone","fiscal","nif","email","actions",
+            ]
+            assert headers.evaluate_all("cells=>cells.slice(1,7).map(cell=>cell.textContent.trim())") == [
+                "Nombre","ID","Tipo","Teléfono","Empresa","NIF/CIF",
+            ]
+            assert headers.nth(2).evaluate("""cell=>{
+                const style=getComputedStyle(cell);
+                return style.borderInlineEndWidth==='1px' && cell.closest('thead')!==null && cell.getBoundingClientRect().height===32;
+            }""")
+            assert frame.locator("[data-slot=separator]").first.evaluate("element=>element.getBoundingClientRect().height===1")
+            expect(frame.get_by_label("Columnas visibles",exact=True)).to_have_count(0)
             expect(grid.get_by_text("Solo en el otro espacio",exact=True)).to_have_count(0)
             expect(grid.get_by_text("Ángela Estudio",exact=True)).to_be_visible()
             light = frame.evaluate("element=>getComputedStyle(element).backgroundColor")
@@ -103,12 +153,20 @@ try:
             select_category("Todos")
             expect(grid.get_by_text("Equipo ficticio",exact=True)).to_be_visible()
             expect(grid.get_by_text("Contratista ficticio",exact=True)).to_be_visible()
+            if width < 640:
+                scroller = frame.locator("[data-slot=scroll-area-viewport]")
+                scroller.evaluate("element=>element.scrollLeft=element.scrollWidth")
+                grid.get_by_role("button",name="Acciones de Ángela Estudio",exact=True).click()
+                expect(page.get_by_role("menuitem",name="Ver ficha")).to_be_visible()
+                page.keyboard.press("Escape")
+                scroller.evaluate("element=>element.scrollLeft=0")
             angela = grid.get_by_role("row").filter(has_text="Ángela Estudio")
             supplier_row = grid.get_by_role("row").filter(has_text="Nórdica Materiales")
             expect(angela.locator("[data-slot=avatar-image]")).to_have_count(1)
             expect(supplier_row.locator("[data-slot=avatar-fallback]")).to_have_text("NM")
             expect(grid.get_by_role("row").filter(has_text="Contratista ficticio").get_by_text("Revisar",exact=True)).to_have_count(2)
             angela.get_by_role("checkbox").check()
+            expect(grid.get_by_role("checkbox",name="Seleccionar todos los contactos visibles")).to_have_attribute("aria-checked","mixed")
             selection = page.get_by_role("region",name="Contactos seleccionados",exact=True)
             expect(selection).to_contain_text("1 contacto seleccionado")
             supplier_row.get_by_role("checkbox").check()
@@ -117,9 +175,8 @@ try:
             if width == 1440:
                 with page.expect_download() as download:
                     selection.get_by_role("button",name="Exportar selección en CSV").click()
-                csv = download.value.path().read_text(encoding="utf-8-sig")
                 assert download.value.suggested_filename=="agenda-moderno-seleccion.csv"
-                assert "Ángela Estudio" in csv and "Nórdica Materiales" in csv and "Técnica de obra" not in csv
+                assert csv_names(download.value) == {"Ángela Estudio","Nórdica Materiales"}
             selection.get_by_role("button",name="Limpiar selección").click()
             expect(selection).to_be_hidden()
             grid.get_by_role("checkbox",name="Seleccionar todos los contactos visibles").check()
@@ -128,6 +185,15 @@ try:
             if width < 640 and not frame.get_by_role("searchbox",name="Buscar contactos").is_visible():
                 frame.get_by_role("button",name="Buscar contactos",exact=True).click()
             search = frame.get_by_role("searchbox",name="Buscar contactos",exact=True)
+            search.focus()
+            assert search.evaluate("""input=>{
+                const group=input.closest('[data-slot=input-group]');
+                const style=getComputedStyle(group);
+                return input.matches(':focus') && group.getBoundingClientRect().height===32 &&
+                    style.borderRadius!=='0px' && style.borderTopWidth==='1px' &&
+                    getComputedStyle(input).fontFamily.includes('Moderno ReUI Inter') &&
+                    group.querySelector('[data-align=inline-start] svg')!==null;
+            }""")
             search.fill("angela diseño")
             expect(grid.get_by_text("Ángela Estudio",exact=True)).to_be_visible()
             expect(grid.get_by_text("Nórdica Materiales",exact=True)).to_have_count(0)
@@ -180,13 +246,12 @@ try:
 
                 with page.expect_download() as download:
                     menu_action("Exportar CSV")
-                csv = download.value.path().read_text(encoding="utf-8-sig")
-                assert download.value.suggested_filename=="agenda-moderno-clientes.csv"
-                assert "Ángela Estudio" in csv and "Nórdica Materiales" not in csv
+                assert download.value.suggested_filename=="agenda-moderno.csv"
+                assert csv_names(download.value)=={"Ángela Estudio","Nórdica Materiales","Técnica de obra","Equipo ficticio","Contratista ficticio"}
                 page.evaluate("printAs=async()=>{window.agendaPrinted=document.getElementById('printZone').textContent}")
                 menu_action("Exportar PDF")
                 page.wait_for_function("window.agendaPrinted?.includes('Ángela Estudio')")
-                assert not page.evaluate("window.agendaPrinted.includes('Nórdica Materiales')")
+                assert page.evaluate("window.agendaPrinted.includes('Nórdica Materiales')&&!window.agendaPrinted.includes('Solo en el otro espacio')")
 
                 for filename, mime, content, label in (
                     ("contactos.csv","text/csv","Nombre,Empresa,País,Teléfono,NIF/CIF\nContacto CSV,\"Estudio, S.L.\",Portugal,+351 220 000 001,PT100000000".encode(),"Contacto CSV"),
@@ -199,13 +264,68 @@ try:
                     expect(grid.get_by_role("button",name=label,exact=True)).to_be_visible()
                 assert page.evaluate("state.clients.some(c=>c.name==='Contacto CSV'&&c.phone==='+351 220 000 001'&&c.nif==='PT100000000'&&c.country==='Portugal')")
 
-                page.evaluate("""()=>{
-                  for(let i=0;i<30;i++)state.clients.push({name:`Contacto paginado ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
-                  render();
-                }""")
+            page.evaluate("""()=>{
+              for(let i=0;i<30;i++)state.clients.push({name:`Contacto paginado ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
+              render();
+            }""")
+            footer = frame.locator("[data-slot=frame-panel-footer]")
+            viewport = frame.locator("[data-slot=scroll-area-viewport]")
+            expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_text("Automático")
+            expect(footer).to_be_in_viewport(ratio=1)
+            page.wait_for_function("""()=>document.querySelector('.agenda-reui-host').shadowRoot
+                .querySelectorAll('tbody tr[data-row-id]').length>5""")
+            page.wait_for_function("""()=>{const viewport=document.querySelector('.agenda-reui-host').shadowRoot
+                .querySelector('[data-slot=scroll-area-viewport]');
+                return viewport.clientHeight>0&&viewport.scrollHeight<=viewport.clientHeight+1}""")
+            full = check_auto_layout(frame)
+            page.set_viewport_size({"width":width,"height":620})
+            expect(footer).to_be_in_viewport(ratio=1)
+            page.wait_for_function("""count=>document.querySelector('.agenda-reui-host').shadowRoot
+                .querySelectorAll('tbody tr[data-row-id]').length<count""",arg=full["count"])
+            short = check_auto_layout(frame)
+            assert short["count"] < full["count"] and short["footerBottom"] < full["footerBottom"]
+            assert short["xOverflow"] == (width < 1440), short
+            page.set_viewport_size({"width":width,"height":900})
+            expect(grid.locator("tbody tr[data-row-id]")).to_have_count(full["count"])
+
+            if width==1440:
+                angela.get_by_role("checkbox").check()
+                frame.get_by_role("button",name="Página siguiente",exact=True).click()
+                second_page_row = grid.locator("tbody tr[data-row-id]").first
+                second_name = second_page_row.locator("[data-agenda-contact]").inner_text()
+                second_page_row.get_by_role("checkbox").check()
+                expect(selection).to_contain_text("2 contactos seleccionados")
+                with page.expect_download() as download:
+                    menu_action("Exportar CSV")
+                assert csv_names(download.value)=={"Ángela Estudio",second_name}
+                page.evaluate("window.agendaPrinted=''")
+                menu_action("Exportar PDF")
+                page.wait_for_function("window.agendaPrinted.includes('Ángela Estudio')")
+                assert page.evaluate("""name=>{
+                    const rows=[...document.querySelectorAll('#printZone tr')].slice(1);
+                    return rows.length===2&&rows.some(row=>row.cells[1].textContent===name);
+                }""",second_name)
+                frame.get_by_role("button",name="Página anterior",exact=True).click()
+                expect(angela.get_by_role("checkbox")).to_be_checked()
+                selection.get_by_role("button",name="Limpiar selección").click()
+                search.fill("Ángela Estudio")
+                with page.expect_download() as download:
+                    menu_action("Exportar CSV")
+                expected = {"Ángela Estudio","Nórdica Materiales","Técnica de obra","Equipo ficticio","Contratista ficticio",
+                            "Contacto CSV","Contacto VCF"} | {f"Contacto paginado {i}" for i in range(30)}
+                assert csv_names(download.value)==expected
+                search.fill("")
+
                 frame.get_by_role("combobox",name="Por página").click()
                 page.get_by_role("option",name="25",exact=True).click()
+                expect(grid.locator("tbody tr[data-row-id]")).to_have_count(25)
+                manual = frame.evaluate(GRID_LAYOUT)
+                assert manual["scrollHeight"] > manual["height"] and manual["mainOverflow"] <= 1, manual
+                viewport.evaluate("element=>element.scrollTop=element.scrollHeight")
+                expect(footer).to_be_in_viewport(ratio=1)
+                assert abs(frame.evaluate(GRID_LAYOUT)["headerTop"]-manual["headerTop"]) <= 1
                 frame.get_by_role("button",name="Página siguiente",exact=True).click()
+                assert viewport.evaluate("element=>element.scrollTop") == 0
                 expect(grid.get_by_role("button",name="Contacto paginado 29",exact=True)).to_be_visible()
                 last = grid.get_by_role("row").filter(has_text="Contacto paginado 29")
                 last.hover()
@@ -224,11 +344,7 @@ try:
                 frame.get_by_role("button",name="Desfijar todos los contactos").click()
                 expect(grid.locator("tr[data-row-pinned]")).to_have_count(0)
 
-                frame.get_by_label("Columnas visibles",exact=True).click()
-                page.get_by_placeholder("Buscar columnas…").fill("Teléfono")
-                page.get_by_role("option",name="Teléfono",exact=False).click()
-                expect(grid.get_by_role("columnheader",name="Teléfono",exact=True)).to_have_count(0)
-                page.keyboard.press("Escape")
+                expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_text("Automático")
 
                 frame.get_by_role("button",name="Filtros avanzados").click()
                 builder = page.locator("[data-slot=filters-advanced]")

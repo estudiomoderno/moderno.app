@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
 import { cn } from "cn"
-import { Columns3Icon, DownloadIcon, ListFilterIcon, PinOffIcon, SearchIcon, XIcon } from "lucide-react"
+import { DownloadIcon, ListFilterIcon, PinOffIcon, SearchIcon, XIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "./vendor/reui/avatar"
 import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
-import { Cascader, CascaderContent, CascaderEmpty, CascaderList, CascaderPanel, CascaderStatus, CascaderTrigger } from "./vendor/reui/cascader/cascader"
-import { CascaderItems } from "./vendor/reui/cascader/cascader-item"
-import { CascaderBreadcrumb, CascaderInput, CascaderNav } from "./vendor/reui/cascader/cascader-nav"
-import type { CascaderNode } from "./vendor/reui/cascader/cascader-types"
 import { Filters } from "./vendor/reui/filters/filters"
 import { countFilterRules, createFilterQuery } from "./vendor/reui/filters/filters-query"
 import type { FilterField, FilterNode, FilterQuery } from "./vendor/reui/filters/filters-types"
@@ -22,7 +18,7 @@ export type AgendaRow = {
 
 export const EMPTY_QUERY = createFilterQuery()
 export const TOOL_BUTTON = "max-sm:size-8 max-sm:p-0"
-const TOOLBAR = "flex flex-wrap items-center gap-2 px-(--frame-panel-header-px) py-(--frame-panel-header-py) max-sm:gap-1.5"
+const TOOLBAR = "flex shrink-0 flex-wrap items-center gap-2 px-(--frame-panel-header-px) py-(--frame-panel-header-py) max-sm:gap-1.5"
 export const spanishType = (value: string) => value === "Team" ? "Equipo" : value
 const normalize = (value: unknown) => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
 const contactTypes = ["Cliente","Proveedor","Contratista","Técnico","Team"]
@@ -97,9 +93,9 @@ export function ContactValue({value,review}: {value:string;review?:boolean}) {
 type ToolbarProps={
   container:HTMLElement; search:string; searchInput:RefObject<HTMLInputElement|null>; category:string; categories:string[];
   onFilter:(category:string,search:string)=>void; query:FilterQuery; onQuery:(query:FilterQuery)=>void;
-  columns:CascaderNode[]; visible:string[]; onColumns:(visible:string[])=>void; pinned:number; onUnpin:()=>void;
+  pinned:number; onUnpin:()=>void;
 }
-export function AgendaToolbar({container,search,searchInput,category,categories,onFilter,query,onQuery,columns,visible,onColumns,pinned,onUnpin}:ToolbarProps) {
+export function AgendaToolbar({container,search,searchInput,category,categories,onFilter,query,onQuery,pinned,onUnpin}:ToolbarProps) {
   const [expandSearch,setExpandSearch]=useState(false)
   const toolbar=useRef<HTMLDivElement>(null)
   const count=countFilterRules(query)
@@ -122,7 +118,14 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
   },[searchInput])
   return <div className={TOOLBAR} data-agenda-toolbar ref={toolbar}>
     {!(expandSearch||search)&&<Button type="button" variant="outline" size="icon" className="sm:hidden" aria-label="Buscar contactos" onClick={focusSearch}><SearchIcon aria-hidden="true" /></Button>}
-    <InputGroup className={cn("w-full sm:w-64",!expandSearch&&!search&&"max-sm:hidden")}>
+    <InputGroup className={cn("w-full sm:w-64",!expandSearch&&!search&&"max-sm:hidden")}
+      onBlur={event=>{
+        if (search || event.currentTarget.contains(event.relatedTarget)) return
+        // Collapsing after the click keeps the controls under a mobile tap in place.
+        window.addEventListener("click",()=>{
+          if (searchInput.current && !searchInput.current.matches(":focus")) setExpandSearch(false)
+        },{once:true})
+      }}>
       <InputGroupAddon align="inline-start"><SearchIcon aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput ref={searchInput} type="search" aria-label="Buscar contactos" aria-keyshortcuts="/" autoComplete="off" spellCheck={false}
         placeholder="Nombre, ID o email" value={search} onChange={event=>onFilter(category,event.currentTarget.value)} />
@@ -145,24 +148,9 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
         {categories.map(value=><SelectItem key={value} value={value}>{spanishType(value)}</SelectItem>)}
       </SelectContent>
     </Select>
-    <div className="ms-auto flex items-center gap-2 max-sm:gap-1.5">
-      {!!pinned&&<Button type="button" variant="outline" className={TOOL_BUTTON} aria-label="Desfijar todos los contactos" onClick={onUnpin}>
+    {!!pinned&&<Button type="button" variant="outline" className={cn(TOOL_BUTTON,"ms-auto")} aria-label="Desfijar todos los contactos" onClick={onUnpin}>
         <PinOffIcon aria-hidden="true" /><span className="max-sm:sr-only">Desfijar ({pinned})</span>
-      </Button>}
-      <Cascader multiple items={columns} value={visible} searchScope="deep" revealSelected={false} onValueChange={onColumns}
-        labels={{back:"Volver",empty:"Sin resultados",selectedCount:total=>total+" visibles",panelLabel:"Columnas visibles"}}>
-        <CascaderTrigger aria-label="Columnas visibles" showIcon={false}
-          render={<Button type="button" variant="outline" className={TOOL_BUTTON} />}>
-          <Columns3Icon aria-hidden="true" /><span className="max-sm:sr-only">Columnas</span>
-        </CascaderTrigger>
-        <CascaderContent container={container} align="end" className="w-64">
-          <CascaderPanel>
-            <CascaderNav><CascaderInput placeholder="Buscar columnas…" /></CascaderNav>
-            <CascaderBreadcrumb /><CascaderEmpty /><CascaderList><CascaderItems /></CascaderList><CascaderStatus />
-          </CascaderPanel>
-        </CascaderContent>
-      </Cascader>
-    </div>
+    </Button>}
   </div>
 }
 
