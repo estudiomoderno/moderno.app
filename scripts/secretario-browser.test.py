@@ -1220,8 +1220,8 @@ try:
             # Date/tax-only changes in a new editor are protected like line edits.
             page.evaluate("""()=>{state.draft=null;state.fView='nuevo';go('facturas')}""")
             page.wait_for_function("state.draft&&state.view==='facturas'")
-            page.locator("input[type=date]").nth(1).fill("2027-01-31")
-            page.locator("input[type=date]").nth(1).dispatch_event("change")
+            page.locator(".finance-document-editor").get_by_role("button", name="+30 días", exact=True).click()
+            assert page.evaluate("!!state.draft.due&&draftDirty()")
             page.locator("#secretary-message").fill("Abre facturas")
             panel.get_by_role("button", name="Enviar", exact=True).click()
             panel.get_by_role("button", name="Abrir facturas", exact=True).last.click()
