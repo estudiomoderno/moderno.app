@@ -41,6 +41,28 @@ window.ModernoAgenda=(()=>{
     return {fields:fields.filter(([,value])=>value).map(([label,value])=>({label,value:text(value)})),folder:text(contact.folder),projects:relatedProjects(contact)};
   }
 
+  function contactPhoto(contact){
+    const safePhoto=window.ModernoHeaderPresence?.photo;
+    if(!safePhoto)return '';
+    const saved=safePhoto(contact.avatar)||safePhoto(contact.photo);
+    if(saved||contact.type!=='Team'||!contact.email)return saved;
+    const email=normalize(contact.email);
+    const member=[state.sessionUser,...(state.users||[])].find(user=>user&&normalize(user.mail||user.email)===email&&safePhoto(user.avatar));
+    return safePhoto(member?.avatar);
+  }
+
+  function exportSelection(ids){
+    const selected=ids.map(contactFor).filter(Boolean);
+    if(selected.length)agendaExportCSV(selected);
+  }
+
+  function readPins(owner){
+    try{
+      const saved=JSON.parse(localStorage.getItem('moderno-agenda-pins:'+owner)||'[]');
+      return Array.isArray(saved)?saved.filter(key=>typeof key==='string'):[];
+    }catch{return [];}
+  }
+
   function action(kind,key,projectId){
     if(!active())return;
     if(kind==='create'){clientModal();return;}
@@ -50,6 +72,7 @@ window.ModernoAgenda=(()=>{
     const contact=contactFor(key);
     if(!contact)return;
     if(kind==='edit'){clientModal(state.clients.indexOf(contact));return;}
+    if(kind==='delete'){delClient(state.clients.indexOf(contact));return;}
     if(kind==='project'&&relatedProjects(contact).some(item=>item.id===projectId)){
       const project=state.projects.find(item=>text(item.id)===projectId);
       if(project)projectOpen(project.id);
@@ -70,9 +93,12 @@ window.ModernoAgenda=(()=>{
       if(!keys.has(contact))keys.set(contact,String(++nextKey));
       const id=keys.get(contact);
       contacts.set(id,contact);
-      return {id,num:text(row.num),name:text(row.name)||'Sin nombre',fiscal:text(row.fiscal),trade:text(row.trade),type:text(row.type),phone:text(row.phone),nif:text(row.nif),workspace:workspace(row)};
+      const pinKey=JSON.stringify([row.num,row.brand,normalize(row.name)]);
+      return {id,pinKey,avatar:contactPhoto(row),num:text(row.num),name:text(row.name)||'Sin nombre',fiscal:text(row.fiscal),trade:text(row.trade),
+        type:text(row.type),phone:text(row.phone),email:text(row.email),nif:text(row.nif),city:text(row.city),country:text(row.country),workspace:workspace(row)};
     });
-    mounted?.component.update({rows,total,category:tab,categories:tabs,search:text(state.agQ),multiWorkspace:wsOrder.length>1,onFilter:filter,onDetails:details,onAction:action});
+    mounted?.component.update({rows,total,category:tab,categories:tabs,search:text(state.agQ),multiWorkspace:wsOrder.length>1,
+      initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExportSelection:exportSelection});
   }
 
   function clear(){
@@ -86,7 +112,9 @@ window.ModernoAgenda=(()=>{
     if(mounted?.owner!==owner){
       clear();
       const host=document.createElement('div');host.className='agenda-reui-host';slot.append(host);
-      const entry={host,owner,component:null};mounted=entry;
+      const entry={host,owner,component:null,pins:readPins(owner),savePins(pins){
+        try{localStorage.setItem('moderno-agenda-pins:'+owner,JSON.stringify(pins));}catch{}
+      }};mounted=entry;
       const recover=()=>queueMicrotask(()=>{if(mounted===entry){failed=true;clear();render();}});
       try{entry.component=ModernoProfileComponent.mountAgenda(host,recover);}catch(error){recover();return;}
     }else if(mounted.host.parentElement!==slot)slot.append(mounted.host);

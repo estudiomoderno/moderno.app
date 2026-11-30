@@ -80,6 +80,11 @@
       "git_blob": "8b8d3f1c6cc7c66c2fab2e050164f355a655b6c9",
       "adaptation": "Unchanged source."
     },
+    "kbd.tsx": {
+      "path": "registry/bases/base/ui/kbd.tsx",
+      "git_blob": "1fc8d9c188183e3df985d9a1f454ca692186790f",
+      "adaptation": "Unchanged source."
+    },
     "event-calendar/event-calendar-lib.tsx": {
       "path": "registry-reui/bases/base/reui/event-calendar/event-calendar-lib.tsx",
       "git_blob": "0e65c641be3bd0991f75bc0d56bdd6fbd4b99293",

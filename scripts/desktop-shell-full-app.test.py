@@ -366,7 +366,8 @@ try:
     assert page.evaluate('state.agendaTab')=='Proveedores'
     agenda.get_by_role('combobox',name='Tipo de contacto').click()
     page.get_by_role('option',name='Clientes',exact=True).click()
-    agenda.get_by_role('button',name='Editar Cliente ficticio',exact=True).click()
+    agenda.get_by_role('button',name='Acciones de Cliente ficticio',exact=True).click()
+    page.get_by_role('menuitem',name='Editar',exact=True).click()
     expect(page.locator('.agenda-contact-editor')).to_be_visible()
     assert page.locator('#modalBox').evaluate('(e)=>getComputedStyle(e).height')==str(page.viewport_size['height'])+'px'
     expect(page.locator('.agenda-contact-editor .product-editor-footer').get_by_role('button')).to_have_text(['Eliminar contacto','Cancelar','Guardar cambios'])
