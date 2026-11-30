@@ -16,13 +16,13 @@ import {MailProjectPicker} from './mail-project-picker';
 import {MailSettings} from './mail-settings';
 import {MailSignature} from './mail-signature';
 import {FinanceGridPattern} from './finance-grid';
-import {ProjectFinanceGrid} from './finance-insights';
+import {InvoiceOverview,ProjectFinanceGrid} from './finance-insights';
 import {AgendaGrid} from './agenda-grid';
 import {DocumentForm,DocumentPreviewControls} from './document-form';
 
 export function mountComponent(host:HTMLElement,Component:React.ComponentType<any>,onError?:()=>void,onReady?:()=>void){
  const shadow=host.attachShadow({mode:'open'});
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2028';
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2029';
  const frame=document.createElement('div');frame.className='style-nova';
  const content=document.createElement('div'),portals=document.createElement('div');portals.className='reui-portals';frame.append(content,portals);
  host.style.visibility='hidden';let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;host.style.visibility='';host.dataset.reuiReady='true';onReady?.();};
@@ -41,6 +41,7 @@ export function mountBreadcrumbs(host:HTMLElement,onError?:()=>void,onReady?:()=
 export function mountFinanceToolbar(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,FinanceToolbar,onError,onReady);}
 export function mountFinanceGrid(host:HTMLElement,onError?:()=>void,onReady?:()=>void){host.style.display='block';host.style.width='100%';return mountComponent(host,FinanceGridPattern,onError,onReady);}
 export function mountProjectFinanceGrid(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectFinanceGrid,onError);}
+export function mountFinanceOverview(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,InvoiceOverview,onError,onReady);}
 export function mountAgenda(host:HTMLElement,onError?:()=>void){return mountComponent(host,AgendaGrid,onError);}
 export function mountShoppingDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ShoppingDelete,onError,onReady);}
 export function mountMailDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailDelete,onError,onReady);}

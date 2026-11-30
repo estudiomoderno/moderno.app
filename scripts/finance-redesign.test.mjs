@@ -63,11 +63,11 @@ test('Finance styles cover compact desktop, tablet, mobile, dark mode and reduce
 });
 
 test('invoice grid copies the supplied Card and filter composition classes exactly',()=>{
- assert.match(component,/Card className="w-full gap-0 p-0"/);
- assert.match(component,/CardHeader className="flex items-center justify-between gap-3 px-4 py-2"/);
+ assert.match(component,/Card className="finance-ledger w-full gap-0 p-0"/);
+ assert.match(component,/CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2"/);
  assert.match(component,/CardTitle className="truncate text-sm font-medium"/);
  assert.match(component,/CardDescription className="truncate text-xs tabular-nums"/);
- assert.match(component,/CardAction className="flex shrink-0 items-center gap-2"/);
+ assert.match(component,/CardAction className="finance-ledger-controls flex shrink-0 items-center gap-2"/);
  assert.match(component,/variant="advanced"[\s\S]*advancedMode="popover"[\s\S]*advancedAlign="end"/);
  assert.match(component,/createFilterQuery<unknown>\(/);
  for(const id of ['initial-status','initial-date'])assert.match(component,new RegExp(id));
@@ -75,7 +75,7 @@ test('invoice grid copies the supplied Card and filter composition classes exact
  assert.match(component,/Button[\s\S]*variant="ghost"[\s\S]*disabled=\{query === seed\}/);
  assert.match(component,/>\s*Restablecer\s*</);
  assert.match(component,/CardContent className="border-y px-0"/);
- assert.match(component,/CardFooter className="border-t-0 px-4 py-2\.5"/);
+ assert.match(component,/CardFooter className="finance-ledger-footer border-t-0 px-4 py-2\.5"/);
  assert.match(component,/sizes=\{pageSizes\}/);
  assert.match(component,/function fitRowsToViewport/);
  assert.match(component,/useLayoutEffect/);

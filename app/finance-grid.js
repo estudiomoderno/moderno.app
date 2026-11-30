@@ -1,7 +1,10 @@
 (function(global){
  'use strict';
  let mounted=null;
- let quoteOwner=null, quoteQuery;
+ let queryOwner=null;
+ const queries=new Map();
+ let forecast=null;
+ const mobile=global.matchMedia('(max-width: 900px)');
 
  function clear(){
   if(!mounted)return;
@@ -10,6 +13,7 @@
  }
 
  function sync(){
+  syncForecast();
   const host=document.querySelector('.finance-reui-grid-host');
   if(!host){clear();return;}
   const budget=host.hasAttribute('data-finance-grid-budget');
@@ -25,11 +29,11 @@
    try{entry.component=mount(host,recover);}catch(error){recover();return;}
   }
   const data=budget?global.financeProjectBudgetData():global.financeGridComponentData(book);
-  if(book==="quotes"){
+  if(book){
    const owner=JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.brandFilter]);
-   if(owner!==quoteOwner){quoteOwner=owner;quoteQuery=undefined;}
-   data.initialQuery=quoteQuery;
-   data.onQueryChange=query=>{quoteQuery=query;};
+   if(owner!==queryOwner){queryOwner=owner;queries.clear();}
+   data.initialQuery=queries.get(book);
+   data.onQueryChange=query=>{queries.set(book,query);};
   }
   mounted.component.update({...data,onProject:projectId=>{
    const id=(state.projects||[]).find(project=>String(project.id)===String(projectId))?.id;
@@ -39,8 +43,28 @@
   }});
  }
 
+ function syncForecast(){
+  const host=mobile.matches?document.querySelector('[data-finance-forecast-overview]'):null;
+  if(forecast?.host===host)return;
+  if(forecast){
+   forecast.component.unmount();
+   delete forecast.host.dataset.reuiReady;
+   forecast.host.replaceChildren();
+   forecast=null;
+  }
+  const mount=global.ModernoProfileComponent?.mountFinanceOverview;
+  if(!host||!mount)return;
+  const container=document.createElement('span');
+  container.style.display='block';
+  host.replaceChildren(container);
+  const component=mount(container,()=>{delete host.dataset.reuiReady;},()=>{host.dataset.reuiReady='true';});
+  forecast={host,component};
+  component.update({cards:JSON.parse(host.dataset.financeForecastOverview),highlightTotal:true});
+ }
+
  const previous=global.render;
  global.render=function(){clear();const result=previous.apply(this,arguments);sync();return result;};
  sync();
+ mobile.addEventListener('change',syncForecast);
  global.ModernoFinanceGrid={refresh:sync,clear};
 })(window);

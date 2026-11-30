@@ -40,6 +40,7 @@ import {
 import {
   CalendarDaysIcon,
   EllipsisIcon,
+  FileTextIcon,
   SignpostIcon,
 } from "lucide-react"
 
@@ -59,6 +60,7 @@ import {
 import { CalendarPortal } from "./calendar-ui/portal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./calendar-ui/dropdown-menu"
 import { InvoiceOverview } from "./finance-insights"
+import { FinanceCardList, FinanceSortMenu, useFinanceMobile } from "./finance-responsive"
 
 export interface FinanceGridRow {
   id: string
@@ -122,6 +124,90 @@ const GUTTER_END = "pe-4"
 const MIN_PAGE_SIZE = 5
 const MAX_PAGE_SIZE = 100
 const FALLBACK_ROW_HEIGHT = 48
+const displayDate = (date: string) => date ? date.split("-").reverse().join("/") : "Sin fecha"
+
+function FinanceStatus({item, statuses, onStatus}: {
+  item: FinanceGridRow
+  statuses?: QuoteStatus[]
+  onStatus?: FinanceGridProps["onStatus"]
+}) {
+  const badge = <><Dot className={toneClass(item.statusTone)} />{item.statusLabel}</>
+  if (!onStatus) return <Badge variant="outline" className="gap-1.5">{badge}</Badge>
+  return <div className="flex min-w-0 flex-col items-start gap-0.5">
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
+        aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
+        {badge}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-36">
+        {statuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
+          onClick={() => onStatus(item.id, status.key)}>
+          <Dot className={toneClass(status.tone)} />{status.label}
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+    {item.invoiced && <span className="text-muted-foreground text-xs">Convertido en Factura</span>}
+  </div>
+}
+
+function FinanceRowActions({item, onAction, directDocument = false}: {
+  item: FinanceGridRow
+  onAction?: FinanceGridProps["onAction"]
+  directDocument?: boolean
+}) {
+  const actions = (item.actions ?? []).filter(action => !directDocument || action.key !== "documento")
+  if (!actions.length) return null
+  return <DropdownMenu>
+    <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className={directDocument ? "size-11" : "size-7"} aria-label={"Opciones de " + item.ref} />}>
+      <EllipsisIcon className="size-4" aria-hidden="true" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-max min-w-40">
+      {actions.map(({key,label}) => <DropdownMenuItem key={key} onClick={() => onAction?.(item.id,key)}>{label}</DropdownMenuItem>)}
+    </DropdownMenuContent>
+  </DropdownMenu>
+}
+
+function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, onClient, statuses}: {
+  item: FinanceGridRow
+  format: (amount: number) => string
+  onAction?: FinanceGridProps["onAction"]
+  onProject?: FinanceGridProps["onProject"]
+  onStatus?: FinanceGridProps["onStatus"]
+  onClient?: FinanceGridProps["onClient"]
+  statuses?: QuoteStatus[]
+}) {
+  const document = item.actions?.find(action => action.key === "documento")
+  return <>
+    <div className="grid min-w-0 gap-1">
+      {onClient
+        ? <Button type="button" variant="ghost" className="h-auto min-h-11 w-fit max-w-full whitespace-normal px-0 py-0 text-start hover:underline"
+            onClick={() => onClient(item.id)}><span className="wrap-anywhere">{item.client}</span></Button>
+        : <strong className="wrap-anywhere text-sm font-medium">{item.client}</strong>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+        <span className="wrap-anywhere font-medium text-foreground">{item.ref}</span>
+        <span>{displayDate(item.date)}</span>
+        {item.dueDate && <span>Vence {displayDate(item.dueDate)}</span>}
+        {item.brand && <span className="wrap-anywhere">{item.brand}</span>}
+      </div>
+    </div>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <FinanceStatus item={item} statuses={statuses} onStatus={onStatus} />
+      <span className="ms-auto wrap-anywhere text-base font-semibold tabular-nums">{format(item.total)}</span>
+    </div>
+    <div className="finance-document-actions flex min-w-0 flex-wrap items-center gap-1 border-t pt-1.5">
+      {document && <Button variant="outline" className="min-h-11 min-w-0 flex-1 whitespace-normal" aria-label={document.label + " · " + item.ref}
+        onClick={() => onAction?.(item.id, document.key)}>
+        <FileTextIcon aria-hidden="true" /><span>{document.label}</span>
+      </Button>}
+      {item.projectId && <Button variant="ghost" className="min-h-11 min-w-0 max-w-full whitespace-normal px-2"
+        aria-label={"Abrir proyecto " + (item.projectCode || item.projectName)} onClick={() => onProject?.(item.projectId)}>
+        <img src="/brand/finance-icons/folder-simple-star-light.svg" className="size-3.5" alt="" />
+        <span className="wrap-anywhere">{item.projectCode || item.projectName}</span>
+      </Button>}
+      <FinanceRowActions item={item} onAction={onAction} directDocument />
+    </div>
+  </>
+}
 
 function fitRowsToViewport(available: number, chrome: number, rowHeight: number) {
   const safeRowHeight = Math.max(1, rowHeight)
@@ -494,6 +580,7 @@ function FinanceGrid({
   const seed = quotes ? QUOTE_SEED : SEED
   const recordLabel = quotes ? "presupuestos" : "facturas"
   const title = quotes ? "Presupuestos" : book === "sales" ? "Facturas emitidas" : "Facturas recibidas"
+  const mobile = useFinanceMobile()
   const cardRef = useRef<HTMLDivElement>(null)
   const autoFit = useRef(true)
   const [query, setQuery] = useState<FilterQuery>(initialQuery ?? seed)
@@ -514,6 +601,7 @@ function FinanceGrid({
   )
 
   useLayoutEffect(() => {
+    if (mobile) return
     const card = cardRef.current
     if (!card) return
     let animationFrame = 0
@@ -548,7 +636,7 @@ function FinanceGrid({
         setPagination((current) =>
           current.pageSize === pageSize
             ? current
-            : { pageIndex: 0, pageSize }
+            : { pageIndex: Math.floor(current.pageIndex * current.pageSize / pageSize), pageSize }
         )
       })
     }
@@ -561,7 +649,7 @@ function FinanceGrid({
       window.removeEventListener("resize", schedule)
       observer?.disconnect()
     }
-  }, [])
+  }, [mobile])
 
   const fields = useMemo<FilterField[]>(() => {
     const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
@@ -649,7 +737,7 @@ function FinanceGrid({
           <div className="min-w-0">
             <div className="text-foreground truncate font-medium">{row.original.ref}</div>
             <div className="text-muted-foreground truncate text-xs">
-              {row.original.date ? row.original.date.split("-").reverse().join("/") : "Sin fecha"}
+              {displayDate(row.original.date)}
             </div>
             {row.original.brand && <div className="text-muted-foreground truncate text-xs" title={row.original.brand}>{row.original.brand}</div>}
             {row.original.dueDate && <div className="text-muted-foreground truncate text-xs">Vence {row.original.dueDate.split("-").reverse().join("/")}</div>}
@@ -663,26 +751,7 @@ function FinanceGrid({
         id: "status",
         accessorFn: (row) => row.statusLabel,
         header: ({ column }) => <DataGridColumnHeader title="Estado" column={column} />,
-        cell: ({ row }) => {
-          const item = row.original
-          const badge = <><Dot className={toneClass(item.statusTone)} />{item.statusLabel}</>
-          if (!onStatus) return <Badge variant="outline" className="gap-1.5">{badge}</Badge>
-          return <div className="flex flex-col items-start gap-0.5">
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="h-6 gap-1.5 rounded-full px-2 text-xs"
-                aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
-                {badge}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-36">
-                {quoteStatuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
-                  onClick={() => onStatus(item.id, status.key)}>
-                  <Dot className={toneClass(status.tone)} />{status.label}
-                </DropdownMenuItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {item.invoiced && <span className="text-muted-foreground text-xs">Convertido en Factura</span>}
-          </div>
-        },
+        cell: ({ row }) => <FinanceStatus item={row.original} statuses={quoteStatuses} onStatus={onStatus} />,
         size: 110,
         enableSorting: true,
       },
@@ -727,14 +796,7 @@ function FinanceGrid({
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1.5">
             <span className="font-medium tabular-nums">{formatter.format(row.original.total)}</span>
-            {row.original.actions?.length ? <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-7" aria-label={"Opciones de " + row.original.ref} />}>
-                <EllipsisIcon className="size-4" aria-hidden="true" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-max min-w-40">
-                {row.original.actions.map(({key,label}) => <DropdownMenuItem key={key} onClick={() => onAction?.(row.original.id,key)}>{label}</DropdownMenuItem>)}
-              </DropdownMenuContent>
-            </DropdownMenu> : null}
+            <FinanceRowActions item={row.original} onAction={onAction} />
           </div>
         ),
         size: 104,
@@ -748,16 +810,18 @@ function FinanceGrid({
     [book, formatter, onAction, onClient, onProject, onStatus, quotes, quoteStatuses]
   )
 
+  const pageCount = Math.ceil(rows.length / pagination.pageSize)
+  const pageIndex = Math.max(0, Math.min(pagination.pageIndex, pageCount - 1))
   const table = useTable({
     features: dataGridFeatures,
     columns,
     data: rows,
-    pageCount: Math.ceil(rows.length / pagination.pageSize),
+    pageCount,
     getRowId: (row: FinanceGridRow) => row.id,
-    state: { pagination, sorting },
+    state: { pagination: {...pagination, pageIndex}, sorting },
     onPaginationChange: (updater) => {
       autoFit.current = false
-      setPagination(updater)
+      setPagination(current => typeof updater === "function" ? updater({...current, pageIndex}) : updater)
     },
     onSortingChange: setSorting,
   })
@@ -799,15 +863,15 @@ function FinanceGrid({
       emptyMessage={emptyMessage}
       tableLayout={{ dense: true }}
     >
-      <Card className="w-full gap-0 p-0" ref={cardRef}>
-        <CardHeader className="flex items-center justify-between gap-3 px-4 py-2">
+      <Card className="finance-ledger w-full gap-0 p-0" data-mobile={mobile || undefined} ref={cardRef}>
+        <CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <CardTitle className="truncate text-sm font-medium">{title}</CardTitle>
             <CardDescription className="truncate text-xs tabular-nums">
               {rows.length} de {sourceRows.length} {recordLabel}
             </CardDescription>
           </div>
-          <CardAction className="flex shrink-0 items-center gap-2">
+          <CardAction className="finance-ledger-controls flex shrink-0 items-center gap-2">
             <Filters
               variant="advanced"
               advancedMode="popover"
@@ -819,6 +883,7 @@ function FinanceGrid({
               pathCollapse="start"
               maxPathSegments={1}
               className={cn("w-[30rem] [--filter-field-width:8rem] [--filter-operator-width:13rem] [&_[data-slot=filters-advanced-footer]]:hidden",
+                mobile && "finance-mobile-filters",
                 quotes && "max-w-[calc(100vw-1rem)]")}
               query={query}
               onQueryChange={applyQuery}
@@ -830,18 +895,32 @@ function FinanceGrid({
             >
               Restablecer
             </Button>
+            {mobile && <FinanceSortMenu choices={[
+              ["invoice", "Fecha"], ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
+              ["project", "Proyecto"], ["amount", "Importe"],
+            ]} sorting={sorting} onChange={table.setSorting} />}
           </CardAction>
         </CardHeader>
-        <InvoiceOverview cards={cards} />
+        <InvoiceOverview cards={cards} highlightTotal={!quotes} />
         <CardContent className="border-y px-0">
-          <DataGridScrollArea>
+          {mobile ? <>
+            <FinanceCardList rows={table.getRowModel().rows} page={pageIndex} emptyMessage={emptyMessage} renderRow={item =>
+              <FinanceDocumentSummary item={item} format={formatter.format} onAction={onAction} onProject={onProject}
+                onStatus={onStatus} onClient={onClient} statuses={quoteStatuses} />
+            } />
+            <div className="flex flex-wrap justify-between gap-2 border-t px-3 py-2 text-sm">
+              <span className="text-muted-foreground">Total filtrado</span>
+              <strong className="ms-auto wrap-anywhere font-medium tabular-nums">{formatter.format(total)}</strong>
+            </div>
+          </> : <DataGridScrollArea>
             <DataGridTable footerContent={footer} />
-          </DataGridScrollArea>
+          </DataGridScrollArea>}
         </CardContent>
-        <CardFooter className="border-t-0 px-4 py-2.5">
+        <CardFooter className="finance-ledger-footer border-t-0 px-4 py-2.5">
           <DataGridPagination
             sizes={pageSizes}
-            className="flex-row py-0 *:py-0! **:order-none! *:last:flex-row!"
+            moreLimit={mobile ? 3 : undefined}
+            className={mobile ? "py-0 *:py-0!" : "flex-row py-0 *:py-0! **:order-none! *:last:flex-row!"}
           />
         </CardFooter>
       </Card>

@@ -257,7 +257,12 @@ try:
     if view in ['workspace','calendario']:
      expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
     if view=='agenda':expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
-    elif view=='presupuestos':expect(page.locator('[data-finance-grid-book="quotes"]').get_by_role('table')).to_be_visible()
+    elif view=='presupuestos':
+     quotes=page.locator('[data-finance-grid-book="quotes"]')
+     if width<=900:
+      expect(quotes.locator('.finance-ledger[data-mobile]')).to_be_visible()
+      expect(quotes.get_by_role('status')).to_contain_text('Aún no hay presupuestos')
+     else:expect(quotes.get_by_role('table')).to_be_visible()
     else:assert page.locator('#view').inner_text().strip(),view
     if view=='biblioteca':
      expect(page.locator('aside.sidebar [data-view=biblioteca]')).to_have_text('Productos')
