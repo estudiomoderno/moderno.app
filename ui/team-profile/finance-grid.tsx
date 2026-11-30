@@ -69,6 +69,8 @@ export interface FinanceGridRow {
   statusLabel: string
   statusTone: "paid" | "partial" | "overdue" | "pending"
   client: string
+  brand?: string
+  invoiced?: boolean
   projectId: string
   projectCode: string
   projectName: string
@@ -76,14 +78,22 @@ export interface FinanceGridRow {
   actions?: {key: string; label: string}[]
 }
 
+type QuoteStatus = { key: string; label: string; tone: FinanceGridRow["statusTone"] }
+
 interface FinanceGridProps {
-  book: "sales" | "expenses"
+  book: "sales" | "expenses" | "quotes"
   rows: FinanceGridRow[]
   currency?: string
   locale?: string
   container?: HTMLElement
   onProject?: (projectId: string) => void
   onAction?: (id: string, action: string) => void
+  statuses?: QuoteStatus[]
+  emptyMessage?: string
+  initialQuery?: FilterQuery
+  onQueryChange?: (query: FilterQuery) => void
+  onStatus?: (id: string, status: string) => void
+  onClient?: (id: string) => void
 }
 
 const SEED = createFilterQuery<unknown>(
@@ -101,6 +111,12 @@ const SEED = createFilterQuery<unknown>(
   ],
   "and"
 )
+const QUOTE_SEED = createFilterQuery<unknown>([
+  SEED.rules[0],
+  createFilterRule({ id: "initial-from", path: ["from"], operator: "is_on_or_after" }),
+  createFilterRule({ id: "initial-to", path: ["to"], operator: "is_on_or_before" }),
+  createFilterRule({ id: "initial-client", path: ["client"], operator: "is_any_of" }),
+], "and")
 const GUTTER_START = "ps-4"
 const GUTTER_END = "pe-4"
 const MIN_PAGE_SIZE = 5
@@ -404,6 +420,8 @@ function filterRecord(row: FinanceGridRow) {
   return {
     status: row.status,
     date: row.date,
+    from: row.date,
+    to: row.date,
     client: row.client,
     total: row.total,
     projectId: row.projectId || "__none__",
@@ -465,10 +483,20 @@ function FinanceGrid({
   locale = "es-ES",
   onProject,
   onAction,
+  statuses: quoteStatuses,
+  emptyMessage = "Ninguna factura coincide con estos filtros",
+  initialQuery,
+  onQueryChange,
+  onStatus,
+  onClient,
 }: FinanceGridProps) {
+  const quotes = book === "quotes"
+  const seed = quotes ? QUOTE_SEED : SEED
+  const recordLabel = quotes ? "presupuestos" : "facturas"
+  const title = quotes ? "Presupuestos" : book === "sales" ? "Facturas emitidas" : "Facturas recibidas"
   const cardRef = useRef<HTMLDivElement>(null)
   const autoFit = useRef(true)
-  const [query, setQuery] = useState<FilterQuery>(SEED)
+  const [query, setQuery] = useState<FilterQuery>(initialQuery ?? seed)
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 5,
@@ -536,8 +564,9 @@ function FinanceGrid({
   }, [])
 
   const fields = useMemo<FilterField[]>(() => {
-    const statuses = Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
-    const tones = new Map(statuses.map((row) => [row.status, toneClass(row.statusTone)]))
+    const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
+      .map(row => ({ key: row.status, label: row.statusLabel, tone: row.statusTone }))
+    const tones = new Map(statuses.map(status => [status.key, toneClass(status.tone)]))
     const reach = (path: string[], context: FilterValueDisplayContext) => {
       const test = TESTS[context.operator.value]
       if (!test || isIncomplete(context.operator.value, context.value)) return null
@@ -554,43 +583,47 @@ function FinanceGrid({
       if (from && to) return labels.valueRange(from, to)
       return from || to || "cualquier fecha"
     }
-    const dateField: FilterField = {
-      id: "date",
-      label: "Fecha",
+    const dateField = (id: string, label: string, operator: "is" | "is_on_or_after" | "is_on_or_before"): FilterField => ({
+      id,
+      label,
       type: "text",
-      operators: [{ value: "is", label: SPANISH_OPERATORS.is }],
-      defaultOperator: "is",
+      operators: [{ value: operator, label: SPANISH_OPERATORS[operator] }],
+      defaultOperator: operator,
       editor: FilterDateEditor,
       renderValue: (context) => (
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate tabular-nums">{dateText(context)}</span>
-          <TermReach hits={reach(["date"], context)} total={sourceRows.length} />
+          <TermReach hits={reach([id], context)} total={sourceRows.length} />
         </span>
       ),
       valueText: dateText,
       icon: <CalendarDaysIcon />,
       data: { advancedStatic: true },
+    })
+    const sharedStatus: FilterField = {
+      id: "status",
+      label: "Estado",
+      type: "select",
+      defaultOperator: "is_any_of",
+      options: statuses.map((row) => ({
+        value: row.key,
+        label: row.label,
+        icon: <Dot className={toneClass(row.tone)} />,
+      })),
+      renderValue: ({ options }) => (
+        <StackedTones options={options} empty="cualquier estado" tones={tones} />
+      ),
+      icon: <SignpostIcon />,
+      data: { advancedStatic: true },
     }
-    return [
-      {
-        id: "status",
-        label: "Estado",
-        type: "select",
-        defaultOperator: "is_any_of",
-        options: statuses.map((row) => ({
-          value: row.status,
-          label: row.statusLabel,
-          icon: <Dot className={toneClass(row.statusTone)} />,
-        })),
-        renderValue: ({ options }) => (
-          <StackedTones options={options} empty="cualquier estado" tones={tones} />
-        ),
-        icon: <SignpostIcon />,
-        data: { advancedStatic: true },
-      },
-      dateField,
-    ]
-  }, [dateFormatter, sourceRows])
+    if (!quotes) return [sharedStatus, dateField("date", "Fecha", "is")]
+    const customers = Array.from(new Set(sourceRows.map(row => row.client))).sort((a, b) => a.localeCompare(b, locale))
+    return [sharedStatus, dateField("from", "Desde", "is_on_or_after"), dateField("to", "Hasta", "is_on_or_before"), {
+      id: "client", label: "Cliente", type: "select", defaultOperator: "is_any_of",
+      options: customers.map(label => ({ value: label, label })),
+      data: { advancedStatic: true },
+    }]
+  }, [dateFormatter, locale, quotes, quoteStatuses, sourceRows])
 
   const rows = useMemo(
     () => sourceRows.filter((row) => matches(row, query)),
@@ -602,6 +635,7 @@ function FinanceGrid({
   )
   const applyQuery = (next: FilterQuery) => {
     setQuery(next)
+    onQueryChange?.(next)
     setPagination((current) => ({ ...current, pageIndex: 0 }))
   }
 
@@ -610,13 +644,14 @@ function FinanceGrid({
       {
         id: "invoice",
         accessorFn: (row) => `${row.date} ${row.ref}`,
-        header: ({ column }) => <DataGridColumnHeader title="Factura" column={column} />,
+        header: ({ column }) => <DataGridColumnHeader title={quotes ? "Presupuesto" : "Factura"} column={column} />,
         cell: ({ row }) => (
           <div className="min-w-0">
             <div className="text-foreground truncate font-medium">{row.original.ref}</div>
             <div className="text-muted-foreground truncate text-xs">
               {row.original.date ? row.original.date.split("-").reverse().join("/") : "Sin fecha"}
             </div>
+            {row.original.brand && <div className="text-muted-foreground truncate text-xs" title={row.original.brand}>{row.original.brand}</div>}
             {row.original.dueDate && <div className="text-muted-foreground truncate text-xs">Vence {row.original.dueDate.split("-").reverse().join("/")}</div>}
           </div>
         ),
@@ -628,20 +663,37 @@ function FinanceGrid({
         id: "status",
         accessorFn: (row) => row.statusLabel,
         header: ({ column }) => <DataGridColumnHeader title="Estado" column={column} />,
-        cell: ({ row }) => (
-          <Badge variant="outline" className="gap-1.5">
-            <Dot className={toneClass(row.original.statusTone)} />
-            {row.original.statusLabel}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const item = row.original
+          const badge = <><Dot className={toneClass(item.statusTone)} />{item.statusLabel}</>
+          if (!onStatus) return <Badge variant="outline" className="gap-1.5">{badge}</Badge>
+          return <div className="flex flex-col items-start gap-0.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="h-6 gap-1.5 rounded-full px-2 text-xs"
+                aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
+                {badge}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-36">
+                {quoteStatuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
+                  onClick={() => onStatus(item.id, status.key)}>
+                  <Dot className={toneClass(status.tone)} />{status.label}
+                </DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {item.invoiced && <span className="text-muted-foreground text-xs">Convertido en Factura</span>}
+          </div>
+        },
         size: 110,
         enableSorting: true,
       },
       {
         accessorKey: "client",
         id: "client",
-        header: ({ column }) => <DataGridColumnHeader title={book === "sales" ? "Cliente" : "Proveedor"} column={column} />,
-        cell: ({ row }) => <span className="block min-w-0 truncate">{row.original.client}</span>,
+        header: ({ column }) => <DataGridColumnHeader title={book === "expenses" ? "Proveedor" : "Cliente"} column={column} />,
+        cell: ({ row }) => onClient
+          ? <Button type="button" variant="ghost" className="h-auto max-w-full px-0 py-0 text-start hover:underline"
+              onClick={() => onClient(row.original.id)}><span className="truncate">{row.original.client}</span></Button>
+          : <span className="block min-w-0 truncate">{row.original.client}</span>,
         size: 134,
         enableSorting: true,
       },
@@ -667,7 +719,7 @@ function FinanceGrid({
         id: "amount",
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Importe (con IVA)"
+            title={quotes ? "Importe" : "Importe (con IVA)"}
             column={column}
             className="ms-auto -me-2"
           />
@@ -693,7 +745,7 @@ function FinanceGrid({
         },
       },
     ],
-    [book, formatter, onAction, onProject]
+    [book, formatter, onAction, onClient, onProject, onStatus, quotes, quoteStatuses]
   )
 
   const table = useTable({
@@ -726,21 +778,33 @@ function FinanceGrid({
   const openCount = rows.filter(row => row.statusTone !== "paid" && row.status !== "none").length
   const overdueCount = rows.filter(row => row.statusTone === "overdue").length
   const paidCount = rows.filter(row => row.statusTone === "paid").length
+  const cards: Parameters<typeof InvoiceOverview>[0]["cards"] = quotes
+    ? ([["pend", "Pendientes", "warning"], ["acc", "Aceptados", "success"], ["rej", "Rechazados", "info"]] as const)
+      .map(([status, title, tone]) => {
+        const matches = rows.filter(row => row.status === status)
+        return { title, tone, count: String(matches.length), value: formatter.format(matches.reduce((sum, row) => sum + row.total, 0)),
+          note: "Importe de presupuestos" }
+      })
+    : [
+      {title:"Importe de facturas", value:formatter.format(total), count:String(rows.length), note:"Importe con IVA", tone:"info"},
+      {title:book === "sales" ? "Por cobrar" : "Por pagar", value:String(openCount), note:overdueCount ? overdueCount + " vencidas" : "Documentos pendientes", tone:"warning"},
+      {title:book === "sales" ? "Cobradas" : "Pagadas", value:String(paidCount), note:"Documentos liquidados", tone:"success"},
+    ]
 
   return (
     <DataGrid
       table={table}
       recordCount={rows.length}
-      i18n={{ labels: SPANISH_DATA_GRID_LABELS }}
-      emptyMessage="Ninguna factura coincide con estos filtros"
+      i18n={{ labels: quotes ? { ...SPANISH_DATA_GRID_LABELS, rowsPerPage: "Presupuestos por página" } : SPANISH_DATA_GRID_LABELS }}
+      emptyMessage={emptyMessage}
       tableLayout={{ dense: true }}
     >
       <Card className="w-full gap-0 p-0" ref={cardRef}>
         <CardHeader className="flex items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <CardTitle className="truncate text-sm font-medium">{book === "sales" ? "Facturas emitidas" : "Facturas recibidas"}</CardTitle>
+            <CardTitle className="truncate text-sm font-medium">{title}</CardTitle>
             <CardDescription className="truncate text-xs tabular-nums">
-              {rows.length} de {sourceRows.length} facturas
+              {rows.length} de {sourceRows.length} {recordLabel}
             </CardDescription>
           </div>
           <CardAction className="flex shrink-0 items-center gap-2">
@@ -749,28 +813,26 @@ function FinanceGrid({
               advancedMode="popover"
               advancedAlign="end"
               fields={fields}
-              labels={SPANISH_FILTER_LABELS}
+              labels={quotes ? { ...SPANISH_FILTER_LABELS, showRecords: "Mostrar presupuestos",
+                builderEmptyHint: "Añade un filtro para concretar los presupuestos que quieres ver." } : SPANISH_FILTER_LABELS}
               operatorLabels={SPANISH_OPERATORS}
               pathCollapse="start"
               maxPathSegments={1}
-              className="w-[30rem] [--filter-field-width:8rem] [--filter-operator-width:13rem] [&_[data-slot=filters-advanced-footer]]:hidden"
+              className={cn("w-[30rem] [--filter-field-width:8rem] [--filter-operator-width:13rem] [&_[data-slot=filters-advanced-footer]]:hidden",
+                quotes && "max-w-[calc(100vw-1rem)]")}
               query={query}
               onQueryChange={applyQuery}
             />
             <Button
               variant="ghost"
-              disabled={query === SEED}
-              onClick={() => applyQuery(SEED)}
+              disabled={query === seed}
+              onClick={() => applyQuery(seed)}
             >
               Restablecer
             </Button>
           </CardAction>
         </CardHeader>
-        <InvoiceOverview cards={[
-          {title:"Importe de facturas", value:formatter.format(total), count:String(rows.length), note:"Importe con IVA", tone:"info"},
-          {title:book === "sales" ? "Por cobrar" : "Por pagar", value:String(openCount), note:overdueCount ? overdueCount + " vencidas" : "Documentos pendientes", tone:"warning"},
-          {title:book === "sales" ? "Cobradas" : "Pagadas", value:String(paidCount), note:"Documentos liquidados", tone:"success"},
-        ]} />
+        <InvoiceOverview cards={cards} />
         <CardContent className="border-y px-0">
           <DataGridScrollArea>
             <DataGridTable footerContent={footer} />

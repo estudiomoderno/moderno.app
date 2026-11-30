@@ -1,6 +1,7 @@
 (function(global){
  'use strict';
  let mounted=null;
+ let quoteOwner=null, quoteQuery;
 
  function clear(){
   if(!mounted)return;
@@ -24,9 +25,15 @@
    try{entry.component=mount(host,recover);}catch(error){recover();return;}
   }
   const data=budget?global.financeProjectBudgetData():global.financeGridComponentData(book);
+  if(book==="quotes"){
+   const owner=JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.brandFilter]);
+   if(owner!==quoteOwner){quoteOwner=owner;quoteQuery=undefined;}
+   data.initialQuery=quoteQuery;
+   data.onQueryChange=query=>{quoteQuery=query;};
+  }
   mounted.component.update({...data,onProject:projectId=>{
    const id=(state.projects||[]).find(project=>String(project.id)===String(projectId))?.id;
-   if(id==null||!canView('proyectos')||!canView('informes'))return;
+   if(id==null||!canView('proyectos')||book!=='quotes'&&!canView('informes'))return;
    go('proyecto',id);
    if(state.view==='proyecto'&&state.currentProject===id)projTab('fin');
   }});

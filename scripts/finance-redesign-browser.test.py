@@ -54,7 +54,7 @@ finance_setup = """()=>{
  ];
  state.period={mode:'todo',year:2026,month:11,quarter:4};
  state.financeSummaryPeriod='year:2026';state.financeSearch='';state.invoiceBookTab='emitidas';
- state.accTab='in';state.accF={};state.fFilter={from:'',to:'',client:'',status:''};state.qFilter={from:'',to:'',client:'',status:''};
+ state.accTab='in';state.accF={};state.fFilter={from:'',to:'',client:'',status:''};
  window.financeRecords=()=>JSON.stringify({projects:state.projects,entries:state.entries,invoices:state.invoices,quotes:state.quotes});
  go('informes');window.financeBaseline=financeRecords();
 }"""
@@ -211,7 +211,43 @@ try:
             page.locator('[data-finance-view="presupuestos"]').click()
             page.wait_for_function("state.view==='presupuestos'")
             expect(page.get_by_text("PS-0201", exact=True)).to_be_visible()
-            expect(page.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
+            quotes = page.locator('[data-finance-grid-book="quotes"]')
+            expect(quotes.locator("thead th")).to_contain_text(["Presupuesto", "Estado", "Cliente", "Proyecto", "Importe"])
+            expect(quotes.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
+            expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_be_visible()
+            expect(quotes.get_by_role("region", name="Aceptados")).to_contain_text("14.520,00")
+            assert quotes.locator('[data-slot="card-title"]').evaluate(
+                "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
+            ) == title_style
+            if width == 1440:
+                quotes.get_by_role("button", name="Filtro avanzado").click()
+                quote_filters = quotes.locator('[data-slot="filters-advanced"]')
+                expect(quote_filters.locator('[data-slot="filter-static-field"]')).to_have_text(["Estado", "Desde", "Hasta", "Cliente"])
+                status = quote_filters.locator('[data-slot="filter-row"]').first
+                status.get_by_role("button", name="Seleccionar…", exact=True).click()
+                page.get_by_text("Aceptado", exact=True).last.click()
+                page.keyboard.press("Escape")
+                page.keyboard.press("Escape")
+                expect(quotes.get_by_text("PS-0201", exact=True)).to_be_visible()
+                expect(quotes.get_by_text("PS-0202", exact=True)).to_have_count(0)
+                page.evaluate("render()")
+                expect(quotes.get_by_text("PS-0202", exact=True)).to_have_count(0)
+                quotes.get_by_role("button", name="Restablecer", exact=True).click()
+                expect(quotes.get_by_text("PS-0202", exact=True)).to_be_visible()
+                quotes.get_by_role("button", name="Opciones de PS-0201", exact=True).click()
+                expect(page.get_by_role("menuitem", name="Convertir en factura", exact=True)).to_have_count(0)
+                expect(page.get_by_role("menuitem", name="Duplicar", exact=True)).to_be_visible()
+                page.keyboard.press("Escape")
+                quotes.get_by_role("button", name="Estado de PS-0202: Pendiente", exact=True).click()
+                page.get_by_role("menuitem", name="Rechazado", exact=True).click()
+                quotes.get_by_role("button", name="Estado de PS-0202: Rechazado", exact=True).click()
+                page.get_by_role("menuitem", name="Pendiente", exact=True).click()
+                expect(quotes.get_by_role("button", name="Estado de PS-0202: Pendiente", exact=True)).to_be_visible()
+            light_quotes = quotes.locator('[data-slot="card"]').evaluate("node=>getComputedStyle(node).backgroundColor")
+            page.evaluate("document.body.classList.add('dark')")
+            expect(quotes).to_have_class(re.compile(r"\bdark\b"))
+            assert quotes.locator('[data-slot="card"]').evaluate("node=>getComputedStyle(node).backgroundColor") != light_quotes
+            page.evaluate("document.body.classList.remove('dark')")
             page.get_by_role("tab", name="Seguimiento por proyecto", exact=True).click()
             budget = page.locator("[data-finance-grid-budget]")
             expect(budget.get_by_text("Venta estimada", exact=True)).to_be_visible()
