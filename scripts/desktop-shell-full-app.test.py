@@ -100,28 +100,36 @@ def check_finances(page,width):
  assert page.locator('#ngFin>.nav-head').get_attribute('aria-expanded') is None
  assert page.locator('#ngFin>.nav-sub').is_hidden()
  expected=['Resumen','Ventas','Gastos','Presupuestos','Previsión']
- sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
+ sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
  sections.wait_for(state='visible')
- expect(sections.get_by_role('button')).to_have_text(expected)
+ expect(sections.get_by_role('tab')).to_have_text(expected)
  expect(sections.locator('svg')).to_have_count(5)
  if width>=1100:
   # An already-open tab can still call the former mountBreadcrumbs finance API.
   page.evaluate("""()=>{const host=document.createElement('div');host.id='legacy-finance-host';document.body.append(host);window.legacyFinanceComponent=ModernoProfileComponent.mountBreadcrumbs(host);legacyFinanceComponent.update({items:[{label:'Proyectos',view:'proyectos'},{label:'Finanzas'}],finance:[{view:'informes',label:'Resumen'},{view:'presupuestos',label:'Presupuestos'},{view:'facturas',label:'Facturas'}],current:'informes',search:'',onNavigate:()=>true,onSearch:()=>{},onNewQuote:()=>true,onShare:()=>{}});}""")
-  legacy_sections=page.locator('#legacy-finance-host').get_by_role('navigation',name='Secciones de Finanzas',exact=True)
+  legacy_sections=page.locator('#legacy-finance-host').get_by_role('tablist',name='Secciones de Finanzas',exact=True)
   legacy_sections.wait_for(state='attached')
-  expect(legacy_sections.get_by_role('button')).to_have_text(['Resumen','Presupuestos','Facturas'])
+  expect(legacy_sections.get_by_role('tab')).to_have_text(['Resumen','Presupuestos','Facturas'])
   page.evaluate("""()=>{legacyFinanceComponent.unmount();document.querySelector('#legacy-finance-host')?.remove();delete window.legacyFinanceComponent;}""")
  search=page.get_by_role('search',name='Buscar en Finanzas',exact=True);expect(search).to_be_visible()
  search_box=search.get_by_role('searchbox',name='Buscar en Finanzas',exact=True);search_box.fill('PS');assert page.evaluate('state.financeSearch')=='PS';search_box.fill('')
  new_quote=page.get_by_role('button',name='Nuevo presupuesto',exact=True);expect(new_quote).to_be_visible();expect(page.get_by_role('button',name='Compartir Finanzas',exact=True)).to_be_visible()
- new_quote.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))');new_quote_color=new_quote.evaluate("e=>getComputedStyle(e).backgroundColor");assert new_quote_color=='rgb(6, 102, 255)',new_quote_color
+ assert new_quote.evaluate("""async button=>{
+  await Promise.all(button.getAnimations().map(animation=>animation.finished));
+  const swatch=document.createElement('span');
+  swatch.style.backgroundColor='var(--primary)';
+  button.append(swatch);
+  const matches=getComputedStyle(button).backgroundColor===getComputedStyle(swatch).backgroundColor;
+  swatch.remove();
+  return matches;
+ }""")
  if width>=1100:
   r=sections.bounding_box()
   assert 32<=r['height']<=40,r
   header_bottom=page.locator('#desktop-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
   assert 0<=r['y']-header_bottom<=32,(r['y'],header_bottom)
  page.locator('#page-route-bar .route-component-host[data-reui-ready=true]').wait_for(state='attached')
- sections.get_by_role('button').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
+ sections.get_by_role('tab').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
  if width<1100:
   # The navigation row must not change the widths of the existing finance content.
   original_widths=page.locator('#view .fin-card').evaluate_all('(els)=>els.map(e=>e.getBoundingClientRect().width)')
@@ -129,7 +137,7 @@ def check_finances(page,width):
   assert page.locator('#view .fin-card').evaluate_all('(els)=>els.map(e=>e.getBoundingClientRect().width)')==original_widths
   page.evaluate('ModernoPageBreadcrumbs.setEnabled(true)')
   page.locator('#page-route-bar .route-component-host[data-reui-ready=true]').wait_for(state='attached')
-  sections.get_by_role('button').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
+  sections.get_by_role('tab').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
  if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'finance-original-{width}.png'),full_page=True)
  for view in ['facturas','presupuestos','informes','contabilidad','prevision']:
   button=page.locator('#page-route-bar [data-finance-view="'+view+'"]')
@@ -158,7 +166,7 @@ def check_finances(page,width):
  expand_group(page,'Oficina')
  page.get_by_role('button',name='Finanzas',exact=True).click()
  page.wait_for_function("state.view==='presupuestos'")
- expect(sections.get_by_role('button')).to_have_text(['Presupuestos','Previsión'])
+ expect(sections.get_by_role('tab')).to_have_text(['Presupuestos','Previsión'])
  page.evaluate("_accessRole='colaborador';render()")
  assert page.locator('#page-route-bar.is-finance').count()==0
  assert page.locator('#ngFin').is_hidden()
@@ -249,6 +257,7 @@ try:
     if view in ['workspace','calendario']:
      expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
     if view=='agenda':expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
+    elif view=='presupuestos':expect(page.locator('[data-finance-grid-book="quotes"]').get_by_role('table')).to_be_visible()
     else:assert page.locator('#view').inner_text().strip(),view
     if view=='biblioteca':
      expect(page.locator('aside.sidebar [data-view=biblioteca]')).to_have_text('Productos')
@@ -311,15 +320,15 @@ try:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
      expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_be_visible()
      if view in finance:
-      sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
-      assert sections.bounding_box()['height']==34
+      sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
+      assert sections.bounding_box()['height']==32
      else:assert page.locator('#page-route-bar:visible').count()==0
     else:
      assert page.locator('#page-route-bar').count()==(1 if view in finance else 0)
      if view in finance:
-      sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
+      sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
       sections.wait_for(state='visible')
-      expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
+      expect(sections.get_by_role('tab')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
       assert sections.locator('[aria-current=page]').inner_text()=={'informes':'Resumen','facturas':'Ventas','presupuestos':'Presupuestos','contabilidad':'Gastos','prevision':'Previsión'}[view]
     if view=='workspace':
      board=page.locator('[data-workspace-screen=workspace]')
@@ -343,7 +352,7 @@ try:
    check_finances(page,width)
    if width>=1100:
     page.evaluate("go('contabilidad')")
-    page.locator('#page-route-bar').get_by_role('button',name='Resumen',exact=True).click()
+    page.locator('#page-route-bar').get_by_role('tab',name='Resumen',exact=True).click()
     assert page.evaluate('state.view')=='informes'
     page.evaluate('ModernoPageBreadcrumbs.setEnabled(false)')
     assert page.locator('#page-route-bar').count()==0
@@ -439,7 +448,7 @@ try:
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'agenda-import-{width}.png',),full_page=True)
     page.get_by_role('button',name='Cerrar',exact=True).click()
     page.evaluate("go('contabilidad')")
-    page.locator('#page-route-bar').get_by_role('button',name='Resumen',exact=True).click()
+    page.locator('#page-route-bar').get_by_role('tab',name='Resumen',exact=True).click()
     assert page.evaluate('state.view')=='informes'
    page.evaluate("go('proyecto',9001)")
    keys=['tareas','listas','ai','conversaciones','planos','obra','diario','calobra','pres','utilidades','fin','archivos']
@@ -506,8 +515,8 @@ try:
     page.get_by_role('button',name='Finanzas',exact=True).click()
     assert page.evaluate('state.view')=='informes'
     expect(page.get_by_role('button',name='Finanzas',exact=True)).to_have_attribute('aria-current','page')
-    sections=page.get_by_role('navigation',name='Secciones de Finanzas',exact=True)
-    expect(sections.get_by_role('button')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
+    sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
+    expect(sections.get_by_role('tab')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
     rect=sections.bounding_box();heading=page.locator('#desktop-header').bounding_box()
     assert heading['y']+heading['height']<rect['y']
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'finance-navigation-{width}.png'),full_page=True)

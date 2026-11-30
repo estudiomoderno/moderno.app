@@ -410,11 +410,6 @@
   .finance-document-editor .inv-form { border: 1px solid var(--ui-line); border-radius: 18px; background: var(--app-surface); }
 
   #page-route-bar.is-finance { margin-bottom: 18px; }
-  #page-route-bar.is-finance > .route-component-host { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-  #page-route-bar .finance-fallback-toolbar { min-width: 850px; }
-  #page-route-bar .finance-fallback { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  #page-route-bar .finance-fallback::-webkit-scrollbar { display: none; }
-  #page-route-bar .finance-fallback-search { max-width: none; }
 
   html body.dark:not(.portalmode) .finance-kpi--strong { border-color: var(--ui-line); background: #f0eee7; color: #20201e; }
   html body.dark:not(.portalmode) .finance-chart-bars .is-income,

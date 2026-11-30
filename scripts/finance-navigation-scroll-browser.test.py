@@ -1,4 +1,4 @@
-"""Finance tab press/scroll in the full app, with fictitious records and no external writes."""
+"""Finance Tabs scrolling, keyboard focus and fallback with fictitious records."""
 from pathlib import Path
 import ast,os,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
@@ -20,7 +20,7 @@ try:
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for width,height in [(1440,900),(1100,700),(1024,768),(390,844)]:
+  for width,height in [(1440,900),(1100,700),(768,1024),(390,844),(320,740)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
@@ -30,6 +30,13 @@ try:
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("go('contabilidad')")
    tabs=page.locator('#page-route-bar .finance-sections');expect(tabs).to_be_visible()
+   toolbar=page.locator('#page-route-bar')
+   assert toolbar.evaluate("""bar=>{
+    const bounds=bar.getBoundingClientRect();
+    return [...bar.querySelector('.route-component-host').shadowRoot.querySelectorAll('input, [data-slot=button]')].every(element=>{
+     const rect=element.getBoundingClientRect();return rect.left>=bounds.left-1&&rect.right<=bounds.right+1;
+    });
+   }""")
    baseline=page.evaluate('JSON.stringify({projects:state.projects,entries:state.entries,invoices:state.invoices,quotes:state.quotes})')
    # Force actual horizontal overflow, as on narrower windows, without a vertical scrollbar.
    tabs.evaluate("e=>{e.style.width='220px';e.style.minWidth='220px';e.style.maxWidth='220px';e.scrollLeft=0;}")
@@ -40,11 +47,30 @@ try:
    assert info['sh']<=info['ch'] and info['top']==0 and info['sw']>info['cw'],info
    if output:page.screenshot(path=str(output/f'finance-pressed-{width}.png'))
    page.mouse.up()
-   # Last tab remains reachable by keyboard; hidden bars must not disable horizontal scrolling.
+   # Arrow/Home/End only move focus. Activate using Enter or Space.
+   first=tabs.locator('[data-finance-view=informes]')
    last=tabs.locator('[data-finance-view=prevision]')
-   tabs.evaluate('e=>e.scrollLeft=e.scrollWidth')
-   last.press('Enter');page.wait_for_function("state.view==='prevision'")
-   expect(page.locator('#page-route-bar [data-finance-view=prevision]')).to_have_attribute('aria-current','page')
+   current.press('Home');expect(first).to_be_focused()
+   expect(current).to_have_attribute('aria-selected','true')
+   page.keyboard.press('End');expect(last).to_be_focused()
+   assert tabs.evaluate("""row=>{
+    const tab=row.querySelector('[data-finance-view=prevision]').getBoundingClientRect(), box=row.getBoundingClientRect();
+    return tab.left>=box.left-1&&tab.right<=box.right+1;
+   }""")
+   page.keyboard.press('Enter');page.wait_for_function("state.view==='prevision'")
+   expect(last).to_have_attribute('aria-selected','true')
+   expect(last).to_be_focused()
+   assert last.evaluate("""async tab=>{
+    await Promise.all(tab.getAnimations({subtree:true}).map(animation=>animation.finished));
+    const line=getComputedStyle(tab,'::after');
+    return line.opacity==='1'&&line.height==='2px';
+   }""")
+   page.keyboard.press('ArrowLeft')
+   previous=tabs.locator('[data-finance-view=presupuestos]')
+   expect(previous).to_be_focused()
+   page.keyboard.press('Space')
+   expect(previous).to_have_attribute('aria-selected','true')
+   expect(previous).to_be_focused()
    assert page.evaluate('JSON.stringify({projects:state.projects,entries:state.entries,invoices:state.invoices,quotes:state.quotes})')==baseline
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: long press without vertical overflow/bars, horizontal overflow and keyboard navigation retained, records unchanged',flush=True)
