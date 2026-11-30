@@ -65,6 +65,21 @@
       "git_blob": "476bf094eefdd9f33d55ea72fe4f20c72bd84634",
       "adaptation": "Unchanged source."
     },
+    "frame.tsx": {
+      "path": "registry-reui/bases/base/reui/frame.tsx",
+      "git_blob": "5e176dbfe0bf9b815c56b5fdbd75504a3a3e41da",
+      "adaptation": "Unchanged source."
+    },
+    "input-group.tsx": {
+      "path": "registry/bases/base/ui/input-group.tsx",
+      "git_blob": "cb328462c7c372f1b22342b25d396704d87247c1",
+      "adaptation": "Unchanged source."
+    },
+    "textarea.tsx": {
+      "path": "registry/bases/base/ui/textarea.tsx",
+      "git_blob": "8b8d3f1c6cc7c66c2fab2e050164f355a655b6c9",
+      "adaptation": "Unchanged source."
+    },
     "event-calendar/event-calendar-lib.tsx": {
       "path": "registry-reui/bases/base/reui/event-calendar/event-calendar-lib.tsx",
       "git_blob": "0e65c641be3bd0991f75bc0d56bdd6fbd4b99293",

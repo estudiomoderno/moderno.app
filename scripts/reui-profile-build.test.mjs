@@ -39,5 +39,6 @@ test('the published profile artifacts match the checked-in sources and local fon
  const compactUpload=await readFile(new URL('file-upload-compact.tsx',base),'utf8');assert.match(compactUpload,/useFileUpload/);assert.match(compactUpload,/Add files/);assert.match(compactUpload,/Drop files here or click to browse/);assert.match(compactUpload,/File upload error\(s\)/);assert.match(compactUpload,/isDragging && "animate-bounce"/);
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
- assert.match(html,/profile-component\.js\?v=2022/);assert.match(html,/finance-grid\.js\?v=2022/);
+ assert.match(profileBundle,/mountAgenda/);
+ assert.match(html,/profile-component\.js\?v=2023/);assert.match(html,/finance-grid\.js\?v=2022/);
 });
