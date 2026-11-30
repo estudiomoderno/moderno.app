@@ -51,9 +51,12 @@ window.ModernoAgenda=(()=>{
     return safePhoto(member?.avatar);
   }
 
-  function exportSelection(ids){
-    const selected=ids.map(contactFor).filter(Boolean);
-    if(selected.length)agendaExportCSV(selected);
+  function exportContacts(format,ids){
+    if(!active())return;
+    const selected=ids.length?ids.map(contactFor).filter(Boolean):null;
+    if(selected&&!selected.length)return;
+    if(format==='pdf')agendaExportPDF(selected);
+    else agendaExportCSV(selected);
   }
 
   function readPins(owner){
@@ -66,8 +69,6 @@ window.ModernoAgenda=(()=>{
   function action(kind,key,projectId){
     if(!active())return;
     if(kind==='create'){clientModal();return;}
-    if(kind==='pdf'){agendaExportPDF();return;}
-    if(kind==='csv'){agendaExportCSV();return;}
     if(kind==='import'){importModal();return;}
     const contact=contactFor(key);
     if(!contact)return;
@@ -98,7 +99,7 @@ window.ModernoAgenda=(()=>{
         type:text(row.type),phone:text(row.phone),email:text(row.email),nif:text(row.nif),city:text(row.city),country:text(row.country),workspace:workspace(row)};
     });
     mounted?.component.update({rows,total,category:tab,categories:tabs,search:text(state.agQ),multiWorkspace:wsOrder.length>1,
-      initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExportSelection:exportSelection});
+      initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExport:exportContacts});
   }
 
   function clear(){

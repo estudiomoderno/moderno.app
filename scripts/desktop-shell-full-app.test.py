@@ -426,7 +426,7 @@ try:
     with page.expect_download() as agenda_download:
      page.get_by_role('menuitem',name='Exportar CSV',exact=True).click()
     csv_path=agenda_download.value.path();csv_text=Path(csv_path).read_text(encoding='utf-8-sig')
-    assert agenda_download.value.suggested_filename=='agenda-moderno-clientes.csv'
+    assert agenda_download.value.suggested_filename=='agenda-moderno.csv'
     assert '"ID";"Nombre";"Razón social";"Tipo"' in csv_text and 'Cliente ficticio' in csv_text
     agenda.get_by_role('button',name='Importar y exportar contactos',exact=True).click()
     page.get_by_role('menuitem',name='Importar contactos',exact=True).click()

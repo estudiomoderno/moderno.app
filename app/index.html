@@ -11086,45 +11086,49 @@ async function printDoc(){
   z.innerHTML=paginatePaper(document.getElementById("paper"), (isF?"Factura ":"Presupuesto ")+ref, d.brand||wsOrder[0]);
   z.style.display="block"; await printAs((isF?"Factura ":"Presupuesto ")+ref); z.style.display="none";
 }
-async function agendaExportPDF(){
-  const tab = state.agendaTab==="Todos"||TYPE_TAB[state.agendaTab]?state.agendaTab:"Clientes";
-  const typeMap = TYPE_TAB;
-  const rows = byBrand(state.clients).filter(c=>tab==="Todos"||c.type===typeMap[tab]);
+function agendaExportRows(selection){
+  return byBrand(selection??state.clients).filter(contact=>
+    contact&&(contact.brand==="both"||!("brand" in contact)||wsVisible(contact.brand)));
+}
+async function agendaExportPDF(selection=null){
+  if(!canView("agenda"))return;
+  const rows = agendaExportRows(selection);
   const bk = state.brandFilter!=="all" ? state.brandFilter : wsOrder[0];
   const lg = state.logos && state.logos[bk];
-  const marca = state.brandFilter==="all" ? (state.emitter.name||state.account.name||"Agenda") : (BRAND[bk].name||"");
+  const marca = state.brandFilter==="all" ? (state.emitter.name||state.account.name||"Agenda") : (BRAND[bk]?.name||"");
+  const escape=ModernoDaily.escape;
   const z=document.getElementById("printZone");
   z.innerHTML = `<div style="font-family:Segoe UI,sans-serif;color:#111;padding:6px">
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">
-      ${lg?`<img ${fileImageAttrs(lg)} style="height:44px;max-width:170px;object-fit:contain">`:`<div style="font-weight:900;font-size:22px">${marca}</div>`}
+      ${lg?`<img ${fileImageAttrs(lg)} style="height:44px;max-width:170px;object-fit:contain">`:`<div style="font-weight:900;font-size:22px">${escape(marca)}</div>`}
       <div style="margin-left:auto;text-align:right;font-size:11px;color:#666">${hoyEs()}<br>${rows.length} contactos</div>
     </div>
-    <h1 style="margin:6px 0 2px;font-size:20px">Agenda de contactos${tab!=="Todos"?" \u00b7 "+tab:""}</h1>
+    <h1 style="margin:6px 0 2px;font-size:20px">Agenda de contactos</h1>
     <table style="width:100%;border-collapse:collapse;font-size:10.5px;margin-top:10px">
       <tr style="text-align:left;border-bottom:2px solid #111">
         <th style="padding:5px 6px">ID</th><th style="padding:5px 6px">Nombre</th><th style="padding:5px 6px">Tipo</th>
         <th style="padding:5px 6px">Tel\u00e9fono</th><th style="padding:5px 6px">Email</th><th style="padding:5px 6px">Ciudad</th><th style="padding:5px 6px">NIF</th>
       </tr>
       ${rows.map(c=>`<tr style="border-bottom:1px solid #ddd">
-        <td style="padding:5px 6px;white-space:nowrap">${c.num||""}</td>
-        <td style="padding:5px 6px;font-weight:700">${c.name||""}${c.fiscal?`<span style="font-weight:400;color:#666"> \u00b7 ${c.fiscal}</span>`:""}</td>
-        <td style="padding:5px 6px">${c.type||""}${c.trade?" \u00b7 "+c.trade:""}</td>
-        <td style="padding:5px 6px;white-space:nowrap">${c.phone||""}</td>
-        <td style="padding:5px 6px">${c.email||""}</td>
-        <td style="padding:5px 6px">${c.city||""}</td>
-        <td style="padding:5px 6px;white-space:nowrap">${c.nif||""}</td>
+        <td style="padding:5px 6px;white-space:nowrap">${escape(c.num)}</td>
+        <td style="padding:5px 6px;font-weight:700">${escape(c.name)}${c.fiscal?`<span style="font-weight:400;color:#666"> \u00b7 ${escape(c.fiscal)}</span>`:""}</td>
+        <td style="padding:5px 6px">${escape(c.type)}${c.trade?" \u00b7 "+escape(c.trade):""}</td>
+        <td style="padding:5px 6px;white-space:nowrap">${escape(c.phone)}</td>
+        <td style="padding:5px 6px">${escape(c.email)}</td>
+        <td style="padding:5px 6px">${escape(c.city)}</td>
+        <td style="padding:5px 6px;white-space:nowrap">${escape(c.nif)}</td>
       </tr>`).join("")}
     </table></div>`;
   await printAs(document.title);
 }
 function agendaExportCSV(selection=null){
-  const tab=state.agendaTab==="Todos"||TYPE_TAB[state.agendaTab]?state.agendaTab:"Clientes",type=TYPE_TAB[tab];
-  const rows=selection?byBrand(selection):byBrand(state.clients).filter(c=>tab==="Todos"||c.type===type);
+  if(!canView("agenda"))return;
+  const rows=agendaExportRows(selection);
   const csvCell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
   const columns=[['ID','num'],['Nombre','name'],['Razón social','fiscal'],['Tipo','type'],['Especialidad','trade'],['Teléfono','phone'],['Email','email'],['NIF/CIF','nif'],['Dirección','addr'],['Código postal','cp'],['Ciudad','city'],['País','country'],['Notas','notes']];
   const csv='\uFEFF'+[columns.map(([label])=>csvCell(label)).join(';'),...rows.map(contact=>columns.map(([,key])=>csvCell(contact[key])).join(';'))].join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
-  a.href=url;a.download='agenda-moderno'+(selection?'-seleccion':tab!=="Todos"?'-'+tab.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-'):'')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  a.href=url;a.download='agenda-moderno'+(selection?'-seleccion':'')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   toast('CSV exportado · '+rows.length+' contacto'+(rows.length===1?'':'s'));
 }
 /* Los asientos tal y como se ven en la pestaña activa: periodo + tipo + búsqueda + filtros + orden */
@@ -11633,7 +11637,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.24";
+const MODERNO_VER="v2.0.25";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13896,7 +13900,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2011">
 <link rel="stylesheet" href="/brand/desktop-shell.css?v=2013">
-<link rel="stylesheet" href="/brand/agenda-ui.css?v=2023">
+<link rel="stylesheet" href="/brand/agenda-ui.css?v=2025">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
 <link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
@@ -13910,8 +13914,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2024"></script>
-<script src="/agenda-grid.js?v=2024"></script>
+<script src="/profile-component.js?v=2025"></script>
+<script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2022">
