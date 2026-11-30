@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import Catalog from '../app/catalog-core.js';import Settings from '../app/settings-core.js';
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
-const save=html.slice(html.indexOf('function saveDoc(){'),html.indexOf('const QST ='));
+const save=html.slice(html.indexOf('function documentAmounts('),html.indexOf('const QST ='));
 function context(){
  const item={id:8,name:'Partida',price:40,unit:'ud',tipo:'Partida',cat:'Obra'},l=Catalog.line(item);l.price=60;l.catalogPriceIntent=Catalog.priceIntent(Catalog.line(item),item,60,'ud',{role:'admin',studyId:'a'});
  const d={kind:'presupuesto',brand:'cm',lines:[l],clientIdx:0,disc:{on:false},iva:{on:false},irpf:{on:false},num:1,date:'2026-09-11'};

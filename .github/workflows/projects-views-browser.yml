@@ -23,6 +23,10 @@ on:
       - ui/team-profile/agenda-grid-tools.tsx
       - scripts/agenda-browser.test.py
       - app/finance-grid.js
+      - app/document-*.js
+      - app/brand/document-editor.css
+      - ui/team-profile/document-form.tsx
+      - scripts/document-editor-browser.test.py
       - app/page-breadcrumbs.js
       - app/brand/finance-ui.css
       - app/secretario-ui.js
@@ -97,6 +101,12 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' scripts/finance-redesign-browser.test.py; then
             python scripts/finance-redesign-browser.test.py
+          fi
+
+      - name: Validar editor compartido y PDF A4 con documentos ficticios
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- 'app/document-*.js' app/brand/document-editor.css ui/team-profile/document-form.tsx scripts/document-editor-browser.test.py; then
+            python scripts/document-editor-browser.test.py
           fi
 
       - name: Validar Agenda y sus operaciones con contactos ficticios

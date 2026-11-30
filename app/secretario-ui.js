@@ -401,7 +401,7 @@ var ModernoSecretary=(()=>{
       const candidates=state.quotes.map((q,index)=>({q,index})).filter(({q})=>q.ref===draft.sourceQuoteRef&&q.brand===draft.brand&&String(q.projectId||'')===String(draft.projectId||''));
       const index=candidates.length===1?candidates[0].index:-1;
       if(index<0)throw Error('El presupuesto de origen ya no está disponible de forma inequívoca.');
-      quoteToInvoice(index);
+      if(quoteToInvoice(index)===false)throw Error('El presupuesto ya no está disponible para convertirlo.');
     }else{
       go(view);
       if(state.view!==view)throw Error('No se pudo abrir el editor.');

@@ -4520,6 +4520,7 @@ function render(){
   const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   const projectsEntering=state.view==='proyectos'&&!V.querySelector('.projects-identity');
   V.innerHTML = r();
+  window.ModernoDocumentEditor?.refresh();
   wire();
   if(state.view==='home')mountHomeMap();
   /* Main navigation supplies the entrance fade; project view changes retain their local motion. */
@@ -6634,7 +6635,7 @@ function vFinanceProjectBudget(){
 function invoiceListHtml(){return financeInvoiceGrid("sales");}
 function invoiceRowAction(index,action){
   const x=invoiceRows()[index]; if(!x)return;
-  if(action==="documento")return x.kind==="doc"?printSavedInvoice(x.ref):gastoFile(x.e.id);
+  if(action==="documento")return x.kind==="doc"?openSavedDocument("factura",state.invoices[x.i]):gastoFile(x.e.id);
   if(action==="cobros")return x.e&&cobrosModal(x.e.id);
   if(action==="editar")return x.kind==="doc"?loadDoc(x.i,'factura'):editEntry(x.e.id);
   if(action==="proyecto"){closeModal();return docToProject('factura',x.i);}
@@ -6660,7 +6661,7 @@ function vInvoiceList(){
 function vExpenseList(){
   return `<section class="finance-page finance-invoices finance-expenses" data-ai-panel-ready="true">${financeInvoiceGrid("expenses")}</section>`;
 }
-function vInvoice(kind){
+function vInvoice(kind, legacy=false){
   const isF = kind==="factura";
   if(!isF && state.qView!=="nuevo") return vQuotesList();
   if(isF && state.fView!=="nuevo" && !draftMeaningful("factura")) return vInvoiceList();
@@ -6679,12 +6680,12 @@ function vInvoice(kind){
   const cli = d.clientIdx>=0 ? state.clients[d.clientIdx] : null;
   const clientOpts = state.clients.filter(c=>(c.type==="Cliente"&&(c.brand===d.brand||c.brand==="both"))||(isF&&c.type==="Proveedor"));
   const cat = state.catalog.filter(c=>c.brand===d.brand);
-  const sub = linesSum(d.lines);
   d.disc = d.disc || {on:false,pct:10};
   if(!existingDraft) draftTrack(d);
-  const desc = d.disc.on? sub*d.disc.pct/100:0, base = sub-desc;
-  const iva = d.iva.on? base*d.iva.pct/100:0, irpf = (state.irpf&&d.irpf.on)? base*d.irpf.pct/100:0;
-  const total = base+iva-irpf;
+  if(!legacy && window.ModernoDocumentEditor?.available()) {
+    return '<section class="finance-page finance-document-editor" data-ai-panel-ready="true"><div data-document-editor></div></section>';
+  }
+  const {sub, discount:desc, base, iva, irpf, total} = documentAmounts(d);
   const today = d.date.split("-").reverse().join("/");
   const saved = isF? state.invoices : state.quotes;
   return `<section class="finance-page finance-document-editor" data-ai-panel-ready="true">
@@ -6742,7 +6743,7 @@ function vInvoice(kind){
         <div class="head">
           <div>${state.logos[d.brand]?`<img ${documentBrandImageAttrs(state.logos[d.brand],d.brand,44)} style="max-height:44px;max-width:180px">`:legacyDocumentLogo().replace('class="logo"','class="logo-inv"')}
           <div style="margin-top:6px"><span class="chip ${b.chip}">${isF?"FACTURA":"PRESUPUESTO"} · ${b.name}</span></div></div>
-          <div class="inv-meta">Número<br><b>${serie(isF)}-${String(d.num).padStart(4,"0")}</b>Fecha de emisión<br><b>${today}</b>${!isF&&d.validUntil?`Válido hasta<br><b>${d.validUntil.split("-").reverse().join("/")}</b>`:""}</div>
+          <div class="inv-meta">Número<br><b>${documentReference(d)}</b>Fecha de emisión<br><b>${today}</b>${!isF&&d.validUntil?`Válido hasta<br><b>${d.validUntil.split("-").reverse().join("/")}</b>`:""}</div>
         </div>
         <div class="parties">
           <div class="party"><span class="tag">↑ De</span><h3>${state.emitter.name||state.account.name||"\u2014 configura tu emisor en Administraci\u00f3n \u2192 Facturaci\u00f3n"}</h3>
@@ -10584,6 +10585,7 @@ function draftSave(){
   const item={id, kind:d.kind, draft:d, savedAt:new Date().toISOString(), by:meName()};
   if(i>=0) state.borradores[i]=item; else state.borradores.push(item);
   try{ cloudDirty(); }catch(e){}
+  return id;
 }
 function draftExitModal(view, arg, onExit=()=>go(view,arg)){
   modal(`<h3>Tienes ${state.draft.kind==="factura"?"una factura":"un presupuesto"} a medias</h3>
@@ -10624,10 +10626,18 @@ let _lineDragI=null;
 function lineDrag(ev,i){ _lineDragI=i; ev.dataTransfer.effectAllowed="move"; try{ ev.dataTransfer.setData("text/plain",String(i)); }catch(e){} ev.currentTarget.classList.add("dragging"); }
 function lineDrop(ev,j){
   ev.preventDefault(); ev.currentTarget.classList.remove("dropbefore");
-  const L=state.draft&&state.draft.lines; if(!L||_lineDragI===null||_lineDragI===j){ _lineDragI=null; return; }
-  const capDest=lineCap(L[j]);
-  const [l]=L.splice(_lineDragI,1); L.splice(j,0,l); if(lineCap(l)!==capDest) l.cap=(capDest===CAP_OTROS?"":capDest);
-  _lineDragI=null; render(); toast("↕ Orden de líneas actualizado");
+  const source=_lineDragI;
+  _lineDragI=null;
+  moveDocumentLine(source,j);
+}
+function moveDocumentLine(source,destination){
+  const lines=state.draft?.lines;
+  if(!Number.isInteger(source)||!Number.isInteger(destination)||source===destination||!lines?.[source]||!lines[destination])return;
+  const chapter=lineCap(lines[destination]);
+  const [line]=lines.splice(source,1);
+  lines.splice(destination,0,line);
+  if(lineCap(line)!==chapter)line.cap=chapter===CAP_OTROS?"":chapter;
+  render();toast("↕ Orden de líneas actualizado");
 }
 /* Línea del documento → producto de la Biblioteca */
 function lineToLibrary(i){
@@ -10758,18 +10768,31 @@ function pickDraftClient(v){
   if(cand){ state.draft.clientIdx = state.clients.indexOf(cand); render(); }
   else { state.draft.clientIdx=-1; toast("«"+v+"» no está en Contactos — créalo con ＋ Nuevo"); }
 }
+function documentAmounts(d, allowWithholding=state.irpf){
+  const sub=linesSum(d.lines);
+  const discount=d.disc?.on?sub*d.disc.pct/100:0;
+  const base=sub-discount, iva=d.iva?.on?base*d.iva.pct/100:0;
+  const withholdingOn=!!(allowWithholding&&d.irpf?.on), irpf=withholdingOn?base*d.irpf.pct/100:0;
+  return {sub,discount,base,iva,irpf,withholdingOn,total:base+iva-irpf};
+}
+function documentReference(draft){
+  const currentNumber=/-(\d+)\s*$/.exec(draft.editRef||"");
+  if(currentNumber&&Number(currentNumber[1])===Number(draft.num))return draft.editRef;
+  return serie(draft.kind==="factura")+"-"+String(draft.num).padStart(4,"0");
+}
 function saveDoc(){
-  const d=state.draft, isF=d.kind==="factura";
+  const d=state.draft;
+  if(!d)return;
+  const isF=d.kind==="factura";
+  if(isF&&!d.editRef&&d.sourceQuoteRef&&!quoteConversionSource(d.sourceQuoteRef,d.brand))return;
   try{ProjectQuotes.validate(d,ESTUDIO_ID);}catch(e){toast(e.message);return;}
   if(!d.lines.length){ toast("Añade al menos una línea"); return; }
   const cli = d.clientIdx>=0? state.clients[d.clientIdx] : null;
   if(!cli){ toast("Selecciona un cliente de la agenda"); return; }
-  const sub=linesSum(d.lines);
   d.disc = d.disc || {on:false,pct:10};
-  const base = sub - (d.disc.on?sub*d.disc.pct/100:0);
-  const total = base + (d.iva.on?base*d.iva.pct/100:0) - ((state.irpf&&d.irpf.on)?base*d.irpf.pct/100:0);
+  const {sub,base,iva,total}=documentAmounts(d);
   const arr = isF? state.invoices : state.quotes;
-  const ref = serie(isF)+"-"+String(d.num).padStart(4,"0");
+  const ref = documentReference(d);
   if(arr.some(x=>x.ref===ref && x.ref!==d.editRef)){ toast(ref+" ya existe — elige otro número"); return; }
   if(d.lines.some(l=>l.price==null||l.price===''||!Number.isFinite(+l.price)||+l.price<0)){toast('Revisa los precios de las líneas: hay una partida pendiente de medir');return;}
   try{state.catalog=ModernoCatalog.applyPriceIntents({catalog:state.catalog},d.lines,{role:_accessRole,studyId:ESTUDIO_ID}).catalog;}catch(e){toast(e.message);return;}
@@ -10782,7 +10805,7 @@ function saveDoc(){
   if(d.editRef){
     const i = arr.findIndex(x=>x.ref===d.editRef);
     arr[i]=doc;
-    state.entries.forEach(e=>{ if(e.link===d.editRef){ e.link=ref; e.concept="Factura "+ref+" · "+cli.name; e.amount=total; e.base=base; e.iva=(d.iva.on?base*d.iva.pct/100:0); e.brand=d.brand; e.date=dateEs; e.due=d.due?d.due.split("-").reverse().join("/"):null; }
+    state.entries.forEach(e=>{ if(e.link===d.editRef){ e.link=ref; e.concept="Factura "+ref+" · "+cli.name; e.amount=total; e.base=base; e.iva=iva; e.brand=d.brand; e.date=dateEs; e.due=d.due?d.due.split("-").reverse().join("/"):null; }
       else if(e.concept.includes("("+d.editRef+")")){ e.concept=e.concept.replace("("+d.editRef+")","("+ref+")"); } });
     toast("✓ "+ref+" actualizada — contabilidad sincronizada");
   } else {
@@ -10795,12 +10818,13 @@ function saveDoc(){
       if(e){ e.status = e.status==="cobr" ? "cobr" : "env"; e.concept = e.concept + " ("+ref+")"; }
       toast("✓ "+ref+" guardada → pago marcado como Factura enviada");
     }
-    else if(isF){ state.entries.push({id:Date.now(),concept:"Factura "+ref+" · "+cli.name,brand:d.brand,kind:"in",amount:total,base:base,iva:(d.iva.on?base*d.iva.pct/100:0),status:"pend",date:dateEs,due:d.due?d.due.split("-").reverse().join("/"):null,link:ref,pid:d.projectId||null});
+    else if(isF){ state.entries.push({id:Date.now(),concept:"Factura "+ref+" · "+cli.name,brand:d.brand,kind:"in",amount:total,base:base,iva,status:"pend",date:dateEs,due:d.due?d.due.split("-").reverse().join("/"):null,link:ref,pid:d.projectId||null});
       toast("✓ "+ref+" guardada → entrada Pendiente en Contabilidad"); }
     else toast("✓ "+ref+" guardado");
   }
   if(state.draft&&state.draft._draftId){ state.borradores=(state.borradores||[]).filter(x=>x.id!==state.draft._draftId); }
   state.draft=null; if(!isF) state.qView=null; else state.fView=null; render();
+  return doc;
 }
 const QST = {pend:["Pendiente","var(--gold-soft)"], acc:["Aceptado","var(--green)"], rej:["Rechazado","var(--red)"]};
 function quoteInvoice(q){
@@ -10813,6 +10837,15 @@ function quoteInvoice(q){
     const legend=normalize(f.legend);
     return legend.startsWith(prefix) && (!legend.slice(prefix.length) || /^[\s.,;:()]/.test(legend.slice(prefix.length)));
   });
+}
+function quoteConversionSource(ref,brand){
+  const matches=(state.quotes||[]).filter(quote=>quote.ref===ref&&quote.brand===brand);
+  if(matches.length!==1||matches[0].status!=="acc"||!wsVisible(brand)||!canView("facturas")||!canView("presupuestos")){
+    toast("La conversión necesita un presupuesto aceptado del espacio autorizado");return null;
+  }
+  const existing=quoteInvoice(matches[0]);
+  if(existing){toast("Este presupuesto ya está vinculado a la factura "+existing.ref);return null;}
+  return matches[0];
 }
 function renderQuoteTransition(){
   render();
@@ -10852,6 +10885,7 @@ function vQuotesList(){
         <option value="pend" ${st==="pend"?"selected":""}>Pendiente</option><option value="acc" ${st==="acc"?"selected":""}>Aceptado</option><option value="rej" ${st==="rej"?"selected":""}>Rechazado</option>
       </select></div></td>
       <td data-label="Acciones" style="text-align:right;white-space:nowrap"><div class="quote-actions">
+        <button class="btn btn-ghost" type="button" title="Vista previa del presupuesto" aria-label="Vista previa del presupuesto" onclick="openSavedDocument('presupuesto',state.quotes[${i}])">${ico("pdf")}</button>
         <button class="btn btn-ghost" title="Editar el presupuesto" onclick="loadDoc(${i},'presupuesto')">${ico("q_editar")}</button>
         <button class="btn btn-ghost" title="Duplicar: copia lista para otro cliente u obra" onclick="duplicateQuote(${i})">${ico("q_duplicar")}</button>
         <button class="btn btn-ghost" style="color:var(--red-ink)" title="Eliminar este presupuesto" onclick="delQuote(${i})">${ico("eliminar")}</button>
@@ -10906,7 +10940,7 @@ function loadDoc(i,kind){
   const doc = (isF?state.invoices:state.quotes)[i];
   state.draft = { ...(Object.hasOwn(doc,'paymentIban')?{paymentIban:doc.paymentIban}:{}), kind, brand:doc.brand, clientIdx:doc.clientIdx, lines:doc.lines.map(l=>({...l})),
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
-    num:+doc.ref.split("-")[1], date:doc.date||new Date().toISOString().slice(0,10), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
+    num:+doc.ref.split("-").at(-1), date:doc.date||new Date().toISOString().slice(0,10), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
   go(isF?"facturas":"presupuestos");
   if(!isF){ state.qView="nuevo"; render(); }
   toast("✎ Editando "+doc.ref+" — guarda para aplicar los cambios");
@@ -10957,10 +10991,14 @@ function duplicateQuote(i){
   toast("⧉ Copia de "+q.ref+" lista — cambia el cliente o las líneas y guarda");
 }
 function quoteToInvoice(i){
-  const q = state.quotes[i];
+  const selected=state.quotes[i];
+  if(!selected)return false;
+  const q=quoteConversionSource(selected.ref,selected.brand);
+  if(!q)return false;
   state.draft = {kind:"factura", sourceQuoteRef:q.ref, brand:q.brand, clientIdx:q.clientIdx, projectId:q.projectId||null, lines:q.lines.filter(lineOn).map(l=>({...l})), iva:{...q.iva}, irpf:{...q.irpf}, disc:{...(q.disc||{on:false,pct:10})}, legend:"Según presupuesto "+q.ref, validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null};
   toast("Presupuesto "+q.ref+" cargado como factura — revisa y guarda");
   go("facturas");
+  return true;
 }
 /* Imprime con nombre de archivo propio (el navegador usa el título del documento al «Guardar como PDF») */
 async function printAs(title){
@@ -11063,21 +11101,36 @@ function paginatePaper(paper, docTitle, bk){
   if(exclusive) pages.push(`<div class="pdf-page"><div class="pdf-body inv-paper" style="padding:0;box-shadow:none;aspect-ratio:auto;max-width:none;height:auto">${mini}${after.join("")}</div><div class="pdf-pn">${pdfFoot()}<span>Página ${total} de ${total}</span></div></div>`);
   return pages.join("");
 }
-async function printSavedInvoice(ref){
-  const doc=state.invoices.find(f=>f.ref===ref);if(!doc){toast("No encuentro esa factura");return;}
-  const previousDraft=state.draft,previousView=state.fView;
+function openSavedDocument(kind,doc){
+  if(!doc)return;
+  if(window.ModernoDocumentEditor)return ModernoDocumentEditor.openPreview(kind,doc);
+  return printLegacySavedDocument(doc,kind);
+}
+function legacySavedDocumentPages(doc,kind){
+  const invoice=kind==="factura", previousDraft=state.draft, previousView=invoice?state.fView:state.qView;
   let paper;
   try{
-    state.draft={...doc,kind:'factura',editRef:doc.ref,num:+doc.ref.split('-').at(-1),lines:(doc.lines||[]).map(l=>({...l})),iva:{...doc.iva},irpf:{...doc.irpf},disc:{...(doc.disc||{on:false,pct:10})}};
-    state.fView='nuevo';
-    const container=document.createElement('div');container.innerHTML=vInvoice('factura');paper=container.querySelector('#paper');
-    // Preserve the issued reference even if the current numbering series has changed.
+    state.draft={...doc,kind,editRef:doc.ref,num:+doc.ref.split('-').at(-1),lines:(doc.lines||[]).map(line=>({...line})),
+      iva:{...doc.iva},irpf:{...doc.irpf},disc:{...(doc.disc||{on:false,pct:10})}};
+    if(invoice)state.fView='nuevo';else state.qView='nuevo';
+    const container=document.createElement('div');container.innerHTML=vInvoice(kind,true);paper=container.querySelector('#paper');
     const reference=paper?.querySelector('.inv-meta b');if(reference)reference.textContent=doc.ref;
-  }finally{state.draft=previousDraft;state.fView=previousView;}
-  if(!paper){toast('No se pudo preparar la factura');return;}
-  const z=document.getElementById('printZone');
-  z.innerHTML=paginatePaper(paper,'Factura '+doc.ref,doc.brand);
-  await printAs('Factura '+doc.ref);
+  }finally{
+    state.draft=previousDraft;
+    if(invoice)state.fView=previousView;else state.qView=previousView;
+  }
+  return paper?paginatePaper(paper,(invoice?"Factura ":"Presupuesto ")+doc.ref,doc.brand):"";
+}
+async function printLegacySavedDocument(doc,kind){
+  const pages=legacySavedDocumentPages(doc,kind);
+  if(!pages){toast("No se pudo preparar el documento");return;}
+  document.getElementById('printZone').innerHTML=pages;
+  await printAs((kind==="factura"?"Factura ":"Presupuesto ")+doc.ref);
+}
+async function printSavedInvoice(ref){
+  const doc=state.invoices.find(item=>item.ref===ref);
+  if(!doc){toast("No encuentro esa factura");return;}
+  return printLegacySavedDocument(doc,"factura");
 }
 async function printDoc(){
   const d=state.draft||{}; const isF=d.kind!=="presupuesto";
@@ -11579,8 +11632,8 @@ function askInputCancel(){ const cb=_inpCancel; _inpOk=_inpCancel=null; closeMod
 
 /* =================== UI HELPERS =================== */
 const ov=document.getElementById("overlay"), mb=document.getElementById("modalBox");
-function modal(html){ try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
-function closeModal(){ try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
+function modal(html){ window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
+function closeModal(){ window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
 document.addEventListener("keydown",e=>{if(ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
 let toastTimer;
@@ -11637,7 +11690,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.25";
+const MODERNO_VER="v2.0.26";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13914,7 +13967,10 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2025"></script>
+<script src="/profile-component.js?v=2026"></script>
+<link rel="stylesheet" href="/brand/document-editor.css?v=2026">
+<script src="/document-pdf.js?v=2026"></script>
+<script src="/document-editor.js?v=2026"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
@@ -13937,7 +13993,7 @@ shoppingRoomAddEnhance();
 <link rel="stylesheet" href="/brand/secretario.css?v=2023">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2023"></script>
+<script src="/secretario-ui.js?v=2026"></script>
 <script src="/secretario-corner.js?v=2022"></script>
 </body>
 </html>
