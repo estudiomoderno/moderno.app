@@ -686,8 +686,8 @@ try:
             else:
                 answer.locator(".secretary-invoice").filter(has_text="FC-0001").get_by_role("button", name="Abrir factura").click()
                 expect(page.locator(".finance-document-editor")).to_contain_text("Editando FC-0001")
-                expect(page.locator("#paper")).to_contain_text("Espacio Olivo")
-                assert page.locator(".inv-form").evaluate("node=>getComputedStyle(node).position==='static'")
+                expect(page.locator("#document-customer")).to_have_value("Espacio Olivo")
+                expect(page.locator(".document-editor-host")).to_be_visible()
                 assert_secretary_clearance(page)
                 panel.get_by_role("button", name="Volver al chat", exact=True).click()
             expect(answer.locator(".secretary-invoice")).to_have_count(3)
@@ -696,7 +696,7 @@ try:
             panel.get_by_role("button", name="Enviar", exact=True).click()
             expect(page.locator(".finance-document-editor")).to_contain_text("Editando FC-0002")
             # The normal native editor close also returns to the conversation.
-            page.get_by_role("button", name="← Todas las facturas", exact=True).click()
+            page.get_by_role("button", name="Volver a Facturas", exact=True).click()
             expect(answer.locator(".secretary-invoice")).to_have_count(3)
             assert page.evaluate("document.body.classList.contains('secretary-home')")
             page.locator("#secretary-message").fill("¿Cuántas facturas tengo pendientes de cobrar?")
@@ -1063,7 +1063,7 @@ try:
             page.wait_for_function("state.view==='facturas'&&state.draft?.lines?.[0]?.qty===2")
             expect(page.locator("body")).to_have_class(__import__("re").compile(r".*secretary-lateral.*"))
             expect(page.locator(".finance-document-editor")).to_be_visible()
-            expect(page.locator("#paper")).to_contain_text("242,00")
+            expect(page.locator("[data-document-totals]")).to_contain_text("242,00")
             assert page.evaluate("fixtureDocuments()===fixtureBaseline")
             assert requests[-1]["history"][0]["role"] == "user"
             assert page.evaluate("state.draft.editRef===null&&state.invoices.length===0")
@@ -1220,8 +1220,13 @@ try:
             # Date/tax-only changes in a new editor are protected like line edits.
             page.evaluate("""()=>{state.draft=null;state.fView='nuevo';go('facturas')}""")
             page.wait_for_function("state.draft&&state.view==='facturas'")
-            page.locator("input[type=date]").nth(1).fill("2027-01-31")
-            page.locator("input[type=date]").nth(1).dispatch_event("change")
+            if width <= 1100:
+                page.wait_for_function("""()=>{
+                  const main=document.querySelector('#moderno-reui-shell .main'),panel=document.querySelector('#moderno-secretary');
+                  return panel&&!panel.hidden&&main.getBoundingClientRect().bottom<panel.getBoundingClientRect().top;
+                }""")
+            page.locator(".finance-document-editor").get_by_role("button", name="+30 días", exact=True).click()
+            assert page.evaluate("!!state.draft.due&&draftDirty()")
             page.locator("#secretary-message").fill("Abre facturas")
             panel.get_by_role("button", name="Enviar", exact=True).click()
             panel.get_by_role("button", name="Abrir facturas", exact=True).last.click()

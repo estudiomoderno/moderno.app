@@ -401,7 +401,7 @@ var ModernoSecretary=(()=>{
       const candidates=state.quotes.map((q,index)=>({q,index})).filter(({q})=>q.ref===draft.sourceQuoteRef&&q.brand===draft.brand&&String(q.projectId||'')===String(draft.projectId||''));
       const index=candidates.length===1?candidates[0].index:-1;
       if(index<0)throw Error('El presupuesto de origen ya no está disponible de forma inequívoca.');
-      quoteToInvoice(index);
+      if(quoteToInvoice(index)===false)throw Error('El presupuesto ya no está disponible para convertirlo.');
     }else{
       go(view);
       if(state.view!==view)throw Error('No se pudo abrir el editor.');
@@ -1380,6 +1380,10 @@ var ModernoSecretary=(()=>{
     }
     panel.style.setProperty('--secretary-top',top+'px');
     panel.style.setProperty('--secretary-bottom',bottom+'px');
+    if(window.innerWidth<=1100&&document.querySelector('#view [data-document-editor]')){
+      const panelTop=panel.getBoundingClientRect().top;
+      if(panelTop>0)document.body.style.setProperty('--secretary-document-reserve',(window.innerHeight-panelTop+8)+'px');
+    }
   }
   function refresh(){
     checkIdentity();

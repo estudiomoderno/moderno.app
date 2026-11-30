@@ -38,3 +38,10 @@ Desde v3.65.57, la composición de Ajustes aplica explícitamente flex-col al co
 Desde v3.65.70, `shopping-delete.tsx` utiliza el patrón AlertDialog pequeño enviado por el propietario: Media con Trash2Icon y tonos destructivos, Title/Description, Cancel ghost y Action destructive, con los originales Nova/Inter y texto en español. `alert-dialog.tsx` procede de la misma revisión MIT; SOURCE.json registra su blob Git. La única adaptación es permitir container en Content para el portal Shadow DOM. La sección Alert Dialog de style-nova.css se copia literalmente de registry/styles/style-nova.css.
 
 La presentación se monta después de cargar su CSS para que Cancelar reciba el foco inicial. Mantiene los callbacks nativos askConfirmGo/askCancelGo, con guardas de instancia y confirmación, sin ejecutar el borrado al abrir. La acción se cierra una sola vez; teclado, Escape y foco siguen Base UI. Se desactiva únicamente para esta confirmación la trampa nativa de teclado, para no competir con Base UI. El modal nativo permanece como recuperación si el componente o su hoja de estilo fallan. Cerrar o reemplazar un modal desmonta el componente y restaura la presentación nativa; no cambia formularios ajenos.
+
+
+## Editor de facturas y presupuestos
+
+`document-form.tsx` adapta la tarjeta, la barra y las secciones de `@reui/form-3` a los datos y operaciones de Moderno.app. La sección original se recupera con la licencia existente y permanece en `licensed/`, fuera de Git. Para recompilar desde este directorio, ejecuta `npm ci`, `npm run install:document-form` y `npm run build`. En Codex Cloud, el instalador de Node usa `NODE_USE_ENV_PROXY=1` cuando el entorno exige pasar por el proxy.
+
+La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegido en la sesión es una preferencia de presentación y queda fuera del registro financiero y de la revisión de Compras. Las pruebas de navegador usan documentos ficticios y bloquean las escrituras de red.

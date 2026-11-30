@@ -17,6 +17,8 @@
 @source "./project-windows.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
+@source "./document-form.tsx";
+@source "./licensed/invoice-section.tsx";
 @source "./agenda-grid.tsx";
 @source "./agenda-grid-tools.tsx";
 @source "./vendor/reui/**/*.tsx";
@@ -144,3 +146,16 @@
 .agenda-table-viewport>div{height:100%;min-height:0}
 .agenda-table-viewport [data-slot=scroll-area-viewport]{overscroll-behavior:contain}
 :host(.agenda-reui-host)>.style-nova,:host(.agenda-reui-host)>.style-nova>div:first-child{height:100%;min-height:0}
+
+:host(.document-editor-host){container-type:inline-size}
+.document-form-toolbar{position:var(--document-toolbar-position,sticky)}
+@container (max-width: 650px){
+ .document-form-toolbar{flex-wrap:wrap;padding-block:0.5rem}
+ .document-form-toolbar>div:first-child{flex:1 0 100%}
+}
+
+@container (max-width: 440px){
+ .document-form-toolbar>div:last-child{max-width:100%;flex-shrink:1;flex-wrap:wrap;justify-content:flex-end}
+ .document-adjustment{grid-template-columns:minmax(0,1fr) 4rem auto;gap:0.5rem}
+ .document-adjustment>label{overflow-wrap:anywhere}
+}
