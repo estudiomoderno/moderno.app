@@ -7,7 +7,7 @@ import path from 'node:path';
 const dir=fileURLToPath(new URL('.',import.meta.url)),repo=path.resolve(dir,'../..'),out=path.join(repo,'app/brand/reui');
 await mkdir(out,{recursive:true});
 const aliases={};
-for(const name of ['button','button-group','calendar','checkbox','input','label','skeleton','spinner','switch','tabs','scroll-area','separator'])aliases['@/registry/bases/base/ui/'+name]=path.join(dir,'vendor/reui/'+name+'.tsx');
+for(const name of ['button','button-group','calendar','checkbox','input','label','skeleton','spinner','switch','tabs','scroll-area','separator','textarea'])aliases['@/registry/bases/base/ui/'+name]=path.join(dir,'vendor/reui/'+name+'.tsx');
 for(const name of ['dropdown-menu','popover','select','tooltip'])aliases['@/registry/bases/base/ui/'+name]=path.join(dir,'calendar-ui/'+name+'.tsx');
 aliases['@/registry-reui/bases/base/reui']=path.join(dir,'vendor/reui');
 aliases['@/app/(create)/components/icon-placeholder']=path.join(dir,'icon-placeholder.tsx');

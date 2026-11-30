@@ -91,10 +91,6 @@ def check_header_actions(page,width):
  page.evaluate("document.body.classList.remove('dark')")
 def check_finances(page,width):
  # Exercise both original ReUI and native recovery without touching stored records.
- if width>=1100:
-  page.evaluate("go('agenda')")
-  page.locator('.contact-toolbar').wait_for(state='visible')
-  page.evaluate('(y)=>window.agendaToolbarY=y',page.locator('.contact-toolbar').bounding_box()['y'])
  page.evaluate("go('home')")
  if width<768:page.get_by_role('button',name='Abrir menú').click()
  expand_group(page,'Oficina')
@@ -122,7 +118,8 @@ def check_finances(page,width):
  if width>=1100:
   r=sections.bounding_box()
   assert 32<=r['height']<=40,r
-  assert abs(r['y']-page.evaluate('window.agendaToolbarY'))<=1,(r['y'],page.evaluate('window.agendaToolbarY'))
+  header_bottom=page.locator('#desktop-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
+  assert 0<=r['y']-header_bottom<=32,(r['y'],header_bottom)
  page.locator('#page-route-bar .route-component-host[data-reui-ready=true]').wait_for(state='attached')
  sections.get_by_role('button').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
  if width<1100:
@@ -251,7 +248,8 @@ try:
     assert page.evaluate('state.view')==view
     if view in ['workspace','calendario']:
      expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
-    assert page.locator('#view').inner_text().strip(),view
+    if view=='agenda':expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
+    else:assert page.locator('#view').inner_text().strip(),view
     if view=='biblioteca':
      expect(page.locator('aside.sidebar [data-view=biblioteca]')).to_have_text('Productos')
      expect(page.get_by_role('button',name='Añadir producto',exact=False)).to_be_visible()
@@ -355,54 +353,20 @@ try:
     expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Agenda')
     assert page.locator('#page-route-bar').is_hidden()
     assert page.locator('#view>h1.big').count()==0
-    expect(page.locator('.contact-category-tabs>button')).to_have_text(['Todos','Clientes','Proveedores','Contratistas','Técnicos','Team'])
+    agenda=page.locator('[data-agenda-grid]')
+    expect(agenda.get_by_role('table')).to_be_visible()
     assert page.evaluate('state.agendaTab')=='Clientes'
-    assert page.locator('.contact-category-tabs>button').nth(1).get_attribute('aria-pressed')=='true'
-    assert page.locator('.contact-category-tabs>button').first.get_attribute('aria-pressed')=='false'
-    filter_boxes=page.locator('.contact-category-tabs>button').evaluate_all('(bs)=>bs.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y,height:r.height}})')
-    assert all(abs(filter_boxes[i]['right']-filter_boxes[i+1]['x']-1)<=1 for i in range(len(filter_boxes)-1)),filter_boxes
-    assert len({round(box['y'],1) for box in filter_boxes})==1 and len({round(box['height'],1) for box in filter_boxes})==1
-    header_bottom=page.locator('#desktop-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
-    assert 8<=filter_boxes[0]['y']-header_bottom<=32,(header_bottom,filter_boxes[0]['y'])
-    toolbar_controls=page.locator('.agenda-search-group,.contact-settings-trigger,.contact-new').evaluate_all('(bs)=>bs.map(b=>{const r=b.getBoundingClientRect();return {y:r.y,height:r.height}})')
-    assert len({round(box['y'],1) for box in toolbar_controls+filter_boxes})==1
-    page.evaluate('(y)=>window.agendaToolbarY=y',filter_boxes[0]['y'])
-    assert page.locator('.contact-toolbar').evaluate('(e)=>[...e.children].map(c=>c.className)')==['pill-tabs contact-category-tabs','agenda-search-group','contact-toolbar-actions']
-    assert page.locator('.contact-new').count()==1
-    assert page.locator('.contact-toolbar-actions').evaluate('(e)=>[...e.children].map(c=>c.tagName)')==['BUTTON','DETAILS']
-    assert page.locator('.contact-new').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(6, 102, 255)'
-    assert page.locator('.agenda-settings-icon').evaluate('(e)=>getComputedStyle(e).maskImage').find('menu-importar-exportar.svg')>=0
-    assert page.locator('.contact-settings-trigger').evaluate('(e)=>[getComputedStyle(e,"::before").content,getComputedStyle(e,"::after").content]')==['none','none']
-    assert page.locator('.contact-toolbar').get_by_role('searchbox',name='Buscar contactos').count()==1
-    assert page.locator('.contact-toolbar').get_by_role('button',name='Buscar',exact=True).count()==1
-    assert page.locator('.agenda-sort').count()==0
-    search_group=page.locator('.agenda-search-group').bounding_box()
-    filter_group=page.locator('.contact-category-tabs').bounding_box()
-    new_contact_box=page.locator('.contact-new').bounding_box()
-    assert search_group['x']>=filter_group['x']+filter_group['width']-1 and search_group['x']+search_group['width']<=new_contact_box['x']+1,search_group
-    assert page.locator('.contact-toolbar #agQBox').evaluate('(e)=>getComputedStyle(e).borderRadius')=='0px 8px 8px 0px'
-    assert page.locator('#agQBox').get_attribute('autocomplete')=='off'
-    page.locator('.contact-toolbar').get_by_role('button',name='Buscar',exact=True).click()
-    assert page.locator('#agQBox').evaluate('(e)=>e===document.activeElement')
-    assert page.locator('#agQBox').evaluate('(e)=>getComputedStyle(e).outlineStyle')=='none'
-    assert page.locator('.agenda-contact-table').count()==1
-    assert page.locator('.agenda-contact-table tbody tr').first.locator('td').nth(3).inner_text().strip()=='—'
-    assert page.locator('.agenda-contact-badge').first.evaluate('(e)=>getComputedStyle(e).borderRadius')=='6px'
-    provider_filter=page.get_by_role('button',name='Proveedores',exact=True)
-    provider_filter.click();provider_state=provider_filter.evaluate('(e)=>({background:getComputedStyle(e).backgroundColor,className:e.className,pressed:e.getAttribute("aria-pressed"),tab:state.agendaTab})')
-    assert provider_state['background']=='rgb(229, 229, 229)',provider_state
-    page.get_by_role('button',name='Clientes',exact=True).click()
-    assert page.locator('.agenda-contact-table .agenda-row-settings').count()==page.locator('.agenda-contact-table tbody tr').count()
-    assert page.locator('.agenda-contact-table button[title="Editar"]').count()==page.locator('.agenda-contact-table tbody tr').count()
-    assert page.locator('.agenda-contact-table button[title="Ajustes"],.agenda-contact-table button[title="Eliminar"]').count()==0
-    assert page.locator('.agenda-row-settings').first.get_attribute('aria-label').startswith('Editar ')
-    assert page.locator('.agenda-contact-actions-head').inner_text().strip()==''
-    assert page.locator('.agenda-row-settings .agenda-action-icon').count()==0
-    assert page.locator('.agenda-row-settings').first.inner_text().strip()=='…'
-    action_head=page.locator('.agenda-contact-actions-head').bounding_box();action_button=page.locator('.agenda-row-settings').first.bounding_box()
-    assert abs((action_head['x']+action_head['width']/2)-(action_button['x']+action_button['width']/2))<=4,(action_head,action_button)
-    if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'agenda-toolbar-{width}.png'),full_page=True)
-    page.locator('.agenda-contact-table tbody tr').first.locator('td').first.click()
+    expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Clientes')
+    expect(agenda.get_by_role('searchbox',name='Buscar contactos')).to_be_visible()
+    assert agenda.get_by_role('searchbox',name='Buscar contactos').get_attribute('autocomplete')=='off'
+    expect(agenda.get_by_role('button',name='Nuevo contacto',exact=True)).to_have_count(1)
+    agenda.get_by_role('combobox',name='Tipo de contacto').click()
+    expect(page.get_by_role('listbox').get_by_role('option')).to_have_text(['Todos','Clientes','Proveedores','Contratistas','Técnicos','Equipo'])
+    page.get_by_role('option',name='Proveedores',exact=True).click()
+    assert page.evaluate('state.agendaTab')=='Proveedores'
+    agenda.get_by_role('combobox',name='Tipo de contacto').click()
+    page.get_by_role('option',name='Clientes',exact=True).click()
+    agenda.get_by_role('button',name='Editar Cliente ficticio',exact=True).click()
     expect(page.locator('.agenda-contact-editor')).to_be_visible()
     assert page.locator('#modalBox').evaluate('(e)=>getComputedStyle(e).height')==str(page.viewport_size['height'])+'px'
     expect(page.locator('.agenda-contact-editor .product-editor-footer').get_by_role('button')).to_have_text(['Eliminar contacto','Cancelar','Guardar cambios'])
@@ -456,14 +420,14 @@ try:
      page.wait_for_timeout(250)
      page.screenshot(path=str(Path(sys.argv[1])/f'agenda-contact-editor-{width}.png'),full_page=True)
     page.get_by_role('button',name='Cerrar edición de contacto',exact=True).click()
-    page.locator('.contact-settings-trigger').click()
-    expect(page.locator('.contact-settings-menu').get_by_role('menuitem')).to_have_text(['Exportar PDF','Exportar CSV','Importar contactos'])
+    agenda.get_by_role('button',name='Importar y exportar contactos',exact=True).click()
+    expect(page.get_by_role('menu').get_by_role('menuitem')).to_have_text(['Exportar PDF','Exportar CSV','Importar contactos'])
     with page.expect_download() as agenda_download:
      page.get_by_role('menuitem',name='Exportar CSV',exact=True).click()
     csv_path=agenda_download.value.path();csv_text=Path(csv_path).read_text(encoding='utf-8-sig')
     assert agenda_download.value.suggested_filename=='agenda-moderno-clientes.csv'
     assert '"ID";"Nombre";"Razón social";"Tipo"' in csv_text and 'Cliente ficticio' in csv_text
-    page.locator('.contact-settings-trigger').click()
+    agenda.get_by_role('button',name='Importar y exportar contactos',exact=True).click()
     page.get_by_role('menuitem',name='Importar contactos',exact=True).click()
     expect(page.locator('.agenda-import-sheet')).to_be_visible()
     expect(page.locator('#impT>button')).to_have_text(['Clientes','Proveedores','Contratistas','Técnicos','Team'])

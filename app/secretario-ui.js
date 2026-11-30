@@ -240,10 +240,15 @@ var ModernoSecretary=(()=>{
     if(state.view!==first)return false;
     home=true;homePending=false;refresh();return true;
   }
-  function openFinance(){
+  function openFinance(openConversation=!financeLocal){
     checkIdentity();if(!financeEnabled||!ready()||financeTransition)return false;
     const first=financeViews.find(view=>canView(view));if(!first)return false;
-    if(busyEditor(first,undefined,openFinance))return false;
+    if(busyEditor(first,undefined,()=>openFinance(openConversation)))return false;
+    if(!openConversation){
+      home=false;homePending=false;collapsed=true;nativeFinance=false;
+      preview?.node.remove();preview=null;documentOpen=false;
+      go(first);return state.view===first;
+    }
     const opened=enterFinance(first);
     if(opened)composer?.focus({preventScroll:true});
     return opened;
@@ -331,6 +336,7 @@ var ModernoSecretary=(()=>{
   }
   function showLauncher(mode){
     if((launcher?.dataset.mode??null)===mode)return;
+    launcher?.remove();
     const label=mode==='finance-local'?'Abrir Secretario':'Modo IA';
     launcher=mode==='finance'?modeButton(label,()=>changeFinanceMode(true)):mode?button(label,unfold,'secretary-reopen'):null;
     if(launcher){
@@ -340,17 +346,18 @@ var ModernoSecretary=(()=>{
       launcher.disabled=!!financeTransition;
       if(mode!=='finance')launcher.prepend(icon('launcher'));
     }
-    window.ModernoHeaderActions?.setSecretaryControl(launcher);
+    window.ModernoHeaderActions?.setSecretaryControl(mode==='finance-local'?null:launcher);
+    if(mode==='finance-local')document.body.append(launcher);
   }
   function returnToConversation(){
     if(!ready())return;
     if(preview){preview.node.remove();preview=null;}
     if(document.querySelector('#view .finance-document-editor')&&draftEditing()){
-      if(draftDirty()){openFinance();return;}
+      if(draftDirty()){openFinance(true);return;}
       state.draft=null;state.fView=null;state.qView=null;
       home=true;collapsed=false;render();
     }else{
-      if(!supported()||state.view==='presedit'){openFinance();return;}
+      if(!supported()||state.view==='presedit'){openFinance(true);return;}
       home=true;collapsed=false;refresh();
     }
     composer?.focus();
@@ -1377,24 +1384,27 @@ var ModernoSecretary=(()=>{
   function refresh(){
     checkIdentity();
     if(!ready()||!supported()){showLauncher(null);clearLayout();finishFinanceTransition();lastView=financeLocal&&!ready()?null:state.view;return;}
-    if(nativeFinance&&financeViews.includes(state.view)){
+    const inFinance=financeViews.includes(state.view);
+    const localFinance=financeLocal&&inFinance;
+    if(nativeFinance&&inFinance){
       clearLayout();
       if(lastView!==state.view){questions=[];answers={};questionTarget=null;pendingAnswers={};}
       lastView=state.view;lastProject=null;home=false;homePending=false;
       showLauncher('finance');return;
     }
+    if(localFinance&&!financeViews.includes(lastView)&&!homePending){home=false;collapsed=true;}
     if(preview&&(preview.view!==state.view||preview.project!==state.currentProject)){preview.node.remove();preview=null;}
     const viewingDocument=!!expenseOverlay||!!preview||state.view==='presedit'||!!document.querySelector('#view .finance-document-editor');
     if(viewingDocument){home=false;}
-    else if(homePending&&financeViews.includes(state.view)||documentOpen&&(messages.length||desktopFinance())&&(lastView===state.view||lastView==='presedit'&&state.view==='proyecto')){
+    else if(homePending&&inFinance||!localFinance&&documentOpen&&(messages.length||desktopFinance())&&(lastView===state.view||lastView==='presedit'&&state.view==='proyecto')){
       home=true;homePending=false;collapsed=false;
-    }else if(lastView==null&&state.view==='informes')home=true;
+    }else if(!localFinance&&lastView==null&&state.view==='informes')home=true;
     documentOpen=viewingDocument;
     const projectId=activeProject()?.id||null,changedView=lastView!==state.view||lastProject!==projectId;
     if(changedView){questions=[];answers={};questionTarget=null;pendingAnswers={};if(busy&&requestContext&&!sameContext(requestContext)){contextInterrupted=true;controller?.abort();}}
     lastView=state.view;lastProject=projectId;
     if(!panel)build();
-    if(cornerPresented&&!desktopFinance()&&!(financeLocal&&financeViews.includes(state.view))){
+    if(cornerPresented&&!desktopFinance()&&!localFinance){
       panel.remove();showLauncher(null);
       document.body.classList.remove('secretary-home','secretary-lateral','secretary-folded','secretary-on','secretary-ai-finance');
       document.body.classList.toggle('secretary-previewing',!!preview);
@@ -1409,7 +1419,6 @@ var ModernoSecretary=(()=>{
     document.body.classList.toggle('secretary-document-open',viewingDocument);
     if(preview&&!preview.node.isConnected)document.getElementById('view')?.append(preview.node);
     panel.classList.toggle('is-home',home);panel.hidden=collapsed;panel.inert=!!financeTransition;
-    const inFinance=financeViews.includes(state.view);
     returnButton.hidden=home;exitButton.hidden=!inFinance||financeLocal;foldButton.hidden=inFinance&&!financeLocal;
     panel.classList.toggle('has-mode-exit',inFinance);
     document.body.classList.toggle('secretary-ai-finance',inFinance);
@@ -1421,7 +1430,7 @@ var ModernoSecretary=(()=>{
     // containing blocks. The central conversation remains ordinary view content.
     const mount=home?document.getElementById('view'):document.body;
     if(panel.parentElement!==mount)mount?.append(panel);
-    showLauncher(collapsed?(inFinance&&financeLocal?'finance-local':'project'):null);
+    showLauncher(collapsed?(localFinance?'finance-local':'project'):null);
     updateBusy();position();schedulePosition();if(changedView&&!messages.length)drawThread();if(!feedbackError)loadFeedback();
   }
   const cornerConnected=()=>cornerPresented&&ready()&&['proyecto','estancia','presedit'].includes(state.view);

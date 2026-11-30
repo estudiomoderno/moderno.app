@@ -17,6 +17,10 @@ on:
       - scripts/studio-login-browser.test.py
       - scripts/check-signup-configuration.mjs
       - app/brand/project-ui.css
+      - app/agenda-grid.js
+      - app/brand/agenda-ui.css
+      - ui/team-profile/agenda-grid.tsx
+      - scripts/agenda-browser.test.py
       - app/finance-grid.js
       - app/page-breadcrumbs.js
       - app/brand/finance-ui.css
@@ -92,6 +96,13 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' scripts/finance-redesign-browser.test.py; then
             python scripts/finance-redesign-browser.test.py
+          fi
+
+      - name: Validar Agenda y sus operaciones con contactos ficticios
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/agenda-grid.js app/brand/agenda-ui.css ui/team-profile/agenda-grid.tsx scripts/agenda-browser.test.py; then
+            python scripts/agenda-browser.test.py
           fi
 
       - name: Guardar diagnóstico visual solicitado
