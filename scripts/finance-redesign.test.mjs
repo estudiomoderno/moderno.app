@@ -71,8 +71,8 @@ test('invoice grid copies the supplied Card and filter composition classes exact
  assert.match(component,/variant="advanced"[\s\S]*advancedMode="popover"[\s\S]*advancedAlign="end"/);
  assert.match(component,/createFilterQuery<unknown>\(/);
  for(const id of ['initial-status','initial-date'])assert.match(component,new RegExp(id));
- assert.match(component,/useState<FilterQuery>\(SEED\)/);
- assert.match(component,/Button[\s\S]*variant="ghost"[\s\S]*disabled=\{query === SEED\}/);
+ assert.match(component,/useState<FilterQuery>\(initialQuery \?\? seed\)/);
+ assert.match(component,/Button[\s\S]*variant="ghost"[\s\S]*disabled=\{query === seed\}/);
  assert.match(component,/>\s*Restablecer\s*</);
  assert.match(component,/CardContent className="border-y px-0"/);
  assert.match(component,/CardFooter className="border-t-0 px-4 py-2\.5"/);
@@ -92,7 +92,7 @@ test('invoice grid copies the supplied Card and filter composition classes exact
  assert.match(component,/<Calendar[\s\S]*mode="single"[\s\S]*locale=\{es\}/);
  assert.match(component,/data: \{ advancedStatic: true \}/);
  assert.match(component,/filters-advanced-footer.*hidden/);
- assert.match(component,/label: "Fecha"/);
+ assert.match(component,/dateField\("date", "Fecha", "is"\)/);
  for(const size of [125,110,134,79,104])assert.match(component,new RegExp(`size: ${size}`));
 });
 

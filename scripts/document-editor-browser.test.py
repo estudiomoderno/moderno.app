@@ -88,7 +88,11 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture_setup)
             page.evaluate(document_setup)
-            page.get_by_title('Editar el presupuesto').click()
+            def quote_action(label):
+                page.get_by_role('button', name='Opciones de PS-0020', exact=True).click()
+                page.get_by_role('menuitem', name=label, exact=True).click()
+
+            quote_action('Editar el presupuesto')
             editor = page.locator('.finance-document-editor')
             expect(editor.get_by_role('heading', name='Editando PS-0020')).to_be_visible()
             expect(editor.get_by_role('button', name='Válido hasta', exact=True)).to_be_visible()
@@ -154,11 +158,11 @@ try:
             editor.get_by_role('button', name='Volver a Presupuestos').click()
 
             if width == 1440:
-                page.get_by_role('button', name='Vista previa del presupuesto').click()
+                quote_action('Vista previa del presupuesto')
                 expect(preview.get_by_role('combobox', name='Diseño PDF')).to_have_text('Diseño anterior')
                 expect(preview.locator('.pdf-page').first).to_be_visible()
                 preview.get_by_role('button', name='Cerrar vista previa').click()
-                page.get_by_role('button', name='Convertir en factura').click()
+                quote_action('Convertir en factura')
                 expect(editor.get_by_role('heading', name='Nueva factura')).to_be_visible()
                 expect(editor.get_by_role('button', name='Vencimiento del cobro', exact=True)).to_be_visible()
                 editor.get_by_role('button', name='+30 días').click()

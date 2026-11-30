@@ -6571,6 +6571,7 @@ function legacyFinanceInvoiceGrid(book){
   return `<div class="finance-data-card"><header class="finance-data-header"><div><h2>Facturas</h2><p>${rows.length} de ${all.length} facturas</p></div><div class="finance-data-actions">${financeGridFilters(book,filter,all)}<button class="btn btn-ghost" ${Object.values(filter).some(Boolean)?"":"disabled"} onclick="financeGridReset('${book}')">Restablecer</button></div></header><div class="finance-data-scroll"><table class="finance-data-table"><thead><tr><th>${financeSortButton(book,"ref","Factura",grid)}</th><th>${financeSortButton(book,"status","Estado",grid)}</th><th>${financeSortButton(book,"client","Cliente",grid)}</th><th>${financeSortButton(book,"project","Proyecto",grid)}</th><th>${financeSortButton(book,"total","Importe (con IVA)",grid)}</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${rowHtml||`<tr><td colspan="6"><div class="finance-empty"><b>Ninguna factura coincide con estos filtros</b><span>Prueba a cambiar o restablecer las condiciones.</span></div></td></tr>`}</tbody><tfoot><tr><td colspan="4">Total filtrado</td><td class="finance-grid-amount"><b>${fmt(total)}</b></td><td></td></tr></tfoot></table></div><footer class="finance-data-footer"><span>Página <b>${grid.page+1}</b> de <b>${pageCount}</b></span><nav aria-label="Paginación de facturas"><button type="button" aria-label="Página anterior" ${grid.page===0?"disabled":""} onclick="financeGridPage('${book}',${grid.page-1})">‹ Anterior</button>${pagination}<button type="button" aria-label="Página siguiente" ${grid.page>=pageCount-1?"disabled":""} onclick="financeGridPage('${book}',${grid.page+1})">Siguiente ›</button></nav><select aria-label="Facturas por página" onchange="financeGridPageSize('${book}',this.value)"><option value="5" ${grid.pageSize===5?"selected":""}>5 / página</option><option value="10" ${grid.pageSize===10?"selected":""}>10 / página</option><option value="25" ${grid.pageSize===25?"selected":""}>25 / página</option></select></footer></div>`;
 }
 function financeGridComponentData(book){
+  if(book==="quotes")return financeQuoteGridData();
   const sales=book==="sales";
   const invoices=sales?invoiceRows():[];
   const invoiceIndexes=new Map(invoices.map((row,index)=>[row,index]));
@@ -10847,58 +10848,68 @@ function quoteConversionSource(ref,brand){
   if(existing){toast("Este presupuesto ya está vinculado a la factura "+existing.ref);return null;}
   return matches[0];
 }
-function renderQuoteTransition(){
-  render();
-  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  document.querySelector('.quotes-results')?.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'ease-out'});
+function financeQuoteGridData(){
+  const available=byBrand(state.quotes);
+  const tones={pend:"pending",acc:"paid",rej:"overdue"};
+  const statuses=Object.entries(QST).map(([key,[label]])=>({key,label,tone:tones[key]}));
+  const sources=new Map();
+  const rows=available.flatMap(quote=>{
+    const project=state.projects.find(item=>item.id===quote.projectId && wsVisible(item.brand));
+    const brand=BRAND[quote.brand]?.name||"";
+    if(!financeSearchMatch(quote.ref,quote.client,brand,project?.name))return [];
+    const id="quote:"+state.quotes.indexOf(quote);
+    const status=Object.hasOwn(QST,quote.status)?quote.status:"pend";
+    const invoiced=!!quoteInvoice(quote);
+    const actions=[
+      {key:"documento",label:"Vista previa del presupuesto"},
+      {key:"editar",label:"Editar el presupuesto"},
+      {key:"duplicar",label:"Duplicar"},
+      ...(!invoiced&&canView("facturas")?[{key:"convertir",label:"Convertir en factura"}]:[]),
+      {key:"eliminar",label:"Eliminar"},
+    ];
+    sources.set(id,{quote,actions});
+    return [{id,ref:quote.ref,date:quote.date||"",client:quote.client||"Sin cliente",brand,invoiced,status,
+      statusLabel:QST[status][0],statusTone:tones[status],projectId:project?String(project.id):"",
+      projectCode:project?.num||"",projectName:project?.name||"",total:Number(quote.total)||0,actions}];
+  });
+  function current(id){
+    const source=sources.get(id);
+    if(!source||state.view!=="presupuestos"||state.qView==="nuevo"||_accessLoading||_accessRole==="gestoria"||!canView("presupuestos"))return null;
+    const index=state.quotes.indexOf(source.quote);
+    if(index<0||!wsVisible(source.quote.brand)||!byBrand([source.quote]).length)return null;
+    return {...source,index};
+  }
+  return {
+    book:"quotes",rows,statuses,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),
+    emptyMessage:available.length?"Ningún presupuesto coincide con estos filtros":"Aún no hay presupuestos. Crea el primero con «Nuevo presupuesto».",
+    onClient:id=>{const source=current(id);if(source?.quote.client)clientCard(source.quote.client);},
+    onStatus:(id,next)=>{const source=current(id);if(source&&Object.hasOwn(QST,next))setQuoteStatus(source.index,next);},
+    onAction:(id,key)=>{
+      const source=current(id);
+      if(!source?.actions.some(action=>action.key===key))return;
+      switch(key){
+        case "documento":return openSavedDocument("presupuesto",source.quote);
+        case "editar":return loadDoc(source.index,"presupuesto");
+        case "duplicar":return duplicateQuote(source.index);
+        case "eliminar":return delQuote(source.index);
+        case "convertir":return quoteToInvoice(source.index);
+      }
+    },
+  };
 }
 function vQuotesList(){
   if(window.ModernoPageBreadcrumbs?.projectBudgetSelected?.()&&canView("informes")&&canView("proyectos"))return vFinanceProjectBudget();
-  const F = state.qFilter = state.qFilter || {from:"",to:"",client:"",status:""};
-  const qs = byBrand(state.quotes);
-  const shown = qs.filter(q=> (!F.from||(q.date||"")>=F.from) && (!F.to||(q.date||"")<=F.to) && (!F.client||q.client===F.client) && (!F.status||(q.status||"pend")===F.status) && financeSearchMatch(q.ref,q.client,BRAND[q.brand]?.name,state.projects.find(p=>p.id===q.projectId)?.name));
-  const sum = st => shown.filter(q=>(q.status||"pend")===st).reduce((s,q)=>s+q.total,0);
-  const clientes = [...new Set(qs.map(q=>q.client))].sort();
-  return `<section class="quotes-page finance-page finance-quotes" data-ai-panel-ready="true"><header class="finance-page-heading"><div><p class="finance-eyebrow">Propuestas</p><h1 class="big">Presupuestos</h1><p class="sub">Seguimiento de propuestas, estados, proyectos y conversión a factura.</p></div></header>
-  ${draftsBox("presupuesto")}
-  <div class="flt" style="display:flex;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap">
-    <div><label>Desde</label><input id="qltFrom" type="date" value="${F.from}" onchange="state.qFilter.from=this.value;renderQuoteTransition()"></div>
-    <div><label>Hasta</label><input type="date" data-after="qltFrom" min="${F.from||""}" value="${F.to}" onchange="state.qFilter.to=this.value;renderQuoteTransition()"></div>
-    <div><label>Cliente</label><select onchange="state.qFilter.client=this.value;renderQuoteTransition()"><option value="">Todos</option>${clientes.map(c=>`<option value="${c}" ${F.client===c?"selected":""}>${c}</option>`).join("")}</select></div>
-    <div><label>Estado</label><div class="pill-tabs" style="margin:0;height:44px;box-sizing:border-box;align-items:center">
-      ${[["pend","Pendiente"],["acc","Aceptado"],["rej","Rechazado"]].map(([k,x])=>`<button class="${F.status===k?'on':''}" onclick="state.qFilter.status=state.qFilter.status==='${k}'?'':'${k}';renderQuoteTransition()">${x}</button>`).join("")}
-    </div></div>
-  </div>
-  <div class="fin-cards" style="grid-template-columns:repeat(3,1fr)">
-    <div class="fin-card" style="background:var(--gold-soft)"><span class="lab" style="background:var(--white)">Pendientes</span><div class="val">${fmt(sum("pend"))}</div></div>
-    <div class="fin-card" style="background:#DDF0DC"><span class="lab" style="background:var(--white)">Aceptados</span><div class="val">${fmt(sum("acc"))}</div></div>
-    <div class="fin-card" style="background:#F2B8AC"><span class="lab" style="background:var(--white)">Rechazados</span><div class="val">${fmt(sum("rej"))}</div></div>
-  </div>
-  <div class="quotes-results">${shown.length?`<table class="list quotes-table"><thead><tr><th>Ref.</th><th>Fecha</th><th>Cliente</th><th>Marca</th><th style="text-align:right">Total</th><th>Estado</th><th style="text-align:right">Acciones</th></tr></thead><tbody>
-    ${shown.map(q=>{ const i=state.quotes.indexOf(q), st=q.status||"pend", invoiced=!!quoteInvoice(q); return `<tr class="${invoiced?'quote-invoiced':''}">
-      <td data-label="Ref."><b>${q.ref}</b></td>
-      <td data-label="Fecha">${(q.date||"").split("-").reverse().join("/")}</td>
-      <td data-label="Cliente"><div class="quote-client-stack"><span style="cursor:pointer;text-decoration:underline" onclick="clientCard('${q.client}')">${q.client}</span>${q.projectId&&state.projects.find(x=>x.id===q.projectId)?` <button type="button" class="chip neutral quote-project-link" title="${state.projects.find(x=>x.id===q.projectId).name}" onclick="state.projTab='fin';go('proyecto',${q.projectId})"><img src="/brand/quote-project.svg" alt=""> ${state.projects.find(x=>x.id===q.projectId).num}</button>`:""}</div></td>
-      <td data-label="Marca"><span class="chip ${BRAND[q.brand]?.chip||''}">${BRAND[q.brand]?.name||'—'}</span></td>
-      <td data-label="Total" style="text-align:right"><b>${fmt(q.total)}</b></td>
-      <td data-label="Estado"><div class="quote-status-stack"><select onchange="setQuoteStatus(${i},this.value)" title="Cambiar el estado del presupuesto" style="background:${QST[st][1]};border:none;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer">
-        <option value="pend" ${st==="pend"?"selected":""}>Pendiente</option><option value="acc" ${st==="acc"?"selected":""}>Aceptado</option><option value="rej" ${st==="rej"?"selected":""}>Rechazado</option>
-      </select></div></td>
-      <td data-label="Acciones" style="text-align:right;white-space:nowrap"><div class="quote-actions">
-        <button class="btn btn-ghost" type="button" title="Vista previa del presupuesto" aria-label="Vista previa del presupuesto" onclick="openSavedDocument('presupuesto',state.quotes[${i}])">${ico("pdf")}</button>
-        <button class="btn btn-ghost" title="Editar el presupuesto" onclick="loadDoc(${i},'presupuesto')">${ico("q_editar")}</button>
-        <button class="btn btn-ghost" title="Duplicar: copia lista para otro cliente u obra" onclick="duplicateQuote(${i})">${ico("q_duplicar")}</button>
-        <button class="btn btn-ghost" style="color:var(--red-ink)" title="Eliminar este presupuesto" onclick="delQuote(${i})">${ico("eliminar")}</button>
-        ${invoiced?'<span class="quote-invoiced-badge"><img src="/brand/quote-invoiced.svg" alt="">Convertido en Factura</span>':`<button class="btn ${st==="acc"?"btn-gold":"btn-ghost"}" style="${st==="acc"?"":"opacity:.55"}" title="${st==="acc"?"Crear la factura de este presupuesto":"Solo los presupuestos aceptados se convierten en factura"}" onclick="${st==="acc"?`quoteToInvoice(${i})`:`toast('Marca el presupuesto como Aceptado para poder convertirlo en factura')`}">${ico("q_convertir")} Convertir en factura</button>`}
-      </div></td></tr>`}).join("")}
-  </tbody></table>`:`<div class="empty">${qs.length?"Ningún presupuesto coincide con los filtros.":"Aún no hay presupuestos. Crea el primero con «+ Nuevo presupuesto»."}</div>`}</div></section>`;
+  return `<section class="finance-page finance-quotes" data-ai-panel-ready="true">
+    ${draftsBox("presupuesto")}
+    <div class="finance-reui-grid-host" data-finance-grid-book="quotes"></div>
+  </section>`;
 }
 function setQuoteStatus(i,val){
   const q = state.quotes[i], st = q.status||"pend";
   if(val===st){ return; }
   if(val==="acc" && !q.projectId){ render(); acceptQuote(i); return; }
   q.status = val;
-  renderQuoteTransition(); toast("Estado de "+q.ref+": "+QST[val][0]);
+  render(); toast("Estado de "+q.ref+": "+QST[val][0]);
 }
 function acceptQuote(i){
   const q = state.quotes[i];
@@ -11690,7 +11701,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.26";
+const MODERNO_VER="v2.0.27";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13967,7 +13978,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2026"></script>
+<script src="/profile-component.js?v=2027"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2026">
 <script src="/document-pdf.js?v=2026"></script>
 <script src="/document-editor.js?v=2026"></script>
@@ -13977,7 +13988,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2022">
 <script src="/page-breadcrumbs.js?v=2022"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2022">
-<script src="/finance-grid.js?v=2022"></script>
+<script src="/finance-grid.js?v=2027"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>
 <script src="/workspace-views.js?v=2016"></script>
