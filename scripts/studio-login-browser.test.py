@@ -444,5 +444,39 @@ try:
   assert page.evaluate("!new URL(location.href).searchParams.has('recuperar')")
   print('PASS: direct recovery callback opens password reset without opening a study for the email proof session',flush=True)
   page.close()
+  for role, signed_in in [('admin',True),('admin',False),('colaborador',True)]:
+   page=browser.new_page(viewport={'width':1440,'height':900},locale='es-ES')
+   errors=[];writes=[]
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   page.add_init_script(auth_fixture+f"""
+    fixtureMembership={{estudio_id:'login-study',rol:'{role}'}};
+    window.fixtureRows=[{{bloque:'proyectos',contenido:[],updated_at:'2026-11-28T00:00:00Z',rol:'{role}'}}];
+    window.authError=null;
+    if({str(signed_in).lower()})window.fixtureSession={{user:fixtureUser,access_token:'fictitious-test-token'}};
+   """)
+   page.route('**/*',route)
+   page.goto(origin+'/es/documentos',wait_until='networkidle')
+   if not signed_in:
+    expect(page.locator('#loginScreen')).to_be_visible()
+    expect(page.locator('#office-documents')).to_have_count(0)
+    page.get_by_label('Correo electrónico',exact=True).fill('persona@example.invalid')
+    page.get_by_label('Contraseña',exact=True).fill('Fictional-password-123')
+    page.locator('#lg-mail').click()
+   page.wait_for_function("!_accessLoading&&ESTUDIO_ID==='login-study'",timeout=15000)
+   expect(page.locator('#loginScreen')).to_be_hidden()
+   menu=page.get_by_role('navigation',name='Menú principal')
+   if role=='admin':
+    expect(page).to_have_url(origin+'/es/documentos')
+    expect(page.locator('#office-documents').get_by_role('tab',name='Mis documentos')).to_be_visible()
+    expect(menu.get_by_role('button',name='Oficina',exact=True)).to_have_attribute('aria-expanded','true')
+    expect(menu.get_by_role('button',name='Documentos',exact=True)).to_have_attribute('aria-current','page')
+   else:
+    expect(page.locator('#office-documents')).to_have_count(0)
+    expect(page.locator('aside.sidebar [data-view=documentos]')).to_be_hidden()
+    expect(menu.get_by_role('button',name='Documentos',exact=True)).to_have_count(0)
+    expect(page.locator('#toast')).to_contain_text('Documentos está disponible para administradores del estudio')
+   assert not errors,errors;assert not writes,writes
+   print(role,signed_in,'PASS: direct Documents route after access verification; no real authentication or data writes',flush=True)
+   page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

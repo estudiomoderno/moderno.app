@@ -1258,7 +1258,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
 <script src="/router.js?v=365110"></script>
-<script src="/office-documents.js?v=1"></script>
+<script src="/office-documents.js?v=2"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -4492,7 +4492,12 @@ function applyRoleNav(){
 function go(view, arg){
   if(globalThis.ModernoUnsavedChanges?.active())return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
-  if(!canView(view)){ toast("No tienes acceso a esta sección"); view="home"; arg=undefined; }
+  // Keep the deep link while the study and its permissions are loading.
+  const pendingDocumentsAccess=view==="documentos"&&_accessLoading;
+  if(!pendingDocumentsAccess&&!canView(view)){
+    toast(view==="documentos"?ModernoOfficeDocuments.accessMessage():"No tienes acceso a esta sección");
+    view="home";arg=undefined;
+  }
   if(view!==state.view||arg!=null&&arg!==state.currentProject){
     if(globalThis.ModernoProjectEdit?.navigate(()=>go(view,arg)))return;
     if(globalThis.ModernoOfficeDocuments?.navigate(()=>go(view,arg)))return;
@@ -4528,7 +4533,10 @@ function render(){
   if(_accessLoading&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>'+(_accessError?'No se ha podido abrir el estudio':'Conectando con tu estudio')+'</h1><p>'+ModernoDaily.escape(_accessError||'Comprobando el acceso y cargando tus datos.')+'</p>'+(_accessError?'<p>Tus copias se conservan. Puedes descargar los cambios desde el estado de sincronización.</p>':'')+'<button class="btn btn-ghost" '+(_accessConnecting?'disabled':'')+' onclick="cloudLoad()">'+(_accessConnecting?'Conectando…':'Reintentar conexión')+'</button>'+((typeof ModernoInvitations!=='undefined'&&ModernoInvitations.context()&&_accessError)?'<button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión y usar la cuenta invitada</button>':'');return;}
   if((_accessRole==='contratista'||_accessRole==='cliente')&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>Acceso al proyecto</h1><p>Abre el enlace de proyecto que te ha compartido el estudio.</p><button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión</button>';return;}
   if(_accessRole==="gestoria"&&state.view!=="ajustes"){ V.innerHTML=vGestoria();applyRoleNav();return; }
-  if(!canView(state.view))state.view=canView('proyectos')?'proyectos':'home';
+  if(!canView(state.view)){
+    if(state.view==='documentos'&&state.sessionUser)toast(ModernoOfficeDocuments.accessMessage());
+    state.view=canView('proyectos')?'proyectos':'home';
+  }
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
   const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   const projectsEntering=state.view==='proyectos'&&!V.querySelector('.projects-identity');
@@ -11760,7 +11768,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.37";
+const MODERNO_VER="v2.0.38";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
