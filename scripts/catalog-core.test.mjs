@@ -49,3 +49,31 @@ test('replacement archives old resolver input and keeps unrelated config unchang
  const restored=C.restoreCatalog({...next,account:{name:'Nuevo nombre'}},config,next.catalogSeed);assert.deepEqual(restored.catalog,config.catalog);assert.equal(restored.account.name,'Nuevo nombre');
 });
 test('remote unit change after local save cannot merge with a proposed price',()=>{const base={catalog:[{id:8,price:40,unit:'ud'}]},local={catalog:[{id:8,price:60,unit:'ud'}]};assert.throws(()=>C.validatePriceMerge(base,local,{catalog:[{id:8,price:40,unit:'m2'}]}),/Conflicto/);assert.throws(()=>C.validatePriceMerge(base,local,{catalog:[]}),/Conflicto/);assert.doesNotThrow(()=>C.validatePriceMerge(base,local,{catalog:[{id:8,price:40,unit:'ud',name:'Nombre revisado'}]}));});
+
+test('workbook rows retain exact codes, notes, units and require a price for listed review rows',()=>{
+ const pending={...item,id:32,code:'01.032',name:'Maquinaria',itemType:'Maquinaria / medios aux.',desc:'Con descripción',unit:'jor',price:0,priceStatus:'revisar'};
+ assert.deepEqual(C.search([pending],{q:'DESCRIPCION',type:pending.itemType,unit:'jor',review:'pending'}),[pending]);
+ assert.throws(()=>C.line(pending),/precio positivo/);
+ assert.throws(()=>C.line(pending,{unitPrice:0}),/precio positivo/);
+ const line=C.line(pending,{unitPrice:120});
+ assert.equal(line.code,'01.032');
+ assert.equal(line.unit,'jor');
+ assert.equal(line.desc,pending.desc);
+ assert.equal(line.price,120);
+ assert.equal(pending.price,0);
+});
+
+test('a repeated workbook import preserves custom edits and historical links without adding records',()=>{
+ const template={version:'es-obra',locale:'es-ES',sourceSha256:'test-fixture',items:[{...item,id:12,code:'02.012',name:'Partida nueva',catalogImport:'test-fixture'}]};
+ const before={...cfg(),catalogArchive:[{...item,price:35}],catalog:[item,{...item,id:9,tipo:'Producto'}]};
+ const options={studyId:'a',verifiedStudyId:'a',reservedIds:[-1,-2]};
+ const next=C.replacement(before,template,options);
+ const after={...next,catalog:next.catalog.map(row=>row.id===-3?{...row,price:75}:row)};
+ assert.deepEqual(C.replacement(after,template,options),after);
+ assert.equal(after.catalogArchive.length,1);
+ assert.equal(after.catalog.find(row=>row.id===9).archived,undefined);
+ assert.equal(C.displaySource({catId:7},after).price,35);
+ assert.equal(C.displaySource({name:'Partida nueva'},after),undefined);
+ assert.throws(()=>C.replacement(after,{...template,sourceSha256:'different'},options),/origen/);
+ assert.throws(()=>C.replacement(before,{...template,items:[template.items[0],{...item,code:'02.012'}]},options),/duplicados/);
+});

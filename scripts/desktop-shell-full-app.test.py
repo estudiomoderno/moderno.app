@@ -257,6 +257,8 @@ try:
     if view in ['workspace','calendario']:
      expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
     if view=='agenda':expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
+    elif view=='catalogo':
+     expect(page.locator('[data-service-catalog]').get_by_text('Catálogo de Servicios',exact=True)).to_be_visible()
     elif view=='presupuestos':
      quotes=page.locator('[data-finance-grid-book="quotes"]')
      if width<=900:
@@ -270,8 +272,7 @@ try:
      assert page.locator('.catalog-board').count()==0
     if view=='catalogo':
      expect(page.locator('aside.sidebar [data-view=catalogo]')).to_have_text('Servicios')
-     expect(page.locator('.catalog-board')).to_be_visible()
-     expect(page.locator('.catalog-board select[aria-label=Tipo]')).to_contain_text('Servicios')
+     expect(page.locator('[data-service-catalog]').get_by_role('searchbox',name='Buscar en el catálogo')).to_be_visible()
     if view=='mail':
      expect(page.locator('.mail-connect-page')).to_be_visible()
      expect(page.locator('#mail-connect-title')).to_have_text('Conecta tu correo')
