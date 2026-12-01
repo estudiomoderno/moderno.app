@@ -2,7 +2,7 @@
 
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type FormEvent} from "react"
 import {type ColumnDef,type ExpandedState,type PaginationState,type RowSelectionState,useTable} from "@tanstack/react-table"
-import {ChevronRightIcon,FolderIcon,SearchIcon} from "lucide-react"
+import {ChevronRightIcon,FolderIcon,ListFilterIcon,SearchIcon} from "lucide-react"
 import {Button} from "./vendor/reui/button"
 import {Checkbox} from "./vendor/reui/checkbox"
 import {Dialog,DialogClose,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from "./vendor/reui/dialog"
@@ -95,13 +95,14 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
   return [...grouped.values()]
  },[pageRows])
  const activeFilters=flattenFilterConditions(filters).filter(rule=>rule.values.some(Boolean))
+ const filterCount=activeFilters.length
+ const filterAnnouncement=filterCount===0?"Sin filtros activos":filterCount===1?"1 filtro activo":filterCount+" filtros activos"
  const fields=useMemo<FilterField[]>(()=>fieldNames.map(id=>({
   id,label:filterLabels[id],type:"select",defaultOperator:"is_any_of",
   operators:[{value:"is_any_of",label:"es cualquiera de"}],
   options:[...new Set(rows.map(item=>fieldValue(item,id)))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}))
    .map(value=>({value,label:value})),data:{advancedStatic:true},
  })),[rows])
- const tableExpanded=useMemo(()=>({...Object.fromEntries(groups.map(group=>[group.id,true])),...expanded}),[groups,expanded])
  const recordKeys=useMemo(()=>({
   ids:new Set(existing.filter(line=>line.id!=null).map(line=>JSON.stringify([String(line.id),line.variantCode||""]))),
   codes:new Set(existing.filter(line=>line.id==null&&line.code).map(line=>normalize(line.code))),
@@ -125,7 +126,6 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
  },[currency])
  function resetPage(){
   setPagination(prior=>({...prior,pageIndex:0}))
-  setExpanded({})
   if(main.current)jumpToStart()
  }
  function jumpToStart(){
@@ -209,11 +209,12 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
  const table=useTable({
   features:dataGridFeatures,data:groups,columns,manualPagination:true,rowCount:matches.length,
   getRowId:node=>node.id,getSubRows:node=>node.children,getRowCanExpand:()=>true,
-  state:{expanded:tableExpanded,rowSelection,pagination},onExpandedChange:setExpanded,
+  state:{expanded,rowSelection,pagination},onExpandedChange:setExpanded,
   onPaginationChange:setPagination,onRowSelectionChange:setRowSelection,
   enableRowSelection:row=>!!row.original.item&&!alreadyAdded(row.original.item),enableSubRowSelection:false,
  })
- function toggle(id:string){setExpanded({...tableExpanded,[id]:!tableExpanded[id]})}
+ const isExpanded=(id:string)=>expanded===true||!!expanded[id]
+ function toggle(id:string){table.getRow(id).toggleExpanded()}
  function add(event:FormEvent){
   event.preventDefault()
   if(submitted||!selected.length)return
@@ -246,8 +247,12 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
         value={keyword} onChange={event=>{setKeyword(event.currentTarget.value);resetPage()}} />
       </InputGroup>
       <Filters variant="advanced" advancedMode="popover" advancedAlign="end" query={filters} onQueryChange={next=>{setFilters(next);resetPage()}}
+       trigger={<Button variant="outline" aria-label={filterCount?"Filtros, "+filterAnnouncement:"Filtros"}>
+        <ListFilterIcon aria-hidden="true" />Filtros
+        {filterCount>0&&<span aria-hidden="true" className="bg-muted text-muted-foreground rounded-sm px-1.5 text-xs tabular-nums">{filterCount}</span>}
+       </Button>}
        fields={fields} labels={{advancedFilter:"Filtros",showRecords:"Mostrar partidas",selectPlaceholder:"Seleccionar…",
-        searchOptions:"Buscar…",where:"Donde",and:"Y",or:"O",clear:"Borrar",apply:"Aplicar"}}
+        searchOptions:"Buscar…",where:"Donde",and:"Y",or:"O",clear:"Borrar",apply:"Aplicar",countAnnouncement:()=>filterAnnouncement}}
        className="catalog-filters-panel w-[28rem] [--filter-field-width:8rem] [--filter-operator-width:10rem] [&_[data-slot=filters-advanced-footer]]:hidden" />
       {(activeFilters.length>0||keyword)&&<Button variant="ghost" onClick={clearFilters}>Limpiar filtros</Button>}
      </div>}
@@ -273,19 +278,19 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
       </form>:mobile?<div className="grid gap-3 py-3">
        {pageRows.length>0&&<label className="flex items-center gap-2 text-sm">{pageCheckbox()}Seleccionar página</label>}
        {groups.map(group=><Frame key={group.id}>
-        <Button variant="ghost" className="w-full justify-start whitespace-normal text-start" aria-expanded={tableExpanded[group.id]} onClick={()=>toggle(group.id)}>
-         <ChevronRightIcon className={tableExpanded[group.id]?"rotate-90":""} aria-hidden="true" />{group.name}
+        <Button variant="ghost" className="w-full justify-start whitespace-normal text-start" aria-expanded={isExpanded(group.id)} onClick={()=>toggle(group.id)}>
+         <ChevronRightIcon className={isExpanded(group.id)?"rotate-90":""} aria-hidden="true" />{group.name}
         </Button>
-        {tableExpanded[group.id]&&<FramePanel className="grid gap-3">
+        {isExpanded(group.id)&&<FramePanel className="grid gap-3">
          {group.children?.map(node=>{const item=node.item!, row=table.getRow(node.id);return <div key={node.id} className="grid gap-2 border-b pb-3 last:border-0 last:pb-0" data-picker-mobile-row>
           <div className="flex min-w-0 items-start gap-2">
            {row.getCanSelect()&&<DataGridTableRowSelect row={row} />}
            <div className="min-w-0 flex-1"><span className="text-xs text-muted-foreground">{variantOf(item)?.code||item.code}</span>
             <p className="wrap-anywhere font-medium">{variantOf(item)?.name||item.name}</p></div>
-           <Button variant="outline" size="sm" aria-expanded={!!tableExpanded[node.id]} onClick={()=>toggle(node.id)}>Detalle</Button>
+           <Button variant="outline" size="sm" aria-expanded={isExpanded(node.id)} onClick={()=>toggle(node.id)}>Detalle</Button>
           </div>
           <p className="text-sm">{displayUnit(item.unit)} · {priceLabel(item)}</p>
-          {tableExpanded[node.id]&&itemDetails(item)}
+          {isExpanded(node.id)&&itemDetails(item)}
          </div>})}
         </FramePanel>}
        </Frame>)}

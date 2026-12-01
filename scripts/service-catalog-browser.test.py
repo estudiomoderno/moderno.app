@@ -205,7 +205,27 @@ try:
                 selector = picker.locator("[data-picker-mobile-row]") if mobile else picker.get_by_role("row")
                 return selector.filter(has=page.get_by_text(code, exact=True))
 
+            def chapter(name):
+                if mobile:
+                    return picker.get_by_role("button", name=name, exact=True)
+                return picker.get_by_role("row").filter(has=page.get_by_text(name, exact=True)).get_by_role("button")
+
+            def open_chapter(name):
+                button = chapter(name)
+                if button.get_attribute("aria-expanded") == "false":
+                    button.click()
+                expect(button).to_have_attribute("aria-expanded", "true")
+
+            def expect_initial_picker():
+                expect(finder).to_have_value("")
+                expect(picker.get_by_role("button", name="Filtros", exact=True)).to_have_text("Filtros")
+                expect(picker.get_by_role("button", name="Limpiar filtros")).to_have_count(0)
+                expect(chapter(first["cat"])).to_have_attribute("aria-expanded", "false")
+                expect(row(first["code"])).to_have_count(0)
+
+            expect_initial_picker()
             if width == 1440:
+                open_chapter(first["cat"])
                 panel = picker.locator(".catalog-picker-body")
                 footer = picker.locator("[data-slot=dialog-footer]")
                 before_y = footer.bounding_box()["y"]
@@ -232,11 +252,13 @@ try:
                     filter_panel.locator('[data-slot="filter-row"]').nth(index).get_by_role("button", name="Seleccionar…", exact=True).click()
                     page.get_by_text(value, exact=True).last.click()
                     expect(picker.get_by_text(field + " · " + value, exact=True)).to_be_visible()
+                    expect(picker.get_by_role("button", name="Filtros, 1 filtro activo")).to_have_text("Filtros1")
                     picker.get_by_role("heading",name="Añadir del catálogo").click()
                     expect(filter_panel).not_to_be_visible()
                     expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
                     picker.get_by_role("button", name="Limpiar filtros").click()
                 finder.fill(pending["code"])
+                open_chapter(pending["cat"])
                 row(pending["code"]).get_by_role("checkbox").check()
                 expect(picker.get_by_role("status")).to_contain_text("2 partidas seleccionadas")
                 expect(row(pending["code"]).get_by_text("Pendiente de definir")).to_be_visible()
@@ -257,11 +279,14 @@ try:
                 ]
                 assert page.evaluate("(c)=>state.catalog.find(i=>i.code===c).price", pending["code"]) == pending["price"]
                 picker_button.click()
+                expect_initial_picker()
                 finder.fill(first["code"])
+                open_chapter(first["cat"])
                 expect(row(first["code"]).get_by_text("Ya añadida")).to_be_visible()
                 expect(row(first["code"]).get_by_role("checkbox")).to_have_count(0)
             else:
                 finder.fill("Descripción breve persistida" if width==320 else first["code"])
+                open_chapter(first["cat"])
                 row(first["code"]).get_by_role("button", name="Detalle", exact=True).click()
                 expect(picker.locator("[data-picker-detail]").get_by_text("Descripción breve", exact=True)).to_be_visible()
                 row(first["code"]).get_by_role("checkbox").check()
@@ -270,6 +295,19 @@ try:
             expect(picker).not_to_be_visible()
             expect(picker_button).to_be_focused()
             assert page.evaluate("state.draft.lines.length") == (2 if width==1440 else 0)
+            if width in (1440,390):
+                page.evaluate("""()=>{
+                    state.draft=null;state.qView=null;
+                    Object.assign(state,{catQ:'sin coincidencias',catPickFamily:'otro capítulo',catPickType:'otro tipo',catPickView:'extras'});
+                    ModernoPageBreadcrumbs.openGenerator('facturas');
+                }""")
+                picker_button.click()
+                expect_initial_picker()
+                open_chapter(first["cat"])
+                row(first["code"]).get_by_role("checkbox").check()
+                picker.get_by_role("button", name="Añadir 1 partida").click()
+                expect(picker).not_to_be_visible()
+                assert page.evaluate("state.draft.kind==='factura'&&state.draft.lines.length===1")
             page.evaluate("state.draft=null;state.qView=null;go('catalogo')")
 
             page.evaluate("document.body.classList.add('dark')")

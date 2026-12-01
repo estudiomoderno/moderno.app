@@ -18,8 +18,9 @@ const CatalogUI=(()=>{
   if(!draft)return;
   const snapshot={draft,study:ESTUDIO_ID,catalog:JSON.stringify(state.catalog)};
   picking=snapshot;
+  Object.assign(state,{catQ:'',catPickFamily:'',catPickType:'',catPickView:'all'});
   const mount=window.ModernoProfileComponent?.mountCatalogPicker;
-  if(draft.kind!=='presupuesto'||!mount){pickerDraw();return;}
+  if(!mount){pickerDraw();return;}
   window.ModernoDocumentEditor?.closePreview();
   const host=document.createElement('div');
   host.dataset.catalogPickerHost='';
