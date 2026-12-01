@@ -4513,7 +4513,7 @@ document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{_wan
 drawBrandSwitch();
 
 function render(){
-  window.ModernoDocumentEditor?.validatePreview();
+  globalThis.ModernoDocumentEditor?.validatePreview();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
