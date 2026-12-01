@@ -51,7 +51,7 @@ permissions:
 jobs:
   visual-regression:
     name: Proyectos con datos ficticios en Chromium
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Obtener codigo sin credenciales persistentes
