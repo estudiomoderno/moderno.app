@@ -249,7 +249,10 @@ try:
     reference=page.locator('#project-window-bar .pw-tab-select').first
     reference.wait_for(state='visible')
    # Warm real renderers once, so their existing normalizations are not attributed to the new shell.
-   routes=page.locator('aside.sidebar .nav-item[data-view]:not([data-view=utilidades]):not([data-view=conversaciones])').evaluate_all('(bs)=>bs.map(b=>b.dataset.view)')
+   routes=page.locator('aside.sidebar .nav-item[data-view]:not([data-view=utilidades]):not([data-view=conversaciones]):not([data-view=documentos])').evaluate_all('(bs)=>bs.map(b=>b.dataset.view)')
+   # The document library requires a studio. Its browser fixture supplies one and exercises the route.
+   assert not page.evaluate("canView('documentos')")
+   assert page.locator('aside.sidebar [data-view=documentos]').is_hidden()
    assert page.locator('aside.sidebar [data-view=utilidades]').is_hidden()
    assert page.locator('aside.sidebar [data-view=conversaciones]').is_hidden()
    for view in routes:
