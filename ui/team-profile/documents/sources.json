@@ -1,0 +1,46 @@
+{
+  "@reui/rich-text-editor-1": {
+    "url": "https://reui.io/r/base-nova/rich-text-editor-1.json",
+    "adaptedFiles": [
+      "formatting-toolbar.tsx",
+      "rich-text-controls.tsx",
+      "rich-text-link.tsx",
+      "rich-text-highlight.tsx",
+      "rich-text-content.tsx",
+      "rich-text-state.ts",
+      "rich-text-toolbar.tsx",
+      "rich-text-task-item.tsx",
+      "rich-text-extensions.ts"
+    ]
+  },
+  "@reui/rich-text-editor-2": {
+    "url": "https://reui.io/r/base-nova/rich-text-editor-2.json",
+    "adaptedFiles": [
+      "rich-text-bubble-bar.tsx",
+      "rich-text-table.tsx",
+      "rich-text-outline.tsx"
+    ]
+  },
+  "@reui/solution-files-1": {
+    "url": "https://reui.io/r/base-nova/solution-files-1.json",
+    "adaptedFiles": [
+      "file-card-grid.tsx",
+      "folder-band.tsx"
+    ]
+  },
+  "@reui/rich-text-editor-3": {
+    "url": "https://reui.io/r/base-nova/rich-text-editor-3.json",
+    "adaptedFiles": [
+      "rich-text-changes.ts",
+      "change-navigator.tsx"
+    ]
+  },
+  "@reui/rich-text-editor-4": {
+    "url": "https://reui.io/r/base-nova/rich-text-editor-4.json",
+    "adaptedFiles": []
+  },
+  "@reui/rich-text-editor-5": {
+    "url": "https://reui.io/r/base-nova/rich-text-editor-5.json",
+    "adaptedFiles": []
+  }
+}

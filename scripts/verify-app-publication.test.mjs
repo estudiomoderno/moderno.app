@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readdir} from 'node:fs/promises';
 import {verifyDirectSignupEndpoint,verifyPublication} from './verify-app-publication.mjs';
 
 const expectedAssets=[
+ 'router.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css',
  'studio-password.js',
  'secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css',
  'studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
@@ -27,9 +29,15 @@ test('publication checks every public entry/module with no credentials and a fix
  const seen=[];
  await verifyPublication({readResource:async name=>Buffer.from(name),revision:'fictional-revision',fetchResource:async(url,options)=>{
   assert.equal(url.hostname,'app.moderno.app');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(url.searchParams.get('publication'),'fictional-revision');
-  const name=url.pathname==='/'?'index.html':url.pathname.slice(1);seen.push(name);return new Response(name);
+  seen.push(url.pathname);
+  return new Response(['/','/es/documentos'].includes(url.pathname)?'index.html':url.pathname.slice(1));
  }});
- assert.equal(seen.length,188);assert.ok(expectedAssets.every(name=>seen.includes(name)));
+ const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
+ assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
+ assert.equal(seen.length,193+chunks.length);
+ assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
+ assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));
+ assert.ok(seen.includes('/es/documentos'));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{

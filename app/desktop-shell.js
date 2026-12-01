@@ -7,7 +7,7 @@ var ModernoDesktopShell=(()=>{
  const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
  const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
  const officeRoutes=[
-  ['agenda','Agenda'],['informes','Finanzas'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
+  ['agenda','Agenda'],['informes','Finanzas'],['documentos','Documentos'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
  ];
  const resources=[
   ['plantillas','Plantillas'],['tutoriales','Tutoriales'],['documentacion','Documentación'],['soporte','Soporte'],

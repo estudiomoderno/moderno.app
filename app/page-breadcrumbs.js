@@ -12,7 +12,7 @@ var ModernoPageBreadcrumbs=(()=>{
   {view:'prevision',label:'Previsión'}
  ];
  const financeViews=['informes','presupuestos','facturas','contabilidad','prevision'];
- const labels={home:'Inicio',proyectos:'Proyectos',proyecto:'Proyecto',estancia:'Estancia',informes:'Resumen',facturas:'Ventas',presupuestos:'Presupuestos',contabilidad:'Gastos',prevision:'Previsión',workspace:'Tareas',agenda:'Agenda',mail:'Mail',calendario:'Calendario',conversaciones:'Conversaciones',biblioteca:'Productos',catalogo:'Servicios',automatizaciones:'Automatizaciones',utilidades:'Utilidades',integraciones:'Integraciones',plugins:'Plugins',plantillas:'Plantillas',tutoriales:'Tutoriales',soporte:'Soporte',ajustes:'Ajustes',admin:'Administración'};
+ const labels={documentos:'Documentos',home:'Inicio',proyectos:'Proyectos',proyecto:'Proyecto',estancia:'Estancia',informes:'Resumen',facturas:'Ventas',presupuestos:'Presupuestos',contabilidad:'Gastos',prevision:'Previsión',workspace:'Tareas',agenda:'Agenda',mail:'Mail',calendario:'Calendario',conversaciones:'Conversaciones',biblioteca:'Productos',catalogo:'Servicios',automatizaciones:'Automatizaciones',utilidades:'Utilidades',integraciones:'Integraciones',plugins:'Plugins',plantillas:'Plantillas',tutoriales:'Tutoriales',soporte:'Soporte',ajustes:'Ajustes',admin:'Administración'};
  const allowed=()=>finance.filter(item=>canView(item.view)&&document.querySelector('aside.sidebar .nav-item[data-view="'+item.view+'"]'));
  const financial=()=>financeViews.includes(state.view);
  function routeName(){
@@ -87,7 +87,7 @@ var ModernoPageBreadcrumbs=(()=>{
  function fallbackRoute(items){
   routeHost.replaceChildren();
   const nav=document.createElement('nav');nav.className='route-fallback';nav.setAttribute('aria-label','Ruta de navegación');routeHost.append(nav);
-  const symbols={home:'⌂',proyectos:'▦',proyecto:'▦',estancia:'▦',informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷',workspace:'☷',agenda:'♙',mail:'✉',calendario:'□',biblioteca:'▣',catalogo:'◇',plantillas:'▤',tutoriales:'▷',soporte:'○',ajustes:'⚙'};
+  const symbols={documentos:'▤',home:'⌂',proyectos:'▦',proyecto:'▦',estancia:'▦',informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷',workspace:'☷',agenda:'♙',mail:'✉',calendario:'□',biblioteca:'▣',catalogo:'◇',plantillas:'▤',tutoriales:'▷',soporte:'○',ajustes:'⚙'};
   items.forEach((item,index)=>{
    if(index){const separator=document.createElement('span');separator.className='route-fallback-separator';separator.textContent='›';separator.setAttribute('aria-hidden','true');nav.append(separator);}
    const el=document.createElement(index===items.length-1?'span':'button');el.className=index===items.length-1?'route-fallback-current':'route-fallback-link';

@@ -357,6 +357,7 @@ window.ModernoDocumentEditor = (() => {
         const sheet = document.createElement('img');
         sheet.alt = 'Página ' + i;
         sheet.className = 'document-pdf-print-page';
+        if (ctx.local && viewport.width > viewport.height) sheet.classList.add('document-pdf-print-landscape');
         sheet.src = url;
         pages.push(sheet);
       }
@@ -398,7 +399,7 @@ window.ModernoDocumentEditor = (() => {
         preparePreview(ctx);
       } : undefined,
       onClose: () => closePreview(),
-      onEdit: ctx.editable ? () => editInViewer(ctx) : undefined,
+      onEdit: ctx.local ? () => closePreview() : ctx.editable ? () => editInViewer(ctx) : undefined,
       onDownload: () => downloadPdf(ctx),
       onPrint: () => printPdf(ctx),
       onShare: canShare ? () => sharePdf(ctx) : undefined,
@@ -466,6 +467,12 @@ window.ModernoDocumentEditor = (() => {
       attempt.task = null;
       if (ctx.source) choices.set(ctx.source, variant);
       updateViewer(ctx);
+      if (ctx.initialAction) {
+        const action = ctx.initialAction;
+        ctx.initialAction = null;
+        if (action === 'download') downloadPdf(ctx);
+        if (action === 'print') printPdf(ctx).catch(() => toast('No se pudo imprimir el PDF.'));
+      }
     } catch (error) {
       if (!active()) return;
       if (variant === 'anterior' && error.name === 'LegacyPageOverflow') {
@@ -562,9 +569,24 @@ window.ModernoDocumentEditor = (() => {
     return true;
   }
 
+  function openLocalPdf({ source, title, valid: stillCurrent, generate, action }) {
+    if (!viewerAvailable() || !stillCurrent()) return false;
+    const identity = fileViewIdentity();
+    const valid = () => identity === fileViewIdentity() && stillCurrent();
+    showViewer({
+      source, title, valid, local: true, attachment: true, initialAction: action,
+      notice: action === 'share' ? 'Puedes compartir el archivo desde la barra del visor si el dispositivo lo admite.' : undefined,
+      build: async active => {
+        const blob = await generate();
+        return active() ? blob : null;
+      },
+    });
+    return true;
+  }
+
   return {
     available: () => !failed && typeof window.ModernoProfileComponent?.mountDocumentForm === 'function',
-    refresh, openPreview, openAttachment, closePreview,
+    refresh, openPreview, openAttachment, openLocalPdf, closePreview,
     validatePreview() { if (preview && !preview.valid()) closePreview(false); },
   };
 })();

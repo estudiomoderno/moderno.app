@@ -1,4 +1,4 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -10,6 +10,7 @@ files.push('brand/finance-icons/folder-simple-star-light.svg');
 files.push('unsaved-changes.js','agenda-grid.js','document-editor.js','document-pdf.js','brand/document-editor.css',
  'gestoria.js', ...['pdf.js','pdf.worker.js','writer.js','LiberationSans-Regular.ttf','LiberationSans-Bold.ttf','LiberationSerif-Regular.ttf','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm','cmaps/UniJIS-UCS2-H.bcmap'].map(name=>'brand/document-pdf/'+name));
 files.push('catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css');
+files.push('router.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
 files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
 files.push('studio-password.js','studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
@@ -40,14 +41,19 @@ export async function verifyDirectSignupEndpoint({fetchResource=fetch}={}){
 }
 export async function verifyPublication({fetchResource=fetch,readResource=name=>readFile(new URL('../app/'+name,import.meta.url)),revision='check'}={}){
   // Fixed public origin and resources, no authentication or arbitrary target URLs.
-  for(const name of files){
+  const documentChunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url)))
+    .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/office-documents/chunks/'+name);
+  const entries=[...files,...documentChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
+  entries.push(['index.html','/es/documentos']);
+  for(const [name,publicPath] of entries){
+    const label=publicPath==='/es/documentos'?publicPath:name;
     const expected=await readResource(name);
-    const url=new URL('/'+(name==='index.html'?'':name),'https://app.moderno.app');url.searchParams.set('publication',revision);
+    const url=new URL(publicPath,'https://app.moderno.app');url.searchParams.set('publication',revision);
     const response=await fetchResource(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(20000),headers:{'Cache-Control':'no-cache'}});
-    if(!response.ok)throw Error(name+': HTTP '+response.status);
+    if(!response.ok)throw Error(label+': HTTP '+response.status);
     const actual=new Uint8Array(await response.arrayBuffer());
-    if(hash(actual)!==hash(expected))throw Error(name+': el recurso público no coincide con el commit desplegado');
-    console.log(name+': contenido público verificado');
+    if(hash(actual)!==hash(expected))throw Error(label+': el recurso público no coincide con el commit desplegado');
+    console.log(label+': contenido público verificado');
   }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
