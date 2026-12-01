@@ -87,6 +87,7 @@ ${content}
 
 function adaptSidebar(source) {
   return source.replace('  SidebarTrigger,','  SidebarTrigger,\n  useSidebar,')
+    .replace('import { SearchForm } from "./search-form"\n', '')
     .replace('import { NavWorkspace } from "./nav-workspace"', `import { AccountMenu } from "./c-sidebar-1"
 import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
     .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps }: {
@@ -96,13 +97,13 @@ import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
   mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
 }) {
   const { isMobile, open, openMobile } = useSidebar()
-  const { home, main, secondary } = navItems(workspace, run)`)
+  const { home, main, secondary } = navItems(workspace, run, requestSearch)`)
     .replace('<Sidebar collapsible="icon" variant="floating">', '<Sidebar collapsible="icon" variant="floating" {...mobileProps}>')
     .replace('            ReUI\n', '            Moderno.app\n')
     .replace('<SidebarTrigger className=', `<SidebarTrigger aria-expanded={isMobile ? openMobile : open}
           aria-label={isMobile ? "Cerrar menú" : open ? "Comprimir menú lateral" : "Desplegar menú lateral"} className=`)
     .replace('<SidebarContent>', '<SidebarContent role="navigation" aria-label="Menú principal">')
-    .replace('<SearchForm />', '<SearchForm onRequest={requestSearch} />')
+    .replace('        <div className="py-2 pt-2">\n          <SearchForm />\n        </div>\n\n', '')
     .replace('<NavMain />', '<NavMain key={workspace.settings ? "settings" : "app"} home={home} items={main} label={workspace.settings ? "Ajustes" : "Workspace"} />')
     .replace('<NavSecondary />', '<NavSecondary items={secondary} />')
     .replace('<NavWorkspace />', '<AccountMenu account={workspace.account} commands={workspace.commands} run={run} />');
@@ -181,11 +182,25 @@ import { type RunAction, type Workspace } from "@/moderno-workspace"
 
 function adaptMain(source) {
   return source.replace('import { useState }', 'import { useEffect, useState }')
-    .replace('import { NAV_MAIN, type NavChild, type NavItem } from "./data"', 'import { type NavChild, type NavItem } from "@/moderno-workspace"')
+    .replace('import { NAV_MAIN, type NavChild, type NavItem } from "./data"', `import { type NavChild, type NavItem } from "@/moderno-workspace"
+import { SearchForm } from "./search-form"`)
     .replace('<SidebarMenuSubButton render={<a href="#" />} isActive={child.isActive}>',
       '<SidebarMenuSubButton render={<button type="button" />} className="w-full" data-desktop-view={child.id} isActive={child.isActive} aria-current={child.isActive ? "page" : undefined} onClick={child.activate}>')
     .replace('<DropdownMenuItem key={child.id} render={<a href="#" />}>',
       '<DropdownMenuItem key={child.id} onClick={child.activate} aria-current={child.isActive ? "page" : undefined}>')
+    .replace('function NavSubMenu({ id, children }: { id: string; children: NavChild[] })',
+      'function NavSubMenu({ id, children, search }: { id: string; children: NavChild[]; search?: () => void })')
+    .replace('      {children.map((child) => (', `      {search && <SidebarMenuSubItem><SearchForm onRequest={search} /></SidebarMenuSubItem>}
+      {children.map((child) => (`)
+    .replace('            {item.children.map((child) => (', `            {item.search && (
+              <DropdownMenuItem onClick={item.search}>
+                <IconPlaceholder lucide="SearchIcon" tabler="IconSearch" hugeicons="Search01Icon" phosphor="MagnifyingGlassIcon" remixicon="RiSearchLine" aria-hidden="true" />
+                Buscar proyecto
+              </DropdownMenuItem>
+            )}
+            {item.children.map((child) => (`)
+    .replace('<NavSubMenu id={item.id} children={item.children} />',
+      '<NavSubMenu id={item.id} children={item.children} search={item.search} />')
     .replace('const { state } = useSidebar()', 'const { state, isMobile } = useSidebar()')
     .replace('useState(() => item.children.some((c) => c.isActive))', 'useState(() => item.id === "proyectos" || item.children.some(c => c.isActive))')
     .replaceAll('<SidebarMenuItem>\n      {/* Sidebar */}', '<SidebarMenuItem className={item.id === "oficina" ? "mt-2" : undefined}>\n      {/* Sidebar */}')

@@ -85,11 +85,12 @@ export type NavChild = { id: string; label: string; isActive: boolean; activate:
 export type NavItem = Omit<NavChild, 'activate'> & {
   icon: ReactNode;
   activate?: () => void;
+  search?: () => void;
   badge?: number;
   children?: NavChild[];
 };
 
-export function navItems(workspace: Workspace, run: RunAction): { home?: NavItem; main: NavItem[]; secondary: NavItem[] } {
+export function navItems(workspace: Workspace, run: RunAction, requestSearch: () => void): { home?: NavItem; main: NavItem[]; secondary: NavItem[] } {
   const child = ({ view, label, current }: Route): NavChild => ({
     id: view, label, isActive: current, activate: () => run(() => workspace.navigate(view)),
   });
@@ -103,8 +104,9 @@ export function navItems(workspace: Workspace, run: RunAction): { home?: NavItem
   if (settings) return { main: settings.map(leaf), secondary };
 
   const mail = officeRoutes.find(route => route.view === 'mail');
+  const calendar = workspaceRoutes.find(route => route.view === 'calendario');
   const tasks = workspaceRoutes.find(route => route.view === 'workspace');
-  const office = [...officeRoutes.filter(route => route.view !== 'mail'), ...workspaceRoutes.filter(route => route.view !== 'workspace')];
+  const office = [...officeRoutes.filter(route => route !== mail), ...workspaceRoutes.filter(route => route !== tasks && route !== calendar)];
   const projects: NavChild[] = workspace.recent.map(project => ({
     id: 'proyecto:' + project.id, label: project.title, isActive: project.id === workspace.projectId,
     activate: () => run(() => workspace.openProject(project.id)),
@@ -113,13 +115,14 @@ export function navItems(workspace: Workspace, run: RunAction): { home?: NavItem
   const main: NavItem[] = [];
   if (projects.length) main.push({
     id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
-    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects,
+    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects, search: requestSearch,
   });
   if (office.length) main.push({
     id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
     isActive: office.some(route => route.current), children: office.map(child),
   });
   if (mail) main.push(leaf(mail));
+  if (calendar) main.push(leaf(calendar));
   if (tasks) main.push(leaf(tasks));
   return { home: leaf(workspace.home), main, secondary };
 }
