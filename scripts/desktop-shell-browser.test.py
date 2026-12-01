@@ -77,12 +77,16 @@ try:
    main=menu.locator('[data-slot=sidebar-content] > [data-slot=sidebar-group]')
    label=main.locator('[data-slot=sidebar-group-label]')
    expect(label).to_have_text('Workspace')
-   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text(['Secretario','Proyectos','Oficina','Mail','Tareas'])
+   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text(['Secretario','Proyectos','Oficina','Mail','Calendario','Tareas'])
    assert label.bounding_box()['y']>main.get_by_role('button',name='Secretario').bounding_box()['y']
    office=main.get_by_role('button',name='Oficina',exact=True)
    projects=main.get_by_role('button',name='Proyectos',exact=True)
    expect(office).to_have_attribute('aria-expanded','false')
    expect(projects).to_have_attribute('aria-expanded','true')
+   office.click()
+   expect(main.locator('#subnav-oficina')).to_be_visible()
+   expect(main.locator('#subnav-oficina').get_by_role('button',name='Calendario',exact=True)).to_have_count(0)
+   office.click()
    assert label.bounding_box()['y']<projects.bounding_box()['y']
    project_group=projects.locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]').bounding_box()
    assert office.bounding_box()['y']>=project_group['y']+project_group['height']+8
@@ -100,7 +104,13 @@ try:
    assert profile.bounding_box()['y']>tasks.bounding_box()['y']
    search_button=menu.get_by_role('button',name='Buscar proyecto',exact=True)
    assert search_button.bounding_box()['height']==32
-   assert search_button.bounding_box()['y']<main.bounding_box()['y']
+   project_rows=menu.locator('#subnav-proyectos > [data-slot=sidebar-menu-sub-item]')
+   expect(project_rows.nth(0).get_by_role('button',name='Buscar proyecto',exact=True)).to_be_visible()
+   expect(project_rows.nth(1).get_by_role('button',name='Ver todos los proyectos',exact=True)).to_be_visible()
+   projects.click()
+   expect(search_button).to_have_count(0)
+   projects.click()
+   expect(search_button).to_be_visible()
    expect(menu.get_by_role('button',name='Notificaciones',exact=True)).to_have_count(0)
    profile.click()
    expect(page.get_by_role('menuitem',name='Cerrar sesión')).to_be_visible()
@@ -124,9 +134,18 @@ try:
     page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
     expect(main.get_by_role('button',name='Tareas',exact=True)).to_be_visible()
     expect(profile).to_be_visible()
-    main.get_by_role('button',name='Oficina',exact=True).click()
-    page.get_by_role('menuitem',name='Calendario',exact=True).click()
+    main.get_by_role('button',name='Calendario',exact=True).click()
     expect(breadcrumb).to_have_text('Calendario')
+    if width==1440:
+     projects.press('Enter')
+     project_menu=page.get_by_role('menu')
+     expect(project_menu.get_by_role('menuitem').first).to_have_text('Buscar proyecto')
+     expect(project_menu.get_by_role('menuitem').nth(1)).to_have_text('Ver todos los proyectos')
+     project_menu.get_by_role('menuitem',name='Buscar proyecto',exact=True).click()
+     collapsed_finder=page.get_by_role('dialog',name='Buscar proyecto')
+     expect(collapsed_finder.get_by_role('textbox',name='Buscar proyecto')).to_be_focused()
+     page.keyboard.press('Escape')
+     expect(collapsed_finder).to_be_hidden()
     expand.press('Enter')
     expect(menu.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
     expect(main.get_by_role('button',name='Calendario',exact=True)).to_have_attribute('aria-current','page')
@@ -140,7 +159,6 @@ try:
     assert sheet.get_attribute('data-side')=='left'
     assert sheet.get_attribute('data-mobile')=='true'
     assert 0<sheet.bounding_box()['width']<=min(width,384)+1
-    sheet.get_by_role('button',name='Oficina',exact=True).click()
     calendar=sheet.get_by_role('button',name='Calendario',exact=True)
     calendar.click()
     expect(breadcrumb).to_have_text('Calendario')
@@ -170,6 +188,8 @@ try:
    if width<768:
     page.get_by_role('button',name='Abrir menú').click()
     menu.get_by_role('button',name='Buscar proyecto',exact=True).click()
+   elif width==900:
+    search_button.click()
    else:
     page.keyboard.press('Control+k')
    finder=page.get_by_role('dialog',name='Buscar proyecto')
