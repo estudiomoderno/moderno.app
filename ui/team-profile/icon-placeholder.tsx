@@ -90,6 +90,10 @@ export function IconPlaceholder({
 }: {
   lucide: keyof typeof LUCIDE_ICONS
   className?: string
+  tabler?: string
+  hugeicons?: string
+  phosphor?: string
+  remixicon?: string
 }) {
   const Icon = LUCIDE_ICONS[lucide]
   return <Icon aria-hidden="true" className={className} />

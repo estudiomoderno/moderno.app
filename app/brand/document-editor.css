@@ -86,10 +86,12 @@ body:has([data-document-editor]) #toast { pointer-events: none; }
 }
 .document-pdf-print-page { display: block; width: 210mm; height: 297mm; max-width: none; object-fit: contain; }
 @page modernoDocument { size: A4; margin: 0; }
+@page modernoDocumentLandscape { size: A4 landscape; margin: 0; }
 @media print {
   #printZone:has(.document-pdf-print-page) { position: static; }
   #printZone .document-pdf-print-page {
     page: modernoDocument; break-inside: avoid; break-after: page;
   }
+  #printZone .document-pdf-print-landscape { page: modernoDocumentLandscape; width: 297mm; height: 210mm; }
   #printZone .document-pdf-print-page:last-child { break-after: auto; }
 }
