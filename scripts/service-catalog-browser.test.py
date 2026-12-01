@@ -226,7 +226,7 @@ try:
                 picker.get_by_role("button", name="Página siguiente").click()
                 expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
                 for index, field, value in [(0,"Capítulo",pending["cat"]),(1,"Tipo",pending["itemType"])]:
-                    picker.get_by_role("button", name="Filtros", exact=True).click()
+                    picker.get_by_role("button", name="Filtros", exact=False).first.click()
                     filter_panel = page.locator('[data-catalog-picker-host] [data-slot="filters-advanced"]')
                     expect(filter_panel.locator('[data-slot="filter-static-field"]')).to_have_text(["Capítulo", "Tipo"])
                     filter_panel.locator('[data-slot="filter-row"]').nth(index).get_by_role("button", name="Seleccionar…", exact=True).click()

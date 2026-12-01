@@ -256,7 +256,7 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
      </p>}
     </DialogHeader>
     <DataGrid table={table} recordCount={matches.length} emptyMessage="No hay partidas con estos filtros."
-     i18n={{labels:{selectAll:"Seleccionar partidas de esta página",selectRow:"Seleccionar partida",expandRow:"Ver detalle",collapseRow:"Ocultar detalle"}}}
+     i18n={{labels:{selectAll:"Seleccionar partidas de esta página",selectRow:"Seleccionar partida",expandRow:"Ver detalle",collapseRow:"Ocultar detalle",goToPage:page=>"Ir a la página "+page}}}
      tableLayout={{headerSticky:true,rowBorder:true,cellBorder:true,dense:true}}
      tableClassNames={{bodyRow:"catalog-picker-row",edgeCell:"first:ps-3 last:pe-3"}}>
      <div ref={main} className="catalog-picker-body min-h-0 min-w-0 flex-1 px-6">
