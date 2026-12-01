@@ -40,5 +40,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2030/);assert.match(html,/finance-grid\.js\?v=2029/);
+ assert.match(html,/profile-component\.js\?v=2032/);assert.match(html,/finance-grid\.js\?v=2029/);
 });

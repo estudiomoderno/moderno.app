@@ -1289,10 +1289,10 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/product-operations.js?v=3626"></script>
 <script src="/purchase-finance.js?v=339"></script>
 <style>#catalogSearch,#catalogPickerSearch{border-radius:12px;border:1px solid var(--card);padding:10px 12px;background:var(--white);color:var(--ink);font:inherit}</style>
-<script src="/catalog-core.js?v=2030"></script>
-<link rel="stylesheet" href="/catalog.css?v=2030">
+<script src="/catalog-core.js?v=2032"></script>
+<link rel="stylesheet" href="/catalog.css?v=2032">
 <link rel="stylesheet" href="/select-controls.css?v=3617">
-<script src="/catalog-ui.js?v=2030"></script>
+<script src="/catalog-ui.js?v=2032"></script>
 <link rel="stylesheet" href="/contact-controls.css?v=353">
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
@@ -4491,6 +4491,7 @@ function go(view, arg){
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
   if(view!=="proyectos")state.showArchived=false;
   if(!canView(view)){ toast("No tienes acceso a esta sección"); view="home"; arg=undefined; }
+  if(view!==state.view)CatalogUI.closePicker(false);
   if(view==="proyectos" && state.view!=="proyectos") state.projQ="";
   ModernoMail.onNavigate(view);
   if(draftEditing() && draftDirty() && view!==state.view){ draftExitModal(view, arg); return; }
@@ -11648,8 +11649,8 @@ function askInputCancel(){ const cb=_inpCancel; _inpOk=_inpCancel=null; closeMod
 
 /* =================== UI HELPERS =================== */
 const ov=document.getElementById("overlay"), mb=document.getElementById("modalBox");
-function modal(html){ window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
-function closeModal(){ window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
+function modal(html){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
+function closeModal(){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
 document.addEventListener("keydown",e=>{if(ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
 let toastTimer;
@@ -11706,7 +11707,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.31";
+const MODERNO_VER="v2.0.32";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12130,7 +12131,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov && ov.classList.contains("open")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13983,7 +13984,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2030"></script>
+<script src="/profile-component.js?v=2032"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2026">
 <script src="/document-pdf.js?v=2026"></script>

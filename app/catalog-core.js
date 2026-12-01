@@ -7,6 +7,12 @@
  const active=c=>c&&c.tipo!=='Producto'&&!c.archived;
  const itemType=c=>c.itemType||c.tipo||'Servicio';
  const needsReview=c=>c?.priceStatus==='revisar';
+ const obsoleteNote=/Referencia estimada 2026 \(Andalucía\)/gi;
+ const cleanNotes=value=>String(value??'').replace(obsoleteNote,'').replace(/^[\s.;|]+|[\s;|]+$/g,'')||null;
+ const saleOf=(item,variantCode)=>{
+  const amount=variantCode?(item.variants||[]).find(variant=>variant.code===variantCode)?.price:item.price;
+  return !needsReview(item)&&price(amount)?amount:null;
+ };
  function search(items,{q='',family='',type='',unit='',review='',view='all',brand}={}){
   const tokens=norm(q).split(' ').filter(Boolean);
   return (items||[]).filter(c=>active(c)&&(!family||c.cat===family)&&(!type||itemType(c)===type||(c.tipo===type&&['Servicio','Partida'].includes(type)))&&
@@ -24,6 +30,32 @@
   // Explicit strings also prevent legacy fallback from changing this document later.
   return {name:v?.name||c.name,code:v?.code||c.code||'',desc:v?.desc||c.desc||'',cap:c.cat||((c.tipo||'Servicio')==='Servicio'?'Servicios':'Partidas de obra'),catId:c.id,
    catalogSource:{id:c.id,code:c.code||'',variantCode:variantCode||null,price:c.price??null,unit:c.unit||'ud'},qty:1,unit:c.unit||'ud',price:p,cost:c.cost??null};
+ }
+ const choiceKey=(id,variantCode)=>JSON.stringify([String(id),variantCode||'']);
+ function catalogLines(items,choices,existing){
+  if(!choices.length)return [];
+  const selected=new Map(choices.map(choice=>[String(choice.id),choice]));
+  if(selected.size!==choices.length)throw Error('La selección contiene partidas repetidas');
+  const used=new Set(existing.filter(row=>row.catalogSource?.id!=null||row.catId!=null)
+   .map(row=>choiceKey(row.catalogSource?.id??row.catId,row.catalogSource?.variantCode)));
+  const usedCodes=new Set(existing.filter(row=>row.catalogSource?.id==null&&row.catId==null&&row.code)
+   .map(row=>norm(row.code)));
+  const lines=[];
+  for(const item of items){
+   const choice=selected.get(String(item.id));
+   if(!choice)continue;
+   const {variantCode,unitPrice}=choice;
+   const key=choiceKey(item.id,variantCode);
+   const sale=unitPrice??saleOf(item,variantCode);
+   if(sale===null)throw Error('Define el precio de venta de '+(item.code||item.name)+' antes de añadirla');
+   const next=line(item,{unitPrice:sale,variantCode});
+   if(used.has(key)||next.code&&usedCodes.has(norm(next.code)))throw Error('La partida '+(next.code||next.name)+' ya está en el presupuesto');
+   used.add(key);
+   selected.delete(String(item.id));
+   lines.push(next);
+  }
+  if(selected.size)throw Error('Alguna partida ya no está disponible en el catálogo');
+  return lines;
  }
  function legacyCatalog(config){
   // Frozen pre-replacement items preserve the old resolver's order and exact matches.
@@ -104,5 +136,5 @@
   if(JSON.stringify(current.catalogSeed)!==JSON.stringify(expectedSeed))throw Error('El catálogo ya cambió: no se puede restaurar automáticamente');
   const next=copy(current);for(const key of ['catalog','catalogArchive','catalogSeed']){if(Object.hasOwn(snapshot,key))next[key]=copy(snapshot[key]);else delete next[key];}return next;
  }
- return {norm,itemType,needsReview,search,line,legacyCatalog,displaySource,priceIntent,applyPriceIntents,validatePriceMerge,replacement,restoreCatalog};
+ return {norm,itemType,needsReview,cleanNotes,saleOf,search,line,catalogLines,choiceKey,legacyCatalog,displaySource,priceIntent,applyPriceIntents,validatePriceMerge,replacement,restoreCatalog};
 });

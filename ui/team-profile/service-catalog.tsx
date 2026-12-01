@@ -23,17 +23,17 @@ import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} f
 
 type Item={
   id:number | string; name:string; code?:string; cat?:string; chapterCode?:string; chapterOrder?:number;
-  tipo?:string; itemType?:string; unit?:string; price?:number | null; currency?:string; priceStatus?:string;
+  tipo?:string; itemType?:string; unit?:string; price?:number | null; currency?:string; priceStatus?:string; costReview?:boolean;
   desc?:string; notes?:string | null;
   costBreakdown?:{labor:number | null; materials:number | null; equipment:number | null};
 }
 type Node={id:string;code:string;name:string;children?:Node[];item?:Item}
 type Editor={item:Item|null;duplicate?:boolean}
 type Change=Partial<Pick<Item,"name"|"code"|"cat"|"itemType"|"unit"|"price"|"desc"|"notes">> & Partial<NonNullable<Item["costBreakdown"]>>
-type Props={rows:Item[];canEdit:boolean;currency:string;onSave:(id:Item["id"]|null,changes:Change,expected?:Item|null)=>boolean;onArchive:(id:Item["id"])=>void;container:HTMLElement}
+type Props={rows:Item[];canEdit:boolean;currency:string;cleanNotes:(note?:string|null)=>string|null;onSave:(id:Item["id"]|null,changes:Change,expected?:Item|null)=>boolean;onArchive:(id:Item["id"])=>void;container:HTMLElement}
 
 const typeOf=(item:Item)=>item.itemType||item.tipo||"Servicio"
-const review=(item:Item)=>item.priceStatus==="revisar"
+const review=(item:Item)=>item.priceStatus==="revisar"||item.costReview===true
 const itemKey=(item:Item)=>"item:"+item.id
 const compactQuery="(max-width: 900px)"
 const compact=()=>window.matchMedia(compactQuery).matches
@@ -65,9 +65,9 @@ const breakdown=[
   ["labor","Mano de obra"],["materials","Materiales"],["equipment","Maquinaria y medios auxiliares"],
 ] as const
 
-function CatalogDetails({item,format}:{item:Item;format:(price:number|null|undefined,item:Item)=>string}) {
+function CatalogDetails({item,format,cleanNotes}:{item:Item;format:(price:number|null|undefined,item:Item)=>string;cleanNotes:Props["cleanNotes"]}) {
   return <div data-catalog-details className="catalog-item-detail grid gap-3 bg-muted/40 p-3 text-sm">
-    <div><h3 className="font-medium">Descripción</h3><p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{item.desc||"Sin descripción registrada"}</p></div>
+    <div><h3 className="font-medium">Descripción breve</h3><p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{item.desc||"Sin descripción registrada"}</p></div>
     <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {breakdown.map(([key,label])=><div key={key} className="min-w-0">
         <dt className="text-muted-foreground">{label}</dt>
@@ -76,12 +76,12 @@ function CatalogDetails({item,format}:{item:Item;format:(price:number|null|undef
       <div><dt className="text-muted-foreground">Precio unitario</dt><dd className="font-medium tabular-nums">{format(item.price,item)}
         {review(item)&&<Badge variant="warning-light" className="ms-2">Por revisar</Badge>}</dd></div>
     </dl>
-    <div><h3 className="font-medium">Notas y observaciones</h3><p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{item.notes||"Sin notas registradas"}</p></div>
+    <div><h3 className="font-medium">Notas y observaciones</h3><p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{cleanNotes(item.notes)||"Sin notas registradas"}</p></div>
   </div>
 }
 
-function EditSheet({editor,rows,container,onClose,onSave}:{
-  editor:Editor|null;rows:Item[];container:HTMLElement;onClose:()=>void;onSave:Props["onSave"]
+function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
+  editor:Editor|null;rows:Item[];container:HTMLElement;cleanNotes:Props["cleanNotes"];onClose:()=>void;onSave:Props["onSave"]
 }) {
   const item=editor?.item
   const editingId=editor?.duplicate?null:item?.id??null
@@ -118,8 +118,8 @@ function EditSheet({editor,rows,container,onClose,onSave}:{
           {breakdown.map(([key,label])=><label key={key} className="grid gap-1 text-sm">{label}
             <Input name={key} type="number" min="0" step="any" defaultValue={item?.costBreakdown?.[key]??""} />
           </label>)}
-          <label className="grid gap-1 text-sm">Descripción<Textarea name="desc" defaultValue={item?.desc} /></label>
-          <label className="grid gap-1 text-sm">Notas y observaciones<Textarea name="notes" defaultValue={item?.notes??""} /></label>
+          <label className="grid gap-1 text-sm">Descripción breve<Textarea name="desc" defaultValue={item?.desc} /></label>
+          <label className="grid gap-1 text-sm">Notas y observaciones<Textarea name="notes" defaultValue={cleanNotes(item?.notes)??""} /></label>
         </div>
         <SheetFooter className="flex-row justify-end">
           <SheetClose render={<Button type="button" variant="outline" />}>Cancelar</SheetClose>
@@ -130,7 +130,7 @@ function EditSheet({editor,rows,container,onClose,onSave}:{
   </Sheet>
 }
 
-export function ServiceCatalog({rows,canEdit,currency,onSave,onArchive,container}:Props) {
+export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchive,container}:Props) {
   const mobile=useSyncExternalStore(subscribeCompact,compact,()=>false)
   const [search,setSearch]=useState("")
   const [query,setQuery]=useState(seed)
@@ -235,12 +235,12 @@ export function ServiceCatalog({rows,canEdit,currency,onSave,onArchive,container
         <span className="wrap-anywhere">{row.original.name}</span>
         <Badge variant="secondary">{row.original.children?.length}</Badge>
       </div>,
-      meta:{expandedContent:node=>node.item?<CatalogDetails item={node.item} format={format} />:null}},
+      meta:{expandedContent:node=>node.item?<CatalogDetails item={node.item} format={format} cleanNotes={cleanNotes} />:null}},
     {id:"type",header:"Tipo",size:160,cell:({row})=>row.original.item?<span className="wrap-anywhere text-muted-foreground">{typeOf(row.original.item)}</span>:null},
     {id:"unit",header:"Unidad",size:70,cell:({row})=>row.original.item?.unit},
     {id:"price",header:"Precio unitario",size:140,cell:({row})=>row.original.item?price(row.original.item):null},
     {id:"actions",header:"Acciones",size:76,cell:({row})=>canEdit&&row.original.item?actions(row.original.item):null},
-  ],[canEdit,format,onArchive,priceEdit])
+  ],[canEdit,format,cleanNotes,onArchive,priceEdit])
   const table=useTable({
     features:dataGridFeatures,data:chapters,columns,manualPagination:true,
     getRowId:node=>node.id,getSubRows:node=>node.children,getRowCanExpand:()=>true,
@@ -304,7 +304,7 @@ export function ServiceCatalog({rows,canEdit,currency,onSave,onArchive,container
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{typeOf(item)} · {item.unit}</span>{price(item)}</div>
                     <Button variant="outline" className="min-h-11" aria-expanded={open(node)} onClick={()=>toggle(node)}>Detalle</Button>
-                    {open(node)&&<CatalogDetails item={item} format={format} />}
+                    {open(node)&&<CatalogDetails item={item} format={format} cleanNotes={cleanNotes} />}
                   </article>})}
                 </CardContent>}
               </Card>
@@ -329,6 +329,6 @@ export function ServiceCatalog({rows,canEdit,currency,onSave,onArchive,container
         </FrameFooter>}
       </Frame>
     </DataGrid>
-    <EditSheet editor={editor} rows={rows} container={container} onClose={()=>setEditor(null)} onSave={onSave} />
+    <EditSheet editor={editor} rows={rows} container={container} cleanNotes={cleanNotes} onClose={()=>setEditor(null)} onSave={onSave} />
   </CalendarPortal.Provider>
 }

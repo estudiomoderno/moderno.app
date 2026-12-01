@@ -2,8 +2,62 @@
 const CatalogUI=(()=>{
  const E=x=>ModernoDaily.escape(String(x??''));
  let editing=null,picking=null;
- function openPicker(){picking={draft:state.draft,study:ESTUDIO_ID,catalog:JSON.stringify(state.catalog)};pickerDraw();}
- function pickerCurrent(){if(!picking||!state.draft||picking.draft!==state.draft||picking.study!==ESTUDIO_ID||picking.catalog!==JSON.stringify(state.catalog)){toast('El documento o catálogo cambió. Cierra y vuelve a abrir el selector');return false;}return true;}
+ function closePicker(restoreFocus=true){
+  if(!picking?.host)return;
+  const {host,component,trigger}=picking;
+  picking=null;
+  component?.unmount();host.remove();
+  if(restoreFocus&&trigger?.isConnected)trigger.focus();
+  setTimeout(()=>{if(typeof _rtFlushRerender==='function')_rtFlushRerender();},60);
+ }
+ function pickerUnchanged(){return picking?.draft&&picking.draft===state.draft&&picking.study===ESTUDIO_ID&&picking.catalog===JSON.stringify(state.catalog);}
+ function pickerCurrent(){if(!pickerUnchanged()){toast('El documento o catálogo cambió. Cierra y vuelve a abrir el selector');return false;}return true;}
+ function openPicker(){
+  if(picking?.host)return;
+  const draft=state.draft;
+  if(!draft)return;
+  const snapshot={draft,study:ESTUDIO_ID,catalog:JSON.stringify(state.catalog)};
+  picking=snapshot;
+  const mount=window.ModernoProfileComponent?.mountCatalogPicker;
+  if(draft.kind!=='presupuesto'||!mount){pickerDraw();return;}
+  window.ModernoDocumentEditor?.closePreview();
+  const host=document.createElement('div');
+  host.dataset.catalogPickerHost='';
+  let trigger=document.activeElement;
+  while(trigger?.shadowRoot?.activeElement)trigger=trigger.shadowRoot.activeElement;
+  Object.assign(snapshot,{host,trigger});
+  document.body.append(host);
+  const compare=new Intl.Collator('es',{numeric:true});
+  const rows=ModernoCatalog.search(state.catalog,{brand:draft.brand}).sort((a,b)=>
+   (a.chapterOrder??Infinity)-(b.chapterOrder??Infinity)||compare.compare(a.cat||'',b.cat||'')||
+   compare.compare(a.code||'',b.code||'')||compare.compare(a.name,b.name));
+  const fallback=()=>queueMicrotask(()=>{
+   if(picking!==snapshot)return;
+   closePicker(false);
+   if(state.draft!==draft||ESTUDIO_ID!==snapshot.study)return;
+   picking={draft,study:ESTUDIO_ID,catalog:JSON.stringify(state.catalog)};pickerDraw();
+  });
+  try{
+   snapshot.component=mount(host,fallback,()=>{
+    if(picking!==snapshot)return;
+    snapshot.component.update({
+     rows,existing:draft.lines.map(row=>({id:row.catalogSource?.id??row.catId,code:row.code,variantCode:row.catalogSource?.variantCode})),
+     currency:state.account?.currency||'EUR',displayUnit:unitLabel,saleOf:ModernoCatalog.saleOf,cleanNotes:ModernoCatalog.cleanNotes,
+     onClose:()=>queueMicrotask(()=>{if(picking===snapshot)closePicker();}),
+     onAdd:choices=>{
+      if(picking!==snapshot||!pickerUnchanged())return 'El documento o catálogo cambió. Cierra y vuelve a abrir el selector.';
+      try{
+       const lines=ModernoCatalog.catalogLines(rows,choices,draft.lines);
+       if(!lines.length)return 'Selecciona al menos una partida.';
+       draft.lines.push(...lines);
+       queueMicrotask(()=>{if(picking===snapshot)closePicker();render();});
+       return null;
+      }catch(error){return error.message;}
+     },
+    });
+   });
+  }catch{fallback();}
+ }
  let seedBusy=false;const seedSeen=new Set();
  async function trySeed(){
   if(seedBusy||!sb||_accessRole!=='admin'||!ESTUDIO_ID||_cloudBusy||seedSeen.has(ESTUDIO_ID)||!_cloudSeen.config||_cloudHash.config!==canon(CLOUD_BLOCKS.config.get()))return;
@@ -41,7 +95,7 @@ const CatalogUI=(()=>{
   const study=ESTUDIO_ID;
   const rows=ModernoCatalog.search(byBrand(state.catalog));
   const available=new Map(rows.map(row=>[row.id,JSON.stringify(row)]));
-  return {rows,canEdit:canEdit(),currency:state.account?.currency||'EUR',
+  return {rows,canEdit:canEdit(),currency:state.account?.currency||'EUR',cleanNotes:ModernoCatalog.cleanNotes,
    onSave:(id,changes,expected)=>{
     if(study!==ESTUDIO_ID||state.view!=='catalogo'||!requireAdmin()||!canView('catalogo'))return false;
     const current=id==null?null:state.catalog.find(row=>row.id===id);
@@ -63,7 +117,7 @@ const CatalogUI=(()=>{
     while(!current&&state.catalog.some(row=>row.id===next))next++;
     const chapter=rows.find(row=>row.cat===cat&&row.chapterCode);
     const nextItem={...current,id:next,name,code,unit,cat,itemType,tipo:current?.tipo||'Partida',price,
-     desc:text('desc'),notes:text('notes')||null,brand:current?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],
+     desc:text('desc'),notes:ModernoCatalog.cleanNotes(text('notes')),brand:current?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],
      chapterCode:chapter?.chapterCode,chapterOrder:chapter?.chapterOrder};
     if(['labor','materials','equipment'].some(key=>Object.hasOwn(changes,key)))nextItem.costBreakdown={labor,materials,equipment};
     if(!current||price!==current.price){
@@ -118,5 +172,5 @@ const CatalogUI=(()=>{
   modal(`<h3>¿Dónde aplicar este precio?</h3><p><b>${E(c.name)}</b></p><p>Catálogo: ${money(c)} / ${E(unitLabel(c.unit))}<br>Nuevo precio: ${fmt(l.price)} / ${E(unitLabel(l.unit))}</p><p>Se aplicará al catálogo cuando guardes el documento. Los demás documentos conservarán sus importes.</p>${error?`<p>${E(error)}</p>`:''}<div class="modal-foot"><button class="btn btn-ghost" id="catPriceOnly">Solo este documento</button>${intent?'<button class="btn btn-dark" id="catPriceStudy">Actualizar catálogo del estudio</button>':''}</div>`);
   document.getElementById('catPriceOnly').onclick=()=>finish();if(intent)document.getElementById('catPriceStudy').onclick=()=>finish(intent);
  }
- return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,picker:pickerDraw,add,pickOne,addOne,addId,saveLine,trySeed};
+ return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,closePicker,picker:pickerDraw,add,pickOne,addOne,addId,saveLine,trySeed};
 })();

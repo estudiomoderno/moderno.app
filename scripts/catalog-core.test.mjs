@@ -77,3 +77,28 @@ test('a repeated workbook import preserves custom edits and historical links wit
  assert.throws(()=>C.replacement(after,{...template,sourceSha256:'different'},options),/origen/);
  assert.throws(()=>C.replacement(before,{...template,items:[template.items[0],{...item,code:'02.012'}]},options),/duplicados/);
 });
+test('budget selection uses sales, rejects missing prices and duplicates, and preserves catalogue order',()=>{
+ const priced={...item,id:1,code:'01.001',desc:'Alcance de prueba',unit:'m2',price:47,cost:12};
+ const pending={...item,id:2,code:'02.001',desc:'Otra descripción',price:null,cost:90};
+ const catalog=[priced,pending],before=structuredClone(catalog);
+ assert.throws(()=>C.catalogLines(catalog,[{id:2},{id:1}],[]),/Define el precio de venta.*02.001/);
+ assert.throws(()=>C.catalogLines(catalog,[{id:1},{id:'1'}],[]),/repetidas/);
+ assert.throws(()=>C.catalogLines(catalog,[{id:1}],[C.line(priced)]),/ya está/);
+ assert.throws(()=>C.catalogLines(catalog,[{id:1}],[{code:'01.001'}]),/ya está/);
+ assert.throws(()=>C.catalogLines(catalog,[{id:3}],[]),/ya no está disponible/);
+ const lines=C.catalogLines(catalog,[{id:2,unitPrice:120},{id:'1'}],[]);
+ assert.deepEqual(lines.map(l=>[l.code,l.desc,l.unit,l.price,l.cost]),[
+  ['01.001','Alcance de prueba','m2',47,12],
+  ['02.001','Otra descripción','ud',120,90],
+ ]);
+ assert.deepEqual(catalog,before);
+});
+
+test('budget selection keeps distinct variants and cleans only the legacy note from display',()=>{
+ const source={...item,variants:[{code:'ELE-X',name:'Variante',desc:'Descripción propia',price:65}]};
+ const [variant]=C.catalogLines([source],[{id:item.id,variantCode:'ELE-X'}],[C.line(source)]);
+ assert.deepEqual([variant.code,variant.desc,variant.price],['ELE-X','Descripción propia',65]);
+ assert.throws(()=>C.catalogLines([source],[{id:item.id,variantCode:'ELE-X'}],[variant]),/ya está/);
+ assert.equal(C.cleanNotes('Referencia estimada 2026 (Andalucía); Partida alzada: depende del proyecto'),'Partida alzada: depende del proyecto');
+ assert.equal(C.cleanNotes('Referencia estimada 2026 (Andalucía)'),null);
+});

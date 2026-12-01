@@ -19,11 +19,12 @@ import {FinanceGridPattern} from './finance-grid';
 import {InvoiceOverview,ProjectFinanceGrid} from './finance-insights';
 import {AgendaGrid} from './agenda-grid';
 import {ServiceCatalog} from './service-catalog';
+import {CatalogPicker} from './catalog-picker';
 import {DocumentForm,DocumentPreviewControls} from './document-form';
 
 export function mountComponent(host:HTMLElement,Component:React.ComponentType<any>,onError?:()=>void,onReady?:()=>void){
  const shadow=host.attachShadow({mode:'open'});
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2030';
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2032';
  const frame=document.createElement('div');frame.className='style-nova';
  const content=document.createElement('div'),portals=document.createElement('div');portals.className='reui-portals';frame.append(content,portals);
  host.style.visibility='hidden';let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;host.style.visibility='';host.dataset.reuiReady='true';onReady?.();};
@@ -45,6 +46,7 @@ export function mountProjectFinanceGrid(host:HTMLElement,onError?:()=>void){retu
 export function mountFinanceOverview(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,InvoiceOverview,onError,onReady);}
 export function mountAgenda(host:HTMLElement,onError?:()=>void){return mountComponent(host,AgendaGrid,onError);}
 export function mountServiceCatalog(host:HTMLElement,onError?:()=>void){return mountComponent(host,ServiceCatalog,onError);}
+export function mountCatalogPicker(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,CatalogPicker,onError,onReady);}
 export function mountShoppingDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ShoppingDelete,onError,onReady);}
 export function mountMailDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailDelete,onError,onReady);}
 export function mountMailEmoji(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailEmoji,onError,onReady);}
