@@ -18,8 +18,9 @@ const CatalogUI=(()=>{
   if(!draft)return;
   const snapshot={draft,study:ESTUDIO_ID,catalog:JSON.stringify(state.catalog)};
   picking=snapshot;
+  Object.assign(state,{catQ:'',catPickFamily:'',catPickType:'',catPickView:'all'});
   const mount=window.ModernoProfileComponent?.mountCatalogPicker;
-  if(draft.kind!=='presupuesto'||!mount){pickerDraw();return;}
+  if(!mount){pickerDraw();return;}
   window.ModernoDocumentEditor?.closePreview();
   const host=document.createElement('div');
   host.dataset.catalogPickerHost='';
@@ -41,7 +42,7 @@ const CatalogUI=(()=>{
    snapshot.component=mount(host,fallback,()=>{
     if(picking!==snapshot)return;
     snapshot.component.update({
-     rows,existing:draft.lines.map(row=>({id:row.catalogSource?.id??row.catId,code:row.code,variantCode:row.catalogSource?.variantCode})),
+     rows,invoice:draft.kind==='factura',existing:draft.lines.map(row=>({id:row.catalogSource?.id??row.catId,code:row.code,variantCode:row.catalogSource?.variantCode})),
      currency:state.account?.currency||'EUR',displayUnit:unitLabel,saleOf:ModernoCatalog.saleOf,cleanNotes:ModernoCatalog.cleanNotes,
      onClose:()=>queueMicrotask(()=>{if(picking===snapshot)closePicker();}),
      onAdd:choices=>{

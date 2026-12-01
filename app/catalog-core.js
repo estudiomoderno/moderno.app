@@ -49,7 +49,7 @@
    const sale=unitPrice??saleOf(item,variantCode);
    if(sale===null)throw Error('Define el precio de venta de '+(item.code||item.name)+' antes de añadirla');
    const next=line(item,{unitPrice:sale,variantCode});
-   if(used.has(key)||next.code&&usedCodes.has(norm(next.code)))throw Error('La partida '+(next.code||next.name)+' ya está en el presupuesto');
+   if(used.has(key)||next.code&&usedCodes.has(norm(next.code)))throw Error('La partida '+(next.code||next.name)+' ya está en el documento');
    used.add(key);
    selected.delete(String(item.id));
    lines.push(next);
