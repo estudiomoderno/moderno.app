@@ -105,7 +105,11 @@ jobs:
 
       - name: Validar editor compartido y PDF A4 con documentos ficticios
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- 'app/document-*.js' app/brand/document-editor.css ui/team-profile/document-form.tsx scripts/document-editor-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- 'app/document-*.js' app/brand/document-editor.css app/brand/document-pdf 'ui/team-profile/document-*.tsx' ui/team-profile/document-pdf-writer.js scripts/document-editor-browser.test.py; then
+            if ! command -v pdftotext >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends poppler-utils
+            fi
             python scripts/document-editor-browser.test.py
           fi
 
