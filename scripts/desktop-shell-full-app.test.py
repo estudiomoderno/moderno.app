@@ -571,12 +571,13 @@ try:
     page.locator('#settings-first').fill('Borrador sin guardar')
     page.get_by_role('button',name='Volver a la aplicación').click()
     assert page.evaluate('state.view')=='ajustes'
-    assert page.locator('#modalBox').inner_text().find('Tienes cambios sin guardar')>=0
+    unsaved = page.get_by_role('alertdialog', name='¿Quieres guardar los cambios?')
+    expect(unsaved).to_contain_text('Tienes cambios sin guardar')
     assert page.evaluate('state.sessionUser.name')==original_name
-    page.get_by_role('button',name='Cancelar',exact=True).click()
+    unsaved.get_by_role('button',name='Seguir editando',exact=True).click()
     assert page.locator('#settings-first').input_value()=='Borrador sin guardar'
     page.get_by_role('button',name='Volver a la aplicación').click()
-    page.get_by_role('button',name='Descartar cambios',exact=True).click()
+    unsaved.get_by_role('button',name='Salir sin guardar',exact=True).click()
     assert page.evaluate('state.sessionUser.name')==original_name
     page.evaluate("go('proyectos')")
     assert page.locator('#desktop-header').count()==1

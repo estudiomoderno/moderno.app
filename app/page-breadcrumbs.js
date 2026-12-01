@@ -36,14 +36,14 @@ var ModernoPageBreadcrumbs=(()=>{
  }
  function newQuote(){
   if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de crear un presupuesto.');return false;}
-  if(draftEditing()&&draftDirty()){draftExitModal('presupuestos');return false;}
+  if(draftEditing()&&draftDirty()){draftExitModal('presupuestos',undefined,newQuote);return false;}
   if(state.view==='presupuestos'&&state.qView==='nuevo')return true;
   budgetMode='quotes';state.qView='nuevo';state.draft=null;
   if(state.view==='presupuestos')render();else go('presupuestos');setTimeout(safeRefresh,0);return state.view==='presupuestos';
  }
  function newInvoice(){
   if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de crear una factura.');return false;}
-  if(draftEditing()&&draftDirty()){draftExitModal('facturas');return false;}
+  if(draftEditing()&&draftDirty()){draftExitModal('facturas',undefined,newInvoice);return false;}
   if(state.view==='facturas'&&state.fView==='nuevo')return true;
   state.fView='nuevo';state.draft=null;
   if(state.view==='facturas')render();else go('facturas');setTimeout(safeRefresh,0);return state.view==='facturas';

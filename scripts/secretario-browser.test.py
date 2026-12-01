@@ -1130,7 +1130,7 @@ try:
             expect(panel.get_by_role("button", name="Sí", exact=True)).to_have_count(0)
 
             panel.get_by_role("button", name="Salir del Modo IA", exact=True).click()
-            page.locator("#modalBox").get_by_role("button", name="Salir sin guardar", exact=True).click()
+            page.get_by_role("alertdialog", name="¿Quieres guardar los cambios?").get_by_role("button", name="Salir sin guardar", exact=True).click()
             expect(page.get_by_role("button", name="Modo IA", exact=True)).to_be_visible()
             expect(page.locator("#moderno-secretary")).to_have_count(0)
             assert page.evaluate("state.draft===null&&state.borradores[0].draft.lines[0].qty===2&&state.invoices.length===0")

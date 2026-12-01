@@ -1262,7 +1262,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36511"></script>
-<script src="/project-ui.js?v=36618"></script>
+<script src="/project-ui.js?v=36619"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365133"></script>
@@ -1270,11 +1270,11 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-annotations.js?v=202.10"></script>
 <script src="/plan-editor.js?v=202.13"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
-<script src="/project-documents.js?v=202.16"></script>
+<script src="/project-documents.js?v=202.17"></script>
 <script src="/plan-options.js?v=202.6"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
-<link rel="stylesheet" href="/plan-editor.css?v=202.21">
+<link rel="stylesheet" href="/plan-editor.css?v=202.22">
 <script src="/document-builder.js?v=3604"></script>
 <script src="/library-origin.js?v=3570"></script>
 <script src="/library-brands.js?v=3617"></script>
@@ -4446,6 +4446,7 @@ function projTab(t){
  if(['utilidades','conversaciones'].includes(t)&&!canView(t)){toast('No tienes acceso a esta sección');return;}
  if(myAccessLevel()==="colab" && (t==="fin"||t==="resumen")){toast("No tienes acceso a los datos económicos");t="tareas";}
  const previous=state.view==='estancia'?'listas':state.projTab||'tareas';if(t===previous&&state.view!=='estancia')return;
+ if(globalThis.ModernoUnsavedChanges?.active()||globalThis.ModernoProjectEdit?.navigate(()=>projTab(t)))return;
  if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>projTab(t));return;}
  state.projTab=t;
  if(state.view==='estancia'){state.roomSearch='';state.rf=null;go('proyecto',state.currentProject);}else render();
@@ -4488,16 +4489,20 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
 function go(view, arg){
+  if(globalThis.ModernoUnsavedChanges?.active())return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
-  if(view!=="proyectos")state.showArchived=false;
   if(!canView(view)){ toast("No tienes acceso a esta sección"); view="home"; arg=undefined; }
+  if(view!==state.view||arg!=null&&arg!==state.currentProject){
+    if(globalThis.ModernoProjectEdit?.navigate(()=>go(view,arg)))return;
+    if(draftEditing()&&draftDirty()){draftExitModal(view,arg);return;}
+  }
+  if(view!=="proyectos")state.showArchived=false;
   if(view!==state.view){
     CatalogUI.closePicker(false);
     window.ModernoDocumentEditor?.closePreview(false);
   }
   if(view==="proyectos" && state.view!=="proyectos") state.projQ="";
   ModernoMail.onNavigate(view);
-  if(draftEditing() && draftDirty() && view!==state.view){ draftExitModal(view, arg); return; }
   setTimeout(()=>{ try{ presenceTrack(); }catch(e){} }, 0); if(view!=="presupuestos") state.qView=null; if(view!=="facturas") state.fView=null;
   if(view==="proyecto" && state.view!=="proyecto" && state.view!=="estancia" && state.view!=="presedit") state.projTab="tareas";
   if(view==="contabilidad" && state.view!=="contabilidad"){ state.period=Object.assign(state.period||{}, {mode:"todo", year:new Date().getFullYear(), month:new Date().getMonth()+1, quarter:Math.ceil((new Date().getMonth()+1)/3)}); state.accTab="in"; state.accF={}; state.accQ={}; state.accN={}; state.accSort="desc"; }
@@ -4513,6 +4518,7 @@ document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{_wan
 drawBrandSwitch();
 
 function render(){
+  globalThis.ModernoUnsavedChanges?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
@@ -9342,7 +9348,7 @@ async function czAddPhotos(files){
   }catch(e){if(cz===draft&&input.isConnected)status.textContent=e.message||'No se pudo preparar la imagen. Inténtalo de nuevo.';}
   finally{draft.busy=false;if(cz===draft&&input.isConnected){input.value='';czPreviewDraw(draft.__id);}}
 }
-function saveCustomize(id){
+function saveCustomize(id, keepOpen=false){
   if(!cz||cz.busy)return;
   const p = state.projects.find(x=>x.id===id);
   if(!p)return;
@@ -9364,7 +9370,9 @@ function saveCustomize(id){
   }else if(typeof cz.addr==='string'&&cz.addr!==(p.addr||'')){p.addr=cz.addr.trim();delete p.placeId;persistSoon();}
   }else{p.color=cz.color;}
   if(typeof projectChangeEnd==='function')projectChangeEnd(p,changeBefore);
+  if(keepOpen)return true;
   closeModal(); render(); toast("Cambios guardados ✓");
+  return true;
 }
 function deleteProject(id){
   if(_accessRole==='colaborador'){toast('Solo un administrador puede eliminar proyectos');return;}
@@ -10589,7 +10597,7 @@ function draftDirty(){
 }
 function draftMeaningful(kind){ const d=state.draft; return !!d && d.kind===kind && !!(d.editRef||d.fromEntry||d.fromHito||d._draftId||(d.lines&&d.lines.length)||d.clientIdx>=0); }
 function draftEditing(){ const v=state.view; return !!state.draft && ((v==="presupuestos" && state.qView==="nuevo") || (v==="facturas" && (state.fView==="nuevo"||draftMeaningful("factura")))); }
-function draftSave(){
+function draftSave(schedule=true){
   if(!state.draft) return;
   state.borradores = state.borradores||[];
   const d=JSON.parse(JSON.stringify(state.draft)); delete d._editLine;
@@ -10597,26 +10605,54 @@ function draftSave(){
   const i = state.borradores.findIndex(b=>b.id===id);
   const item={id, kind:d.kind, draft:d, savedAt:new Date().toISOString(), by:meName()};
   if(i>=0) state.borradores[i]=item; else state.borradores.push(item);
-  try{ cloudDirty(); }catch(e){}
+  if(schedule)try{ cloudDirty(); }catch(e){}
   return id;
 }
+async function persistEditorCopy(){
+  const owner=localCopyOwner();
+  if(_localResumePending||_localResumeBypassed&&(!_cloudLoadedStudy||_accessLoading))throw Error('La copia local todavía no está disponible.');
+  clearTimeout(_saveT);
+  persistNow({ sync:false });
+  if(_localWrite)await _localWrite;
+  if(owner!==localCopyOwner())throw Error('La sesión ha cambiado.');
+  if(_saveErr)throw Error('No se pudo guardar la copia en este navegador. Tus cambios siguen en el editor.');
+}
 function draftExitModal(view, arg, onExit=()=>go(view,arg)){
-  modal(`<h3>Tienes ${state.draft.kind==="factura"?"una factura":"un presupuesto"} a medias</h3>
-    <p style="font-size:12.5px;color:var(--ink-soft)">¿Qué hacemos con lo que llevas escrito?</p>
-    <div class="modal-foot" style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn btn-ghost" onclick="closeModal()">Seguir editando</button>
-      <span style="flex:1"></span>
-      <button type="button" class="btn btn-ghost" style="color:var(--red-ink)" data-draft-exit="discard">Salir sin guardar</button>
-      <button type="button" class="btn btn-dark" data-draft-exit="save">Guardar como borrador</button>
-    </div>`);
-  const leave=save=>{
-    if(save)draftSave();
-    state.draft=null;state.qView=null;closeModal();
-    if(save)toast('Guardado como borrador ✓');
+  const draft=state.draft, owner=fileViewIdentity();
+  const valid=()=>state.draft===draft&&draftEditing()&&owner===fileViewIdentity();
+  const leave=()=>{
+    if(!valid())return;
+    if(draft.kind==='factura')state.fView=null;
+    else state.qView=null;
+    state.draft=null;
     onExit();
   };
-  mb.querySelector('[data-draft-exit="discard"]').addEventListener('click',()=>leave(false));
-  mb.querySelector('[data-draft-exit="save"]').addEventListener('click',()=>leave(true));
+  if(!draftDirty()){leave();return;}
+  ModernoUnsavedChanges.show({
+    valid, leave,
+    async save(){
+      const previous=(state.borradores||[]).find(item=>item.id===draft._draftId);
+      const id=draftSave(false);
+      if(!id)return false;
+      const pending=state.borradores.find(item=>item.id===id);
+      try{
+        await persistEditorCopy();
+        if(!valid())return false;
+      }catch(error){
+        const index=state.borradores.indexOf(pending);
+        if(index!==-1){
+          if(previous)state.borradores[index]=previous;
+          else state.borradores.splice(index,1);
+        }
+        throw error;
+      }
+      draft._draftId=id;
+      draftTrack(draft);
+      cloudDirty();
+      toast('Guardado como borrador ✓');
+      return true;
+    },
+  });
 }
 function draftResume(id){
   const b=(state.borradores||[]).find(x=>x.id===id); if(!b) return;
@@ -10958,10 +10994,18 @@ function doAcceptQuote(i){
 }
 function loadDoc(i,kind){
   const isF = kind==="factura";
-  const doc = (isF?state.invoices:state.quotes)[i];
+  const documents=isF?state.invoices:state.quotes,doc=documents[i];
+  if(!doc)return;
+  if(draftEditing()&&draftDirty()){
+    return draftExitModal(state.view,undefined,()=>{
+      const index=(isF?state.invoices:state.quotes).indexOf(doc);
+      if(index!==-1)loadDoc(index,kind);
+    });
+  }
   state.draft = { ...(Object.hasOwn(doc,'paymentIban')?{paymentIban:doc.paymentIban}:{}), kind, brand:doc.brand, clientIdx:doc.clientIdx, lines:doc.lines.map(l=>({...l})),
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
     num:+doc.ref.split("-").at(-1), date:doc.date||new Date().toISOString().slice(0,10), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
+  draftTrack(state.draft);
   go(isF?"facturas":"presupuestos");
   if(!isF){ state.qView="nuevo"; render(); }
   toast("✎ Editando "+doc.ref+" — guarda para aplicar los cambios");
@@ -11657,7 +11701,7 @@ const ov=document.getElementById("overlay"), mb=document.getElementById("modalBo
 function modal(html){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
 function closeModal(){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
-document.addEventListener("keydown",e=>{if(ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
+document.addEventListener("keydown",e=>{if(!globalThis.ModernoUnsavedChanges?.active()&&ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
 let toastTimer;
 function toast(msg){ const el=document.getElementById("toast"); el.textContent=msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),2800); }
 function wire(){}
@@ -11712,7 +11756,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.35";
+const MODERNO_VER="v2.0.36";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12137,7 +12181,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -12650,13 +12694,14 @@ function repairLocalCopy(){
   });
   return _localRepair;
 }
-function persistNow(){
+function persistNow(options){
+  const sync=options?.sync!==false;
   if(_localResumePending||_localResumeBypassed&&(!_cloudLoadedStudy||_accessLoading))return;
   const revision=++_localRevision,owner=localCopyOwner(),started=Date.now();
   let raw,content;
   try{
     content=JSON.stringify({state,BRAND,wsOrder,sync:localSnapshotSync()});
-    if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';cloudDirty();return;}
+    if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty();return;}
     raw='{"v":1,"when":'+Date.now()+','+content.slice(1);
     if(raw.length>524288||typeof ModernoPendingArchive.pointer==='function'&&ModernoPendingArchive.pointer(localStorage.getItem(LS_KEY))){const expanded=new Error('Usar almacenamiento ampliado');expanded.modernoExpanded=true;throw expanded;}
     localStorage.setItem(LS_KEY,raw);
@@ -12678,14 +12723,14 @@ function persistNow(){
             new Promise((_,reject)=>{timer=setTimeout(()=>{active=false;const error=new Error('Copia local sin respuesta');error.name='LocalCopyTimeoutError';reject(error);},20000);})
           ]);
           if(!written)return;
-          if(valid()){_verifiedLocalContent=content;_verifiedLocalReference=localStorage.getItem(LS_KEY);_lastSave=new Date();_saveErr=false;_saveErrDetail='';if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,bytes:raw.length*2});cloudDirty();}
+          if(valid()){_verifiedLocalContent=content;_verifiedLocalReference=localStorage.getItem(LS_KEY);_lastSave=new Date();_saveErr=false;_saveErrDetail='';if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,bytes:raw.length*2});if(sync)cloudDirty();}
         }catch(error){if(valid()){if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,ok:false});localCopyFailure(error,raw);_saveErr=true;toast(_saveErrDetail);repairLocalCopy();}}
         finally{active=false;clearTimeout(timer);try{syncRefresh();}catch(error){}}
       });
       _localWrite=task;task.finally(()=>{if(_localWrite===task){_localWrite=null;try{syncRefresh();}catch(error){}}});
     }else toast(_saveErrDetail);
   }
-  cloudDirty();   // la nube manda: se sincroniza aunque el navegador esté lleno
+  if(sync)cloudDirty();   // la nube manda: se sincroniza aunque el navegador esté lleno
 }
 async function syncRetrySave(){
   if(typeof _cloudRetryAfter!=='undefined')_cloudRetryAfter=0;
@@ -12902,8 +12947,22 @@ function routeParse(){
   }catch(e){state.view='home';}
 }
 function routeHistory(){
-  if(draftEditing()&&draftDirty()||ov.classList.contains('open')){
-    _routingBack=true;routeWrite();_routingBack=false;toast('Guarda o cierra la edición antes de cambiar de sección.');return;
+  const retry=()=>history.back();
+  if(globalThis.ModernoUnsavedChanges?.active()){routeWrite();return;}
+  if(draftEditing()&&draftDirty()){
+    routeWrite();draftExitModal(state.view,undefined,retry);return;
+  }
+  if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){
+    routeWrite();projectPlanDialog.navigate(retry);return;
+  }
+  if(globalThis.ModernoProjectEdit?.active()){
+    routeWrite();ModernoProjectEdit.navigate(retry);return;
+  }
+  if(['ajustes','admin'].includes(state.view)&&globalThis.SettingsUI?.dirty()){
+    routeWrite();SettingsUI.guardExit(retry);return;
+  }
+  if(ov.classList.contains('open')){
+    _routingBack=true;routeWrite();_routingBack=false;toast('Cierra la ventana abierta antes de cambiar de sección.');return;
   }
   const previous=state.view,project=state.currentProject;
   _routingBack=true;routeParse();const view=state.view,arg=state.currentProject;
@@ -13656,7 +13715,7 @@ render = function(){
   globalThis.ModernoAppLoading?.refresh();
 };
 window.addEventListener("beforeunload", persistNow);
-window.addEventListener('beforeunload',event=>{if(_localResumePending||_localWrite||_saveErr||roomDuplicationPending()){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(draftEditing()&&draftDirty()||_localResumePending||_localWrite||_saveErr||roomDuplicationPending()){event.preventDefault();event.returnValue='';}});
 /* Vigía de Administración: cualquier ajuste tocado confirma y persiste */
 let _admPingT=null;
 function adminSavedPing(){
@@ -13954,7 +14013,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
 <script src="/team-settings.js?v=3531"></script>
-<script src="/settings-ui.js?v=202"></script>
+<script src="/settings-ui.js?v=203"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13986,11 +14045,12 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/reui-app-shell.js?v=2031"></script>
 <script src="/desktop-shell.js?v=2022"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365144">
-<script src="/project-workspace.js?v=365145"></script>
+<script src="/project-workspace.js?v=365146"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2036"></script>
+<script src="/profile-component.js?v=2037"></script>
+<script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2027">
 <script src="/document-pdf.js?v=2027"></script>
@@ -13999,7 +14059,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2028">
-<script src="/page-breadcrumbs.js?v=2028"></script>
+<script src="/page-breadcrumbs.js?v=2029"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2029">
 <script src="/finance-grid.js?v=2029"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">

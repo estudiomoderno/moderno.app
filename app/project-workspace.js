@@ -44,8 +44,14 @@ var ModernoProjectWorkspace=(()=>{
   const picker=bar?.querySelector('.pw-picker');if(!picker)return;picker.hidden=true;const plus=bar.querySelector('.pw-add');plus.setAttribute('aria-expanded','false');if(focus)plus.focus();
  }
  function focusCurrent(){if(windowHost&&windowHost.dataset.reuiReady!=='true'){pendingFocus=true;return;}pendingFocus=false;(tabButtons().find(b=>b.getAttribute('aria-selected')==='true')||tabButtons()[0]||$('#projQBox'))?.focus({preventScroll:true});}
+ function guardEdit(action){
+  if(globalThis.ModernoUnsavedChanges?.active())return true;
+  if(globalThis.ModernoProjectEdit?.navigate(action))return true;
+  if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(action);return true;}
+  return false;
+ }
  function open(id){
-  if(!active())return false;
+  if(!active()||guardEdit(()=>open(id)))return false;
   const pool=sync(),project=pool.find(p=>key(p.id)===key(id));if(!project||blocked())return false;
   if(projectViews.includes(state.view)&&key(state.currentProject)===key(id)){closePicker();focusCurrent();return true;}
   capture();const saved=windows.has(key(id))?{...windows.get(key(id))}:null;
@@ -62,7 +68,7 @@ var ModernoProjectWorkspace=(()=>{
   focusCurrent();return true;
  }
  function close(id){
-  if(!active())return false;sync();if(!windows.has(key(id))||blocked())return false;
+  if(!active()||guardEdit(()=>close(id)))return false;sync();if(!windows.has(key(id))||blocked())return false;
   const ids=[...windows.keys()],index=ids.indexOf(key(id)),selected=projectViews.includes(state.view)&&key(state.currentProject)===key(id);
   if(selected){
    const next=ids[index+1]||ids[index-1];
@@ -71,7 +77,7 @@ var ModernoProjectWorkspace=(()=>{
   }
   windows.delete(key(id));safeRefresh();focusCurrent();return true;
  }
- function listProjects(){if(blocked())return;closePicker();capture();go('proyectos');}
+ function listProjects(){if(guardEdit(listProjects)||blocked())return;closePicker();capture();go('proyectos');}
  function picker(){
   const popup=node('section','pw-picker');popup.id='project-window-picker';popup.hidden=true;popup.setAttribute('aria-label','Abrir proyecto');
   const label=node('label','pw-search-label','Abrir proyecto');label.htmlFor='project-window-search';popup.append(label);

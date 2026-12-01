@@ -10,7 +10,7 @@ export function EditProject({draft,code,clients,onChange,onSave,onCancel,contain
  const [values,setValues]=useState(draft),name=useRef<HTMLInputElement>(null),[addressBusy,setAddressBusy]=useState(false),[addressRevision,setAddressRevision]=useState(0);
  function change(key:string,value:string){if(['street','number','city','province','cp','country'].includes(key)){setAddressRevision(n=>n+1);setAddressBusy(false);}setValues((old:any)=>({...old,[key]:value}));onChange(key,value);}
  function selectAddress(address:any){for(const key of ['street','number','city','province','cp','country','placeId'])onChange(key,address[key]||'');setValues((old:any)=>({...old,...address}));}
- return <Sheet open onOpenChange={(open,details)=>{if(!open)details.cancel();}}>
+ return <Sheet open onOpenChange={(open,details)=>{if(!open){details.cancel();if(details.reason==='escape-key')onCancel();}}}>
   <SheetContent container={container} className="new-project-sheet edit-project-sheet" showCloseButton={false} initialFocus={name} finalFocus={false}>
    <form className="new-project-form" onSubmit={e=>{e.preventDefault();if(!addressBusy)onSave();}}>
     <SheetHeader className="edit-project-sheet-header"><SheetTitle className="sr-only">Editar proyecto</SheetTitle><SheetDescription className="sr-only">Datos del proyecto.</SheetDescription><SheetClose render={<Button type="button" variant="ghost" size="icon-sm" className="new-project-sheet-close" aria-label="Cerrar edición"/>} onClick={onCancel}><XIcon aria-hidden="true"/></SheetClose></SheetHeader>

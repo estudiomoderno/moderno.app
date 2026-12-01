@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - app/index.html
+      - app/unsaved-changes.js
+      - ui/team-profile/unsaved-changes-dialog.tsx
+      - scripts/unsaved-changes-browser.test.py
       - app/studio-login.css
       - app/studio-login.js
       - app/studio-password.js
@@ -113,6 +116,13 @@ jobs:
               sudo apt-get install -y --no-install-recommends poppler-utils
             fi
             python scripts/document-editor-browser.test.py
+          fi
+
+      - name: Validar cambios sin guardar con editores ficticios
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/unsaved-changes.js ui/team-profile/unsaved-changes-dialog.tsx scripts/unsaved-changes-browser.test.py; then
+            python scripts/unsaved-changes-browser.test.py
+            python scripts/plan-navigation-browser.test.py
           fi
 
       - name: Validar Agenda y sus operaciones con contactos ficticios
