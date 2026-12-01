@@ -2,6 +2,14 @@
 window.ModernoUnsavedChanges = (() => {
   let current = null;
 
+  // The confirmation owns Escape even when the editor is itself a ReUI dialog.
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !current) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!current.busy) close(current);
+  }, true);
+
   function close(entry, restoreFocus = true) {
     if (current !== entry) return;
     current = null;
