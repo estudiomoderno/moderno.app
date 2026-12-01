@@ -148,15 +148,16 @@ def check_finances(page,width):
   if view in ['informes','presupuestos','facturas','contabilidad','prevision']:
    action='Nueva factura' if view=='facturas' else ('Nueva factura recibida' if view=='contabilidad' else 'Nuevo presupuesto')
    expect(page.locator('#page-route-bar').get_by_role('button',name=action,exact=True)).to_be_visible()
- # Both invoice/quote drafts retain the native warning; cancel keeps the same data and selected tab.
+ # Both invoice/quote drafts use the shared warning; cancel keeps the same data and selected tab.
  for view,kind in [('facturas','factura'),('presupuestos','presupuesto')]:
   page.evaluate('(view)=>go(view)',view)
   page.locator('#page-route-bar').get_by_role('button',name='Nueva factura' if kind=='factura' else 'Nuevo presupuesto',exact=True).click()
   page.evaluate("state.draft.legend='Borrador financiero ficticio conservado';window.financeDraft=state.draft")
   page.locator('#page-route-bar [data-finance-view=informes]').click()
   assert page.evaluate('state.view')==view
-  assert page.locator('#modalBox').inner_text().find('a medias')>=0
-  page.get_by_role('button',name='Seguir editando',exact=True).click()
+  unsaved=page.get_by_role('alertdialog',name='¿Quieres guardar los cambios?')
+  expect(unsaved).to_contain_text('Tienes cambios sin guardar.')
+  unsaved.get_by_role('button',name='Seguir editando',exact=True).click()
   assert page.evaluate("state.draft===financeDraft && state.draft.legend==='Borrador financiero ficticio conservado'")
   assert page.locator('#page-route-bar [data-finance-view="'+view+'"]').get_attribute('aria-current')=='page'
   page.evaluate("state.draft=null;state.qView=null;state.fView=null;go('home')")
