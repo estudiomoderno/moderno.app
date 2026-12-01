@@ -50,7 +50,7 @@ const fieldNames=["chapter","type"] as const
 const chapterName=(item:Item)=>item.cat||"Sin capítulo"
 const fieldValue=(item:Item,field:string)=>field==="chapter"?chapterName(item):typeOf(item)
 const defaultFilters=createFilterQuery(fieldNames.map(id=>createFilterRule({id,path:[id],operator:"is_any_of"})),"and")
-const initialPage={pageIndex:0,pageSize:25}
+const chapterPageSizes=[10,25,50,100]
 
 function filterMatches(item:Item,node:FilterNode):boolean|null{
  if(isFilterRule(node)){
@@ -68,7 +68,8 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  const [open,setOpen]=useState(true)
  const [keyword,setKeyword]=useState("")
  const [filters,setFilters]=useState(defaultFilters)
- const [pagination,setPagination]=useState<PaginationState>(initialPage)
+ const catalogPageSize=useMemo(()=>Math.max(50,new Set(rows.map(chapterId)).size),[rows])
+ const [pagination,setPagination]=useState<PaginationState>({pageIndex:0,pageSize:catalogPageSize})
  const [expanded,setExpanded]=useState<ExpandedState>({})
  const [rowSelection,setRowSelection]=useState<RowSelectionState>({})
  const [variants,setVariants]=useState<Record<string,string>>({})
@@ -84,16 +85,17 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
   const tokens=normalize(keyword).split(/\s+/).filter(Boolean)
   return rows.filter(item=>tokens.every(token=>normalize([item.code,item.name,item.desc].join(" ")).includes(token))&&filterMatches(item,filters)!==false)
  },[keyword,rows,filters])
- const pageRows=useMemo(()=>matches.slice(pagination.pageIndex*pagination.pageSize,(pagination.pageIndex+1)*pagination.pageSize),[matches,pagination])
  const groups=useMemo(()=>{
   const grouped=new Map<string,Node>()
-  for(const item of pageRows){
+  for(const item of matches){
    const id=chapterId(item)
    if(!grouped.has(id))grouped.set(id,{id,name:chapterName(item),children:[]})
    grouped.get(id)!.children!.push({id:itemId(item),name:item.name,item})
   }
   return [...grouped.values()]
- },[pageRows])
+ },[matches])
+ const pageGroups=useMemo(()=>groups.slice(pagination.pageIndex*pagination.pageSize,(pagination.pageIndex+1)*pagination.pageSize),[groups,pagination])
+ const pageSizes=[...new Set([...chapterPageSizes,catalogPageSize])].sort((a,b)=>a-b)
  const activeFilters=flattenFilterConditions(filters).filter(rule=>rule.values.some(Boolean))
  const filterCount=activeFilters.length
  const filterAnnouncement=filterCount===0?"Sin filtros activos":filterCount===1?"1 filtro activo":filterCount+" filtros activos"
@@ -113,7 +115,9 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  const sale=(item:Item)=>saleOf(item,variants[itemId(item)])
  const selected=rows.filter(item=>rowSelection[itemId(item)])
  const pending=selected.filter(item=>sale(item)===null)
- const canSelectPage=pageRows.filter(item=>!alreadyAdded(item))
+ const isExpanded=(id:string)=>expanded===true||!!expanded[id]
+ const canSelectPage=pageGroups.flatMap(group=>isExpanded(group.id)?(group.children||[]).map(node=>node.item!):[])
+  .filter(item=>!alreadyAdded(item))
  const selectedPage=canSelectPage.filter(item=>rowSelection[itemId(item)]).length
  const allPageSelected=canSelectPage.length>0&&selectedPage===canSelectPage.length
  const format=useMemo(()=>{
@@ -151,7 +155,7 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  }
  function pageCheckbox(){
   return <Checkbox checked={allPageSelected} indeterminate={selectedPage>0&&!allPageSelected}
-   disabled={!canSelectPage.length} onCheckedChange={selectPage} aria-label="Seleccionar partidas de esta página" />
+   disabled={!canSelectPage.length} onCheckedChange={selectPage} aria-label="Seleccionar partidas visibles" />
  }
  function changeVariant(item:Item,value:string){
   const id=itemId(item)
@@ -207,13 +211,12 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
   {id:"detail",header:"Detalle",size:66,cell:({row})=>row.original.item?<DataGridTableRowExpand row={row} indent={0} />:null},
  ]
  const table=useTable({
-  features:dataGridFeatures,data:groups,columns,manualPagination:true,rowCount:matches.length,
+  features:dataGridFeatures,data:pageGroups,columns,manualPagination:true,rowCount:groups.length,
   getRowId:node=>node.id,getSubRows:node=>node.children,getRowCanExpand:()=>true,
   state:{expanded,rowSelection,pagination},onExpandedChange:setExpanded,
   onPaginationChange:setPagination,onRowSelectionChange:setRowSelection,
   enableRowSelection:row=>!!row.original.item&&!alreadyAdded(row.original.item),enableSubRowSelection:false,
  })
- const isExpanded=(id:string)=>expanded===true||!!expanded[id]
  function toggle(id:string){table.getRow(id).toggleExpanded()}
  function add(event:FormEvent){
   event.preventDefault()
@@ -262,8 +265,8 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
       {activeFilters.map(rule=>filterLabels[rule.field as keyof typeof filterLabels]+" · "+rule.values.filter(Boolean).join(", ")).join(" / ")}
      </p>}
     </DialogHeader>
-    <DataGrid table={table} recordCount={matches.length} emptyMessage="No hay partidas con estos filtros."
-     i18n={{labels:{selectAll:"Seleccionar partidas de esta página",selectRow:"Seleccionar partida",expandRow:"Ver detalle",collapseRow:"Ocultar detalle",goToPage:page=>"Ir a la página "+page}}}
+    <DataGrid table={table} recordCount={groups.length} emptyMessage="No hay partidas con estos filtros."
+     i18n={{labels:{selectAll:"Seleccionar partidas visibles",selectRow:"Seleccionar partida",expandRow:"Ver detalle",collapseRow:"Ocultar detalle",goToPage:page=>"Ir a la página "+page}}}
      tableLayout={{headerSticky:true,rowBorder:true,cellBorder:true,dense:true}}
      tableClassNames={{bodyRow:"catalog-picker-row",edgeCell:"first:ps-3 last:pe-3"}}>
      <div ref={main} className="catalog-picker-body min-h-0 min-w-0 flex-1 px-6">
@@ -278,8 +281,8 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
         </label>)}
        </FramePanel></Frame>
       </form>:mobile?<div className="grid gap-3 py-3">
-       {pageRows.length>0&&<label className="flex items-center gap-2 text-sm">{pageCheckbox()}Seleccionar página</label>}
-       {groups.map(group=><Frame key={group.id}>
+       {pageGroups.length>0&&<label className="flex items-center gap-2 text-sm">{pageCheckbox()}Seleccionar partidas visibles</label>}
+       {pageGroups.map(group=><Frame key={group.id}>
         <Button variant="ghost" className="w-full justify-start whitespace-normal text-start" aria-expanded={isExpanded(group.id)} onClick={()=>toggle(group.id)}>
          <ChevronRightIcon className={isExpanded(group.id)?"rotate-90":""} aria-hidden="true" />{group.name}
         </Button>
@@ -302,7 +305,8 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
       </DataGridContainer>}
      </div>
      <DialogFooter className="catalog-picker-footer mx-0 mb-0 shrink-0 rounded-none border-t bg-background px-6 py-4">
-      {!review&&<DataGridPagination sizes={[25,50,100]} moreLimit={3} info="{from}–{to} de {count}" rowsPerPageLabel="Partidas por página"
+      {!review&&<DataGridPagination sizes={pageSizes} moreLimit={3}
+       info={"{from}–{to} de {count} capítulos · "+matches.length+(matches.length===1?" partida":" partidas")} rowsPerPageLabel="Capítulos por página"
        previousPageLabel="Página anterior" nextPageLabel="Página siguiente" />}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
        <span role="status" className="text-sm text-muted-foreground">{selected.length} {selected.length===1?"partida seleccionada":"partidas seleccionadas"}</span>

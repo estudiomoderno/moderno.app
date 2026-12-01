@@ -29,7 +29,7 @@ else:
          "itemType": "Suministro y ejecución", "unit": "m2", "price": 14.5, "cost": 9,
          "notes": "Referencia estimada 2026 (Andalucía); Observación técnica de prueba",
          "costBreakdown": {"labor": 4.5, "materials": 10, "equipment": 0}},
-        {"code": "02.001", "cat": "02 Maquinaria", "chapterCode": "02", "chapterOrder": 2,
+        {"code": "29.001", "cat": "29 Maquinaria", "chapterCode": "29", "chapterOrder": 29,
          "name": "Carga con grúa", "tipo": "Partida", "itemType": "Maquinaria / medios aux.",
          "unit": "jor", "price": None, "cost": 70, "priceStatus": "revisar",
          "costBreakdown": {"labor": None, "materials": None, "equipment": None}},
@@ -39,6 +39,11 @@ else:
         "name": f"Trabajo ficticio {i}", "tipo": "Partida", "unit": "ud", "itemType": "Suministro y ejecución",
         "price": 25, "extra": True,
     } for i in range(2, 28))
+    rows.extend({
+        "code": f"{i:02}.001", "cat": f"{i:02} Capítulo ficticio", "chapterCode": f"{i:02}", "chapterOrder": i,
+        "name": f"Partida del capítulo {i}", "tipo": "Partida", "unit": "ud", "itemType": "Suministro y ejecución",
+        "price": 25,
+    } for i in range(2, 12))
 first = next(row for row in rows if (row["price"] or 0) > 0)
 pending = next(row for row in rows if row.get("priceStatus") == "revisar")
 
@@ -201,7 +206,7 @@ try:
                 expect(picker.get_by_role("columnheader").nth(4)).to_have_text("Precio de venta sin IVA")
             assert page.evaluate("state.draft.lines.length") == 0
             if not data_path:
-                expect(picker.locator('[data-slot="data-grid-pagination"]')).to_contain_text("de " + str(len(rows)+(width in (1440,320))))
+                expect(picker.locator('[data-slot="data-grid-pagination"]')).to_contain_text(str(len(rows)+(width in (1440,320)))+" partidas")
             def row(code):
                 selector = picker.locator("[data-picker-mobile-row]") if mobile else picker.get_by_role("row")
                 return selector.filter(has=page.get_by_text(code, exact=True))
@@ -217,15 +222,26 @@ try:
                     button.click()
                 expect(button).to_have_attribute("aria-expanded", "true")
 
+            chapter_names = sorted({item["cat"] for item in rows})
             def expect_initial_picker():
                 expect(finder).to_have_value("")
                 expect(picker.get_by_role("button", name="Filtros", exact=True)).to_have_text("Filtros")
                 expect(picker.get_by_role("button", name="Limpiar filtros")).to_have_count(0)
-                expect(chapter(first["cat"])).to_have_attribute("aria-expanded", "false")
+                for name in chapter_names:
+                    expect(chapter(name)).to_have_attribute("aria-expanded", "false")
                 expect(row(first["code"])).to_have_count(0)
+                expect(picker.get_by_role("checkbox", name="Seleccionar partidas visibles")).to_be_disabled()
 
             expect_initial_picker()
             if width == 1440:
+                # The last chapter can be opened immediately, even when chapter 1 has more than 25 lines.
+                last_chapter = chapter_names[-1]
+                last_item = next(item for item in rows if item["cat"]==last_chapter)
+                open_chapter(last_chapter)
+                expect(row(last_item["code"])).to_be_visible()
+                chapter(last_chapter).click()
+                picker.get_by_role("combobox", name="Capítulos por página").click()
+                page.get_by_role("option", name="10", exact=True).click()
                 open_chapter(first["cat"])
                 panel = picker.locator(".catalog-picker-body")
                 footer = picker.locator("[data-slot=dialog-footer]")
@@ -235,9 +251,10 @@ try:
                 assert scroll.evaluate("e=>e.scrollTop") > 0
                 assert footer.bounding_box()["y"] == before_y
                 scroll.evaluate("e=>e.scrollTop=0")
-                select_page = picker.get_by_role("checkbox", name="Seleccionar partidas de esta página")
+                select_page = picker.get_by_role("checkbox", name="Seleccionar partidas visibles")
                 select_page.check()
-                expect(picker.get_by_role("status")).to_contain_text("25 partidas seleccionadas")
+                visible_count = picker.get_by_role("checkbox", name="Seleccionar partida", exact=True).count()
+                expect(picker.get_by_role("status")).to_contain_text(f"{visible_count} partidas seleccionadas")
                 select_page.uncheck()
                 expect(picker.get_by_role("status")).to_contain_text("0 partidas seleccionadas")
                 row(first["code"]).get_by_role("button", name="Ver detalle").click()
@@ -246,6 +263,10 @@ try:
                 expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
                 picker.get_by_role("button", name="Página siguiente").click()
                 expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
+                next_chapter = chapter_names[10]
+                next_item = next(item for item in rows if item["cat"]==next_chapter)
+                open_chapter(next_chapter)
+                expect(row(next_item["code"])).to_be_visible()
                 for index, field, value in [(0,"Capítulo",pending["cat"]),(1,"Tipo",pending["itemType"])]:
                     picker.get_by_role("button", name="Filtros", exact=False).first.click()
                     filter_panel = page.locator('[data-catalog-picker-host] [data-slot="filters-advanced"]')
