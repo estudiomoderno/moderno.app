@@ -191,6 +191,7 @@ try:
             expect(finder).to_be_focused()
             if width==390:
                 expect(page.locator("[data-catalog-picker-host]")).to_have_class(re.compile(r"\bdark\b"))
+            picker.evaluate("async dialog=>{await Promise.allSettled(dialog.getAnimations().map(animation=>animation.finished));}")
             box = picker.bounding_box()
             assert box["height"] <= 900 and (box["width"] == width if width <= 760 else width * .85 < box["width"] < width * .90), box
             assert picker.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
@@ -303,6 +304,7 @@ try:
                 }""")
                 picker_button.click()
                 expect_initial_picker()
+                expect(picker.get_by_text("Selecciona las partidas que quieres incorporar a la factura.")).to_be_visible()
                 open_chapter(first["cat"])
                 row(first["code"]).get_by_role("checkbox").check()
                 picker.get_by_role("button", name="Añadir 1 partida").click()

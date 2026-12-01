@@ -29,7 +29,7 @@ type Choice={id:Item["id"];variantCode?:string;unitPrice?:number}
 type Existing={id?:Item["id"];code?:string;variantCode?:string}
 type Node={id:string;name:string;item?:Item;children?:Node[]}
 type Props={
- rows:Item[];existing:Existing[];currency:string;container:HTMLElement;
+ rows:Item[];existing:Existing[];currency:string;container:HTMLElement;invoice:boolean;
  displayUnit:(unit?:string)=>string;saleOf:(item:Item,variantCode?:string)=>number|null;
  cleanNotes:(notes?:string|null)=>string|null;onClose:()=>void;onAdd:(choices:Choice[])=>string|null;
 }
@@ -63,7 +63,7 @@ function filterMatches(item:Item,node:FilterNode):boolean|null{
  return matches.length?(node.combinator==="or"?matches.some(Boolean):matches.every(Boolean)):null
 }
 
-export function CatalogPicker({rows,existing,currency,container,displayUnit,saleOf,cleanNotes,onAdd,onClose}:Props){
+export function CatalogPicker({rows,existing,currency,container,invoice,displayUnit,saleOf,cleanNotes,onAdd,onClose}:Props){
  const mobile=useSyncExternalStore(subscribeCompact,isCompact,()=>false)
  const [open,setOpen]=useState(true)
  const [keyword,setKeyword]=useState("")
@@ -239,7 +239,9 @@ export function CatalogPicker({rows,existing,currency,container,displayUnit,sale
    <DialogContent container={container} initialFocus={search} className="catalog-picker-dialog flex min-h-0 flex-col gap-0 overflow-hidden p-0">
     <DialogHeader className="catalog-picker-header sticky top-0 z-10 shrink-0 border-b bg-background px-6 py-4">
      <DialogTitle>Añadir del catálogo</DialogTitle>
-     <DialogDescription>{review?"Define los precios de venta pendientes para este presupuesto.":"Selecciona las partidas que quieres incorporar al presupuesto."}</DialogDescription>
+     <DialogDescription>{review
+      ? "Define los precios de venta pendientes para "+(invoice?"esta factura.":"este presupuesto.")
+      : "Selecciona las partidas que quieres incorporar "+(invoice?"a la factura.":"al presupuesto.")}</DialogDescription>
      {!review&&<div className="flex min-w-0 flex-wrap items-center gap-2">
       <InputGroup className="min-w-0 flex-1">
        <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
