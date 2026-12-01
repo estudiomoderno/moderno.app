@@ -5,12 +5,14 @@
  const norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
  const price=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
  const active=c=>c&&c.tipo!=='Producto'&&!c.archived;
- function search(items,{q='',family='',type='',view='all',brand}={}){
-  if(!['Servicio','Partida'].includes(type))type='';
+ const itemType=c=>c.itemType||c.tipo||'Servicio';
+ const needsReview=c=>c?.priceStatus==='revisar';
+ function search(items,{q='',family='',type='',unit='',review='',view='all',brand}={}){
   const tokens=norm(q).split(' ').filter(Boolean);
-  return (items||[]).filter(c=>active(c)&&(!family||c.cat===family)&&(!type||(c.tipo||'Servicio')===type)&&
+  return (items||[]).filter(c=>active(c)&&(!family||c.cat===family)&&(!type||itemType(c)===type||(c.tipo===type&&['Servicio','Partida'].includes(type)))&&
+   (!unit||c.unit===unit)&&(!review||(review==='pending')===needsReview(c))&&
    (view!=='usual'||!c.extra)&&(view!=='extras'||c.extra)&&(!brand||c.brand===brand||c.brand==='both')&&
-   tokens.every(t=>norm([c.code,c.name,c.cat,c.subcat,...(c.synonyms||[]),...(c.sourceCodes||[])].join(' ')).includes(t)));
+   tokens.every(t=>norm([c.code,c.name,c.desc,c.cat,c.subcat,...(c.synonyms||[]),...(c.sourceCodes||[])].join(' ')).includes(t)));
  }
  function line(c,{unitPrice,variantCode}={}){
   if(!active(c))throw Error('Elige un servicio o partida activo');
@@ -18,8 +20,9 @@
   if(variantCode&&!v)throw Error('La variante ya no existe');
   const p=unitPrice??(v?v.price:c.price);
   if(!price(p))throw Error('Esta partida requiere medición y un precio antes de añadirla');
+  if(needsReview(c)&&!(unitPrice>0))throw Error('Revisa el coste e introduce un precio positivo antes de añadir la partida');
   // Explicit strings also prevent legacy fallback from changing this document later.
-  return {name:v?.name||c.name,desc:v?.desc||c.desc||'',cap:c.cat||((c.tipo||'Servicio')==='Servicio'?'Servicios':'Partidas de obra'),catId:c.id,
+  return {name:v?.name||c.name,code:v?.code||c.code||'',desc:v?.desc||c.desc||'',cap:c.cat||((c.tipo||'Servicio')==='Servicio'?'Servicios':'Partidas de obra'),catId:c.id,
    catalogSource:{id:c.id,code:c.code||'',variantCode:variantCode||null,price:c.price??null,unit:c.unit||'ud'},qty:1,unit:c.unit||'ud',price:p,cost:c.cost??null};
  }
  function legacyCatalog(config){
@@ -30,7 +33,8 @@
   const items=legacyCatalog(config),id=l?.catId;
   if(id!==null&&id!==undefined){const exact=items.find(x=>x.id===id);if(exact)return exact;}
   const name=norm(l?.name||l?.c||l?.concept);
-  return name?items.find(x=>norm(x.name)===name)||items.find(x=>norm(x.name).length>=12&&name.startsWith(norm(x.name))):undefined;
+  const historical=items.filter(x=>!x.catalogImport);
+  return name?historical.find(x=>norm(x.name)===name)||historical.find(x=>norm(x.name).length>=12&&name.startsWith(norm(x.name))):undefined;
  }
  function priceIntent(l,c,newPrice,newUnit,{role,studyId}={}){
   if(role!=='admin'||!studyId)throw Error('Solo un administrador del estudio puede cambiar su catálogo');
@@ -69,6 +73,12 @@
  function replacement(config,template,{studyId,verifiedStudyId,reservedIds=[],firstId=-1}={}){
   if(!studyId||studyId!==verifiedStudyId)throw Error('Falta verificar el estudio de destino');
   if(!template?.version||!template.locale||!Array.isArray(template.items)||!template.items.length)throw Error('Plantilla vacía o sin versión');
+  if(config.catalogSeed?.version===template.version){
+   if(config.catalogSeed.studyId!==studyId||config.catalogSeed.sourceSha256!==template.sourceSha256)throw Error('La versión no corresponde al mismo catálogo de origen');
+   return copy(config);
+  }
+  const codes=template.items.map(c=>norm(c.code));
+  if(codes.some(code=>!code)||new Set(codes).size!==codes.length)throw Error('Hay códigos vacíos o duplicados en la plantilla');
   const used=new Set([...reservedIds,...(config.catalog||[]).map(c=>c.id),...(config.catalogArchive||[]).map(c=>c.id)]);
   let id=firstId;const catalog=template.items.map(c=>{
    if(!active(c)||!['Partida','Servicio'].includes(c.tipo)||!c.name||!c.unit||!(c.price===null||price(c.price)))throw Error('Partida de plantilla inválida');
@@ -78,12 +88,21 @@
   });
   // Keep legacy IDs in the old collection as archived records as well. An older open
   // client still resolves historical document lines there until it updates.
-  return {...copy(config),catalog:[...copy(config.catalog||[]).map(c=>({...c,archived:true})),...catalog],catalogArchive:[...copy(config.catalogArchive||[]),...copy(config.catalog||[])],catalogSeed:{version:template.version,locale:template.locale,studyId}};
+  const archive=copy(config.catalogArchive||[]);
+  const archivedIds=new Set(archive.map(c=>c.id));
+  const previous=copy(config.catalog||[]).map(c=>{
+   if(c.tipo==='Producto')return c;
+   if(!archivedIds.has(c.id)){archive.push(c);archivedIds.add(c.id);}
+   return {...c,archived:true};
+  });
+  const seed={version:template.version,locale:template.locale,studyId};
+  if(template.sourceSha256)seed.sourceSha256=template.sourceSha256;
+  return {...copy(config),catalog:[...previous,...catalog],catalogArchive:archive,catalogSeed:seed};
  }
  function restoreCatalog(current,snapshot,expectedSeed){
   // Caller must additionally enforce DB updated_at CAS; never restore an entire config.
   if(JSON.stringify(current.catalogSeed)!==JSON.stringify(expectedSeed))throw Error('El catálogo ya cambió: no se puede restaurar automáticamente');
   const next=copy(current);for(const key of ['catalog','catalogArchive','catalogSeed']){if(Object.hasOwn(snapshot,key))next[key]=copy(snapshot[key]);else delete next[key];}return next;
  }
- return {norm,search,line,legacyCatalog,displaySource,priceIntent,applyPriceIntents,validatePriceMerge,replacement,restoreCatalog};
+ return {norm,itemType,needsReview,search,line,legacyCatalog,displaySource,priceIntent,applyPriceIntents,validatePriceMerge,replacement,restoreCatalog};
 });
