@@ -1252,7 +1252,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/sync-merge.js?v=3590"></script>
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
-<script src="/gestoria.js?v=20260909"></script>
+<script src="/gestoria.js?v=20261201"></script>
 <script src="/pending-archive.js?v=36758"></script>
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
@@ -4491,7 +4491,10 @@ function go(view, arg){
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
   if(view!=="proyectos")state.showArchived=false;
   if(!canView(view)){ toast("No tienes acceso a esta sección"); view="home"; arg=undefined; }
-  if(view!==state.view)CatalogUI.closePicker(false);
+  if(view!==state.view){
+    CatalogUI.closePicker(false);
+    window.ModernoDocumentEditor?.closePreview(false);
+  }
   if(view==="proyectos" && state.view!=="proyectos") state.projQ="";
   ModernoMail.onNavigate(view);
   if(draftEditing() && draftDirty() && view!==state.view){ draftExitModal(view, arg); return; }
@@ -4510,6 +4513,7 @@ document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{_wan
 drawBrandSwitch();
 
 function render(){
+  globalThis.ModernoDocumentEditor?.validatePreview();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
@@ -11121,7 +11125,7 @@ function paginatePaper(paper, docTitle, bk){
 function openSavedDocument(kind,doc){
   if(!doc)return;
   if(window.ModernoDocumentEditor)return ModernoDocumentEditor.openPreview(kind,doc);
-  return printLegacySavedDocument(doc,kind);
+  toast("No se pudo abrir el visor PDF. Vuelve a intentarlo.");
 }
 function legacySavedDocumentPages(doc,kind){
   const invoice=kind==="factura", previousDraft=state.draft, previousView=invoice?state.fView:state.qView;
@@ -11138,23 +11142,14 @@ function legacySavedDocumentPages(doc,kind){
   }
   return paper?paginatePaper(paper,(invoice?"Factura ":"Presupuesto ")+doc.ref,doc.brand):"";
 }
-async function printLegacySavedDocument(doc,kind){
-  const pages=legacySavedDocumentPages(doc,kind);
-  if(!pages){toast("No se pudo preparar el documento");return;}
-  document.getElementById('printZone').innerHTML=pages;
-  await printAs((kind==="factura"?"Factura ":"Presupuesto ")+doc.ref);
-}
 async function printSavedInvoice(ref){
   const doc=state.invoices.find(item=>item.ref===ref);
   if(!doc){toast("No encuentro esa factura");return;}
-  return printLegacySavedDocument(doc,"factura");
+  return openSavedDocument("factura",doc);
 }
-async function printDoc(){
-  const d=state.draft||{}; const isF=d.kind!=="presupuesto";
-  const ref=(document.querySelector("#paper .inv-meta b")||{}).textContent||"";
-  const z=document.getElementById("printZone");
-  z.innerHTML=paginatePaper(document.getElementById("paper"), (isF?"Factura ":"Presupuesto ")+ref, d.brand||wsOrder[0]);
-  z.style.display="block"; await printAs((isF?"Factura ":"Presupuesto ")+ref); z.style.display="none";
+function printDoc(){
+  if(window.ModernoDocumentEditor&&state.draft)return ModernoDocumentEditor.openPreview(state.draft.kind||"factura");
+  toast("No se pudo abrir el visor PDF. Vuelve a intentarlo.");
 }
 function agendaExportRows(selection){
   return byBrand(selection??state.clients).filter(contact=>
@@ -11382,11 +11377,21 @@ function rowDropAttr(e){
   if(e.link && (state.invoices||[]).some(f=>f.ref===e.link)) return "";
   return `ondragover="if(event.dataTransfer&&[...event.dataTransfer.types].includes('Files')){event.preventDefault();this.classList.add('dropover')}" ondragleave="this.classList.remove('dropover')" ondrop="event.preventDefault();this.classList.remove('dropover');gastoDrop(${e.id},event.dataTransfer.files[0])" title="Arrastra aquí el PDF o la foto de la factura para adjuntarla"`;
 }
-async function gastoFile(id){
+async function gastoFile(id, originalViewer=false){
   const e = state.entries.find(x=>x.id===id);
+  if(!e)return;
   if(e.file){
     const fo = (typeof e.file==="object") ? e.file : {name:String(e.file), type:"", data:null};
-    const srcOk = await fileResolveForView(fo); if(srcOk===false)return;
+    const owner=fileViewIdentity();
+    const view=e.kind==="in"?"facturas":"contabilidad";
+    const valid=()=>owner===fileViewIdentity()&&state.entries.includes(e)&&
+      (typeof e.file==="object"?e.file===fo:String(e.file)===fo.name)&&canView(view)&&(!e.brand||e.brand==='both'||wsVisible(e.brand));
+    const srcOk = await fileResolveForView(fo); if(srcOk===false||!valid())return;
+    if(!originalViewer&&srcOk&&(fo.type==="application/pdf"||/\.pdf$/i.test(fo.name||""))&&window.ModernoDocumentEditor?.openAttachment({
+      url:srcOk,title:(e.kind==="in"?"Factura del ingreso":"Factura del gasto")+(fo.name?" · "+fo.name:""),
+      filename:fo.name,valid,fallback:()=>gastoFile(id,true),
+      onRemove:()=>{e.file=null;render();},
+    }))return;
     const btns = srcOk ? fileBtns(`fileSrc(state.entries.find(x=>x.id===${id}).file)`, fo.name) : "";
     const cuerpo = srcOk
       ? (fo.type==="application/pdf"
@@ -11707,7 +11712,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.34";
+const MODERNO_VER="v2.0.35";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11794,6 +11799,7 @@ function sbEnter(user, saluda){
   }
 }
 async function sbLogout(){
+  window.ModernoDocumentEditor?.closePreview(false);
   teamPresence?.stop();
   _accessAttempt++;_accessConnecting=false;_accessError='';window._cloudConflicts={};
   _accessRole=null;_gestoriaData=null;_accessLoading=!!sb;
@@ -12131,7 +12137,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13984,11 +13990,11 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2034"></script>
+<script src="/profile-component.js?v=2036"></script>
 <script src="/catalog-grid.js?v=2030"></script>
-<link rel="stylesheet" href="/brand/document-editor.css?v=2026">
-<script src="/document-pdf.js?v=2026"></script>
-<script src="/document-editor.js?v=2026"></script>
+<link rel="stylesheet" href="/brand/document-editor.css?v=2027">
+<script src="/document-pdf.js?v=2027"></script>
+<script src="/document-editor.js?v=2028"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
@@ -14011,7 +14017,7 @@ shoppingRoomAddEnhance();
 <link rel="stylesheet" href="/brand/secretario.css?v=2023">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2026"></script>
+<script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2022"></script>
 </body>
 </html>

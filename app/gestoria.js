@@ -27,13 +27,17 @@ function vGestoria(){
   '<h2 class="sec">Contabilidad</h2><div class="ws-table-wrap"><table class="ws-task-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>PDF</th></tr></thead><tbody>'+(d.entries||[]).map((e,i)=>'<tr><td>'+E(e.date||'')+'</td><td>'+E(e.concept||'')+'</td><td>'+(e.kind==='in'?'Ingreso':'Gasto')+'</td><td>'+fmt(e.amount||0)+'</td><td>'+E(e.status||'')+'</td><td>'+gestoriaFiles(e).map((f,j)=>'<button class="btn btn-ghost" onclick="gestoriaPdf('+i+','+j+')">'+E(f.name||'Descargar PDF')+'</button>').join('')+'</td></tr>').join('')+'</tbody></table></div>'+
   '<h2 class="sec">Facturas</h2><div class="ws-table-wrap"><table class="ws-task-table"><thead><tr><th>Factura</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Documento</th></tr></thead><tbody>'+(d.invoices||[]).map((f,i)=>'<tr><td>'+E(f.ref||f.num||'')+'</td><td>'+E(f.date||'')+'</td><td>'+E(typeof f.client==='string'?f.client:'')+'</td><td>'+fmt(f.total||0)+'</td><td>'+gestoriaFiles(f).map((file,j)=>'<button class="btn btn-ghost" onclick="gestoriaPdf('+i+','+j+',&quot;invoices&quot;)">'+E(file.name||'Descargar PDF original')+'</button>').join('')+'<button class="btn btn-ghost" onclick="gestoriaInvoice('+i+')">Resumen PDF</button></td></tr>').join('')+'</tbody></table></div>';
 }
-async function gestoriaPdf(entry,index,kind='entries'){
+async function gestoriaPdf(entry,index,kind='entries',originalViewer=false){
   if(_accessRole!=='gestoria'||!_gestoriaData)return;
   const consulta=_gestoriaData,estudio=ESTUDIO_ID;
   if(!['entries','invoices'].includes(kind))return;
   const f=gestoriaFiles((_gestoriaData[kind]||[])[entry]||{})[index];if(!f)return;
   const src=await fileResolveForView(f);if(!src)return;
-  if(_accessRole!=='gestoria'||ESTUDIO_ID!==estudio||_gestoriaData!==consulta)return;
+  const valid=()=>_accessRole==='gestoria'&&ESTUDIO_ID===estudio&&_gestoriaData===consulta;
+  if(!valid())return;
+  if(!originalViewer&&globalThis.ModernoDocumentEditor?.openAttachment({
+    url:src,title:f.name||'Factura',filename:f.name,valid,fallback:()=>gestoriaPdf(entry,index,kind,true),
+  }))return;
   const a=document.createElement('a');a.href=src;a.download=f.name||'documento.pdf';a.target='_blank';a.rel='noopener';a.click();
 }
 async function gestoriaInvoice(index){

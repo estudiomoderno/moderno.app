@@ -461,7 +461,20 @@ var ModernoSecretary=(()=>{
       if(preview?.node!==section||!stillCurrent()){status.textContent='El documento cambió. Vuelve a consultarlo para abrir su archivo.';return;}
       control.disabled=true;status.textContent='Abriendo el archivo…';
       let opened=false;
-      try{opened=await addPreviewFile(section,file,true,stillCurrent);}catch{}
+      try{
+        if(pdf&&window.ModernoDocumentEditor){
+          const url=await fileResolveForView(file,{refresh:true});
+          const valid=()=>preview?.node===section&&stillCurrent();
+          if(url&&valid()){
+            opened=ModernoDocumentEditor.openAttachment({
+              url,title:file.name||'Factura',filename:file.name,valid,
+              fallback:()=>addPreviewFile(section,file,true,stillCurrent).catch(()=>toast('No se pudo abrir el archivo.')),
+            });
+          }
+          if(opened){control.disabled=false;status.textContent='';return;}
+        }
+        opened=await addPreviewFile(section,file,true,stillCurrent);
+      }catch{}
       if(preview?.node!==section)return;
       if(!stillCurrent()){status.textContent='El documento cambió. Vuelve a consultarlo para abrir su archivo.';return;}
       if(opened){control.remove();status.textContent=pdf?'PDF adjunto disponible.':'Archivo adjunto disponible.';return;}
@@ -522,6 +535,10 @@ var ModernoSecretary=(()=>{
     const file=fileSrc(doc.file)?doc.file:kind==='invoice'?invoiceMovement(source)?.file:null;
     previewAttachment(section,file,mode,stillCurrent);
     if(native&&Array.isArray(doc.lines)&&!pdfAttachment(file)){
+      if(window.ModernoDocumentEditor) section.append(button('Ver PDF del documento',()=>{
+        if(!stillCurrent()||!ModernoDocumentEditor.openPreview(kind==='quote'?'presupuesto':'factura',doc,{readOnly:true,valid:stillCurrent}))
+          setStatus('El documento ya no está disponible. Vuelve a buscarlo.');
+      }));
       section.append(button('Abrir editor para generar PDF',reopenWithEditor));
       section.append(el('p','secretary-caption','El PDF que generes reflejará la versión actual del documento.'));
     }

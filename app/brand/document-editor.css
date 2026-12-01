@@ -1,22 +1,5 @@
 [data-document-editor], .document-editor-host { display: block; min-width: 0; width: 100%; }
 
-#modalBox:has(.document-preview) {
-  width: min(980px, 100%); max-width: 980px; max-height: calc(100dvh - 32px);
-  overflow: hidden; padding: 0; background: var(--app-surface, var(--white));
-}
-.document-preview { display: flex; flex-direction: column; max-height: inherit; min-width: 0; }
-.document-preview > header { flex: none; padding: 16px 22px; border-bottom: 1px solid var(--ui-line, #ddd); }
-.document-preview h3 { margin: 0 0 12px; }
-.document-preview-controls { display: block; }
-.document-preview-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--muted, #f1f1f1); }
-.document-preview-status { margin: 8px auto; max-width: 182mm; font-size: 13px; }
-.document-preview-status:empty { display: none; }
-.document-preview-pages { display: grid; justify-content: center; gap: 16px; }
-.document-preview-pages[hidden] { display: none; }
-.document-preview-sheet { position: relative; overflow: hidden; background: #fff; box-shadow: 0 1px 6px #0002; }
-.document-preview-sheet > :is(.document-pdf-page,.pdf-page) { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
-.document-preview-pages .pdf-page { width: 182mm; background: #fff; padding: 10mm; color: #171717; }
-
 .document-pdf-probe { position: fixed; inset: 0 auto auto -10000px; visibility: hidden; pointer-events: none; }
 .document-pdf-page {
   --pdf-rule: #ddd; --pdf-tint: #f2f2f2; --pdf-cell: 1.8mm;
@@ -95,12 +78,18 @@ body:has([data-document-editor]) #toast { pointer-events: none; }
   body.secretary-lateral.secretary-document-open #view:has([data-document-editor]) { padding-bottom: 0; }
   body.secretary-lateral.secretary-document-open [data-document-editor] { --document-toolbar-position: static; }
 }
-@media(max-width: 640px) {
-  #overlay:has(.document-preview) { padding: 0; }
-  #modalBox:has(.document-preview) { width: 100%; max-height: 100dvh; border-radius: 0; }
-  .document-preview-scroll { padding: 10px; }
+/* The export probe lays out the original A4 templates off the visible screen. */
+.document-pdf-export { visibility: visible; }
+.document-pdf-export .pdf-page {
+  width: 182mm; min-height: 270mm; box-sizing: border-box;
+  background: #fff; color: #171717; color-scheme: only light;
 }
+.document-pdf-print-page { display: block; width: 210mm; height: 297mm; max-width: none; object-fit: contain; }
+@page modernoDocument { size: A4; margin: 0; }
 @media print {
-  #printZone .document-pdf-page { break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
-  #printZone .document-pdf-page:last-child { break-after: auto; page-break-after: auto; }
+  #printZone:has(.document-pdf-print-page) { position: static; }
+  #printZone .document-pdf-print-page {
+    page: modernoDocument; break-inside: avoid; break-after: page;
+  }
+  #printZone .document-pdf-print-page:last-child { break-after: auto; }
 }

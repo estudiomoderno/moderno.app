@@ -28,6 +28,7 @@ window.ModernoDocumentPdf = (() => {
     else identity.append(element('strong', 'document-pdf-logo-name', model.brand));
     const detail = element('div', 'document-pdf-reference');
     detail.append(element(continuation ? 'strong' : 'h1', '', model.kind), element('p', 'document-pdf-number', model.reference));
+    if (!continuation && model.project) detail.append(element('p', '', model.project));
     if (continuation) detail.append(element('p', '', 'Continuación'));
     else for (const row of model.dates.filter(row => row.value)) detail.append(element('p', '', row.label + ' · ' + row.value));
     root.append(identity, detail);

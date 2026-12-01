@@ -218,8 +218,11 @@ try:
                 assert_fits(document, width)
                 if width == 320:
                     document.click()
-                    expect(page.locator(".document-preview").get_by_role("heading", name=re.compile("F-0101"))).to_be_visible()
-                    page.evaluate("closeModal()")
+                    viewer = page.get_by_role("dialog", name="Factura F-0101", exact=True)
+                    expect(viewer).to_be_visible()
+                    expect(viewer.locator('.pdf-text-layer').first).to_contain_text("F-0101", timeout=25000)
+                    viewer.get_by_role("button", name="Cerrar visor PDF").click()
+                    expect(viewer).to_have_count(0)
             expect(grid.locator('button:has(img[src*="folder-simple-star-light.svg"])').first).to_be_visible()
             expect(grid.get_by_text("Acciones", exact=True)).to_have_count(0)
             expect(page.get_by_role("region", name="Por cobrar", exact=True)).to_be_visible()
