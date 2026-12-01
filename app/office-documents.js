@@ -4,6 +4,9 @@ window.ModernoOfficeDocuments = (() => {
   let guard = null;
   let active = null;
   const allowed = () => !_accessLoading && !state.portalAnon && !!ESTUDIO_ID && !!state.sessionUser?.id && dgAllowed();
+  const accessMessage = () => dgAllowed()
+    ? 'Abre un estudio con tu cuenta para acceder a Documentos.'
+    : 'Documentos está disponible para administradores del estudio.';
   const projects = () => byBrand((state.projects || []).filter(project => !project.tpl))
     .filter(project => wsVisible(project.brand) && canView('proyecto'));
   const validProject = id => projects().find(project => String(project.id) === String(id));
@@ -143,7 +146,7 @@ window.ModernoOfficeDocuments = (() => {
   }
 
   return {
-    allowed, prepare, refresh,
+    allowed, accessMessage, prepare, refresh,
     navigate(next) { return guard?.leave(next) ?? false; },
     dirty() { return guard?.dirty() ?? false; },
     project(id) { if (allowed()) chooseProject(id); },
