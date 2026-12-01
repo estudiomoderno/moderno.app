@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const source=fs.readFileSync(new URL('../app/catalog-ui.js',import.meta.url),'utf8');
 function context(){
  const item={id:8,name:'Partida',price:40,unit:'ud',tipo:'Partida',cat:'Obra'},inputs={};
- const ctx={state:{catalog:[item],draft:{kind:'presupuesto',lines:[Catalog.line(item)]},_catSel:{8:1}},ESTUDIO_ID:'a',_accessRole:'admin',ModernoCatalog:Catalog,ModernoDaily:{escape:s=>s},fmt:String,unitLabel:String,byBrand:x=>x,ico:()=>'',catPickCount(){},persistNow(){},cloudDirty(){},render(){},closeModal(){},modal(html){ctx.html=html;},toast(m){ctx.messages.push(m);},messages:[],askConfirm(a,b,fn){ctx.confirm=fn;},document:{getElementById(id){return inputs[id]??= {value:''};}},inputs};
+ const ctx={window:{},state:{catalog:[item],draft:{kind:'presupuesto',lines:[Catalog.line(item)]},_catSel:{8:1}},ESTUDIO_ID:'a',_accessRole:'admin',ModernoCatalog:Catalog,ModernoDaily:{escape:s=>s},fmt:String,unitLabel:String,byBrand:x=>x,ico:()=>'',catPickCount(){},persistNow(){},cloudDirty(){},render(){},closeModal(){},modal(html){ctx.html=html;},toast(m){ctx.messages.push(m);},messages:[],askConfirm(a,b,fn){ctx.confirm=fn;},document:{getElementById(id){return inputs[id]??= {value:''};}},inputs};
  vm.createContext(ctx);vm.runInContext(source+';globalThis.ui=CatalogUI;',ctx);return ctx;
 }
 function fields(c){for(const [k,v] of Object.entries({leN:'Partida',leP:'60',leQ:'1',leK:'',leD:'',leC:'Obra',leU:'ud',leV:''}))c.inputs[k]={value:v};}

@@ -26,14 +26,20 @@ else:
     rows = [
         {"code": "01.001", "cat": "01 Demoliciones", "chapterCode": "01", "chapterOrder": 1,
          "name": "Protección de pavimento", "desc": "Limpieza y protección", "tipo": "Partida",
-         "itemType": "Suministro y ejecución", "unit": "m2", "price": 14.5, "notes": "Referencia de prueba",
+         "itemType": "Suministro y ejecución", "unit": "m2", "price": 14.5, "cost": 9,
+         "notes": "Referencia estimada 2026 (Andalucía); Observación técnica de prueba",
          "costBreakdown": {"labor": 4.5, "materials": 10, "equipment": 0}},
         {"code": "02.001", "cat": "02 Maquinaria", "chapterCode": "02", "chapterOrder": 2,
          "name": "Carga con grúa", "tipo": "Partida", "itemType": "Maquinaria / medios aux.",
-         "unit": "jor", "price": 0, "priceStatus": "revisar",
+         "unit": "jor", "price": None, "cost": 70, "priceStatus": "revisar",
          "costBreakdown": {"labor": None, "materials": None, "equipment": None}},
     ]
-first = next(row for row in rows if row["price"] > 0)
+    rows.extend({
+        "code": f"01.{i:03}", "cat": "01 Demoliciones", "chapterCode": "01", "chapterOrder": 1,
+        "name": f"Trabajo ficticio {i}", "tipo": "Partida", "unit": "ud", "itemType": "Suministro y ejecución",
+        "price": 25, "extra": True,
+    } for i in range(2, 28))
+first = next(row for row in rows if (row["price"] or 0) > 0)
 pending = next(row for row in rows if row.get("priceStatus") == "revisar")
 
 with socket.socket() as sock:
@@ -105,7 +111,9 @@ try:
                 catalog.get_by_role("row", name=first["name"], exact=False).get_by_role("button", name="Expandir fila").click()
             details = catalog.locator("[data-catalog-details]")
             expect(details.get_by_text("Mano de obra", exact=True)).to_be_visible()
-            expect(details.get_by_text(first["notes"], exact=True)).to_be_visible()
+            clean_note = re.sub(r"Referencia estimada 2026 \(Andalucía\)", "", first.get("notes") or "", flags=re.I).strip(" .;|\n")
+            expect(details.get_by_text(clean_note or "Sin notas registradas", exact=True)).to_be_visible()
+            expect(details.get_by_text("Referencia estimada 2026 (Andalucía)", exact=False)).to_have_count(0)
             expect(details.get_by_text(first.get("desc") or "Sin descripción registrada", exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
@@ -144,6 +152,24 @@ try:
                 catalog.get_by_role("button", name="Guardar precio", exact=True).click()
                 expect(catalog.get_by_role("status")).to_contain_text("Precio guardado")
                 assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", first["code"]) == first["price"] + 1
+                revised = "Descripción breve persistida de prueba"
+                for pass_index in range(2):
+                    catalog.get_by_role("button", name="Acciones de " + first["code"]).click()
+                    catalog.get_by_role("menuitem", name="Editar partida").click()
+                    sheet = catalog.get_by_role("dialog")
+                    field = sheet.get_by_label("Descripción breve")
+                    expect(field).to_have_value(first.get("desc", "") if pass_index == 0 else revised)
+                    expect(sheet.get_by_label("Notas y observaciones")).to_have_value(clean_note)
+                    if pass_index == 0:
+                        field.fill(revised)
+                        sheet.get_by_role("button", name="Guardar partida").click()
+                        if not data_path:
+                            stored = page.evaluate("code=>JSON.parse(localStorage.getItem(LS_KEY)).state.catalog.find(item=>item.code===code)", first["code"])
+                            assert (stored["desc"],stored["unit"],stored["price"],stored["cost"],stored["notes"]) == (
+                                revised,first["unit"],first["price"]+1,first["cost"],clean_note)
+                    else:
+                        sheet.get_by_role("button", name="Cancelar").click()
+                    expect(sheet).not_to_be_visible()
                 catalog.get_by_role("button", name="Nueva partida").click()
                 sheet = catalog.get_by_role("dialog")
                 expect(sheet.get_by_label("Código", exact=True)).to_be_visible()
@@ -155,25 +181,96 @@ try:
                 search.fill("PRUEBA.001")
                 expect(catalog.get_by_text("Partida ficticia creada", exact=True)).to_be_visible()
 
-                page.evaluate("ModernoPageBreadcrumbs.openGenerator('presupuestos')")
-                page.locator("[data-document-editor]").get_by_role("button", name="Catálogo", exact=True).click()
-                picker = page.locator("#modalBox")
-                picker.get_by_role("textbox", name="Buscar en el catálogo").fill(first["code"])
-                picker.get_by_role("button", name="Seleccionar partida").click()
-                picker.locator("#catPickAdd").click()
-                line = page.evaluate("state.draft.lines.at(-1)")
-                assert (line["code"], line["unit"], line["price"], line["desc"]) == (
-                    first["code"], first["unit"], first["price"] + 1, first.get("desc", ""))
-                page.locator("[data-document-editor]").get_by_role("button", name="Catálogo", exact=True).click()
-                picker.get_by_role("textbox", name="Buscar en el catálogo").fill(pending["code"])
-                expect(picker.get_by_text("Precio por revisar", exact=False)).to_be_visible()
-                picker.get_by_role("button", name="Seleccionar partida").click()
-                expect(picker.get_by_role("spinbutton")).to_have_value("")
-                picker.get_by_role("spinbutton").fill("56")
-                picker.get_by_role("button", name="Añadir al documento").click()
-                assert page.evaluate("state.draft.lines.at(-1).price") == 56
-                assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", pending["code"]) == 0
-                page.evaluate("state.draft=null;state.qView=null;go('catalogo')")
+            if width==390:
+                page.evaluate("document.body.classList.add('dark')")
+            page.evaluate("ModernoPageBreadcrumbs.openGenerator('presupuestos')")
+            picker_button = page.locator("[data-document-editor]").get_by_role("button", name="Catálogo", exact=True)
+            picker_button.click()
+            picker = page.get_by_role("dialog", name="Añadir del catálogo")
+            finder = picker.get_by_role("searchbox", name="Buscar en el catálogo")
+            expect(finder).to_be_focused()
+            if width==390:
+                expect(page.locator("[data-catalog-picker-host]")).to_have_class(re.compile(r"\bdark\b"))
+            box = picker.bounding_box()
+            assert box["height"] <= 900 and (box["width"] == width if width <= 760 else width * .85 < box["width"] < width * .90), box
+            assert picker.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            if mobile:
+                expect(picker.get_by_role("table")).to_have_count(0)
+            else:
+                expect(picker.get_by_role("columnheader").nth(4)).to_have_text("Precio de venta sin IVA")
+            assert page.evaluate("state.draft.lines.length") == 0
+            if not data_path:
+                expect(picker.locator('[data-slot="data-grid-pagination"]')).to_contain_text("de " + str(len(rows)+(width in (1440,320))))
+            def row(code):
+                selector = picker.locator("[data-picker-mobile-row]") if mobile else picker.get_by_role("row")
+                return selector.filter(has=page.get_by_text(code, exact=True))
+
+            if width == 1440:
+                panel = picker.locator(".catalog-picker-body")
+                footer = picker.locator("[data-slot=dialog-footer]")
+                before_y = footer.bounding_box()["y"]
+                scroll = panel.locator('[data-slot="scroll-area-viewport"]')
+                scroll.evaluate("e=>e.scrollTop=e.scrollHeight")
+                assert scroll.evaluate("e=>e.scrollTop") > 0
+                assert footer.bounding_box()["y"] == before_y
+                scroll.evaluate("e=>e.scrollTop=0")
+                select_page = picker.get_by_role("checkbox", name="Seleccionar partidas de esta página")
+                select_page.check()
+                expect(picker.get_by_role("status")).to_contain_text("25 partidas seleccionadas")
+                select_page.uncheck()
+                expect(picker.get_by_role("status")).to_contain_text("0 partidas seleccionadas")
+                row(first["code"]).get_by_role("button", name="Ver detalle").click()
+                expect(picker.locator("[data-picker-detail]").get_by_text(revised, exact=True)).to_be_visible()
+                row(first["code"]).get_by_role("checkbox").check()
+                expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
+                picker.get_by_role("button", name="Página siguiente").click()
+                expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
+                for index, field, value in [(0,"Capítulo",pending["cat"]),(1,"Tipo",pending["itemType"])]:
+                    picker.get_by_role("button", name="Filtros", exact=True).click()
+                    filter_panel = page.locator('[data-catalog-picker-host] [data-slot="filters-advanced"]')
+                    expect(filter_panel.locator('[data-slot="filter-static-field"]')).to_have_text(["Capítulo", "Tipo"])
+                    filter_panel.locator('[data-slot="filter-row"]').nth(index).get_by_role("button", name="Seleccionar…", exact=True).click()
+                    page.get_by_text(value, exact=True).last.click()
+                    expect(picker.get_by_text(field + " · " + value, exact=True)).to_be_visible()
+                    picker.get_by_role("heading",name="Añadir del catálogo").click()
+                    expect(filter_panel).not_to_be_visible()
+                    expect(picker.get_by_role("status")).to_contain_text("1 partida seleccionada")
+                    picker.get_by_role("button", name="Limpiar filtros").click()
+                finder.fill(pending["code"])
+                row(pending["code"]).get_by_role("checkbox").check()
+                expect(picker.get_by_role("status")).to_contain_text("2 partidas seleccionadas")
+                expect(row(pending["code"]).get_by_text("Pendiente de definir")).to_be_visible()
+                picker.get_by_role("button", name="Añadir 2 partidas").click()
+                price_input = picker.get_by_role("spinbutton", name="Precio de venta de " + pending["code"])
+                expect(price_input).to_have_value("")
+                assert page.evaluate("state.draft.lines.length") == 0
+                picker.get_by_role("button", name="Volver al catálogo").click()
+                expect(picker.get_by_role("status")).to_contain_text("2 partidas seleccionadas")
+                picker.get_by_role("button", name="Añadir 2 partidas").click()
+                price_input.fill("56")
+                picker.get_by_role("button", name="Añadir 2 partidas").click()
+                expect(picker).not_to_be_visible()
+                lines = page.evaluate("state.draft.lines")
+                assert [(l["code"],l["unit"],l["price"],l["desc"]) for l in lines] == [
+                    (first["code"], first["unit"], first["price"]+1, revised),
+                    (pending["code"], pending["unit"], 56, pending.get("desc", "")),
+                ]
+                assert page.evaluate("(c)=>state.catalog.find(i=>i.code===c).price", pending["code"]) == pending["price"]
+                picker_button.click()
+                finder.fill(first["code"])
+                expect(row(first["code"]).get_by_text("Ya añadida")).to_be_visible()
+                expect(row(first["code"]).get_by_role("checkbox")).to_have_count(0)
+            else:
+                finder.fill("Descripción breve persistida" if width==320 else first["code"])
+                row(first["code"]).get_by_role("button", name="Detalle", exact=True).click()
+                expect(picker.locator("[data-picker-detail]").get_by_text("Descripción breve", exact=True)).to_be_visible()
+                row(first["code"]).get_by_role("checkbox").check()
+                expect(picker.get_by_role("button", name="Añadir 1 partida")).to_be_enabled()
+            page.keyboard.press("Escape")
+            expect(picker).not_to_be_visible()
+            expect(picker_button).to_be_focused()
+            assert page.evaluate("state.draft.lines.length") == (2 if width==1440 else 0)
+            page.evaluate("state.draft=null;state.qView=null;go('catalogo')")
 
             page.evaluate("document.body.classList.add('dark')")
             expect(catalog).to_have_class(re.compile(r"\bdark\b"))

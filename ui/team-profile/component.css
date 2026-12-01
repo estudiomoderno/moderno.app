@@ -19,6 +19,7 @@
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";
 @source "./service-catalog.tsx";
+@source "./catalog-picker.tsx";
 @source "./document-form.tsx";
 @source "./licensed/invoice-section.tsx";
 @source "./agenda-grid.tsx";
@@ -51,6 +52,28 @@
 .catalog-scroll-container tr:has(>td:only-child:empty) {display:none}
 .catalog-edit-sheet {width:min(520px,100vw);max-width:100vw}
 .catalog-filters-panel {max-width:calc(100vw - 24px)}
+.catalog-picker-dialog{width:88vw;max-width:88vw;height:88dvh;max-height:calc(100dvh - 3rem)}
+.catalog-picker-body{display:flex;flex-direction:column;overflow:hidden}
+.catalog-picker-body:has(form){display:block;overflow:auto}
+.catalog-picker-grid{flex:1;min-height:0;min-width:0}
+.catalog-picker-grid>div,.catalog-picker-grid [data-slot=data-grid-scroll-area]{height:100%}
+.catalog-picker-grid tr:has(>td:only-child:empty){display:none}
+.catalog-picker-row:has([data-picker-chapter]){background:var(--muted)}
+.catalog-picker-footer{display:flex;flex-direction:column;gap:12px}
+@media(max-width:900px){
+ .catalog-picker-body{display:block;overflow:auto}
+}
+@media(max-width:760px){
+ .catalog-picker-dialog{inset:0 auto auto 0;width:100dvw;max-width:100dvw;height:100dvh;max-height:none;translate:none;border-radius:0}
+ .catalog-picker-header{padding:calc(12px + env(safe-area-inset-top)) 12px 12px}
+ .catalog-picker-header [data-slot=input-group]{flex-basis:100%}
+ .catalog-picker-header input{font-size:16px}
+ .catalog-picker-body{padding-inline:12px}
+ .catalog-picker-footer{padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+ .catalog-picker-footer [data-slot=data-grid-pagination]>:first-child{display:none}
+ .catalog-picker-footer [data-slot=data-grid-pagination]{padding-block:0}
+ .catalog-picker-footer [data-slot=data-grid-pagination]>:last-child{flex-direction:row;flex-wrap:wrap;padding-top:0}
+}
 @media (min-width:901px){
  .catalog-scroll-container [data-slot=scroll-area-viewport]{max-height:max(280px,calc(100dvh - 220px))}
 }
