@@ -227,7 +227,9 @@ window.ModernoDocumentEditor = (() => {
     const asParty = (record, name) => ({
       name, details: [record?.addr, [record?.cp, record?.city, record?.country].filter(Boolean).join(' · '), record?.nif && 'NIF/CIF ' + record.nif],
     });
+    const project = state.projects.find(item => String(item.id) === String(doc.projectId ?? doc.pid) && wsVisible(item.brand));
     return {
+      project: project?.name,
       kind: invoice ? 'Factura' : 'Presupuesto',
       reference: saved ? source.ref : documentReference(doc),
       brand: BRAND[doc.brand]?.name || account.name || state.account.name || 'Estudio',
@@ -244,162 +246,323 @@ window.ModernoDocumentEditor = (() => {
     };
   }
 
+  async function loadPdfImage(image) {
+    try {
+      const src = image.getAttribute('src');
+      if (image.dataset.privateFile || src && new URL(src, location.href).origin !== location.origin && !src.startsWith('data:')) {
+        image.crossOrigin = 'anonymous';
+      }
+      let timeout;
+      try {
+        await Promise.race([
+          fileLoadImage(image),
+          new Promise((_, reject) => { timeout = setTimeout(() => reject(Error('Imagen no disponible')), 12000); }),
+        ]);
+      } finally { clearTimeout(timeout); }
+    } catch (error) {
+      if (image.hasAttribute('data-document-brand')) documentBrandFallback(image);
+      else throw error;
+    }
+  }
+
   async function buildLogo(source) {
     const logo = state.logos?.[source.brand];
     if (!logo) return null;
     const container = document.createElement('div');
+    container.className = 'document-pdf-probe';
     container.innerHTML = '<img ' + documentBrandImageAttrs(logo, source.brand, 44) + '>';
-    const image = container.firstElementChild;
+    document.body.append(container);
     try {
-      await Promise.race([
-        fileLoadImage(image, true),
-        new Promise((_, reject) => setTimeout(reject, 10000)),
-      ]);
+      const image = container.firstElementChild;
+      await loadPdfImage(image);
+      if (!image.naturalWidth) return null;
+      image.removeAttribute('data-private-file');
       return image;
-    } catch { return null; }
+    } finally { container.remove(); }
   }
 
-  function closePreview() {
-    const previous = preview;
+  function release(artifact) {
+    if (!artifact) return;
+    URL.revokeObjectURL(artifact.url);
+    artifact.task.destroy().catch(() => {});
+  }
+
+  function closePreview(restoreFocus = true) {
+    const ctx = preview;
     preview = null;
-    if (!previous) return;
-    previous.resize.disconnect();
-    mb.removeEventListener('keydown', previous.onKey);
-    previous.controls.unmount();
+    if (!ctx) return;
+    ctx.task?.destroy().catch(() => {});
+    ctx.abort?.abort();
+    queueMicrotask(() => {
+      ctx.component.unmount();
+      ctx.host.remove();
+      release(ctx.artifact);
+      if (restoreFocus && ctx.trigger?.isConnected && !document.querySelector('.overlay.open')) {
+        ctx.trigger.focus({ preventScroll: true });
+      }
+      setTimeout(() => { try { _rtFlushRerender(); } catch {} }, 60);
+    });
   }
 
-  function updateControls(ctx, busy) {
-    ctx.controls.update({
-      options: ctx.options, template: ctx.template, busy,
-      onChange: value => {
-        if (preview !== ctx || !ctx.options.some(option => option.value === value)) return;
+  function viewerAllowed(ctx, artifact = ctx.artifact) {
+    return preview === ctx && ctx.valid() && !!artifact && ctx.artifact === artifact;
+  }
+
+  function downloadPdf(ctx) {
+    if (!viewerAllowed(ctx)) return;
+    const link = document.createElement('a');
+    link.href = ctx.artifact.url;
+    link.download = ctx.artifact.file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  async function sharePdf(ctx) {
+    if (!viewerAllowed(ctx)) return false;
+    try {
+      await navigator.share({ files: [ctx.artifact.file], title: ctx.title });
+      return true;
+    } catch (error) { return error.name === 'AbortError'; }
+  }
+
+  async function printPdf(ctx) {
+    const artifact = ctx.artifact;
+    if (!viewerAllowed(ctx, artifact) || ctx.printing) return false;
+    ctx.printing = true;
+    const zone = document.getElementById('printZone');
+    const pages = [];
+    const urls = [];
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    try {
+      for (let i = 1; i <= artifact.pdf.numPages; i++) {
+        const page = await artifact.pdf.getPage(i);
+        if (!viewerAllowed(ctx, artifact)) return false;
+        const viewport = page.getViewport({ scale: 2.5 });
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas, canvasContext: context, viewport, background: '#fff' }).promise;
+        const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!image || !viewerAllowed(ctx, artifact)) return false;
+        const url = URL.createObjectURL(image);
+        urls.push(url);
+        const sheet = document.createElement('img');
+        sheet.alt = 'Página ' + i;
+        sheet.className = 'document-pdf-print-page';
+        sheet.src = url;
+        pages.push(sheet);
+      }
+      if (!viewerAllowed(ctx, artifact)) return false;
+      zone.replaceChildren(...pages);
+      return await printAs(ctx.title);
+    } finally {
+      canvas.width = canvas.height = 0;
+      for (const page of pages) page.remove();
+      for (const url of urls) URL.revokeObjectURL(url);
+      ctx.printing = false;
+    }
+  }
+
+  function editInViewer(ctx) {
+    if (preview !== ctx || !ctx.valid() || ctx.printing) return;
+    closePreview();
+    if (!ctx.saved) return;
+    const edit = () => {
+      if (!ctx.valid()) return;
+      const documents = ctx.kind === 'factura' ? state.invoices : state.quotes;
+      loadDoc(documents.indexOf(ctx.source), ctx.kind);
+    };
+    if (draftEditing() && draftDirty()) draftExitModal(state.view, undefined, edit);
+    else edit();
+  }
+
+  function updateViewer(ctx) {
+    const { artifact, kind } = ctx;
+    let canShare = false;
+    try {
+      canShare = !!artifact && typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [artifact.file] });
+    } catch { /* The browser rejected file sharing. */ }
+    ctx.component.update({
+      title: ctx.title, artifact, template: ctx.template, options: ctx.options,
+      status: ctx.status, error: ctx.error,
+      onTemplate: value => {
+        if (preview !== ctx || !ctx.valid() || ctx.printing || value === ctx.template ||
+          !ctx.options.some(option => option.value === value)) return;
         ctx.template = value;
-        choices.set(ctx.source, value);
-        preparePreview(ctx);
+        ctx.notice = '';
+        queueMicrotask(() => { if (preview === ctx) preparePreview(ctx); });
       },
-      onClose: () => {
-        closeModal();
-        if (ctx.trigger?.isConnected) ctx.trigger.focus({ preventScroll: true });
-      },
-      saveLabel: ctx.kind === 'factura' ? 'Guardar factura' : 'Guardar presupuesto',
-      onSave: ctx.saved ? undefined : () => {
-        if (preview !== ctx || !ctx.valid() || !ctx.ready || ctx.printing) return;
-        closeModal();
+      onClose: () => closePreview(),
+      onEdit: ctx.editable ? () => editInViewer(ctx) : undefined,
+      editLabel: ctx.saved ? 'Editar documento' : 'Volver a editar',
+      saveLabel: kind === 'factura' ? 'Guardar factura' : 'Guardar presupuesto',
+      onSave: ctx.saved || !ctx.editable ? undefined : () => {
+        if (!viewerAllowed(ctx) || ctx.printing) return;
+        closePreview();
         saveActiveDraft(ctx.source);
       },
-      onDownload: async () => {
-        if (preview !== ctx || !ctx.valid() || !ctx.ready || ctx.printing) return;
-        ctx.printing = true;
-        updateControls(ctx, true);
-        const zone = document.getElementById('printZone');
-        zone.replaceChildren(...Array.from(ctx.pages.children, frame => {
-          const copy = frame.firstElementChild.cloneNode(true);
-          copy.style.removeProperty('transform');
-          return copy;
-        }));
-        try { await printAs(ctx.title); }
-        finally {
-          ctx.printing = false;
-          if (preview === ctx) updateControls(ctx, false);
-        }
-      },
+      onDownload: () => downloadPdf(ctx),
+      onPrint: () => printPdf(ctx),
+      onShare: canShare ? () => sharePdf(ctx) : undefined,
+      onRemove: ctx.onRemove && (() => {
+        if (preview !== ctx || !ctx.valid() || ctx.printing) return;
+        closePreview();
+        ctx.onRemove();
+      }),
+      onFallback: ctx.fallback && ctx.error ? () => {
+        if (preview !== ctx || !ctx.valid()) return;
+        closePreview(false);
+        queueMicrotask(() => { if (ctx.valid()) ctx.fallback(); });
+      } : undefined,
     });
   }
 
   async function preparePreview(ctx) {
     const revision = ++ctx.revision;
+    const active = () => preview === ctx && revision === ctx.revision && ctx.valid();
     const variant = ctx.template;
-    ctx.ready = false;
-    ctx.pages.hidden = true;
-    ctx.status.textContent = 'Preparando el documento…';
-    updateControls(ctx, true);
+    const previous = ctx.artifact;
+    ctx.artifact = undefined;
+    ctx.task?.destroy().catch(() => {});
+    ctx.task = null;
+    ctx.error = '';
+    ctx.status = 'Preparando el documento…';
+    updateViewer(ctx);
+    release(previous);
+    let task;
+    let url;
     try {
-      await document.fonts?.ready;
-      const logo = variant === 'anterior' ? null : await ctx.logo;
-      if (preview !== ctx || revision !== ctx.revision || !ctx.valid()) return;
-      const sheetContents = document.createElement('template');
-      if (variant === 'anterior') sheetContents.innerHTML = legacySavedDocumentPages(ctx.source, ctx.kind);
-      else sheetContents.content.append(ModernoDocumentPdf.render(pdfModel(ctx.source, ctx.kind, ctx.saved), variant, logo));
-      const sheets = Array.from(sheetContents.content.children).map(sheet => {
-        const frame = document.createElement('div');
-        frame.className = 'document-preview-sheet';
-        frame.append(sheet);
-        return frame;
+      const [reader, blob] = await Promise.all([
+        import('/brand/document-pdf/pdf.js?v=6.5.438'), ctx.build(active, variant),
+      ]);
+      if (!blob) return;
+      if (!active()) return;
+      reader.GlobalWorkerOptions.workerSrc = '/brand/document-pdf/pdf.worker.js?v=6.5.438';
+      task = reader.getDocument({
+        data: new Uint8Array(await blob.arrayBuffer()),
+        isEvalSupported: false, enableXfa: false,
+        useSystemFonts: !!ctx.attachment,
+        ...ctx.attachment && { standardFontDataUrl: '/brand/document-pdf/standard_fonts/', cMapUrl: '/brand/document-pdf/cmaps/',
+          cMapPacked: true, wasmUrl: '/brand/document-pdf/wasm/', iccUrl: '/brand/document-pdf/iccs/' },
       });
-      if (!sheets.length) throw Error('Documento no disponible');
-      ctx.pages.replaceChildren(...sheets);
-      ctx.pages.hidden = false;
-      ctx.fit();
-      ctx.status.textContent = '';
-      ctx.ready = true;
-      updateControls(ctx, false);
-    } catch {
-      if (preview === ctx && revision === ctx.revision) ctx.status.textContent = 'No se pudo preparar la vista previa. Prueba otro diseño o vuelve a abrir el documento.';
+      if (!active()) return;
+      ctx.task = task;
+      const pdf = await task.promise;
+      const size = (await pdf.getPage(1)).getViewport({ scale: 1 });
+      const pageSizes = ctx.attachment
+        ? await Promise.all(Array.from({ length: pdf.numPages }, (_, index) =>
+          pdf.getPage(index + 1).then(page => page.getViewport({ scale: 1 })))) : null;
+      if (!active()) return;
+      const file = new File([blob], ctx.filename || ctx.title.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', { type: blob.type });
+      url = URL.createObjectURL(file);
+      ctx.artifact = { pdf, size, pageSizes, file, url, task, TextLayer: reader.TextLayer };
+      ctx.task = null;
+      ctx.status = ctx.notice || '';
+      if (ctx.source) choices.set(ctx.source, variant);
+      task = null;
+      url = null;
+      updateViewer(ctx);
+    } catch (error) {
+      if (active() && variant === 'anterior' && error.name === 'LegacyPageOverflow') {
+        ctx.template = 'minimalista';
+        ctx.notice = 'El diseño anterior supera el área imprimible. Se ha aplicado Minimalista para conservar todo el contenido.';
+        preparePreview(ctx);
+      } else if (active()) {
+        ctx.status = '';
+        ctx.error = 'No se pudo preparar el PDF. Prueba otro diseño o vuelve a abrir el documento.';
+        updateViewer(ctx);
+      }
+    } finally {
+      if (ctx.task === task) ctx.task = null;
+      task?.destroy().catch(() => {});
+      if (url) URL.revokeObjectURL(url);
     }
   }
 
-  function openPreview(kind, savedDocument = null) {
-    const source = savedDocument || state.draft;
-    if (!source || !accessible(kind) || savedDocument && !wsVisible(source.brand)) return;
-    const available = typeof window.ModernoProfileComponent?.mountDocumentPreview === 'function';
-    if (!available || !window.ModernoDocumentPdf) return savedDocument
-      ? printLegacySavedDocument(source, kind) : printDoc();
+  function viewerAvailable() {
+    return typeof window.ModernoProfileComponent?.mountDocumentPdfViewer === 'function';
+  }
+
+  function showViewer(spec) {
     const trigger = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
-    const options = [...ModernoDocumentPdf.templates];
-    if (savedDocument) options.unshift({ value: 'anterior', label: 'Diseño anterior' });
-    const identity = fileViewIdentity();
-    const valid = () => identity === fileViewIdentity() && accessible(kind)
-      && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);
-    const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + (savedDocument ? source.ref : documentReference(source));
-    modal('<section class="document-preview"><header><h3>Vista previa · ' + ModernoDaily.escape(title) + '</h3>'
-      + '<div class="document-preview-controls"></div></header><div class="document-preview-scroll">'
-      + '<p class="document-preview-status" role="status"></p><div class="document-preview-pages" hidden></div></div></section>');
-    const scroll = mb.querySelector('.document-preview-scroll');
-    const controlHost = mb.querySelector('.document-preview-controls');
-    const onKey = event => {
-      if (event.key !== 'Tab') return;
-      event.stopPropagation();
-      const root = controlHost.shadowRoot;
-      const controls = Array.from(root?.querySelectorAll('button:not([disabled])') || [])
-        .filter(button => button.getClientRects().length && button.tabIndex >= 0);
-      if (!controls.length) { event.preventDefault(); return; }
-      const active = root.activeElement;
-      const first = controls[0];
-      const last = controls.at(-1);
-      if (event.shiftKey ? !active || active === first : !active || active === last) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    mb.addEventListener('keydown', onKey);
-    const pages = mb.querySelector('.document-preview-pages');
-    const fit = () => {
-      const available = scroll.clientWidth - 2 * (parseFloat(getComputedStyle(scroll).paddingInlineStart) || 0);
-      for (const frame of pages.children) {
-        const sheet = frame.firstElementChild;
-        const scale = sheet.offsetWidth ? Math.min(1, Math.max(0.1, available / sheet.offsetWidth)) : 1;
-        frame.style.width = Math.floor(sheet.offsetWidth * scale) + 'px';
-        frame.style.height = Math.ceil(sheet.offsetHeight * scale) + 'px';
-        sheet.style.transform = 'scale(' + scale + ')';
-      }
-    };
-    const resize = new ResizeObserver(fit);
-    resize.observe(scroll);
-    const ctx = {
-      source, kind, title, valid, options, saved: !!savedDocument, pages, fit, resize, onKey, trigger,
-      template: choices.get(source) || options[0].value, logo: buildLogo(source), revision: 0,
-      status: mb.querySelector('.document-preview-status'),
-      controls: ModernoProfileComponent.mountDocumentPreview(controlHost, () => {
-        if (preview === ctx) ctx.status.textContent = 'No se pudo cargar el selector de diseños.';
-      }),
-    };
+    if (ov.classList.contains('open')) closeModal();
+    else closePreview(false);
+    const host = document.createElement('div');
+    host.dataset.documentPdfViewer = '';
+    document.body.append(host);
+    const ctx = { ...spec, host, trigger, revision: 0 };
+    ctx.component = ModernoProfileComponent.mountDocumentPdfViewer(host, () => {
+      if (preview !== ctx) return;
+      closePreview();
+      toast('No se pudo abrir el visor PDF');
+    });
     preview = ctx;
     preparePreview(ctx);
   }
 
+  function openPreview(kind, savedDocument = null, context = {}) {
+    const source = savedDocument || state.draft;
+    if (!source || !accessible(kind) || savedDocument && !wsVisible(source.brand) || !savedDocument && source.kind !== kind) return false;
+    const identity = fileViewIdentity();
+    const valid = () => identity === fileViewIdentity() && accessible(kind) && (!context.valid || context.valid())
+      && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);
+    if (!valid()) return false;
+    if (!viewerAvailable() || !window.ModernoDocumentPdf) {
+      if (context.readOnly) return false;
+      return savedDocument ? printLegacySavedDocument(source, kind) : printLegacyDraftDocument();
+    }
+    const options = [...ModernoDocumentPdf.templates];
+    if (savedDocument || document.querySelector('#view #paper')) options.unshift({ value: 'anterior', label: 'Diseño anterior' });
+    const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + (savedDocument ? source.ref : documentReference(source));
+    let brandImage;
+    async function build(active, variant) {
+      const [writer] = await Promise.all([import('/brand/document-pdf/writer.js?v=20261201'), document.fonts?.ready]);
+      if (!active()) return null;
+      const sheets = document.createElement('template');
+      if (variant === 'anterior') {
+        const paper = savedDocument ? null : document.querySelector('#view #paper');
+        sheets.innerHTML = savedDocument ? legacySavedDocumentPages(source, kind)
+          : paper ? paginatePaper(paper, ModernoDaily.escape(title), source.brand) : '';
+      } else {
+        const logo = await (brandImage ??= buildLogo(source));
+        if (!active()) return null;
+        sheets.content.append(ModernoDocumentPdf.render(pdfModel(source, kind, !!savedDocument), variant, logo));
+      }
+      if (!sheets.content.children.length) throw Error('Documento no disponible');
+      return writer.makeDocumentPdf([...sheets.content.children], title, loadPdfImage, active);
+    }
+    showViewer({ source, kind, title, valid, options, build, saved: !!savedDocument, editable: !context.readOnly,
+      template: choices.get(source) || options[0].value });
+    return true;
+  }
+
+  function openAttachment({ url, title, filename, valid: stillCurrent, onRemove, fallback }) {
+    if (!viewerAvailable() || !stillCurrent()) return false;
+    const identity = fileViewIdentity();
+    const valid = () => identity === fileViewIdentity() && stillCurrent();
+    const abort = new AbortController();
+    async function build(active) {
+      let blob;
+      const inline = url.match(/^data:application\/(?:pdf|octet-stream);base64,([a-z0-9+/=\r\n]+)$/i);
+      if (inline) blob = new Blob([Uint8Array.from(atob(inline[1]), character => character.charCodeAt(0))], { type: 'application/pdf' });
+      else {
+        const source = new URL(url, location.origin);
+        if (source.origin !== location.origin && source.protocol !== 'https:') throw Error('Archivo no disponible');
+        const response = await fetch(source.href, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: abort.signal });
+        if (!response.ok) throw Error('Archivo no disponible');
+        blob = (await response.blob()).slice(0, undefined, 'application/pdf');
+      }
+      return active() ? blob : null;
+    }
+    showViewer({ title, filename, valid, build, abort, options: [], attachment: true, onRemove, fallback });
+    return true;
+  }
+
   return {
     available: () => !failed && typeof window.ModernoProfileComponent?.mountDocumentForm === 'function',
-    refresh, openPreview, closePreview,
+    refresh, openPreview, openAttachment, closePreview,
+    validatePreview() { if (preview && !preview.valid()) closePreview(false); },
   };
 })();
 if (document.querySelector('#view .finance-document-editor')) render();

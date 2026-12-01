@@ -20,11 +20,12 @@ import {InvoiceOverview,ProjectFinanceGrid} from './finance-insights';
 import {AgendaGrid} from './agenda-grid';
 import {ServiceCatalog} from './service-catalog';
 import {CatalogPicker} from './catalog-picker';
-import {DocumentForm,DocumentPreviewControls} from './document-form';
+import {DocumentPdfViewer} from './document-pdf-viewer';
+import {DocumentForm} from './document-form';
 
 export function mountComponent(host:HTMLElement,Component:React.ComponentType<any>,onError?:()=>void,onReady?:()=>void){
  const shadow=host.attachShadow({mode:'open'});
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2032';
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2035';
  const frame=document.createElement('div');frame.className='style-nova';
  const content=document.createElement('div'),portals=document.createElement('div');portals.className='reui-portals';frame.append(content,portals);
  host.style.visibility='hidden';let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;host.style.visibility='';host.dataset.reuiReady='true';onReady?.();};
@@ -60,4 +61,4 @@ export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>
 export function mountEditProject(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,EditProject,onError,onReady);}
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
-export function mountDocumentPreview(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentPreviewControls,onError);}
+export function mountDocumentPdfViewer(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentPdfViewer,onError);}

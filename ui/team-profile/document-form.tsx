@@ -2,7 +2,7 @@
 import { Fragment, useState, type ReactNode } from "react"
 import { format, isValid, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
-import { CalendarIcon, DownloadIcon, EyeIcon, EyeOffIcon, GripVerticalIcon, HashIcon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react"
+import { CalendarIcon, EyeIcon, EyeOffIcon, GripVerticalIcon, HashIcon, PencilIcon, PlusIcon, SaveIcon, Trash2Icon, XIcon } from "lucide-react"
 import { InvoiceSection } from "./licensed/invoice-section"
 import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
@@ -321,24 +321,6 @@ export function DocumentForm(form: DocumentFormProps) {
           </CardFooter>
         </Card>
       </div>
-    </div>
-  </div>
-}
-
-export function DocumentPreviewControls({ container, options, template, busy, onChange, onClose, onDownload, saveLabel, onSave }: {
-  container: HTMLElement; options: Option[]; template: string; busy: boolean
-  saveLabel?: string; onSave?: () => void; onChange: (value: string) => void; onClose: () => void; onDownload: () => void
-}) {
-  return <div className="flex flex-wrap items-end justify-between gap-2">
-    <div className="min-w-40">
-      <FormField id="document-preview-template" label="Diseño PDF">
-        <SelectField id="document-preview-template" options={options} value={template} onChange={onChange} container={container} />
-      </FormField>
-    </div>
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" onClick={onClose}>Cerrar vista previa</Button>
-      <Button type="button" variant={onSave ? "outline" : "default"} disabled={busy} onClick={onDownload}><DownloadIcon data-icon="inline-start" />Descargar PDF</Button>
-      {onSave && <Button type="button" disabled={busy} onClick={onSave}>{saveLabel}</Button>}
     </div>
   </div>
 }

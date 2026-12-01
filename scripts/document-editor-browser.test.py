@@ -5,12 +5,15 @@ import re
 import shutil
 import socket
 import subprocess
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+
+expect.set_options(timeout=25000)
 
 repo = Path(__file__).resolve().parents[1]
 fixture_nodes = ast.parse((repo / 'scripts/shopping-loading-browser.test.py').read_text()).body
@@ -36,7 +39,17 @@ document_setup = """() => {
   const amounts=documentAmounts(quote);quote.sub=amounts.sub;quote.total=amounts.total;
   state.quotes=[quote];
   state.qView=null;state.fView=null;state.draft=null;
-  window.print=()=>{window.fixturePrintMarkup=document.querySelector('#printZone').innerHTML};
+  window.print=()=>{window.fixturePrintCount=document.querySelectorAll('#printZone .document-pdf-print-page').length};
+  const objectUrl=URL.createObjectURL.bind(URL);
+  URL.createObjectURL=blob=>{
+    const url=objectUrl(blob);
+    if(blob.type==='application/pdf')window.fixturePdf={blob,url};
+    return url;
+  };
+  Object.defineProperties(navigator,{
+    canShare:{configurable:true,value:({files})=>files?.[0]?.type==='application/pdf'},
+    share:{configurable:true,value:async({files})=>{window.fixtureSharedFile=files[0]}}
+  });
   go('presupuestos');
 }"""
 
@@ -62,9 +75,12 @@ try:
         raise AssertionError('Official isolated server unavailable')
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
+        browser_name = os.getenv('MODERNO_PDF_TEST_BROWSER', 'chromium')
+        executable = os.getenv('MODERNO_PDF_TEST_EXECUTABLE') or shutil.which('chromium')
+        browser = playwright.chromium.launch(executable_path=executable, args=['--no-sandbox'])
         for width, height in ((1440, 1000), (820, 900), (390, 844), (320, 568)):
-            page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+            page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce',
+                                    has_touch=width <= 820, is_mobile=width <= 430, accept_downloads=True)
             page.set_default_timeout(25000)
             errors = []
             writes = []
@@ -115,42 +131,100 @@ try:
             page.evaluate("document.body.classList.remove('dark')")
             before = page.evaluate('JSON.stringify([state.quotes,state.invoices,state.entries,state.quoteCounter,state.invCounter,draftComparable(state.draft)])')
             editor.get_by_role('button', name='Vista previa', exact=True).click()
-            preview = page.locator('.document-preview')
-            pages = preview.locator('.document-pdf-page')
-            expect(pages.first).to_be_visible()
-            page.keyboard.press('Tab')
-            expect(preview.get_by_role('combobox', name='Diseño PDF')).to_be_focused()
-            templates = [('minimalista','Minimalista'),('elegante','Elegante'),('profesional','Profesional'),('creativa','Creativa')]
-            if width != 1440:
-                templates = [templates[-1]]
-            for key, name in templates:
-                select = preview.get_by_role('combobox', name='Diseño PDF')
-                select.click()
-                page.get_by_role('option', name=name, exact=True).click()
-                expect(pages.first).to_have_class(re.compile('document-pdf-' + key))
-                expect(preview.get_by_role('button', name='Descargar PDF')).to_be_enabled()
-                assert pages.count() >= 3
-                assert preview.locator(".document-pdf-line.is-continuation").count() >= 1
-                text = preview.locator('.document-preview-pages').inner_text()
+            preview = page.locator('.document-pdf-viewer')
+            pages = preview.locator('.pdf-sheet')
+            first = pages.first.locator('.pdf-text-layer')
+            actions = preview.get_by_role('button', name='Acciones PDF')
+            close = preview.get_by_role('button', name='Cerrar visor PDF')
+            select = preview.get_by_role('combobox', name='Diseño PDF')
+            viewport = preview.locator('.pdf-scroll [data-slot="scroll-area-viewport"]')
+
+            def download():
+                actions.click()
+                with page.expect_download() as downloaded:
+                    page.get_by_role('menuitem', name='Descargar PDF').click()
+                value = downloaded.value
+                with tempfile.TemporaryDirectory() as folder:
+                    output = Path(folder) / value.suggested_filename
+                    value.save_as(output)
+                    raw = output.read_bytes()
+                    assert raw.startswith(b'%PDF')
+                    extracted = subprocess.check_output(['pdftotext', '-layout', str(output), '-']).decode()
+                    return raw, extracted
+
+            def pdf_asset():
+                return bytes(page.evaluate('async () => [...new Uint8Array(await window.fixturePdf.blob.arrayBuffer())]'))
+
+            def choose(name):
+                if select.inner_text().strip() != name:
+                    select.click()
+                    page.get_by_role('option', name=name, exact=True).click()
+                    expect(select).to_have_text(name)
+                    expect(actions).to_be_enabled()
+                    expect(pages.first.locator('canvas')).to_be_visible()
+
+            expect(first).to_contain_text('Presupuesto')
+            expect(preview.get_by_role('heading', name='Presupuesto PS-0020')).to_be_visible()
+            assert preview.evaluate('node=>node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1')
+            assert viewport.evaluate('node=>node.scrollWidth<=node.clientWidth+2')
+            expected_pages = pages.count()
+            assert expected_pages > 2
+            nav = preview.get_by_role('group', name='Navegación')
+            expect(nav).to_contain_text('1 / '+str(expected_pages))
+            preview.get_by_role('button', name='Página siguiente').click()
+            expect(nav).to_contain_text('2 / '+str(expected_pages))
+            preview.get_by_role('button', name='Página anterior').click()
+            expect(nav).to_contain_text('1 / '+str(expected_pages))
+            fit_width = pages.first.evaluate('node=>node.clientWidth')
+            preview.get_by_role('button', name='Acercar').click()
+            assert pages.first.evaluate('node=>node.clientWidth') > fit_width
+            preview.get_by_role('button', name='Ajustar a página').click()
+            assert pages.first.evaluate('node=>node.clientHeight') <= viewport.evaluate('node=>node.clientHeight')
+            preview.get_by_role('button', name='Ajustar al ancho').click()
+            expect(preview.get_by_role('button', name='Ajustar al ancho')).to_have_attribute('aria-pressed','true')
+            thumbs = preview.get_by_role('button', name='Miniaturas')
+            if width < 860:
+                thumbs.click()
+            preview.get_by_role('button', name='Ir a la página 3').click()
+            expect(nav).to_contain_text('3 / '+str(expected_pages))
+            thumbs.click()
+            expect(preview.get_by_role('complementary', name='Miniaturas de páginas')).to_have_count(0)
+            preview.get_by_role('button', name='Buscar texto').click()
+            search = preview.get_by_role('textbox', name='Buscar en el PDF')
+            search.fill('detalle099')
+            expect(preview.get_by_role('search')).to_contain_text('1 / 1')
+            expect(preview.locator('.pdf-search-match').first).to_contain_text('Detalle099')
+            preview.get_by_role('button', name='Cerrar búsqueda').click()
+            page.evaluate("document.body.classList.add('dark')")
+            expect(page.locator('[data-document-pdf-viewer]')).to_have_class(re.compile('dark'))
+            page.evaluate("document.body.classList.remove('dark')")
+
+            for name in ('Minimalista', 'Elegante', 'Profesional', 'Creativa') if width == 1440 else ('Creativa',):
+                choose(name)
+                raw, text = download()
+                assert raw == pdf_asset()
                 assert all(text.count(f'Detalle{i:03d}') == 1 for i in range(100))
-                assert 'Línea oculta privada' not in text and 'Proveedor privado' not in text
-                assert 'IBAN-FICTICIO' in text and 'Estudio de pruebas S.L.' in text and 'B00000000' in text
-                assert 'Cliente Ficticio S.L.' in text and 'Condiciones A & B' in text
-                assert '31/12/2026' in text and '782,28' in text
-                assert pages.evaluate_all('''sheets=>sheets.every((sheet,index)=>{
-                  const body=sheet.querySelector('.document-pdf-body'), footer=sheet.querySelector('.document-pdf-footer');
-                  return body.lastElementChild.getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+1
-                    && footer.textContent.endsWith('Página '+(index+1)+' de '+sheets.length);
-                })''')
-                assert preview.locator('.document-preview-scroll').evaluate('node=>node.scrollWidth<=node.clientWidth+2')
-                original = pages.evaluate_all("sheets=>sheets.map(sheet=>sheet.innerHTML)")
-                preview.get_by_role('button', name='Descargar PDF').click()
-                page.wait_for_function('window.fixturePrintMarkup?.includes("document-pdf-' + key + '")')
-                assert page.locator('#printZone .document-pdf-page').evaluate_all("sheets=>sheets.map(sheet=>sheet.innerHTML)") == original
-                if width == 1440:
-                    pdf = page.pdf(prefer_css_page_size=True, print_background=True)
-                    assert len(re.findall(rb'/Type\s*/Page\b', pdf)) == len(original)
-            preview.get_by_role('button', name='Cerrar vista previa').click()
+                assert 'Línea oculta privada' not in text and 'Proveedor privado' not in text and '70,00 €' not in text
+                assert all(word in text for word in ('IBAN-FICTICIO', 'Estudio de pruebas S.L.', 'B00000000',
+                                                     'Cliente Ficticio S.L.', 'Condiciones A & B', 'Proyecto ficticio',
+                                                     '31/12/2026', '782,28'))
+                assert text.count('Generado con Moderno.app') == pages.count()
+            actions.click()
+            page.get_by_role('menuitem', name='Compartir PDF').click()
+            assert page.evaluate('window.fixtureSharedFile===window.fixturePdf.blob')
+            if width == 1440:
+                actions.click()
+                page.get_by_role('menuitem', name='Imprimir documento').click()
+                page.wait_for_function('(total) => window.fixturePrintCount===total', arg=pages.count())
+                expect(page.locator('#printZone .document-pdf-print-page')).to_have_count(0)
+                assert pdf_asset() == raw
+                fullscreen = preview.get_by_role('button', name='Pantalla completa', exact=True)
+                if fullscreen.count():
+                    fullscreen.click()
+                    expect(preview.get_by_role('button', name='Salir de pantalla completa')).to_be_visible()
+                    preview.get_by_role('button', name='Salir de pantalla completa').click()
+            preview.get_by_role('button', name='Volver a editar').click()
+            expect(preview).to_have_count(0)
             assert page.evaluate('JSON.stringify([state.quotes,state.invoices,state.entries,state.quoteCounter,state.invCounter,draftComparable(state.draft)])') == before
             editor.get_by_role('button', name='Guardar borrador').click()
             editor.get_by_role('button', name='Guardar borrador').click()
@@ -159,9 +233,25 @@ try:
 
             if width == 1440:
                 quote_action('Vista previa del presupuesto')
-                expect(preview.get_by_role('combobox', name='Diseño PDF')).to_have_text('Diseño anterior')
-                expect(preview.locator('.pdf-page').first).to_be_visible()
-                preview.get_by_role('button', name='Cerrar vista previa').click()
+                expect(select).to_have_text('Minimalista')
+                expect(preview.get_by_role('status')).to_contain_text('área imprimible')
+                expect(first).to_contain_text('PS-0020')
+                _, previous = download()
+                assert all(previous.count(f'Detalle{i:03d}') == 1 for i in range(100))
+                assert '782,28' in previous and 'Proveedor privado' not in previous and 'Línea oculta privada' not in previous
+                close.click()
+                page.evaluate('''() => {
+                  const original=state.quotes[0];
+                  const short={...original,ref:'PS-ANTERIOR',capSummary:false,lines:[{...original.lines[0],desc:'Descripción breve'}]};
+                  state.quotes.push(short);
+                  openSavedDocument('presupuesto',short);
+                }''')
+                expect(select).to_have_text('Diseño anterior')
+                expect(first).to_contain_text('PS-ANTERIOR')
+                _, previous = download()
+                assert 'Descripción breve' in previous
+                close.click()
+                page.evaluate("state.quotes=state.quotes.filter(quote=>quote.ref!=='PS-ANTERIOR')")
                 quote_action('Convertir en factura')
                 expect(editor.get_by_role('heading', name='Nueva factura')).to_be_visible()
                 expect(editor.get_by_role('button', name='Vencimiento del cobro', exact=True)).to_be_visible()
@@ -169,26 +259,80 @@ try:
                 assert page.evaluate('!!state.draft.due&&state.invCounter===8&&state.quoteCounter===20')
                 stale_draft = page.evaluate('JSON.stringify(state.draft)')
                 editor.get_by_role('button', name='Vista previa', exact=True).click()
-                preview.get_by_role('combobox', name='Diseño PDF').click()
-                page.get_by_role('option', name='Profesional', exact=True).click()
-                expect(pages.first).to_have_class(re.compile('document-pdf-profesional'))
-                expect(pages.first.locator('h1')).to_have_text('Factura')
-                expect(pages.first).to_contain_text('Vencimiento')
-                expect(preview.locator('.document-preview-pages')).to_contain_text('782,28')
+                choose('Profesional')
+                expect(first).to_contain_text('Factura')
+                _, invoice = download()
+                assert 'Vencimiento' in invoice and '782,28' in invoice
                 preview.get_by_role('button', name='Guardar factura', exact=True).click()
                 expect(editor).to_have_count(0)
                 page.evaluate('openSavedDocument("factura",state.invoices[0])')
-                expect(preview.get_by_role('combobox', name='Diseño PDF')).to_have_text('Profesional')
-                expect(pages.first).to_be_visible()
-                preview.get_by_role('button', name='Cerrar vista previa').click()
+                expect(select).to_have_text('Profesional')
+                expect(first).to_contain_text('Factura')
+                close.click()
                 assert page.evaluate('state.invoices.length===1&&state.invoices[0].sourceQuoteRef==="PS-0020"&&state.invCounter===9&&state.quoteCounter===20&&state.entries.length===1')
                 page.evaluate('(saved)=>{state.draft=JSON.parse(saved);state.draft.num=10;saveDoc()}', stale_draft)
                 assert page.evaluate('state.invoices.length===1&&state.invCounter===9&&state.entries.length===1')
                 page.evaluate('state.draft=null;go("presupuestos")')
                 expect(page.get_by_text('Convertido en Factura', exact=True)).to_be_visible()
+
+                role = page.evaluate('_accessRole')
+                page.evaluate("_accessRole='cliente';openSavedDocument('factura',state.invoices[0])")
+                expect(preview).to_have_count(0)
+                page.evaluate('(role)=>_accessRole=role', role)
+
+                for total in (1, 5, 20):
+                    page.evaluate('''async total => {
+                      const makeModel = count => ({
+                        kind: 'Presupuesto', reference: 'PRUEBA-' + total, brand: 'Estudio ficticio',
+                        issuer: {name:'Estudio ficticio',details:[]}, recipient:{name:'Cliente de pruebas',details:[]},
+                        dates:[], chapters:[{heading:true,label:'Trabajos',subtotal:'100,00 €',
+                          items:Array.from({length:count}, (_, index)=>({name:'Partida '+(index+1),
+                            detail:'Descripción de la partida. Medición y comprobación de remates.',
+                            price:'100,00 €',quantity:'1 ud',total:'100,00 €'}))
+                        }],
+                        summary:[{label:'Total estimado',amount:'100,00 €'}], legend:'Condiciones de prueba'
+                      });
+                      const render = count => ModernoDocumentPdf.render(makeModel(count), 'minimalista');
+                      let low=1,high=40*total,pages;
+                      while(low<=high){
+                        const middle=Math.floor((low+high)/2);
+                        pages=render(middle);
+                        if(pages.children.length===total)break;
+                        if(pages.children.length<total)low=middle+1;
+                        else high=middle-1;
+                      }
+                      if(pages?.children.length!==total)throw Error('No se pudo preparar la muestra');
+                      const writer=await import('/brand/document-pdf/writer.js?v=20261201');
+                      const blob=await writer.makeDocumentPdf([...pages.children], 'Presupuesto de prueba', ()=>{}, ()=>true);
+                      const url=await new Promise(resolve=>{
+                        const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob);
+                      });
+                      window.fixtureAttachment = {name:'PRUEBA-'+total+'.pdf',type:'application/pdf',data:url};
+                      state.entries.push({id:9900+total,kind:'out',amount:100,file:fixtureAttachment,brand:'cm'});
+                      await gastoFile(9900+total);
+                    }''', total)
+                    expect(nav).to_contain_text('1 / '+str(total))
+                    expect(pages).to_have_count(total)
+                    expect(first).to_contain_text('PRUEBA-'+str(total))
+                    expect(select).to_have_count(0)
+                    assert preview.get_by_role('button', name='Ajustar a página').count()
+                    if total > 1:
+                        preview.get_by_role('button', name='Ajustar a página').click()
+                        preview.get_by_role('button', name='Ir a la página '+str(total)).click()
+                        expect(nav).to_contain_text(f'{total} / {total}')
+                        expect(pages.last.locator('.pdf-text-layer')).to_contain_text('Condiciones de prueba')
+                    raw, extracted = download()
+                    assert raw == pdf_asset() and extracted.count('Generado con Moderno.app') == total
+                    actions.click()
+                    expect(page.get_by_role('menuitem', name='Quitar archivo')).to_be_visible()
+                    page.keyboard.press('Escape')
+                    close.click()
+                    expect(preview).to_have_count(0)
+                    page.evaluate('(id)=>{state.entries=state.entries.filter(entry=>entry.id!==id)}',9900+total)
+                    print(f'{browser_name} PASS: presupuesto A4 de {total} páginas', flush=True)
             assert not errors, errors
             assert not writes, writes
-            print(f'{width}px PASS: form-3, documento A4, totales, capítulos y exportación sin escrituras externas', flush=True)
+            print(f'{browser_name} {width}px PASS: PDF A4, navegación, búsqueda, zoom, descargas y privacidad', flush=True)
             page.close()
         browser.close()
 finally:
