@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import Catalog from '../app/catalog-core.js';
 
-const [backupPath, templatePath, outputPath] = process.argv.slice(2);
+const [backupPath, templatePath, outputPath, previousPath, referencesPath] = process.argv.slice(2);
 if (!backupPath || !templatePath || !outputPath) throw Error('Indica la copia, el catálogo convertido y el fichero SQL de salida');
 const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
 const template = JSON.parse(readFileSync(templatePath, 'utf8'));
@@ -22,9 +22,12 @@ function reserve(value) {
 }
 for (const block of backup) reserve(block.contenido);
 const study = config.estudio_id;
-const next = Catalog.replacement(config.contenido, template, {
-  studyId: study, verifiedStudyId: study, firstId: -3000000000001, reservedIds: [...ids],
-});
+const options = {studyId:study, verifiedStudyId:study};
+if (referencesPath) for (const id of JSON.parse(readFileSync(referencesPath, 'utf8'))) ids.add(id);
+const next = previousPath
+  ? Catalog.updateWorkbook(config.contenido, template, JSON.parse(readFileSync(previousPath,'utf8')),
+    {...options, referencedIds:[...ids]})
+  : Catalog.replacement(config.contenido, template, {...options, firstId:-3000000000001, reservedIds:[...ids]});
 const literal = value => "'" + String(value).replaceAll("'", "''") + "'";
 const json = value => literal(JSON.stringify(value)) + '::jsonb';
 const delimiter = '$catalog_import$';
@@ -49,9 +52,11 @@ declare
   current_config jsonb;
   current_revision timestamptz;
   target jsonb := ${json(next)};
+  other_blocks jsonb;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(${literal(study)},331));
   select contenido, updated_at into strict current_config, current_revision
-    from public.datos_estudio where estudio_id=${literal(study)} and bloque='config';
+    from public.datos_estudio where estudio_id=${literal(study)} and bloque='config' for update;
   if current_config->'catalogSeed' = target->'catalogSeed' then
     return;
   end if;
@@ -59,11 +64,17 @@ begin
     or current_config is distinct from ${json(config.contenido)} then
     raise exception 'La revisión de origen cambió. Vuelve a respaldar y comprobar dependencias' using errcode='PT409';
   end if;
+  select coalesce(jsonb_object_agg(bloque, jsonb_build_array(updated_at,md5(contenido::text))),'{}') into other_blocks
+    from public.datos_estudio where estudio_id=${literal(study)} and bloque<>'config';
   perform public.app_guardar_lote(${literal(study)}, jsonb_build_array(
     jsonb_build_object('bloque','config','contenido',target,'base',current_revision)
   ));
   if (select contenido from public.datos_estudio where estudio_id=${literal(study)} and bloque='config') is distinct from target then
     raise exception 'El catálogo persistido no coincide con el contenido validado';
+  end if;
+  if (select coalesce(jsonb_object_agg(bloque, jsonb_build_array(updated_at,md5(contenido::text))),'{}')
+      from public.datos_estudio where estudio_id=${literal(study)} and bloque<>'config') is distinct from other_blocks then
+    raise exception 'Cambió un bloque ajeno al catálogo';
   end if;
 end ${delimiter};
 commit;

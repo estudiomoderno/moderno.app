@@ -17,7 +17,8 @@ const CatalogUI=(()=>{
  }
  const canEdit=()=>_accessRole==='admin';
  const requireAdmin=()=>{if(!canEdit()){toast('Solo un administrador puede modificar el catálogo');return false;}return true;};
- const money=c=>ModernoCatalog.needsReview(c)?'Precio por revisar':c.price==null?'Por medir':fmt(c.price);
+ const saleRequired=c=>c.price==null||c.priceStatus==='revisar';
+ const money=c=>saleRequired(c)?'Pendiente de definir':fmt(c.price);
  const persist=()=>{persistNow();cloudDirty();render();};
  function query(picker=false){return ModernoCatalog.search(picker?state.catalog:byBrand(state.catalog),{q:picker?state.catQ:state.catSearch,family:picker?state.catPickFamily:state.catCat,type:picker?state.catPickType:state.catType,view:picker?(state.catPickView||'usual'):(state.catListView||'usual'),brand:picker?state.catTab:undefined});}
  function focus(id){setTimeout(()=>{const e=document.getElementById(id);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0);}
@@ -41,7 +42,8 @@ const CatalogUI=(()=>{
   const study=ESTUDIO_ID;
   const rows=ModernoCatalog.search(byBrand(state.catalog));
   const available=new Map(rows.map(row=>[row.id,JSON.stringify(row)]));
-  return {rows,canEdit:canEdit(),currency:state.account?.currency||'EUR',
+  return {rows,canEdit:canEdit(),currency:state.account?.currency||'EUR',units:ModernoCatalog.units,
+   normalizeUnit:ModernoCatalog.normalizeUnit,costOf:ModernoCatalog.costOf,
    onSave:(id,changes,expected)=>{
     if(study!==ESTUDIO_ID||state.view!=='catalogo'||!requireAdmin()||!canView('catalogo'))return false;
     const current=id==null?null:state.catalog.find(row=>row.id===id);
@@ -51,23 +53,26 @@ const CatalogUI=(()=>{
     }
     const text=key=>Object.hasOwn(changes,key)?String(changes[key]??'').trim():current?.[key]??'';
     const numeric=key=>Object.hasOwn(changes,key)?changes[key]:current?.[key]??null;
-    const name=text('name'),code=text('code'),unit=text('unit'),cat=text('cat'),itemType=text('itemType')||current?.tipo||'Partida';
-    const price=numeric('price'),labor=numeric('labor'),materials=numeric('materials'),equipment=numeric('equipment');
+    const name=text('name'),code=text('code'),cat=text('cat'),itemType=text('itemType')||current?.tipo||'Partida';
+    const unit=ModernoCatalog.normalizeUnit(text('unit')),price=numeric('price');
+    const validUnit=ModernoCatalog.units.some(([key])=>key===unit)||!!current&&unit===ModernoCatalog.normalizeUnit(current.unit);
     const codeKey=ModernoCatalog.norm(code);
     const duplicate=codeKey&&state.catalog.some(row=>!row.archived&&row.tipo!=='Producto'&&row.id!==id&&ModernoCatalog.norm(row.code)===codeKey);
-    if(!name||!unit||!cat||(!current&&!code)||duplicate||
-      [price,labor,materials,equipment].some(value=>value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<0))){
+    if(!name||!unit||!validUnit||!cat||(!current&&!code)||duplicate||
+      price!==null&&(typeof price!=='number'||!Number.isFinite(price)||price<0)){
      toast(duplicate?'Ya existe una partida activa con ese código':'Completa los campos obligatorios y revisa los importes');return false;
     }
     let next=id??Date.now();
     while(!current&&state.catalog.some(row=>row.id===next))next++;
     const chapter=rows.find(row=>row.cat===cat&&row.chapterCode);
-    const nextItem={...current,id:next,name,code,unit,cat,itemType,tipo:current?.tipo||'Partida',price,
-     desc:text('desc'),notes:text('notes')||null,brand:current?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],
+    let costs;
+    try {costs=ModernoCatalog.editCosts(current,changes);}
+    catch(error){toast(error.message);return false;}
+    const nextItem={...current,id:next,name,code,unit,cat,itemType,tipo:current?.tipo||'Partida',price,...costs,
+     desc:text('desc'),notes:ModernoCatalog.cleanNotes(text('notes')),brand:current?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],
      chapterCode:chapter?.chapterCode,chapterOrder:chapter?.chapterOrder};
-    if(['labor','materials','equipment'].some(key=>Object.hasOwn(changes,key)))nextItem.costBreakdown={labor,materials,equipment};
     if(!current||price!==current.price){
-     nextItem.priceStatus=price===0&&(current?.catalogImport||!current)?'revisar':price===null?'medicion':'personalizado';
+     nextItem.priceStatus=price===null?'medicion':'personalizado';
      nextItem.priceRange=null;
     }
     if(current){
@@ -84,26 +89,44 @@ const CatalogUI=(()=>{
  function duplicate(id){if(!requireAdmin())return;const c=state.catalog.find(x=>x.id===id);if(!c)return;let next=Date.now();while(state.catalog.some(x=>x.id===next))next++;state.catalog.push({...JSON.parse(JSON.stringify(c)),id:next,code:'',name:c.name+' (copia)'});persist();}
  function edit(id=null){
   if(!requireAdmin())return;const c=id===null?null:state.catalog.find(x=>x.id===id);if(id!==null&&!c)return;editing={id,before:JSON.stringify(c),study:ESTUDIO_ID};
-  modal(`<h3>${c?'Editar partida':'Nueva partida'}</h3><label>Nombre</label><input id="ceN" value="${E(c?.name)}">${catCatField('ceC',c?.cat||'')}${unitPills('ceU',c?.unit||'ud')}<label>Alcance y condiciones</label><textarea id="ceD" rows="6">${E(c?.desc)}</textarea><div class="row2"><div><label>Precio base sin impuestos (€)</label><input id="ceP" type="number" min="0" step="0.01" value="${c?.price??''}" placeholder="Vacío: por medir"></div><div><label>Coste interno (€)</label><input id="ceK" type="number" min="0" step="0.01" value="${c?.cost??''}" placeholder="Sin coste conocido"></div></div><label>Tipo</label><select id="ceT"><option value="Partida" ${c?.tipo==='Partida'?'selected':''}>Partida de obra</option><option value="Servicio" ${c?.tipo==='Servicio'?'selected':''}>Servicio</option></select><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="CatalogUI.saveItem()">Guardar</button></div>`);pills('ceU');
+  const currentUnit=ModernoCatalog.normalizeUnit(c?.unit)||'ud';
+  const units=ModernoCatalog.units.some(([key])=>key===currentUnit)?ModernoCatalog.units:
+   [...ModernoCatalog.units,[currentUnit,currentUnit,'Unidad actual']];
+  const numeric=(id,label,value)=>`<label for="${id}">${label}</label><input id="${id}" type="number" min="0" step="any" value="${E(value)}">`;
+  modal(`<h3>${c?'Editar partida':'Nueva partida'}</h3>
+   <label for="ceCode">Código</label><input id="ceCode" value="${E(c?.code)}">
+   <label for="ceN">Nombre</label><input id="ceN" value="${E(c?.name)}">${catCatField('ceC',c?.cat||'')}
+   <label for="ceT">Tipo</label><input id="ceT" value="${E(c?ModernoCatalog.itemType(c):'Partida')}">
+   <label for="ceU">Unidad</label><select id="ceU">${units.map(([value,symbol,label])=>`<option value="${E(value)}"${value===currentUnit?' selected':''}>${E(symbol)} — ${E(label)}</option>`).join('')}</select>
+   <label for="ceD">Descripción breve</label><textarea id="ceD" rows="4">${E(c?.desc)}</textarea>
+   ${numeric('ceK','Precio de coste (€)',ModernoCatalog.costOf(c))}
+   ${numeric('ceL','Mano de obra',c?.costBreakdown?.labor)}
+   ${numeric('ceM','Materiales',c?.costBreakdown?.materials)}
+   ${numeric('ceE','Maquinaria y medios auxiliares',c?.costBreakdown?.equipment)}
+   ${numeric('ceP','Precio de venta sin IVA (€)',c?.price)}
+   <label for="ceNotes">Notas y observaciones</label><textarea id="ceNotes">${E(ModernoCatalog.cleanNotes(c?.notes))}</textarea>
+   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="CatalogUI.saveItem()">Guardar</button></div>`);
  }
  function saveItem(){
   if(!requireAdmin()||!editing)return;const {id,before,study}=editing,c=id===null?null:state.catalog.find(x=>x.id===id);
   if(study!==ESTUDIO_ID||JSON.stringify(c??null)!==before){toast('Esta partida cambió. Cierra y vuelve a abrirla para revisar la última versión');return;}
-  const get=id=>document.getElementById(id).value,name=get('ceN').trim(),p=get('ceP'),k=get('ceK');
-  if(!name||[p,k].some(v=>v!==''&&(!Number.isFinite(+v)||+v<0))){toast('Completa el nombre y revisa los importes');return;}
-  let next=id??Date.now();while(id===null&&state.catalog.some(x=>x.id===next))next++;
-  const updated={...c,id:next,brand:c?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],name,cat:get('ceC').trim(),desc:get('ceD').trim(),unit:document.querySelector('#ceU .on')?.dataset.v||'ud',price:p===''?null:+p,cost:k===''?null:+k,tipo:get('ceT'),priceStatus:p===''?'medicion':'personalizado',priceRange:null};
-  if(c){state.catalogArchive=state.catalogArchive||[];if(!state.catalogArchive.some(x=>x.id===id))state.catalogArchive.push(JSON.parse(JSON.stringify(c)));state.catalog[state.catalog.indexOf(c)]=updated;}else state.catalog.push(updated);editing=null;closeModal();persist();
+  const get=id=>document.getElementById(id).value;
+  const amount=id=>{const field=document.getElementById(id);return field.validity?.badInput?NaN:field.value===''?null:Number(field.value);};
+  if(gridData().onSave(id,{code:get('ceCode'),name:get('ceN'),cat:get('ceC'),desc:get('ceD'),
+   unit:get('ceU'),itemType:get('ceT'),notes:get('ceNotes'),price:amount('ceP'),cost:amount('ceK'),
+   labor:amount('ceL'),materials:amount('ceM'),equipment:amount('ceE')},c)){
+   editing=null;closeModal();
+  }
  }
  function pickerDraw(){
   const items=query(true);
-  modal(`<h3>Añadir del catálogo</h3><p>Precios base sin impuestos. Revisa el alcance antes de añadir una partida.</p>${filters(true)}<div style="max-height:48vh;overflow:auto">${items.slice(0,100).map(c=>`<div class="catalog-item catpick ${(state._catSel||{})[c.id]?'sel':''}" style="gap:10px"><button class="btn btn-ghost" aria-label="Seleccionar partida" onclick="${(c.price==null||ModernoCatalog.needsReview(c))?`CatalogUI.pickOne(${c.id})`:`catPickToggle(${c.id},this.parentElement)`}">${(state._catSel||{})[c.id]?'✓':'＋'}</button><span style="flex:1;min-width:0"><small>${E(c.code)} · ${E(c.cat)}</small><br>${E(c.name)}</span><span style="white-space:nowrap">${money(c)} / ${E(unitLabel(c.unit))}</span><button class="btn btn-ghost" onclick="CatalogUI.pickOne(${c.id})">Detalle</button></div>`).join('')}${items.length>100?'<p>Se muestran 100 resultados. Concreta la búsqueda para ver el resto.</p>':''}${!items.length?'<p>No hay resultados. Prueba con «Todas».</p>':''}</div><p id="catPickN"></p><div class="modal-foot"><button class="btn btn-ghost" onclick="state._catSel={};closeModal()">Cancelar</button><button class="btn btn-dark" id="catPickAdd" onclick="catPickAddAll()">Añadir seleccionadas</button></div>`);catPickCount();
+  modal(`<h3>Añadir del catálogo</h3><p>Precios de venta sin IVA. Revisa el alcance antes de añadir una partida.</p>${filters(true)}<div style="max-height:48vh;overflow:auto">${items.slice(0,100).map(c=>`<div class="catalog-item catpick ${(state._catSel||{})[c.id]?'sel':''}" style="gap:10px"><button class="btn btn-ghost" aria-label="Seleccionar partida" onclick="${saleRequired(c)?`CatalogUI.pickOne(${c.id})`:`catPickToggle(${c.id},this.parentElement)`}">${(state._catSel||{})[c.id]?'✓':'＋'}</button><span style="flex:1;min-width:0"><small>${E(c.code)} · ${E(c.cat)}</small><br>${E(c.name)}</span><span style="white-space:nowrap">${money(c)} / ${E(unitLabel(c.unit))}</span><button class="btn btn-ghost" onclick="CatalogUI.pickOne(${c.id})">Detalle</button></div>`).join('')}${items.length>100?'<p>Se muestran 100 resultados. Concreta la búsqueda para ver el resto.</p>':''}${!items.length?'<p>No hay resultados. Prueba con «Todas».</p>':''}</div><p id="catPickN"></p><div class="modal-foot"><button class="btn btn-ghost" onclick="state._catSel={};closeModal()">Cancelar</button><button class="btn btn-dark" id="catPickAdd" onclick="catPickAddAll()">Añadir seleccionadas</button></div>`);catPickCount();
  }
  function add(){if(!pickerCurrent())return;try{const selected=new Set(Object.keys(state._catSel||{}).map(Number));const lines=state.catalog.filter(c=>selected.has(c.id)).map(c=>ModernoCatalog.line(c));if(!lines.length)return;state.draft.lines.push(...lines);state._catSel={};closeModal();render();}catch(e){toast(e.message);}}
  function pickOne(id,variant=''){
   if(!pickerCurrent())return;
-  const c=state.catalog.find(x=>x.id===id);if(!c)return;const v=(c.variants||[]).find(x=>x.code===variant),p=ModernoCatalog.needsReview(c)?null:v?v.price:c.price;
-  modal(`<h3>${E(c.name)}</h3>${c.variants?.length?`<label>Alcance</label><select onchange="CatalogUI.pickOne(${id},this.value)"><option value="">${E(c.code)} · Principal</option>${c.variants.map(v=>`<option value="${E(v.code)}" ${variant===v.code?'selected':''}>${E(v.code)} · ${E(v.name)}</option>`).join('')}</select>`:''}<p style="white-space:pre-line;max-height:40vh;overflow:auto">${E(v?.desc||c.desc)}</p><label>Precio unitario sin impuestos · ${E(unitLabel(c.unit))}</label><input id="catOnePrice" type="number" min="0" step="0.01" value="${p??''}" placeholder="Introduce el precio tras medir"><div class="modal-foot"><button class="btn btn-ghost" onclick="catPickDraw()">Volver</button><button class="btn btn-dark" onclick="CatalogUI.addOne(${id},'${E(variant)}')">Añadir al documento</button></div>`);
+  const c=state.catalog.find(x=>x.id===id);if(!c)return;const v=(c.variants||[]).find(x=>x.code===variant),p=saleRequired(c)?null:v?v.price:c.price;
+  modal(`<h3>${E(c.name)}</h3>${c.variants?.length?`<label>Alcance</label><select onchange="CatalogUI.pickOne(${id},this.value)"><option value="">${E(c.code)} · Principal</option>${c.variants.map(v=>`<option value="${E(v.code)}" ${variant===v.code?'selected':''}>${E(v.code)} · ${E(v.name)}</option>`).join('')}</select>`:''}<p style="white-space:pre-line;max-height:40vh;overflow:auto">${E(v?.desc||c.desc)}</p><label>Precio de venta sin IVA · ${E(unitLabel(c.unit))}</label><input id="catOnePrice" type="number" min="0" step="0.01" value="${p??''}" placeholder="Introduce el precio tras medir"><div class="modal-foot"><button class="btn btn-ghost" onclick="catPickDraw()">Volver</button><button class="btn btn-dark" onclick="CatalogUI.addOne(${id},'${E(variant)}')">Añadir al documento</button></div>`);
  }
  function addOne(id,variant){if(!pickerCurrent())return;try{const raw=document.getElementById('catOnePrice').value;if(raw==='')throw Error('Introduce un precio tras medir el alcance');const c=state.catalog.find(x=>x.id===id);state.draft.lines.push(ModernoCatalog.line(c,{unitPrice:+raw,variantCode:variant||undefined}));closeModal();render();}catch(e){toast(e.message);}}
  function addId(id){try{state.draft.lines.push(ModernoCatalog.line(state.catalog.find(x=>x.id===id)));render();}catch(e){toast(e.message);}}
