@@ -25,7 +25,9 @@ on:
       - app/finance-grid.js
       - app/document-*.js
       - app/brand/document-editor.css
-      - ui/team-profile/document-form.tsx
+      - app/brand/document-pdf/**
+      - ui/team-profile/document-*.tsx
+      - ui/team-profile/document-pdf-writer.js
       - scripts/document-editor-browser.test.py
       - app/page-breadcrumbs.js
       - app/brand/finance-ui.css
