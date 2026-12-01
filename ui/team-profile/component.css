@@ -277,7 +277,7 @@
 .pdf-search input { width: min(100%, 22rem); flex: 1 1 9rem; }
 .pdf-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; }
 .pdf-workspace { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; }
-.pdf-scroll { background: var(--muted); }
+.pdf-scroll { isolation: isolate; background: var(--muted); }
 .pdf-scroll [data-slot="scroll-area-viewport"] { overscroll-behavior: contain; }
 .pdf-pages { display: grid; justify-items: center; gap: 1rem; min-width: 100%; width: max-content; padding: 1rem; }
 .pdf-sheet, .pdf-miniature { position: relative; background: white; box-shadow: 0 1px 5px #0003; }
