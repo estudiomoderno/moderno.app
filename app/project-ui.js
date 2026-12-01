@@ -555,23 +555,62 @@ var ModernoProjectEdit=(()=>{
  const current=()=>entry&&entry.owner===identity()&&entry.draft===cz&&allowed()&&state.projects.some(p=>String(p.id)===String(entry.id));
  function cleanup(){const old=entry;entry=null;if(old){old.component?.unmount();old.host?.remove();}document.getElementById('overlay')?.classList.remove('new-project-enhanced-overlay','new-project-native-overlay');const box=document.getElementById('modalBox');box?.classList.remove('new-project-enhanced','new-project-native');box?.removeAttribute('aria-hidden');}
  function change(key,value){if(!current()||!Object.hasOwn(ids,key))return;value=String(value);if(key!=='client')cz[key]=value;if(['street','number','address2','city','province','cp','country','placeId'].includes(key)){cz.addressChanged=true;if(key!=='placeId')cz.placeId='';cz.addr=ModernoNewProject.formatAddress(cz);}const input=document.getElementById(ids[key]);if(input&&input.value!==value)input.value=value;}
- function save(){if(!current()){toast('La sesión ha cambiado. Vuelve a abrir Editar proyecto.');return;}if(!cz.name.trim()){toast('Escribe el nombre del proyecto.');return;}if(!projectClientValidate()){entry.host?.shadowRoot?.querySelector('#ep-client')?.focus();return;}saveCustomize(entry.id);}
+ function save(keepOpen=false){
+  if(!current()){toast('La sesión ha cambiado. Vuelve a abrir Editar proyecto.');return false;}
+  if(!cz.name.trim()){toast('Escribe el nombre del proyecto.');return false;}
+  if(!projectClientValidate()){entry.host?.shadowRoot?.querySelector('#ep-client')?.focus();return false;}
+  return saveCustomize(entry.id,keepOpen);
+ }
+ function data(values,client=values.client){
+  const keys=['name','status','tags','street','number','address2','city','province','cp','country','placeId'];
+  return JSON.stringify([String(client||'').trim(),...keys.map(key=>String(values[key]??'').trim())]);
+ }
+ function navigate(next=render){
+  if(!current())return false;
+  const active=entry;
+  const valid=()=>entry===active&&current();
+  const leave=()=>{if(valid()){closeModal();next();}};
+  if(data(cz,document.getElementById(ids.client)?.value??cz.client)===active.baseline){leave();return true;}
+  return ModernoUnsavedChanges.show({
+    primaryLabel:'Guardar cambios',valid,leave,
+    async save(){
+      const project=state.projects.find(item=>item.id===active.id);
+      if(!project)return false;
+      const keys=['name','status','tags','client','addr','city','cp','country','placeId'];
+      const previous=new Map(keys.map(key=>[key,{exists:Object.hasOwn(project,key),value:project[key]}]));
+      const hadComments=Object.hasOwn(project,'comments'),comments=project.comments?.length||0;
+      if(!save(true))throw Error('Revisa el nombre y el cliente del proyecto antes de guardar.');
+      const added=project.comments?.[comments];
+      try{await persistEditorCopy();}
+      catch(error){
+        for(const [key,value] of previous){if(value.exists)project[key]=value.value;else delete project[key];}
+        if(added&&project.comments?.includes(added))project.comments.splice(project.comments.indexOf(added),1);
+        if(!hadComments&&!project.comments?.length)delete project.comments;
+        throw error;
+      }
+      if(!valid())return false;
+      cloudDirty();
+      toast('Cambios guardados ✓');
+      return true;
+    },
+  });
+ }
  function open(id,saved){
   if(!allowed())return;const p=state.projects.find(p=>p.id===id);if(!p)return;
-  cz={mode:'data',folderPhotos:[...folderPhotoSources(p)],busy:false,color:p.color||null,icon:p.icon||'',tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',status:p.status||'En progreso',addr:p.addr||'',...ModernoNewProject.addressFields(p),addressChanged:false,...saved};cz.mode='data';
+  const baseline={mode:'data',folderPhotos:[...folderPhotoSources(p)],busy:false,color:p.color||null,icon:p.icon||'',tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',status:p.status||'En progreso',addr:p.addr||'',...ModernoNewProject.addressFields(p),addressChanged:false};cz={...baseline,...saved,mode:'data'};
   const E=ModernoDaily.escape,clients=[...new Set(state.clients.filter(c=>c.type==='Cliente').map(c=>c.name))];
   const field=(key,label,extra='')=>`<div class="new-project-field"><label for="${ids[key]}">${E(label)}</label><input id="${ids[key]}" name="${key}" autocomplete="off" value="${E(cz[key])}" ${extra}></div>`;
-  modal(`<form id="project-edit-native-form" onsubmit="event.preventDefault();ModernoProjectEdit.save()"><header class="edit-project-native-header"><h3 class="sr-only">Editar proyecto</h3><button type="button" class="new-project-close" aria-label="Cerrar edición" onclick="closeModal()">×</button></header><div class="new-project-native-body"><div class="new-project-field"><label for="ep-native-code">PR</label><input id="ep-native-code" value="${E(p.num||'')}" readonly></div>${field('name','Nombre del proyecto','required maxlength="200"')}<div class="new-project-field"><label for="czStatus">Estado</label><select id="czStatus" name="status">${['En progreso','En revisión','Entregado','Archivado'].map(s=>`<option ${cz.status===s?'selected':''}>${E(s)}</option>`).join('')}</select></div>${field('client','Cliente','list="ep-native-clients" placeholder="Buscar cliente"')}<datalist id="ep-native-clients">${clients.map(c=>`<option value="${E(c)}"></option>`).join('')}</datalist><fieldset><legend>Dirección del proyecto</legend>${field('street','Calle')}<div class="new-project-two-col">${field('number','Número')}${field('city','Ciudad')}</div>${field('address2','Dirección 2','placeholder="Portal, piso, puerta…"')}<div class="new-project-two-col">${field('province','Provincia')}${field('cp','Código postal')}</div>${field('country','País')}</fieldset>${field('tags','Etiquetas')}</div><footer class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button type="submit" class="btn projects-new">Guardar cambios</button></footer></form>`);
+  modal(`<form id="project-edit-native-form" onsubmit="event.preventDefault();ModernoProjectEdit.save()"><header class="edit-project-native-header"><h3 class="sr-only">Editar proyecto</h3><button type="button" class="new-project-close" aria-label="Cerrar edición" onclick="ModernoProjectEdit.navigate()">×</button></header><div class="new-project-native-body"><div class="new-project-field"><label for="ep-native-code">PR</label><input id="ep-native-code" value="${E(p.num||'')}" readonly></div>${field('name','Nombre del proyecto','required maxlength="200"')}<div class="new-project-field"><label for="czStatus">Estado</label><select id="czStatus" name="status">${['En progreso','En revisión','Entregado','Archivado'].map(s=>`<option ${cz.status===s?'selected':''}>${E(s)}</option>`).join('')}</select></div>${field('client','Cliente','list="ep-native-clients" placeholder="Buscar cliente"')}<datalist id="ep-native-clients">${clients.map(c=>`<option value="${E(c)}"></option>`).join('')}</datalist><fieldset><legend>Dirección del proyecto</legend>${field('street','Calle')}<div class="new-project-two-col">${field('number','Número')}${field('city','Ciudad')}</div>${field('address2','Dirección 2','placeholder="Portal, piso, puerta…"')}<div class="new-project-two-col">${field('province','Provincia')}${field('cp','Código postal')}</div>${field('country','País')}</fieldset>${field('tags','Etiquetas')}</div><footer class="modal-foot"><button type="button" class="btn btn-ghost" onclick="ModernoProjectEdit.navigate()">Cancelar</button><button type="submit" class="btn projects-new">Guardar cambios</button></footer></form>`);
   const box=document.getElementById('modalBox'),overlay=document.getElementById('overlay');box.classList.add('new-project-native');overlay.classList.add('new-project-native-overlay');
   const form=document.getElementById('project-edit-native-form');for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target?.name)change(e.target.name,e.target.value);});
-  const active={id,owner:identity(),draft:cz,component:null,host:null};entry=active;
+  const active={id,owner:identity(),draft:cz,baseline:data(baseline),component:null,host:null};entry=active;
   if(!window.ModernoProfileComponent?.mountEditProject){document.getElementById('czName')?.focus();return;}
   const host=document.createElement('span');host.className='new-project-sheet-host';document.body.append(host);active.host=host;
   const recover=()=>queueMicrotask(()=>{if(entry!==active)return;active.component?.unmount();active.component=null;active.host?.remove();active.host=null;box.classList.remove('new-project-enhanced');box.removeAttribute('aria-hidden');box.setAttribute('aria-modal','true');overlay.classList.remove('new-project-enhanced-overlay');document.getElementById('czName')?.focus();});
-  const ready=()=>{if(entry!==active||!active.component)return;box.classList.add('new-project-enhanced');box.removeAttribute('aria-modal');box.setAttribute('aria-hidden','true');overlay.classList.add('new-project-enhanced-overlay');active.component.update({draft:{...cz},code:p.num||'',clients,onChange:(key,value)=>{if(entry===active)change(key,value);},onSave:()=>queueMicrotask(()=>{if(entry===active)save();}),onCancel:()=>queueMicrotask(()=>{if(entry===active)closeModal();})});};
+  const ready=()=>{if(entry!==active||!active.component)return;box.classList.add('new-project-enhanced');box.removeAttribute('aria-modal');box.setAttribute('aria-hidden','true');overlay.classList.add('new-project-enhanced-overlay');active.component.update({draft:{...cz},code:p.num||'',clients,onChange:(key,value)=>{if(entry===active)change(key,value);},onSave:()=>queueMicrotask(()=>{if(entry===active)save();}),onCancel:()=>queueMicrotask(()=>{if(entry===active&&!globalThis.ModernoUnsavedChanges?.active())navigate();})});};
   try{active.component=ModernoProfileComponent.mountEditProject(host,recover,ready);}catch{recover();}
  }
- return {open,cleanup,change,save};
+ return {open,cleanup,change,save,navigate,active:()=>!!current()};
 })();
 
 /* Task phases use compact dialog actions and a reversible confirmation step. */

@@ -101,6 +101,7 @@ lucide-react/dist/esm/icons/bold.mjs:
 lucide-react/dist/esm/icons/calculator.mjs:
 lucide-react/dist/esm/icons/calendar-days.mjs:
 lucide-react/dist/esm/icons/calendar.mjs:
+lucide-react/dist/esm/icons/card-sim.mjs:
 lucide-react/dist/esm/icons/chart-no-axes-combined.mjs:
 lucide-react/dist/esm/icons/check.mjs:
 lucide-react/dist/esm/icons/chevron-down.mjs:

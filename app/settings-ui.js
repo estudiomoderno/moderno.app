@@ -49,7 +49,21 @@ window.SettingsUI=(()=>{
     const save=['cuenta','estudio','impuestos','notificaciones'].includes(section);
     return `<div class="settings-page"><header><h1>${title}</h1><p>Ajustes de Moderno.app</p></header><form id="settings-form"><fieldset class="settings-fieldset" ${busy?'disabled':''}>${content()}</fieldset>${save?`<div class="settings-actions"><span class="settings-status" id="settings-status" role="status" aria-live="polite" data-error="${error}">${E(message||'Los cambios se aplican al guardar.')}</span><button class="btn btn-dark" type="submit" ${busy||(['cuenta','notificaciones'].includes(section)&&!metadata)?'disabled':''}>${busy?'Guardando…':'Guardar cambios'}</button></div>`:''}</form></div>`;
   }
-  function discardThen(fn){if(busy){toast('Espera a que termine el guardado.');return;}if(dirty()){askConfirm('Tienes cambios sin guardar en Ajustes. Puedes guardarlos antes de salir o descartarlos.','Guardar cambios',async()=>{if(await save())fn();},null,{label:'Descartar cambios',fn:()=>{draft=null;fn();}});return;}fn();}
+  function guardExit(fn){
+    if(busy){toast('Espera a que termine el guardado.');return true;}
+    if(!dirty())return false;
+    const owner=sessionKey(),currentSection=section;
+    const valid=()=>active()&&sessionKey()===owner&&section===currentSection;
+    return ModernoUnsavedChanges.show({
+      valid, primaryLabel:'Guardar cambios',
+      async save(){
+        if(!await save())throw Error(message||'Revisa los campos y vuelve a intentar el guardado.');
+        return valid();
+      },
+      leave(){if(valid()){draft=null;fn();}},
+    });
+  }
+  function discardThen(fn){if(!guardExit(fn))fn();}
   function open(k='cuenta'){if(!allowed(k))return;discardThen(()=>{if(!active())previous=state.view;section=k;draft=null;metadata=null;profileAttempt='';go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();if(k==='equipo')TeamSettings.load();});}
   async function loadPersonal(){
     if(!personal.has(section)||!sb)return;
@@ -199,5 +213,5 @@ window.SettingsUI=(()=>{
   vAjustes=view;vAdmin=view;
   try{const t=localStorage.getItem('moderno.settings.theme');if(t)theme(t==='dark');}catch{}
   chrome();if(active()){render();loadPersonal();}
-  return {open,view,save,theme,dirty};
+  return {open,view,save,theme,dirty,guardExit};
 })();

@@ -1080,9 +1080,10 @@ try:
             page.locator("#secretary-message").fill("Abre facturas")
             panel.get_by_role("button", name="Enviar", exact=True).click()
             panel.get_by_role("button", name="Abrir facturas", exact=True).click()
-            expect(page.locator("#modalBox")).to_contain_text("a medias")
+            unsaved = page.get_by_role("alertdialog", name="¿Quieres guardar los cambios?")
+            expect(unsaved).to_contain_text("Tienes cambios sin guardar.")
             assert page.evaluate("state.draft.lines[0].qty===2")
-            page.locator("#modalBox").get_by_role("button", name="Seguir editando", exact=True).click()
+            unsaved.get_by_role("button", name="Seguir editando", exact=True).click()
             expect(panel.get_by_role("button", name="Plegar el Secretario", exact=True)).to_have_count(0)
             expect(panel.get_by_role("button", name="Salir del Modo IA", exact=True)).to_be_visible()
             expect(panel.locator(".secretary-bubble").get_by_text("El borrador está preparado para revisar.", exact=True)).to_be_visible()
@@ -1099,9 +1100,10 @@ try:
             assert page.evaluate("state.borradores[0].draft.lines[0].qty===2&&state.invoices.length===0")
 
             panel.get_by_role("button", name="Salir del Modo IA", exact=True).click()
-            expect(page.locator("#modalBox")).to_contain_text("a medias")
+            unsaved = page.get_by_role("alertdialog", name="¿Quieres guardar los cambios?")
+            expect(unsaved).to_contain_text("Tienes cambios sin guardar.")
             assert page.evaluate("state.draft.lines[0].qty===4")
-            page.locator("#modalBox").get_by_role("button", name="Seguir editando", exact=True).click()
+            unsaved.get_by_role("button", name="Seguir editando", exact=True).click()
             expect(panel).to_be_visible()
 
             # Consent is optional. Only a deliberate rating sends an enumerated event.
@@ -1130,7 +1132,7 @@ try:
             expect(panel.get_by_role("button", name="Sí", exact=True)).to_have_count(0)
 
             panel.get_by_role("button", name="Salir del Modo IA", exact=True).click()
-            page.locator("#modalBox").get_by_role("button", name="Salir sin guardar", exact=True).click()
+            page.get_by_role("alertdialog", name="¿Quieres guardar los cambios?").get_by_role("button", name="Salir sin guardar", exact=True).click()
             expect(page.get_by_role("button", name="Modo IA", exact=True)).to_be_visible()
             expect(page.locator("#moderno-secretary")).to_have_count(0)
             assert page.evaluate("state.draft===null&&state.borradores[0].draft.lines[0].qty===2&&state.invoices.length===0")
@@ -1230,8 +1232,9 @@ try:
             page.locator("#secretary-message").fill("Abre facturas")
             panel.get_by_role("button", name="Enviar", exact=True).click()
             panel.get_by_role("button", name="Abrir facturas", exact=True).last.click()
-            expect(page.locator("#modalBox")).to_contain_text("a medias")
-            page.locator("#modalBox").get_by_role("button", name="Seguir editando", exact=True).click()
+            unsaved = page.get_by_role("alertdialog", name="¿Quieres guardar los cambios?")
+            expect(unsaved).to_contain_text("Tienes cambios sin guardar.")
+            unsaved.get_by_role("button", name="Seguir editando", exact=True).click()
 
             # A response belonging to a signed-out user cannot repopulate the chat.
             page.locator("#secretary-message").fill("consulta lenta")

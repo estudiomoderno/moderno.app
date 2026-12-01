@@ -22,10 +22,11 @@ import {ServiceCatalog} from './service-catalog';
 import {CatalogPicker} from './catalog-picker';
 import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
+import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 
 export function mountComponent(host:HTMLElement,Component:React.ComponentType<any>,onError?:()=>void,onReady?:()=>void){
  const shadow=host.attachShadow({mode:'open'});
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2036';
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2037';
  const frame=document.createElement('div');frame.className='style-nova';
  const content=document.createElement('div'),portals=document.createElement('div');portals.className='reui-portals';frame.append(content,portals);
  host.style.visibility='hidden';let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;host.style.visibility='';host.dataset.reuiReady='true';onReady?.();};
@@ -62,3 +63,5 @@ export function mountEditProject(host:HTMLElement,onError?:()=>void,onReady?:()=
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
 export function mountDocumentPdfViewer(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentPdfViewer,onError);}
+
+export function mountUnsavedChanges(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,UnsavedChangesDialog,onError,onReady);}
