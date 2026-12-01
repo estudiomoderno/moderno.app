@@ -63,8 +63,20 @@ try:
             page.evaluate("""() => {
               ESTUDIO_ID='fixture-estudio-documentos';
               state.emitter={...state.emitter,name:'Estudio ficticio reservado',nif:'FIC123'};
-              go('documentos');
+              render();
             }""")
+            menu_button = page.get_by_role('button', name='Abrir menú', exact=True)
+            if menu_button.is_visible():
+                menu_button.click()
+            nav = page.get_by_role('navigation', name='Menú principal')
+            office = nav.get_by_role('button', name='Oficina', exact=True)
+            expect(office).to_be_visible()
+            if office.get_attribute('aria-expanded') == 'false':
+                office.click()
+            office_routes = nav.locator('[data-desktop-view=informes], [data-desktop-view=documentos], [data-desktop-view=biblioteca]')
+            expect(office_routes).to_have_text(['Finanzas', 'Documentos', 'Productos'])
+            nav.get_by_role('button', name='Documentos', exact=True).click()
+            expect(page).to_have_url(origin + '/es/documentos')
             host = page.locator('#office-documents')
             main = host.get_by_role('button', name='Nuevo documento', exact=True)
             expect(main).to_be_enabled()

@@ -18,7 +18,7 @@ Los modelos jurídicos llevan el aviso «Borrador pendiente de revisión profesi
 
 ## Guardado y permisos
 
-Esta entrega de pruebas guarda los documentos ricos y sus versiones en IndexedDB, por identidad de usuario y estudio. El estado de guardado identifica el navegador como destino. La operación de guardar comprueba la revisión anterior y escribe el documento y su versión en una transacción. Si otra pestaña ha guardado, se conserva la edición actual y se puede guardar una copia. Recuperar una versión registra primero un punto de recuperación del documento actual. Los proyectos, documentos del generador y archivos privados existentes conservan sus permisos y almacenamientos.
+Los documentos ricos y sus versiones se guardan en IndexedDB, por identidad de usuario y estudio. El estado de guardado identifica el navegador como destino. La operación de guardar comprueba la revisión anterior y escribe el documento y su versión en una transacción. Si otra pestaña ha guardado, se conserva la edición actual y se puede guardar una copia. Recuperar una versión registra primero un punto de recuperación del documento actual. Los proyectos, documentos del generador y archivos privados existentes conservan sus permisos y almacenamientos.
 
 El diálogo global de ReUI se usa para salir de una edición con cambios pendientes. El guardado automático espera mientras el diálogo está abierto. Al cerrar sesión o cambiar de estudio, las lecturas, acciones y vistas previas comprueban nuevamente la identidad. Los documentos ricos usan identificadores estables y revisiones que pueden servir de base para una autorización posterior de comentarios, colaboración y propuestas del Secretario. Esa integración necesita verificar el acceso en el servidor a cada documento y revisión antes de leer o aplicar cambios.
 
@@ -31,4 +31,4 @@ node --test scripts/*.test.mjs
 python scripts/office-documents-browser.test.py
 ```
 
-La prueba de navegador usa el servidor local oficial, un estudio ficticio y una conexión simulada. Cubre 320, 390, 768 y 1440 px, navegación, campos, plantillas, guardado, revisiones y documentos PDF de 1, 5 y 20 páginas. Comprueba también un PDF apaisado con tabla larga e imagen y una ida y vuelta por DOCX. La rama de pruebas queda separada de producción. Para retirar el candidato se descarta la rama. Las colecciones locales se conservan en su origen de navegador.
+La prueba de navegador usa el servidor local oficial, un estudio ficticio y una conexión simulada. Cubre 320, 390, 768 y 1440 px, navegación, campos, plantillas, guardado, revisiones y documentos PDF de 1, 5 y 20 páginas. Comprueba también un PDF apaisado con tabla larga e imagen y una ida y vuelta por DOCX. El despliegue habitual verifica la ruta pública y los recursos de Documentos. La reversión se hace desde Git y las colecciones locales se conservan en su origen de navegador.
