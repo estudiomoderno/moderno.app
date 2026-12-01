@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ChevronDown, ChevronLeft, ChevronRight, Maximize, Minimize, Minus, PanelLeft, Pencil, Plus, Printer, Scan, Search, Share2, StretchHorizontal, Trash2, X } from 'lucide-react';
 import { CalendarPortal } from './calendar-ui/portal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './calendar-ui/dropdown-menu';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './calendar-ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './calendar-ui/tooltip';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './vendor/reui/dialog';
 import { Input } from './vendor/reui/input';
 import { ScrollArea, ScrollBar } from './vendor/reui/scroll-area';
+import { Spinner } from './vendor/reui/spinner';
 
 type Pdf = {
   numPages: number;
@@ -20,16 +20,12 @@ type ViewerProps = {
   container: HTMLElement;
   title: string;
   artifact?: Artifact;
-  status: string;
+  loading: boolean;
+  status?: string;
   error?: string;
-  options: { value: string; label: string }[];
-  template: string;
-  onTemplate: (value: string) => void;
+  onRetry?: () => void;
   onClose: () => void;
   onEdit?: () => void;
-  editLabel: string;
-  onSave?: () => void;
-  saveLabel?: string;
   onDownload: () => void;
   onPrint: () => Promise<boolean>;
   onShare?: () => Promise<boolean>;
@@ -159,7 +155,7 @@ async function findMatches(artifact: Artifact, term: string, cancelled: () => bo
 }
 
 export function DocumentPdfViewer(props: ViewerProps) {
-  const { artifact, container, title, status, error, options, template, onTemplate, onClose, onEdit, editLabel, onSave, saveLabel, onDownload, onPrint, onShare, onRemove, onFallback } = props;
+  const { artifact, container, title, loading, status, error, onRetry, onClose, onEdit, onDownload, onPrint, onShare, onRemove, onFallback } = props;
   const [thumbs, setThumbs] = useState(() => matchMedia('(min-width: 860px)').matches);
   const [page, setPage] = useState(1);
   const [fit, setFit] = useState<'width' | 'page' | null>('width');
@@ -337,10 +333,6 @@ export function DocumentPdfViewer(props: ViewerProps) {
                 <Tool label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} icon={fullscreen ? Minimize : Maximize} disabled={!ready} onClick={toggleFullscreen} />}
             </div>
             <div className="pdf-tools pdf-actions" role="group" aria-label="Acciones del documento">
-              {options.length > 0 && <Select value={template} items={options} disabled={printing} onValueChange={value => { if (value) onTemplate(value as string); }}>
-                <SelectTrigger aria-label="Diseño PDF" size="sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
-              </Select>}
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" disabled={!ready || printing} aria-label="Acciones PDF" />}>
                   <span>Acciones</span><ChevronDown aria-hidden="true" />
@@ -358,8 +350,7 @@ export function DocumentPdfViewer(props: ViewerProps) {
                   {onRemove && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onClick={onRemove}><Trash2 />Quitar archivo</DropdownMenuItem></>}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {onEdit && <Tool label={editLabel} icon={Pencil} disabled={printing} onClick={onEdit} />}
-              {onSave && <Button type="button" size="sm" disabled={!ready || printing} onClick={onSave}>{saveLabel}</Button>}
+              {onEdit && <Tool label="Editar documento" icon={Pencil} disabled={printing} onClick={onEdit} />}
             </div>
           </div>
           {search && <form className="pdf-search bg-background shrink-0 border-b" role="search" onSubmit={event => { event.preventDefault(); goMatch(1); }}>
@@ -369,7 +360,13 @@ export function DocumentPdfViewer(props: ViewerProps) {
             <Tool label="Resultado siguiente" icon={ChevronRight} disabled={!matches.length} onClick={() => goMatch(1)} />
             <Tool label="Cerrar búsqueda" icon={X} onClick={() => setSearch(false)} />
           </form>}
-          {(error || status || action) && <div role="status" className="pdf-status bg-background shrink-0 border-b text-sm text-muted-foreground">{error || status || action}{onFallback && <Button type="button" variant="outline" size="sm" onClick={onFallback}>Abrir archivo original</Button>}</div>}
+          {(loading || error || status || action) && <div className="pdf-status bg-background shrink-0 border-b text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-2" role="status">
+              {loading ? <><Spinner aria-hidden="true" />Generando PDF…</> : error || status || action}
+            </span>
+            {onRetry && <Button type="button" variant="outline" size="sm" onClick={onRetry}>Reintentar</Button>}
+            {onFallback && <Button type="button" variant="outline" size="sm" onClick={onFallback}>Abrir archivo original</Button>}
+          </div>}
           <div className="pdf-workspace">
             {ready && thumbs && <aside className="pdf-thumbs" aria-label="Miniaturas de páginas">
               <ScrollArea className="size-full">

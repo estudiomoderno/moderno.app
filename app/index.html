@@ -11125,7 +11125,7 @@ function paginatePaper(paper, docTitle, bk){
 function openSavedDocument(kind,doc){
   if(!doc)return;
   if(window.ModernoDocumentEditor)return ModernoDocumentEditor.openPreview(kind,doc);
-  return printLegacySavedDocument(doc,kind);
+  toast("No se pudo abrir el visor PDF. Vuelve a intentarlo.");
 }
 function legacySavedDocumentPages(doc,kind){
   const invoice=kind==="factura", previousDraft=state.draft, previousView=invoice?state.fView:state.qView;
@@ -11142,12 +11142,6 @@ function legacySavedDocumentPages(doc,kind){
   }
   return paper?paginatePaper(paper,(invoice?"Factura ":"Presupuesto ")+doc.ref,doc.brand):"";
 }
-async function printLegacySavedDocument(doc,kind){
-  const pages=legacySavedDocumentPages(doc,kind);
-  if(!pages){toast("No se pudo preparar el documento");return;}
-  document.getElementById('printZone').innerHTML=pages;
-  await printAs((kind==="factura"?"Factura ":"Presupuesto ")+doc.ref);
-}
 async function printSavedInvoice(ref){
   const doc=state.invoices.find(item=>item.ref===ref);
   if(!doc){toast("No encuentro esa factura");return;}
@@ -11155,14 +11149,7 @@ async function printSavedInvoice(ref){
 }
 function printDoc(){
   if(window.ModernoDocumentEditor&&state.draft)return ModernoDocumentEditor.openPreview(state.draft.kind||"factura");
-  return printLegacyDraftDocument();
-}
-async function printLegacyDraftDocument(){
-  const d=state.draft||{}; const isF=d.kind!=="presupuesto";
-  const ref=(document.querySelector("#paper .inv-meta b")||{}).textContent||"";
-  const z=document.getElementById("printZone");
-  z.innerHTML=paginatePaper(document.getElementById("paper"), (isF?"Factura ":"Presupuesto ")+ref, d.brand||wsOrder[0]);
-  z.style.display="block"; await printAs((isF?"Factura ":"Presupuesto ")+ref); z.style.display="none";
+  toast("No se pudo abrir el visor PDF. Vuelve a intentarlo.");
 }
 function agendaExportRows(selection){
   return byBrand(selection??state.clients).filter(contact=>
@@ -14003,11 +13990,11 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2035"></script>
+<script src="/profile-component.js?v=2036"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2027">
 <script src="/document-pdf.js?v=2027"></script>
-<script src="/document-editor.js?v=2027"></script>
+<script src="/document-editor.js?v=2028"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>

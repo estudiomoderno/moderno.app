@@ -29,6 +29,7 @@ type DocumentFormProps = {
   container: HTMLElement; invoice: boolean; title: string; reference: string; status: string; series: string
   brand: string; brands: Option[]; issuer: string; emitterTaxId: string; payment: string
   customer: string; customers: Option[]; project: string; projects: Option[]
+  template: string; templates: Option[]
   number: number; date: string; endDate: string; legend: string; chapterSummary: boolean
   chapters: Chapter[]; adjustments: Adjustment[]; summary: Measure[]; costs: CostGroup[]
   onField: (field: string, value: string | number | boolean) => void
@@ -266,6 +267,10 @@ export function DocumentForm(form: DocumentFormProps) {
                       <SearchField id="document-project" placeholder="Busca número o nombre del proyecto…"
                         options={form.projects} value={form.project} container={container} onChange={value => onField("project", value)} />
                     </FormField>
+                    {form.templates.length > 0 && <FormField id="document-pdf-template" label="Plantilla PDF">
+                      <SelectField id="document-pdf-template" value={form.template} options={form.templates} container={container}
+                        onChange={value => onAction("template", value)} />
+                    </FormField>}
                   </FieldGroup>
                 </InvoiceSection>
                 <Separator className="h-px" />

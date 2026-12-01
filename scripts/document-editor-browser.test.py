@@ -129,18 +129,42 @@ try:
             expect(editor.locator('.document-editor-host')).to_have_class(re.compile('dark'))
             assert editor.locator('[data-slot=card]').evaluate('node=>getComputedStyle(node).backgroundColor') != light
             page.evaluate("document.body.classList.remove('dark')")
+            legend = editor.get_by_role('textbox', name='Leyenda', exact=True)
+            legend.fill('Condiciones A & B · cambio sin guardar')
             before = page.evaluate('JSON.stringify([state.quotes,state.invoices,state.entries,state.quoteCounter,state.invCounter,draftComparable(state.draft)])')
-            editor.get_by_role('button', name='Vista previa', exact=True).click()
             preview = page.locator('.document-pdf-viewer')
             pages = preview.locator('.pdf-sheet')
             first = pages.first.locator('.pdf-text-layer')
             actions = preview.get_by_role('button', name='Acciones PDF')
             close = preview.get_by_role('button', name='Cerrar visor PDF')
-            select = preview.get_by_role('combobox', name='Diseño PDF')
+            select = editor.get_by_role('combobox', name='Plantilla PDF')
+            trigger = editor.get_by_role('button', name='Vista previa', exact=True)
             viewport = preview.locator('.pdf-scroll [data-slot="scroll-area-viewport"]')
+
+            page.evaluate("""() => {
+              window.fixtureOldPreview = false;
+              window.fixtureOverlappingViewers = false;
+              new MutationObserver(records => {
+                if (document.querySelectorAll('[data-document-pdf-viewer]').length > 1) window.fixtureOverlappingViewers = true;
+                for (const record of records) for (const node of record.addedNodes) {
+                  if (node instanceof Element && (node.matches('.document-preview') || node.querySelector('.document-preview')))
+                    window.fixtureOldPreview = true;
+                }
+              }).observe(document.body,{subtree:true,childList:true});
+            }""")
+
+            def assert_single_viewer():
+                expect(preview).to_have_count(1)
+                expect(page.locator('[data-document-pdf-viewer]')).to_have_count(1)
+                expect(page.locator('.overlay.open')).to_have_count(0)
+                expect(preview.locator('[role="combobox"]')).to_have_count(0)
+                expect(preview.get_by_role('button', name=re.compile('Guardar|Cerrar vista previa'))).to_have_count(0)
+                expect(preview.get_by_role('heading')).to_have_count(1)
+                assert page.evaluate('!fixtureOldPreview&&!fixtureOverlappingViewers')
 
             def download():
                 actions.click()
+                expect(page.get_by_role('menuitem', name='Descargar PDF', exact=True)).to_have_count(1)
                 with page.expect_download() as downloaded:
                     page.get_by_role('menuitem', name='Descargar PDF').click()
                 value = downloaded.value
@@ -160,9 +184,32 @@ try:
                     select.click()
                     page.get_by_role('option', name=name, exact=True).click()
                     expect(select).to_have_text(name)
-                    expect(actions).to_be_enabled()
-                    expect(pages.first.locator('canvas')).to_be_visible()
 
+            expect(select).to_have_text('Minimalista')
+            if width == 1440:
+                page.evaluate("""() => {
+                  const ready = new Promise(resolve => {
+                    window.fixtureResumePdf = () => { delete document.fonts.ready; resolve(); };
+                  });
+                  Object.defineProperty(document.fonts, 'ready', { configurable: true, value: ready });
+                  const render=ModernoDocumentPdf.render;
+                  ModernoDocumentPdf.render=(...args)=>{
+                    ModernoDocumentPdf.render=render;
+                    throw Error('Fixture: no se pudo generar el PDF');
+                  };
+                }""")
+            trigger.click()
+            assert_single_viewer()
+            if width == 1440:
+                expect(preview.get_by_role('status')).to_have_text('Generando PDF…')
+                expect(actions).to_be_disabled()
+                page.evaluate("ModernoDocumentEditor.openPreview('presupuesto')")
+                assert_single_viewer()
+                page.evaluate('fixtureResumePdf()')
+                expect(preview.get_by_role('status')).to_have_text('No se pudo preparar el PDF.')
+                preview.get_by_role('button', name='Reintentar').click()
+                expect(preview.get_by_role('button', name='Reintentar')).to_have_count(0)
+                assert_single_viewer()
             expect(first).to_contain_text('Presupuesto')
             expect(preview.get_by_role('heading', name='Presupuesto PS-0020')).to_be_visible()
             assert preview.evaluate('node=>node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1')
@@ -200,7 +247,13 @@ try:
             page.evaluate("document.body.classList.remove('dark')")
 
             for name in ('Minimalista', 'Elegante', 'Profesional', 'Creativa') if width == 1440 else ('Creativa',):
+                close.click()
+                expect(preview).to_have_count(0)
+                expect(legend).to_have_value('Condiciones A & B · cambio sin guardar')
                 choose(name)
+                trigger.click()
+                assert_single_viewer()
+                expect(first).to_contain_text('Presupuesto')
                 raw, text = download()
                 assert raw == pdf_asset()
                 assert all(text.count(f'Detalle{i:03d}') == 1 for i in range(100))
@@ -223,8 +276,11 @@ try:
                     fullscreen.click()
                     expect(preview.get_by_role('button', name='Salir de pantalla completa')).to_be_visible()
                     preview.get_by_role('button', name='Salir de pantalla completa').click()
-            preview.get_by_role('button', name='Volver a editar').click()
+            close.click()
             expect(preview).to_have_count(0)
+            expect(trigger).to_be_focused()
+            expect(legend).to_have_value('Condiciones A & B · cambio sin guardar')
+            expect(select).to_have_text('Creativa')
             assert page.evaluate('JSON.stringify([state.quotes,state.invoices,state.entries,state.quoteCounter,state.invCounter,draftComparable(state.draft)])') == before
             editor.get_by_role('button', name='Guardar borrador').click()
             editor.get_by_role('button', name='Guardar borrador').click()
@@ -233,7 +289,7 @@ try:
 
             if width == 1440:
                 quote_action('Vista previa del presupuesto')
-                expect(select).to_have_text('Minimalista')
+                assert_single_viewer()
                 expect(preview.get_by_role('status')).to_contain_text('área imprimible')
                 expect(first).to_contain_text('PS-0020')
                 _, previous = download()
@@ -246,7 +302,7 @@ try:
                   state.quotes.push(short);
                   openSavedDocument('presupuesto',short);
                 }''')
-                expect(select).to_have_text('Diseño anterior')
+                assert_single_viewer()
                 expect(first).to_contain_text('PS-ANTERIOR')
                 _, previous = download()
                 assert 'Descripción breve' in previous
@@ -258,15 +314,21 @@ try:
                 editor.get_by_role('button', name='+30 días').click()
                 assert page.evaluate('!!state.draft.due&&state.invCounter===8&&state.quoteCounter===20')
                 stale_draft = page.evaluate('JSON.stringify(state.draft)')
-                editor.get_by_role('button', name='Vista previa', exact=True).click()
                 choose('Profesional')
+                trigger.click()
+                assert_single_viewer()
                 expect(first).to_contain_text('Factura')
                 _, invoice = download()
                 assert 'Vencimiento' in invoice and '782,28' in invoice
-                preview.get_by_role('button', name='Guardar factura', exact=True).click()
+                assert invoice and pdf_asset().startswith(b'%PDF')
+                close.click()
+                expect(preview).to_have_count(0)
+                expect(select).to_have_text('Profesional')
+                assert page.evaluate('state.invoices.length === 0 && state.invCounter === 8')
+                editor.get_by_role('button', name='Guardar', exact=True).click()
                 expect(editor).to_have_count(0)
                 page.evaluate('openSavedDocument("factura",state.invoices[0])')
-                expect(select).to_have_text('Profesional')
+                assert_single_viewer()
                 expect(first).to_contain_text('Factura')
                 close.click()
                 assert page.evaluate('state.invoices.length===1&&state.invoices[0].sourceQuoteRef==="PS-0020"&&state.invCounter===9&&state.quoteCounter===20&&state.entries.length===1')
@@ -314,7 +376,7 @@ try:
                     expect(nav).to_contain_text('1 / '+str(total))
                     expect(pages).to_have_count(total)
                     expect(first).to_contain_text('PRUEBA-'+str(total))
-                    expect(select).to_have_count(0)
+                    assert_single_viewer()
                     assert preview.get_by_role('button', name='Ajustar a página').count()
                     if total > 1:
                         preview.get_by_role('button', name='Ajustar a página').click()
@@ -330,6 +392,20 @@ try:
                     expect(preview).to_have_count(0)
                     page.evaluate('(id)=>{state.entries=state.entries.filter(entry=>entry.id!==id)}',9900+total)
                     print(f'{browser_name} PASS: presupuesto A4 de {total} páginas', flush=True)
+            if width != 1440:
+                quote_action('Convertir en factura')
+                expect(editor.get_by_role('heading', name='Nueva factura')).to_be_visible()
+                expect(select).to_have_text('Minimalista')
+                choose('Elegante')
+                trigger.click()
+                assert_single_viewer()
+                expect(first).to_contain_text('Factura')
+                raw, text = download()
+                assert raw == pdf_asset() and 'Factura' in text
+                close.click()
+                expect(trigger).to_be_focused()
+                expect(select).to_have_text('Elegante')
+                assert page.evaluate('state.invoices.length === 0 && state.invCounter === 8')
             assert not errors, errors
             assert not writes, writes
             print(f'{browser_name} {width}px PASS: PDF A4, navegación, búsqueda, zoom, descargas y privacidad', flush=True)

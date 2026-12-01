@@ -76,6 +76,7 @@ window.ModernoDocumentEditor = (() => {
     const selected = state.projects.find(project => project.id === draft.projectId && wsVisible(project.brand));
     if (selected && !projects.includes(selected)) projects.unshift(selected);
     return {
+      templates: window.ModernoDocumentPdf?.templates || [],
       brands: wsOrder.filter(key => key === draft.brand || wsVisible(key)).map(key => ({ value: key, label: text(BRAND[key]?.name) })),
       customers,
       projects: projects.map(project => ({ value: String(project.id), label: project.num + ' ' + project.name, detail: project.client })),
@@ -138,6 +139,11 @@ window.ModernoDocumentEditor = (() => {
   }
 
   function documentAction(draft, action, value) {
+    if (action === 'template') {
+      if (!window.ModernoDocumentPdf?.templates.some(option => option.value === value)) return;
+      choices.set(draft, value);
+      return refresh();
+    }
     if (action === 'back') {
       const view = draft.kind === 'factura' ? 'facturas' : 'presupuestos';
       const leave = () => { state.fView = state.qView = null; state.draft = null; render(); };
@@ -207,6 +213,7 @@ window.ModernoDocumentEditor = (() => {
       adjustments: [['disc', 'Descuento'], ['iva', state.account.taxName || 'IVA'], ...(state.irpf ? [['irpf', retLabel()]] : [])]
         .map(([id, label]) => ({ id, label, on: !!draft[id]?.on, percent: draft[id]?.pct ?? 0 })),
       ...formOptions(draft),
+      template: choices.get(draft) || window.ModernoDocumentPdf?.templates[0].value || 'minimalista',
       onField: (field, value) => { if (usable()) updateField(draft, field, value); },
       onAction: (action, value) => { if (usable()) documentAction(draft, action, value); },
       onDropLine: (source, destination) => { if (usable()) moveDocumentLine(source, destination); },
@@ -291,11 +298,11 @@ window.ModernoDocumentEditor = (() => {
     const ctx = preview;
     preview = null;
     if (!ctx) return;
-    ctx.task?.destroy().catch(() => {});
-    ctx.abort?.abort();
+    ctx.attempt?.controller.abort();
+    ctx.attempt?.task?.destroy().catch(() => {});
+    ctx.host.remove();
     queueMicrotask(() => {
       ctx.component.unmount();
-      ctx.host.remove();
       release(ctx.artifact);
       if (restoreFocus && ctx.trigger?.isConnected && !document.querySelector('.overlay.open')) {
         ctx.trigger.focus({ preventScroll: true });
@@ -367,7 +374,6 @@ window.ModernoDocumentEditor = (() => {
   function editInViewer(ctx) {
     if (preview !== ctx || !ctx.valid() || ctx.printing) return;
     closePreview();
-    if (!ctx.saved) return;
     const edit = () => {
       if (!ctx.valid()) return;
       const documents = ctx.kind === 'factura' ? state.invoices : state.quotes;
@@ -378,30 +384,21 @@ window.ModernoDocumentEditor = (() => {
   }
 
   function updateViewer(ctx) {
-    const { artifact, kind } = ctx;
+    const { artifact } = ctx;
     let canShare = false;
     try {
       canShare = !!artifact && typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [artifact.file] });
     } catch { /* The browser rejected file sharing. */ }
     ctx.component.update({
-      title: ctx.title, artifact, template: ctx.template, options: ctx.options,
-      status: ctx.status, error: ctx.error,
-      onTemplate: value => {
-        if (preview !== ctx || !ctx.valid() || ctx.printing || value === ctx.template ||
-          !ctx.options.some(option => option.value === value)) return;
-        ctx.template = value;
-        ctx.notice = '';
-        queueMicrotask(() => { if (preview === ctx) preparePreview(ctx); });
-      },
+      title: ctx.title, artifact, loading: !artifact && !ctx.error,
+      status: ctx.notice, error: ctx.error,
+      onRetry: ctx.error ? () => {
+        if (ctx.attempt || !ctx.valid()) return;
+        ctx.retry = '&retry=' + Date.now();
+        preparePreview(ctx);
+      } : undefined,
       onClose: () => closePreview(),
       onEdit: ctx.editable ? () => editInViewer(ctx) : undefined,
-      editLabel: ctx.saved ? 'Editar documento' : 'Volver a editar',
-      saveLabel: kind === 'factura' ? 'Guardar factura' : 'Guardar presupuesto',
-      onSave: ctx.saved || !ctx.editable ? undefined : () => {
-        if (!viewerAllowed(ctx) || ctx.printing) return;
-        closePreview();
-        saveActiveDraft(ctx.source);
-      },
       onDownload: () => downloadPdf(ctx),
       onPrint: () => printPdf(ctx),
       onShare: canShare ? () => sharePdf(ctx) : undefined,
@@ -419,65 +416,73 @@ window.ModernoDocumentEditor = (() => {
   }
 
   async function preparePreview(ctx) {
-    const revision = ++ctx.revision;
-    const active = () => preview === ctx && revision === ctx.revision && ctx.valid();
+    if (preview !== ctx || !ctx.valid() || ctx.attempt) return;
+    const attempt = { controller: new AbortController(), task: null };
+    ctx.attempt = attempt;
+    const signal = attempt.controller.signal;
+    const active = () => preview === ctx && ctx.attempt === attempt && ctx.valid() && !signal.aborted;
     const variant = ctx.template;
-    const previous = ctx.artifact;
-    ctx.artifact = undefined;
-    ctx.task?.destroy().catch(() => {});
-    ctx.task = null;
+    const retry = ctx.retry || '';
     ctx.error = '';
-    ctx.status = 'Preparando el documento…';
     updateViewer(ctx);
-    release(previous);
-    let task;
-    let url;
-    try {
+
+    async function prepare() {
       const [reader, blob] = await Promise.all([
-        import('/brand/document-pdf/pdf.js?v=6.5.438'), ctx.build(active, variant),
+        import('/brand/document-pdf/pdf.js?v=6.5.438' + retry),
+        ctx.build(active, variant, signal, retry),
       ]);
-      if (!blob) return;
-      if (!active()) return;
-      reader.GlobalWorkerOptions.workerSrc = '/brand/document-pdf/pdf.worker.js?v=6.5.438';
-      task = reader.getDocument({
-        data: new Uint8Array(await blob.arrayBuffer()),
-        isEvalSupported: false, enableXfa: false,
+      if (!active() || !blob) return null;
+      const data = new Uint8Array(await blob.arrayBuffer());
+      if (!active()) return null;
+
+      reader.GlobalWorkerOptions.workerSrc = '/brand/document-pdf/pdf.worker.js?v=6.5.438' + retry;
+      attempt.task = reader.getDocument({
+        data, isEvalSupported: false, enableXfa: false,
         useSystemFonts: !!ctx.attachment,
         ...ctx.attachment && { standardFontDataUrl: '/brand/document-pdf/standard_fonts/', cMapUrl: '/brand/document-pdf/cmaps/',
           cMapPacked: true, wasmUrl: '/brand/document-pdf/wasm/', iccUrl: '/brand/document-pdf/iccs/' },
       });
-      if (!active()) return;
-      ctx.task = task;
-      const pdf = await task.promise;
+      const pdf = await attempt.task.promise;
+      if (!active()) return null;
       const size = (await pdf.getPage(1)).getViewport({ scale: 1 });
       const pageSizes = ctx.attachment
         ? await Promise.all(Array.from({ length: pdf.numPages }, (_, index) =>
           pdf.getPage(index + 1).then(page => page.getViewport({ scale: 1 })))) : null;
-      if (!active()) return;
       const file = new File([blob], ctx.filename || ctx.title.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', { type: blob.type });
-      url = URL.createObjectURL(file);
-      ctx.artifact = { pdf, size, pageSizes, file, url, task, TextLayer: reader.TextLayer };
-      ctx.task = null;
-      ctx.status = ctx.notice || '';
+      return { pdf, size, pageSizes, file, task: attempt.task, TextLayer: reader.TextLayer };
+    }
+
+    let timer;
+    let retryWithMinimalista = false;
+    try {
+      const artifact = await Promise.race([
+        prepare(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('Tiempo de preparación agotado')), 60000);
+        }),
+      ]);
+      if (!active() || !artifact) return;
+      ctx.artifact = { ...artifact, url: URL.createObjectURL(artifact.file) };
+      attempt.task = null;
       if (ctx.source) choices.set(ctx.source, variant);
-      task = null;
-      url = null;
       updateViewer(ctx);
     } catch (error) {
-      if (active() && variant === 'anterior' && error.name === 'LegacyPageOverflow') {
+      if (!active()) return;
+      if (variant === 'anterior' && error.name === 'LegacyPageOverflow') {
         ctx.template = 'minimalista';
         ctx.notice = 'El diseño anterior supera el área imprimible. Se ha aplicado Minimalista para conservar todo el contenido.';
-        preparePreview(ctx);
-      } else if (active()) {
-        ctx.status = '';
-        ctx.error = 'No se pudo preparar el PDF. Prueba otro diseño o vuelve a abrir el documento.';
+        retryWithMinimalista = true;
+      } else {
+        ctx.error = 'No se pudo preparar el PDF.';
         updateViewer(ctx);
       }
     } finally {
-      if (ctx.task === task) ctx.task = null;
-      task?.destroy().catch(() => {});
-      if (url) URL.revokeObjectURL(url);
+      clearTimeout(timer);
+      attempt.controller.abort();
+      attempt.task?.destroy().catch(() => {});
+      if (ctx.attempt === attempt) ctx.attempt = null;
     }
+    if (retryWithMinimalista) preparePreview(ctx);
   }
 
   function viewerAvailable() {
@@ -485,13 +490,14 @@ window.ModernoDocumentEditor = (() => {
   }
 
   function showViewer(spec) {
+    if (spec.source && preview?.source === spec.source && preview.valid()) return;
     const trigger = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
     if (ov.classList.contains('open')) closeModal();
     else closePreview(false);
     const host = document.createElement('div');
     host.dataset.documentPdfViewer = '';
     document.body.append(host);
-    const ctx = { ...spec, host, trigger, revision: 0 };
+    const ctx = { ...spec, host, trigger };
     ctx.component = ModernoProfileComponent.mountDocumentPdfViewer(host, () => {
       if (preview !== ctx) return;
       closePreview();
@@ -508,16 +514,15 @@ window.ModernoDocumentEditor = (() => {
     const valid = () => identity === fileViewIdentity() && accessible(kind) && (!context.valid || context.valid())
       && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);
     if (!valid()) return false;
-    if (!viewerAvailable() || !window.ModernoDocumentPdf) {
-      if (context.readOnly) return false;
-      return savedDocument ? printLegacySavedDocument(source, kind) : printLegacyDraftDocument();
+    if (!viewerAvailable()) {
+      if (!context.readOnly) toast('No se pudo abrir el visor PDF. Vuelve a pulsar Vista previa.');
+      return false;
     }
-    const options = [...ModernoDocumentPdf.templates];
-    if (savedDocument || document.querySelector('#view #paper')) options.unshift({ value: 'anterior', label: 'Diseño anterior' });
+    const template = choices.get(source) || (savedDocument || document.querySelector('#view #paper') ? 'anterior' : 'minimalista');
     const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + (savedDocument ? source.ref : documentReference(source));
     let brandImage;
-    async function build(active, variant) {
-      const [writer] = await Promise.all([import('/brand/document-pdf/writer.js?v=20261201'), document.fonts?.ready]);
+    async function build(active, variant, _signal, retry) {
+      const [writer] = await Promise.all([import('/brand/document-pdf/writer.js?v=20261201' + retry), document.fonts?.ready]);
       if (!active()) return null;
       const sheets = document.createElement('template');
       if (variant === 'anterior') {
@@ -532,8 +537,7 @@ window.ModernoDocumentEditor = (() => {
       if (!sheets.content.children.length) throw Error('Documento no disponible');
       return writer.makeDocumentPdf([...sheets.content.children], title, loadPdfImage, active);
     }
-    showViewer({ source, kind, title, valid, options, build, saved: !!savedDocument, editable: !context.readOnly,
-      template: choices.get(source) || options[0].value });
+    showViewer({ source, kind, title, valid, build, template, editable: !!savedDocument && !context.readOnly });
     return true;
   }
 
@@ -541,21 +545,20 @@ window.ModernoDocumentEditor = (() => {
     if (!viewerAvailable() || !stillCurrent()) return false;
     const identity = fileViewIdentity();
     const valid = () => identity === fileViewIdentity() && stillCurrent();
-    const abort = new AbortController();
-    async function build(active) {
+    async function build(active, _variant, signal) {
       let blob;
       const inline = url.match(/^data:application\/(?:pdf|octet-stream);base64,([a-z0-9+/=\r\n]+)$/i);
       if (inline) blob = new Blob([Uint8Array.from(atob(inline[1]), character => character.charCodeAt(0))], { type: 'application/pdf' });
       else {
         const source = new URL(url, location.origin);
         if (source.origin !== location.origin && source.protocol !== 'https:') throw Error('Archivo no disponible');
-        const response = await fetch(source.href, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: abort.signal });
+        const response = await fetch(source.href, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal });
         if (!response.ok) throw Error('Archivo no disponible');
         blob = (await response.blob()).slice(0, undefined, 'application/pdf');
       }
       return active() ? blob : null;
     }
-    showViewer({ title, filename, valid, build, abort, options: [], attachment: true, onRemove, fallback });
+    showViewer({ title, filename, valid, build, attachment: true, onRemove, fallback });
     return true;
   }
 
