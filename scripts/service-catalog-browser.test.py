@@ -26,15 +26,16 @@ else:
     rows = [
         {"code": "01.001", "cat": "01 Demoliciones", "chapterCode": "01", "chapterOrder": 1,
          "name": "Protección de pavimento", "desc": "Limpieza y protección", "tipo": "Partida",
-         "itemType": "Suministro y ejecución", "unit": "m2", "price": 14.5, "notes": "Referencia de prueba",
+         "itemType": "Suministro y ejecución", "unit": "m2", "cost": 14.5, "price": None, "notes": "Referencia de prueba",
          "costBreakdown": {"labor": 4.5, "materials": 10, "equipment": 0}},
         {"code": "02.001", "cat": "02 Maquinaria", "chapterCode": "02", "chapterOrder": 2,
          "name": "Carga con grúa", "tipo": "Partida", "itemType": "Maquinaria / medios aux.",
-         "unit": "jor", "price": 0, "priceStatus": "revisar",
+         "unit": "jor", "price": None, "cost": None, "costReview": True,
          "costBreakdown": {"labor": None, "materials": None, "equipment": None}},
     ]
-first = next(row for row in rows if row["price"] > 0)
-pending = next(row for row in rows if row.get("priceStatus") == "revisar")
+first = next(row for row in rows if row.get("cost") is not None)
+pending = next(row for row in rows if row.get("costReview"))
+unit_symbol = {"m2": "m²", "m3": "m³"}.get(first["unit"], first["unit"])
 
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
@@ -92,20 +93,22 @@ try:
                 chapter = catalog.get_by_role("button", name=first["cat"], exact=False)
             else:
                 expect(catalog.get_by_role("columnheader")).to_contain_text(
-                    ["Seleccionar partida", "Código", "Nombre de la partida", "Tipo", "Unidad", "Precio unitario", "Acciones"])
+                    ["Seleccionar partida", "Código", "Nombre", "Unidad", "Precio de coste", "Precio de venta sin IVA", "Acciones"])
                 chapter = catalog.get_by_role("row", name=first["cat"], exact=False).get_by_role("button", name="Expandir fila")
             chapter.click()
             expect(catalog.get_by_text(first["name"], exact=True)).to_be_visible()
             search = catalog.get_by_role("searchbox", name="Buscar en el catálogo")
             search.fill(first["code"])
             expect(catalog.get_by_text("1 de " + str(len(rows)) + " partidas", exact=False)).to_be_visible()
+            expect(catalog.get_by_text("Pendiente de definir", exact=True)).to_be_visible()
             if mobile:
                 catalog.get_by_role("button", name="Detalle", exact=True).click()
             else:
                 catalog.get_by_role("row", name=first["name"], exact=False).get_by_role("button", name="Expandir fila").click()
             details = catalog.locator("[data-catalog-details]")
             expect(details.get_by_text("Mano de obra", exact=True)).to_be_visible()
-            expect(details.get_by_text(first["notes"], exact=True)).to_be_visible()
+            expect(details.get_by_text(first["notes"] or "Sin notas registradas", exact=True)).to_be_visible()
+            expect(details.get_by_text("Descripción breve", exact=True)).to_be_visible()
             expect(details.get_by_text(first.get("desc") or "Sin descripción registrada", exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
@@ -118,7 +121,7 @@ try:
                 catalog.get_by_role("button", name="Limpiar selección").click()
                 search.fill("")
                 for index, key, option in [(0, "cat", first["cat"]), (1, "itemType", first["itemType"]),
-                                           (2, "unit", first["unit"]), (3, "priceStatus", "Por revisar")]:
+                                           (2, "unit", unit_symbol), (3, "costReview", "Por revisar")]:
                     catalog.get_by_role("button", name="Filtros", exact=False).first.click()
                     panel = catalog.locator('[data-slot="filters-advanced"]')
                     expect(panel.locator('[data-slot="filter-static-field"]')).to_have_text(
@@ -127,29 +130,48 @@ try:
                     page.get_by_text(option, exact=True).last.click()
                     page.keyboard.press("Escape")
                     page.keyboard.press("Escape")
-                    count = sum(row.get(key) == ("revisar" if index == 3 else option) for row in rows)
+                    expected = True if index == 3 else first["unit"] if index == 2 else option
+                    count = sum(row.get(key) == expected for row in rows)
                     expect(catalog.locator('[data-slot="frame-panel-description"]')).to_contain_text(f" · {count} de {len(rows)} partidas")
                     catalog.get_by_role("button", name="Restablecer", exact=True).click()
                 search.fill(first["code"])
 
             if width in (1440, 320):
                 catalog.get_by_role("button", name="Acciones de " + first["code"]).click()
-                catalog.get_by_role("menuitem", name="Editar precio").click()
-                price = catalog.get_by_role("spinbutton", name="Precio unitario de " + first["code"])
+                catalog.get_by_role("menuitem", name="Editar precio de venta").click()
+                price = catalog.get_by_role("spinbutton", name="Precio de venta de " + first["code"])
                 price.fill("-1")
                 catalog.get_by_role("button", name="Guardar precio", exact=True).click()
                 expect(catalog.get_by_role("status")).to_contain_text("Introduce un precio válido")
-                price.fill(str(first["price"] + 1))
+                price.fill("88.25")
                 assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", first["code"]) == first["price"]
                 catalog.get_by_role("button", name="Guardar precio", exact=True).click()
                 expect(catalog.get_by_role("status")).to_contain_text("Precio guardado")
-                assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", first["code"]) == first["price"] + 1
+                assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", first["code"]) == 88.25
+                catalog.get_by_role("button", name="Acciones de " + first["code"]).click()
+                catalog.get_by_role("menuitem", name="Editar partida").click()
+                sheet = catalog.get_by_role("dialog")
+                sheet.get_by_role("combobox", name="Unidad").click()
+                page.get_by_role("option", name="jor — Jornada").click()
+                sheet.get_by_label("Descripción breve").fill("Descripción revisada de prueba")
+                sheet.get_by_label("Precio de coste (€)").fill("100")
+                sheet.get_by_role("button", name="Guardar partida").click()
+                expect(sheet).to_be_visible()
+                sheet.get_by_label("Precio de coste (€)").fill(str(first["cost"]))
+                sheet.get_by_label("Mano de obra", exact=True).fill(str(first["costBreakdown"]["labor"] + 1))
+                sheet.get_by_role("button", name="Guardar partida").click()
+                expect(sheet).not_to_be_visible()
+                edited = page.evaluate("(code)=>state.catalog.find(item=>item.code===code)", first["code"])
+                assert (edited["unit"], edited["cost"], edited["price"], edited["desc"]) == (
+                    "jor", first["cost"] + 1, 88.25, "Descripción revisada de prueba")
                 catalog.get_by_role("button", name="Nueva partida").click()
                 sheet = catalog.get_by_role("dialog")
                 expect(sheet.get_by_label("Código", exact=True)).to_be_visible()
                 for label, value in [("Código", "PRUEBA.001"), ("Nombre de la partida", "Partida ficticia creada"),
-                                     ("Capítulo", first["cat"]), ("Tipo", first["itemType"]), ("Unidad", first["unit"])]:
+                                     ("Capítulo", first["cat"]), ("Tipo", first["itemType"])]:
                     sheet.get_by_label(label, exact=True).fill(value)
+                sheet.get_by_role("combobox", name="Unidad").press("Space")
+                page.get_by_role("option", name="m² — Metro cuadrado").click()
                 sheet.get_by_role("button", name="Guardar partida").click()
                 expect(sheet).not_to_be_visible()
                 search.fill("PRUEBA.001")
@@ -162,17 +184,17 @@ try:
                 picker.get_by_role("button", name="Seleccionar partida").click()
                 picker.locator("#catPickAdd").click()
                 line = page.evaluate("state.draft.lines.at(-1)")
-                assert (line["code"], line["unit"], line["price"], line["desc"]) == (
-                    first["code"], first["unit"], first["price"] + 1, first.get("desc", ""))
+                assert (line["code"], line["unit"], line["price"], line["cost"], line["desc"]) == (
+                    first["code"], "jor", 88.25, first["cost"] + 1, "Descripción revisada de prueba")
                 page.locator("[data-document-editor]").get_by_role("button", name="Catálogo", exact=True).click()
                 picker.get_by_role("textbox", name="Buscar en el catálogo").fill(pending["code"])
-                expect(picker.get_by_text("Precio por revisar", exact=False)).to_be_visible()
+                expect(picker.get_by_text("Pendiente de definir", exact=False)).to_be_visible()
                 picker.get_by_role("button", name="Seleccionar partida").click()
                 expect(picker.get_by_role("spinbutton")).to_have_value("")
                 picker.get_by_role("spinbutton").fill("56")
                 picker.get_by_role("button", name="Añadir al documento").click()
                 assert page.evaluate("state.draft.lines.at(-1).price") == 56
-                assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", pending["code"]) == 0
+                assert page.evaluate("(code)=>state.catalog.find(item=>item.code===code).price", pending["code"]) is None
                 page.evaluate("state.draft=null;state.qView=null;go('catalogo')")
 
             page.evaluate("document.body.classList.add('dark')")

@@ -77,3 +77,37 @@ test('a repeated workbook import preserves custom edits and historical links wit
  assert.throws(()=>C.replacement(after,{...template,sourceSha256:'different'},options),/origen/);
  assert.throws(()=>C.replacement(before,{...template,items:[template.items[0],{...item,code:'02.012'}]},options),/duplicados/);
 });
+test('workbook v3 updates exact codes in place, preserving referenced source and refusing edited rows',()=>{
+ const studyId='fixture',options={studyId,verifiedStudyId:studyId,firstId:-10};
+ const original={code:'01.001',name:'Puesta a punto',unit:'m',desc:'',tipo:'Partida',price:18,priceStatus:'orientativo',notes:'Referencia estimada 2026 (Andalucía)',catalogImport:'old'};
+ const previous={version:'v2',locale:'es-ES',sourceSha256:'old',items:[original]};
+ const before=C.replacement({},previous,options);
+ const document=C.line(before.catalog[0],{unitPrice:37});
+ const update={...original,unit:'ml',desc:'Puesta a punto de prueba',cost:18,price:null,
+  priceStatus:'medicion',costReview:false,notes:null,catalogImport:'new'};
+ const workbook={...previous,version:'v3',sourceSha256:'new',items:[update]};
+ const after=C.updateWorkbook(before,workbook,previous,{...options,referencedIds:['-10']});
+ assert.equal(C.search(after.catalog).length,1);
+ assert.deepEqual(after.catalog[0],{...update,id:-10,brand:'both'});
+ assert.equal(C.displaySource(document,after).unit,'m');
+ assert.equal(document.price,37);
+ assert.equal(document.desc,'');
+ assert.deepEqual(C.updateWorkbook(after,workbook,previous,options),after);
+ assert.throws(()=>C.updateWorkbook({...before,catalog:[{...before.catalog[0],price:40}]},workbook,previous,options),/conciliación/);
+});
+
+test('cost edits reconcile breakdown independently of sale and copy both values into new lines',()=>{
+ const item={id:50,name:'Puesta a punto',code:'01.001',unit:'m2',price:null,cost:null,costReview:true};
+ assert.throws(()=>C.line(item),/precio de venta/);
+ const costOnly=C.editCosts(item,{cost:9});
+ assert.equal(costOnly.cost,9);
+ assert.equal(costOnly.costReview,true);
+ const resolved=C.editCosts({...item,...costOnly},{labor:10,materials:1.75});
+ assert.deepEqual(resolved,{cost:11.75,costBreakdown:{labor:10,materials:1.75,equipment:null},costReview:false});
+ assert.throws(()=>C.editCosts({...item,...resolved},{cost:13}),/suma del desglose/);
+ const line=C.line({...item,...resolved,price:31});
+ assert.deepEqual({unit:line.unit,cost:line.cost,price:line.price},{unit:'m2',cost:11.75,price:31});
+ assert.equal(C.normalizeUnit('m²'),'m2');
+ assert.equal(C.catalogUnitLabel('mt3'),'m³');
+ assert.equal(C.cleanNotes('Referencia estimada 2026 (Andalucía); Partida alzada: depende del proyecto'),'Partida alzada: depende del proyecto');
+});
