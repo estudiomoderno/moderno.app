@@ -74,6 +74,11 @@ export function documentStore(owner: string, valid: () => boolean) {
       ]);
       return { documents: documents.map(unpack).sort((a, b) => b.updated - a.updated), folders: folders.map(unpack) };
     }),
+    read: (id: string) => transaction(['documents'], 'readonly', async tx => {
+      const row = await result<Keyed<OfficeDocument> | undefined>(tx.objectStore('documents').get([owner, id]));
+      if (!row) throw Error('El documento ya no está disponible.');
+      return unpack(row);
+    }),
     versions: (id: string) => transaction(['versions'], 'readonly', async tx => {
       const rows = await result<Keyed<Version>[]>(tx.objectStore('versions').index('document').getAll([owner, id]));
       return rows.map(unpack).sort((a, b) => b.revision - a.revision);

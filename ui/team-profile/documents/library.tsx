@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../vendor/reui/tabs';
 import { FileCardGrid, type LibraryEntry } from './files/file-card-grid';
 import { FolderBand } from './files/folder-band';
 import { Choice } from './selection';
-import { documentStore } from './store';
+import { repositoryFor, summarize, type DocumentSummary } from './repository';
+import type { Recovery } from './recovery';
 import { createDocument, snapshot, type Context, type Folder, type OfficeDocument } from './types';
 import { fieldValues, legalNotice, mergeFields, templateContent, templates, type Template } from './templates';
 
@@ -18,13 +19,14 @@ const OfficeEditor = lazy(async () => ({ default: (await import('./editor/office
 const date = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
 const normalized = (name: string) => name.toLocaleLowerCase('es-ES').normalize('NFD').replace(/\p{Diacritic}/gu, '');
 
-type NewDocument = { form: OfficeDocument; createdFromContent: boolean };
-type FormDialog = { kind: 'folder' } | { kind: 'move' | 'rename'; record: OfficeDocument } |
-  { kind: 'new'; template?: Template; custom?: OfficeDocument; asTemplate?: boolean };
+type NewDocument = { form: OfficeDocument; createdFromContent: boolean; recoveryKey?: string };
+type FormDialog = { kind: 'folder' } | { kind: 'move' | 'rename'; record: DocumentSummary } |
+  { kind: 'new'; template?: Template; custom?: DocumentSummary; asTemplate?: boolean };
 
 export function DocumentLibrary({ context, container }: { context: Context; container: HTMLElement }) {
-  const repository = useMemo(() => documentStore(context.owner, context.valid), [context.owner]);
-  const [documents, setDocuments] = useState<OfficeDocument[]>([]);
+  const repository = useMemo(() => repositoryFor(context), [context.owner, context.cloud?.study]);
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [recoveries, setRecoveries] = useState<Recovery[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,6 +40,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
   const [editing, setEditing] = useState<NewDocument | null>(null);
   const [dialog, setDialog] = useState<FormDialog | null>(null);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [projectId, setProjectId] = useState('');
   const [contactId, setContactId] = useState('');
   const [folderId, setFolderId] = useState('');
@@ -50,19 +53,20 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
       if (!current) return;
       setDocuments(data.documents);
       setFolders(data.folders);
+      repository.recovery?.list().then(rows => { if (current) setRecoveries(rows); }).catch(() => {});
     }).catch(err => { if (current) setError(err.message); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [repository]);
 
-  function visible(record: OfficeDocument) {
+  function visible(record: Pick<OfficeDocument, 'projectId'>) {
     return !record.projectId || context.projects.some(item => item.id === record.projectId);
   }
-  function open(form: OfficeDocument, createdFromContent = false) {
-    if (context.valid() && visible(form)) setEditing({ form, createdFromContent });
+  function open(form: OfficeDocument, createdFromContent = false, recoveryKey?: string) {
+    if (context.valid() && visible(form)) setEditing({ form, createdFromContent, recoveryKey });
   }
   function onSave(item: OfficeDocument) {
-    setDocuments(current => [item, ...current.filter(row => row.id !== item.id)]);
+    setDocuments(current => [summarize(item), ...current.filter(row => row.id !== item.id)]);
   }
   async function perform(action: () => Promise<void>) {
     if (busy) return;
@@ -72,12 +76,20 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
     catch (err) { if (context.valid()) setError(err instanceof Error ? err.message : 'La operación no se pudo completar.'); }
     finally { setBusy(false); }
   }
+  function openSaved(item: DocumentSummary) {
+    perform(async () => open(await repository.read(item.id)));
+  }
+  function closeEditor() {
+    setEditing(null);
+    repository.recovery?.list().then(rows => { if (context.valid()) setRecoveries(rows); }).catch(() => {});
+  }
   function start(next: FormDialog) {
     setError('');
     setName('record' in next ? next.record.name : next.kind === 'new' ? next.template?.name || next.custom?.name || '' : '');
     setFolderId('record' in next ? next.record.folderId : folder);
     setProjectId(context.projectId ?? '');
     setContactId('');
+    setDescription('');
     setDialog(next);
   }
   async function submit() {
@@ -85,7 +97,8 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
     if (dialog.kind === 'new') {
       const project = context.projects.find(item => item.id === projectId);
       const contact = context.contacts.find(item => item.id === contactId);
-      const source = dialog.template && templateContent(dialog.template) || dialog.custom?.content;
+      const custom = dialog.custom && await repository.read(dialog.custom.id);
+      const source = dialog.template && templateContent(dialog.template) || custom?.content;
       const content = source && (dialog.asTemplate ? source : mergeFields(source, fieldValues(context, contact, project)));
       open(createDocument({
         name: name.trim() || 'Documento sin título',
@@ -94,7 +107,10 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
         template: !!dialog.asTemplate,
         legal: !!(dialog.template?.legal || dialog.custom?.legal),
         ...(content ? { content } : {}),
-        ...(dialog.custom ? { layout: dialog.custom.layout } : {}),
+        ...(custom ? { layout: custom.layout } : {}),
+        ...(context.cloud ? { category: dialog.template?.kind || custom?.category || 'Documento',
+          ...(contact && !dialog.asTemplate ? { clientName: contact.name } : {}),
+          ...(dialog.asTemplate && description.trim() ? { description: description.trim() } : {}), status: 'Borrador' } : {}),
       }), !!source && dialog.template?.id !== 'blanco');
     } else if (dialog.kind === 'folder') {
       const label = name.trim();
@@ -104,9 +120,10 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
       setFolders(current => [...current, next].sort((a, b) => a.name.localeCompare(b.name, 'es')));
       setFolder(next.id);
     } else {
+      const record = await repository.read(dialog.record.id);
       const next = await repository.save(dialog.kind === 'rename'
-        ? { ...dialog.record, name: name.trim() || 'Documento sin título' }
-        : { ...dialog.record, folderId }, true);
+        ? { ...record, name: name.trim() || 'Documento sin título' }
+        : { ...record, folderId }, true);
       onSave(next);
     }
     setDialog(null);
@@ -126,8 +143,8 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
   if (editing) return (
     <Suspense fallback={<p role="status" className="p-4 text-sm">Cargando editor…</p>}>
       <OfficeEditor key={editing.form.id} initial={editing.form} context={context} container={container}
-        newFromTemplate={editing.createdFromContent}
-        onClose={() => setEditing(null)} onSave={onSave} />
+        newFromTemplate={editing.createdFromContent} recoveryKey={editing.recoveryKey}
+        onClose={closeEditor} onSave={onSave} />
     </Suspense>
   );
 
@@ -137,31 +154,35 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
   const activeDocs = documents.filter(item => visible(item) && !item.template && item.archived === archived && inProject(item.projectId));
   const counts = new Map<string, number>();
   for (const item of activeDocs) counts.set(item.folderId, (counts.get(item.folderId) ?? 0) + 1);
-  function pdfAction(item: OfficeDocument, action: 'download' | 'share') {
-    setError('');
-    if (!context.preview({ source: item, title: item.name, action, valid: () => context.valid() && visible(item),
-      generate: async () => (await import('./pdf')).makePdf(item) })) setError('No se pudo abrir el visualizador PDF.');
+  function pdfAction(summary: DocumentSummary, action: 'download' | 'share') {
+    perform(async () => {
+      const item = await repository.read(summary.id);
+      if (!context.valid() || !visible(item)) return;
+      if (!context.preview({ source: item, title: item.name, action, valid: () => context.valid() && visible(item),
+        generate: async () => (await import('./pdf')).makePdf(item) })) throw Error('No se pudo abrir el visualizador PDF.');
+    });
   }
   const rows: LibraryEntry[] = activeDocs.filter(item => !folder || folder === item.folderId).map(item => {
     const linked = context.projects.find(project => project.id === item.projectId);
-    const heading = item.content.content?.[0];
-    const model = templates.find(template => heading?.type === 'heading' && template.name === heading.content?.[0]?.text);
+    const model = templates.find(template => template.name === item.heading);
     return {
-      id: item.id, name: item.name, kind: model?.kind || (item.legal ? 'Documento jurídico' : item.original ? 'Documento DOCX' : 'Documento'),
-      client: linked?.client, project: linked?.name, status: 'Borrador', note: item.legal ? legalNotice : undefined,
-      date: date.format(item.updated), updated: item.updated, open: () => open(item),
+      id: item.id, name: item.name, kind: item.category || model?.kind || (item.legal ? 'Documento jurídico' : item.hasOriginal ? 'Documento DOCX' : 'Documento'),
+      client: item.clientName || linked?.client, project: linked?.name, status: item.status || 'Borrador', note: item.legal ? legalNotice : undefined,
+      date: date.format(item.updated), updated: item.updated, open: () => openSaved(item),
       actions: [
-        { label: 'Abrir y editar', run: () => open(item) },
+        { label: 'Abrir y editar', run: () => openSaved(item) },
         { label: 'Renombrar', run: () => start({ kind: 'rename', record: item }) },
         { label: 'Mover a carpeta', run: () => start({ kind: 'move', record: item }) },
         { label: 'Duplicar', run: () => perform(async () => {
-          const copy = await repository.save(createDocument({ ...snapshot(item), name: item.name + ' · copia', original: item.original }), true);
+          const record = await repository.read(item.id);
+          const copy = await repository.save(createDocument({ ...snapshot(record), name: (record.name + ' · copia').slice(0, 180), original: record.original }), true);
           onSave(copy);
         }) },
         { label: 'Descargar PDF', run: () => pdfAction(item, 'download') },
         { label: 'Compartir PDF', run: () => pdfAction(item, 'share') },
         { label: item.archived ? 'Restaurar del archivo' : 'Archivar', run: () => perform(async () => {
-          onSave(await repository.save({ ...item, archived: !item.archived }, true));
+          const record = await repository.read(item.id);
+          onSave(await repository.save({ ...record, archived: !item.archived }, true));
         }) },
       ],
     };
@@ -181,10 +202,10 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
       note: item.legal ? legalNotice : 'Modelo de partida', open: () => start({ kind: 'new', template: item }),
     })),
     ...documents.filter(item => item.template && visible(item) && !item.archived).map(item => ({
-      id: item.id, name: item.name, kind: 'Mi plantilla', description: 'Plantilla reutilizable del estudio.', template: true,
+      id: item.id, name: item.name, kind: item.category || 'Mi plantilla', description: item.description || 'Plantilla reutilizable del estudio.', template: true,
       note: item.legal ? legalNotice : undefined, date: date.format(item.updated), updated: item.updated,
       open: () => start({ kind: 'new', custom: item }),
-      actions: [{ label: 'Editar plantilla', run: () => open(item) }, { label: 'Renombrar', run: () => start({ kind: 'rename', record: item }) }],
+      actions: [{ label: 'Editar plantilla', run: () => openSaved(item) }, { label: 'Renombrar', run: () => start({ kind: 'rename', record: item }) }],
     })),
     ...context.documents.filter(item => item.template).map(item => {
       const model: Template = { id: item.id, name: item.name, kind: item.kind,
@@ -204,6 +225,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
     normalized([row.name, row.kind, row.client, row.project, row.description].filter(Boolean).join(' ')).includes(search));
   if (order === 'name') results.sort((a, b) => a.name.localeCompare(b.name, 'es'));
   else results.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
+  const draftRecoveries = isTemplates ? [] : recoveries.filter(draft => !draft.record.template && visible(draft.record) && inProject(draft.record.projectId));
   const clearFilters = () => { setKind(''); setQuery(''); };
   const newDocument = () => start({ kind: 'new' });
   return (
@@ -257,6 +279,14 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
             </div>
             {!isTemplates && !folder && !archived && !project && !filtered &&
               <FolderBand folders={folders} counts={counts} onOpen={setFolder} />}
+            {draftRecoveries.length > 0 && <section aria-label="Borradores recuperables" className="min-w-0 space-y-2 rounded-lg border p-3">
+              <h2 className="text-sm font-medium">Borradores recuperables</h2>
+              <p className="text-muted-foreground text-xs">Cambios de este navegador pendientes de guardar en la nube.</p>
+              {draftRecoveries.map(draft => <div key={draft.key} className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="min-w-0 text-sm wrap-anywhere">{draft.record.name}</span>
+                <Button size="sm" variant="outline" onClick={() => open(draft.record, true, draft.key)}>Recuperar borrador</Button>
+              </div>)}
+            </section>}
             {results.length > 0 && <FileCardGrid container={container} rows={results} view={view} />}
             {!loading && !results.length && <Empty className="min-w-0 gap-6 py-10">
               <EmptyHeader className="gap-3">
@@ -277,7 +307,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
             <DialogTitle>{dialog.kind === 'folder' ? 'Nueva carpeta' : dialog.kind === 'rename' ? 'Renombrar' : dialog.kind === 'move' ? 'Mover a carpeta' : dialog.kind === 'new' && dialog.asTemplate ? 'Nueva plantilla' : 'Nuevo documento'}</DialogTitle>
             <DialogDescription>{dialog.kind === 'new'
               ? dialog.template?.legal || dialog.custom?.legal ? legalNotice : 'Puedes asociar el documento a un proyecto.'
-              : 'Los cambios se guardan en este navegador.'}</DialogDescription>
+              : context.cloud ? 'Los cambios se guardan en Moderno Prueba.' : 'Los cambios se guardan en este navegador.'}</DialogDescription>
           </DialogHeader>
           <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); perform(submit); }}>
             {dialog.kind === 'new' && !dialog.asTemplate && <Choice label="Plantilla" value={dialog.custom?.id || dialog.template?.id || 'blanco'}
@@ -288,6 +318,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
                 setDialog({ kind: 'new', template, custom });
                 setName(template?.id === 'blanco' ? '' : template?.name || custom?.name || '');
               }} container={container} />}
+            {context.cloud && dialog.kind === 'new' && dialog.asTemplate && <label className="flex flex-col gap-1 text-sm">Descripción breve<Input value={description} onChange={event => setDescription(event.target.value)} maxLength={240} /></label>}
             {dialog.kind !== 'move' && <label className="flex flex-col gap-1 text-sm">Nombre<Input value={name} onChange={event => setName(event.target.value)} maxLength={180} /></label>}
             {(dialog.kind === 'move' || dialog.kind === 'new' && !dialog.asTemplate) && <Choice label="Carpeta" value={folderId}
               options={[{ value: '', label: 'Sin carpeta' }, ...folders.map(item => ({ value: item.id, label: item.name }))]} onChange={setFolderId} container={container} />}

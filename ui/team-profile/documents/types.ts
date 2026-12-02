@@ -17,6 +17,10 @@ export type DocumentContent = {
   archived: boolean;
   template: boolean;
   legal: boolean;
+  category?: string;
+  clientName?: string;
+  status?: 'Borrador' | 'Finalizado';
+  description?: string;
 };
 
 export type OfficeDocument = DocumentContent & {
@@ -40,6 +44,8 @@ export type Legacy = {
 export type Context = {
   owner: string;
   author: string;
+  cloud?: { study: string; call: (procedure: string, parameters: Record<string, unknown>) =>
+    PromiseLike<{ data: unknown; error: { code?: string } | null }> };
   valid: () => boolean;
   canAutosave: () => boolean;
   projects: Project[];
@@ -59,8 +65,8 @@ export const blankContent: JSONContent = { type: 'doc', content: [{ type: 'parag
 export const defaultLayout: Layout = { orientation: 'portrait', margins: [20, 20, 20, 20], header: '', footer: '', pageNumbers: true };
 
 export function snapshot(record: OfficeDocument): DocumentContent {
-  const { name, content, layout, projectId, folderId, archived, template, legal } = record;
-  return { name, content, layout, projectId, folderId, archived, template, legal };
+  const { id: _id, revision: _revision, updated: _updated, checkpoint: _checkpoint, original: _original, ...body } = record;
+  return body;
 }
 
 export function createDocument(values: Partial<OfficeDocument> = {}): OfficeDocument {
