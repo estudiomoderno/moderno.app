@@ -38,10 +38,10 @@ window.ModernoOfficeDocuments = (() => {
   function context(entry) {
     const valid = () => allowed() && active === entry && entry.owner === owner() && state.view === 'documentos';
     const available = projects();
-    const knownProjects = available.map(project => ({
+    const projectOption = project => ({
       id: String(project.id), name: [project.num, project.name].filter(Boolean).join(' · '),
-      address: project.addr || '', reference: project.num || '', client: project.client || '',
-    }));
+      title: project.name || '', address: project.addr || '', reference: project.num || '', client: project.client || '',
+    });
     const directory = byBrand((state.clients || []).filter(Boolean))
       .filter(contact => !contact.brand || contact.brand === 'both' || wsVisible(contact.brand));
     const contacts = directory.map((contact, index) => ({
@@ -77,7 +77,9 @@ window.ModernoOfficeDocuments = (() => {
     return {
       owner: entry.owner, author: state.sessionUser.name || '', valid,
       canAutosave: () => valid() && !window.ModernoUnsavedChanges?.active(),
-      projects: knownProjects, contacts, documents,
+      projects: available.map(projectOption),
+      activeProjects: available.filter(project => project.status !== 'Archivado').map(projectOption),
+      contacts, documents,
       projectId: selectedProject ? String(selectedProject.id) : '',
       study: { name: fiscal.legalName || fiscal.name || BRAND[brand]?.name || state.account?.name || '',
         address: [fiscal.addr || fiscal.address, fiscal.city].filter(Boolean).join(', '), email: fiscal.email || fiscal.mail || state.account?.email || '', taxId: fiscal.nif || fiscal.taxId || '' },
@@ -126,7 +128,7 @@ window.ModernoOfficeDocuments = (() => {
       close();
       slot.textContent = 'No se pudo abrir la biblioteca de documentos. Vuelve a abrir la sección.';
     };
-    import('/brand/office-documents/index.js?v=2').then(module => {
+    import('/brand/office-documents/index.js?v=3').then(module => {
       if (!context(entry).valid()) return;
       host.textContent = '';
       entry.component = module.mount(host, context(entry), failure);

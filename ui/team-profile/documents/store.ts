@@ -89,7 +89,7 @@ export function documentStore(owner: string, valid: () => boolean) {
       if (!valid()) throw Error('Ha cambiado la sesión de Documentos.');
       const updated = Date.now();
       const checkpoint = manual || !current || updated - current.checkpoint >= interval;
-      const next = { ...record, name: record.name.trim() || 'Documento sin título', updated,
+      const next = { ...record, name: record.name.trim() ? record.name : 'Documento sin título', updated,
         revision: record.revision + 1, checkpoint: checkpoint ? updated : current.checkpoint };
       await result(docs.put({ ...next, key, owner }));
       if (checkpoint) {
