@@ -101,3 +101,53 @@ test('the exact ReUI filters render their requested Lucide icons',()=>{
  assert.match(iconPlaceholder,/ListFilterPlusIcon/);
  assert.doesNotMatch(iconPlaceholder,/\|\|\s*CheckIcon/);
 });
+
+function chartContext(){
+ const first=html.indexOf('function financeDateISO('),last=html.indexOf('function vInformes(',first);
+ const collect=html.slice(html.indexOf('function aCobrar('),html.indexOf('function cobrado('));
+ const context=vm.createContext({APP_LOCALE:()=> 'es-ES'});
+ vm.runInContext(html.slice(first,last)+collect,context);
+ return context;
+}
+
+test('Finance charts retain older historical months, negative adjustments and the real period bounds',()=>{
+ const ctx=chartContext();
+ const entries=[{kind:'in',amount:120,date:'12/02/2023'},{kind:'out',amount:40,date:'2023-02-25'},
+  {kind:'in',amount:-20,date:'2025-01-03'},{kind:'out',amount:50,date:'2025-01-10'},
+  {kind:'out',amount:900,date:'2025-02-31'},{kind:'in',amount:700,date:''}];
+ const before=JSON.stringify(entries);
+ const months=ctx.financeChartMonths(entries,{from:'',to:''});
+ assert.equal(months.length,24);
+ assert.equal(months[0].key,'2023-02');
+ assert.equal(months[0].label,'01/02/2023 – 28/02/2023');
+ assert.equal(months[1].income,0);
+ assert.equal(months.at(-1).income,-20);
+ assert.equal(months.at(-1).incomeTotal,100);
+ assert.equal(months.at(-1).expenseTotal,90);
+ const clipped=ctx.financeChartMonths(entries.slice(2,4),{from:'2025-01-02',to:'2025-01-19'});
+ assert.equal(clipped[0].label,'02/01/2025 – 19/01/2025');
+ assert.equal(JSON.stringify(entries),before);
+});
+
+test('Collections only split verifiable amounts in the issue cohort, using the existing retention rule',()=>{
+ const ctx=chartContext();
+ const invoices=['partial','late','legacy','double','missing','undated','overpaid','old'].map(ref=>({ref,date:ref==='old'?'2024-12-30':'2025-03-20'}));
+ const entry=(link,extras={})=>({kind:'in',link,amount:121,base:100,...extras});
+ const rows=[
+  entry('partial',{irpf:15,cobros:[{amount:25.5,date:'2025-04-15'}]}),
+  entry('late',{status:'cobr',cobros:[{amount:121,date:'2026-01-01'}]}),
+  entry('legacy',{status:'cobr'}),entry('double'),entry('double'),
+  entry('undated',{cobros:[{amount:30,date:'2025-02-30'}]}),
+  entry('overpaid',{cobros:[{amount:122,date:'2025-04-10'}]}),
+  entry('old',{cobros:[{amount:121,date:'2025-05-01'}]}),
+  entry('partial',{kind:'out'}),
+ ];
+ const before=JSON.stringify([invoices,rows]);
+ const split=ctx.financeChartCollections(invoices,rows,{from:'2025-01-01',to:'2025-12-31'},'2026-02-12');
+ assert.equal(split.count,2);
+ assert.equal(split.excluded,5);
+ assert.equal(split.paid,25.5);
+ assert.equal(split.pending,201.5);
+ assert.equal(split.cutoff,'2025-12-31');
+ assert.equal(JSON.stringify([invoices,rows]),before);
+});

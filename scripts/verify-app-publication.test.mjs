@@ -15,7 +15,7 @@ const expectedAssets=[
  'brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt',
  'secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css',
  ...['espera','pensando','trabajando','terminado','aviso'].flatMap(state=>['webp','png'].map(ext=>'brand/secretario/lavanda/'+state+'.'+ext)),
- 'brand/finance-icons/folder-simple-star-light.svg',
+ 'brand/finance-icons/folder-simple-star-light.svg','brand/finance-summary/charts.js','brand/finance-summary/style.css',
  'agenda-grid.js','catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css',
  'mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','brand/mail-icons/gmail.svg','brand/mail-icons/back.svg','brand/mail-icons/icloud.svg','brand/mail-icons/external-mail.svg','brand/mail-icons/compose.svg','brand/mail-icons/inbox.svg','brand/mail-icons/sent.svg','brand/mail-icons/drafts.svg','brand/mail-icons/spam.svg','brand/mail-icons/trash.svg','brand/mail-icons/refresh.svg','brand/mail-icons/settings.svg','brand/agenda-icons/exportar-csv.svg','brand/agenda-icons/exportar-pdf.svg','brand/agenda-icons/importar-contactos.svg','brand/agenda-icons/menu-importar-exportar.svg','contact-todos.svg','contact-proovedores.svg','contact-contratistas.svg','contact-arquitectos.svg','contact-team.svg','brand/sidebar-icons/soporte.svg',
  ...['sizeall-20','crosshair-20','person-20','ibeam-20','hand-20','nwpen-20'].map(name=>'brand/icons/plan-viewer/cursors/dusk/'+name+'.png'),
@@ -30,14 +30,15 @@ test('publication checks every public entry/module with no credentials and a fix
  await verifyPublication({readResource:async name=>Buffer.from(name),revision:'fictional-revision',fetchResource:async(url,options)=>{
   assert.equal(url.hostname,'app.moderno.app');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(url.searchParams.get('publication'),'fictional-revision');
   seen.push(url.pathname);
-  return new Response(['/','/es/documentos'].includes(url.pathname)?'index.html':url.pathname.slice(1));
+  return new Response(['/','/es/documentos','/es/informes'].includes(url.pathname)?'index.html':url.pathname.slice(1));
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(seen.length,193+chunks.length);
+ assert.equal(seen.length,196+chunks.length);
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
  assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));
  assert.ok(seen.includes('/es/documentos'));
+ assert.ok(seen.includes('/es/informes'));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{

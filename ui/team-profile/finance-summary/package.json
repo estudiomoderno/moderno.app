@@ -1,0 +1,7 @@
+{
+  "name": "moderno-finance-summary",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "recharts": "3.8.0" }
+}
