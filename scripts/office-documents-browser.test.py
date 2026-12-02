@@ -63,6 +63,10 @@ try:
             page.evaluate("""() => {
               ESTUDIO_ID='fixture-estudio-documentos';
               state.emitter={...state.emitter,name:'Estudio ficticio reservado',nif:'FIC123'};
+              state.projects.find(p => p.num === 'PR-9001').files = [
+                { id: 'plan-fixture', name: 'Plano técnico ficticio.dwg', type: 'application/acad' },
+                { id: 'render-fixture', name: 'Render técnico ficticio.png', type: 'image/png' },
+              ];
               render();
             }""")
             menu_button = page.get_by_role('button', name='Abrir menú', exact=True)
@@ -80,15 +84,39 @@ try:
             host = page.locator('#office-documents')
             main = host.get_by_role('button', name='Nuevo documento', exact=True)
             expect(main).to_be_enabled()
-            expect(host.get_by_role('tab', name='Mis documentos')).to_be_visible()
+            expect(host.get_by_role('tab', name='Mis documentos')).to_have_attribute('aria-selected', 'true')
+            expect(host.get_by_role('button', name='Crear mi primer documento', exact=True)).to_be_visible()
+            expect(host.get_by_text('Plano técnico ficticio.dwg', exact=True)).to_have_count(0)
+            expect(host.get_by_text('Render técnico ficticio.png', exact=True)).to_have_count(0)
+            assert page.evaluate("state.projects.find(p => p.num === 'PR-9001').files.length === 2")
             if width == 390:
                 page.evaluate("document.body.classList.add('dark')")
                 expect(host.locator('.style-nova.dark')).to_have_count(1)
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
             host.get_by_role('tab', name='Plantillas').click()
-            expect(host.get_by_role('button', name='Contrato de servicios de interiorismo', exact=True)).to_be_visible()
-            expect(host.get_by_text('Plantilla inicial', exact=True)).to_have_count(9)
-            host.get_by_role('button', name='Acta de reunión', exact=True).click()
+            expect(host.get_by_role('heading', name='Contrato de servicios de interiorismo', exact=True)).to_be_visible()
+            expect(host.get_by_role('button', name='Crear mi primer documento', exact=True)).to_have_count(0)
+            cards = host.get_by_role('list', name='Resultados de la biblioteca')
+            expect(cards.get_by_role('listitem')).to_have_count(10)
+            tabs = host.get_by_role('tablist').bounding_box()
+            search = host.get_by_role('searchbox', name='Buscar plantillas').bounding_box()
+            card_grid = cards.bounding_box()
+            content = host.locator('.office-library').bounding_box()
+            assert tabs['y'] < search['y'] < card_grid['y'], (tabs, search, card_grid)
+            assert abs(tabs['x'] - search['x']) < 2 and abs(search['x'] - card_grid['x']) < 2
+            assert card_grid['width'] >= content['width'] - 35
+            columns = cards.evaluate("node => getComputedStyle(node).gridTemplateColumns.split(' ').length")
+            assert columns == (4 if width == 1440 else 2 if width == 768 else 1), (width, columns, card_grid)
+            assert cards.get_by_role('heading').evaluate_all("nodes => nodes.every(node => node.scrollWidth <= node.clientWidth && getComputedStyle(node).overflow !== 'hidden')")
+            host.get_by_role('button', name='Vista lista').click()
+            expect(cards).to_have_attribute('data-view', 'list')
+            host.get_by_role('button', name='Vista cuadrícula').click()
+            expect(cards).to_have_attribute('data-view', 'grid')
+            host.get_by_role('searchbox', name='Buscar plantillas').fill('acta de reunion')
+            expect(cards.get_by_role('listitem')).to_have_count(1)
+            host.get_by_role('button', name='Limpiar filtros').click()
+            expect(cards.get_by_role('listitem')).to_have_count(10)
+            host.get_by_role('button', name='Usar plantilla: Acta de reunión', exact=True).click()
             form = host.get_by_role('dialog', name='Nuevo documento', exact=True)
             expect(form).to_be_visible()
             form.get_by_role('combobox', name='Proyecto', exact=True).click()

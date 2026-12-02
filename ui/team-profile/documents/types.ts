@@ -29,10 +29,13 @@ export type OfficeDocument = DocumentContent & {
 
 export type Folder = { id: string; name: string };
 export type Version = { revision: number; saved: number; snapshot: DocumentContent };
-export type Project = { id: string; name: string; address: string; reference: string };
+export type Project = { id: string; name: string; address: string; reference: string; client: string };
 export type Contact = { id: string; name: string; address: string; email: string; taxId: string };
-export type Legacy = { id: string; name: string; template: boolean; projectId: string; open: () => void };
-export type Attachment = { id: string; name: string; projectId: string; open: () => void };
+export type Legacy = {
+  id: string; name: string; template: boolean; projectId: string;
+  kind: string; client: string; status: string; date: string; sections: [string, string][];
+  open: () => void;
+};
 
 export type Context = {
   owner: string;
@@ -44,7 +47,6 @@ export type Context = {
   study: { name: string; taxId: string; address: string; email: string };
   loadLogo: () => Promise<string | null>;
   documents: Legacy[];
-  attachments: Attachment[];
   register: (guard: { dirty: () => boolean; leave: (next: () => void) => boolean } | null) => void;
   confirm: (actions: { valid: () => boolean; save: () => Promise<boolean>; leave: () => void }) => boolean;
   preview: (spec: { source: object; title: string; valid: () => boolean; generate: () => Promise<Blob>; action?: 'print' | 'share' | 'download' }) => boolean;
