@@ -2,6 +2,7 @@
 import ast
 import hashlib
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -24,7 +25,7 @@ with socket.socket() as sock:
 origin = f'http://127.0.0.1:{port}'
 server = subprocess.Popen(['node', 'scripts/dev-server.mjs'], cwd=repo, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, env=dict(os.environ, PORT=str(port),
-                          SUPABASE_URL='https://moderno-prueba-documents-fixture.supabase.co',
+                          SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',
                           SUPABASE_ANON_KEY='sb_publishable_offline_fixture_docs_01'))
 
 try:
@@ -32,7 +33,7 @@ try:
     for _ in range(100):
         try:
             with opener.open(origin, timeout=1) as response:
-                assert 'moderno_pruebas_moderno-prueba-documents-fixture' in response.read().decode()
+                assert 'moderno_pruebas_chsilowzrtumbcofspwv' in response.read().decode()
             break
         except OSError:
             time.sleep(.05)
@@ -67,6 +68,23 @@ try:
                 { id: 'plan-fixture', name: 'Plano técnico ficticio.dwg', type: 'application/acad' },
                 { id: 'render-fixture', name: 'Render técnico ficticio.png', type: 'image/png' },
               ];
+              const project = state.projects.find(p => p.num === 'PR-9001');
+              state.projects.push(
+                {...project, id: 9200, num: 'PR-9200', name: 'Proyecto archivado excluido', status: 'Archivado', files: []},
+                {...project, id: 9201, num: 'PR-9201', name: 'Proyecto sin permiso', brand: 'marca-ficticia-sin-acceso', files: []},
+                ...Array.from({length: 24}, (_, index) => ({...project, id: 9300 + index, num: 'PR-' + (9300 + index),
+                  name: index === 0 ? 'Biblioteca de materiales con un nombre de proyecto deliberadamente largo para pantallas pequeñas' : 'Proyecto activo adicional ' + index, status: 'En progreso', files: []})),
+              );
+              window.officeTestRecords = table => new Promise((resolve, reject) => {
+                const open = indexedDB.open('moderno-office-documents', 1);
+                open.onerror = () => reject(open.error);
+                open.onsuccess = () => {
+                  const db = open.result;
+                  const tx = db.transaction(table, 'readonly');
+                  const req = tx.objectStore(table).index('owner').getAll(JSON.stringify([ESTUDIO_ID, state.sessionUser.id]));
+                  tx.oncomplete = () => { db.close(); resolve(req.result); };
+                };
+              });
               render();
             }""")
             menu_button = page.get_by_role('button', name='Abrir menú', exact=True)
@@ -93,6 +111,36 @@ try:
                 page.evaluate("document.body.classList.add('dark')")
                 expect(host.locator('.style-nova.dark')).to_have_count(1)
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+            main.click()
+            form = host.get_by_role('dialog', name='Nuevo documento', exact=True)
+            expect(form.get_by_role('combobox', name='Tipo de documento', exact=True)).to_have_text('Documento en blanco')
+            expect(form.get_by_role('combobox', name='Carpeta', exact=True)).to_have_text('Sin carpeta')
+            expect(form.get_by_role('combobox', name='Proyecto', exact=True)).to_have_text('Sin proyecto')
+            form.get_by_role('textbox', name='Nombre', exact=True).fill('   ')
+            form.get_by_role('button', name='Abrir editor', exact=True).click()
+            expect(form.get_by_role('alert')).to_have_text('Escribe el nombre del documento.')
+            expect(form.get_by_role('textbox', name='Nombre', exact=True)).to_be_focused()
+            blank_title = f'  Informe ficticio {width} — Revisión  B  '
+            form.get_by_role('textbox', name='Nombre', exact=True).fill(blank_title)
+            form.get_by_role('button', name='Abrir editor', exact=True).click()
+            title = host.get_by_role('textbox', name='Nombre del documento')
+            expect(title).to_have_value(blank_title)
+            host.get_by_role('button', name='Guardar', exact=True).click()
+            expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+            plain = page.evaluate("officeTestRecords('documents').then(rows => rows[0])")
+            assert (plain['name'], plain['sourceTemplateId'], plain['folderId'], plain['projectId']) == (blank_title, 'blanco', '', '')
+            host.get_by_role('button', name='Cerrar documento', exact=True).click()
+            host.get_by_role('button', name=f'Informe ficticio {width} — Revisión B', exact=True).click()
+            expect(title).to_have_value(blank_title)
+            host.get_by_role('button', name='Cerrar documento', exact=True).click()
+
+            host.get_by_role('button', name='Nueva carpeta', exact=True).click()
+            folder_form = host.get_by_role('dialog', name='Nueva carpeta', exact=True)
+            folder_form.get_by_role('textbox', name='Nombre', exact=True).fill('Contratos y actas ficticios')
+            folder_form.get_by_role('button', name='Guardar', exact=True).click()
+            host.get_by_role('button', name='Carpeta: Contratos y actas ficticios · Ver todos', exact=True).click()
+            folder_id = page.evaluate("officeTestRecords('folders').then(rows => rows[0].id)")
+
             host.get_by_role('tab', name='Plantillas').click()
             expect(host.get_by_role('heading', name='Contrato de servicios de interiorismo', exact=True)).to_be_visible()
             expect(host.get_by_role('button', name='Crear mi primer documento', exact=True)).to_have_count(0)
@@ -119,8 +167,52 @@ try:
             host.get_by_role('button', name='Usar plantilla: Acta de reunión', exact=True).click()
             form = host.get_by_role('dialog', name='Nuevo documento', exact=True)
             expect(form).to_be_visible()
-            form.get_by_role('combobox', name='Proyecto', exact=True).click()
-            host.get_by_role('option', name='PR-9001 · Proyecto ficticio').click()
+            type_choice = form.get_by_role('combobox', name='Tipo de documento', exact=True)
+            name_field = form.get_by_role('textbox', name='Nombre', exact=True)
+            expect(type_choice).to_have_text('Acta de reunión')
+            expect(name_field).to_have_value('Acta de reunión')
+            type_choice.click()
+            host.get_by_role('option', name='Hoja de encargo profesional', exact=True).click()
+            expect(type_choice).to_have_text('Hoja de encargo profesional')
+            expect(name_field).to_have_value('Hoja de encargo profesional')
+            name_field.fill(f'Acta ficticia {width}')
+            type_choice.click()
+            host.get_by_role('option', name='Acta de reunión', exact=True).click()
+            expect(type_choice).to_have_text('Acta de reunión')
+            expect(name_field).to_have_value(f'Acta ficticia {width}')
+            folder_choice = form.get_by_role('combobox', name='Carpeta', exact=True)
+            folder_choice.click()
+            host.get_by_role('option', name='Contratos y actas ficticios', exact=True).click()
+            expect(folder_choice).to_have_text('Contratos y actas ficticios')
+            project_choice = form.get_by_role('combobox', name='Proyecto', exact=True)
+            project_choice.click()
+            project_popup = host.locator('[data-slot=combobox-content]')
+            expect(project_popup.get_by_role('option')).to_have_count(26)
+            expect(project_popup.get_by_role('option', name='PR-9200 · Proyecto archivado excluido', exact=True)).to_have_count(0)
+            expect(project_popup.get_by_role('option', name='PR-9201 · Proyecto sin permiso', exact=True)).to_have_count(0)
+            assert project_popup.get_by_role('listbox').evaluate('node => node.scrollHeight > node.clientHeight')
+            popup_box, dialog_box = project_popup.bounding_box(), form.bounding_box()
+            assert popup_box['y'] >= dialog_box['y'] - 2 and popup_box['y'] + popup_box['height'] <= dialog_box['y'] + dialog_box['height'] + 2, (width, popup_box, dialog_box)
+            assert popup_box['x'] >= dialog_box['x'] - 2 and popup_box['x'] + popup_box['width'] <= dialog_box['x'] + dialog_box['width'] + 2, (width, popup_box, dialog_box)
+            project_search = project_popup.get_by_role('combobox', name='Buscar proyecto', exact=True)
+            expect(project_search).to_be_focused()
+            project_search.fill('archivado excluido')
+            expect(project_popup.get_by_text('No se encontraron proyectos.')).to_be_visible()
+            project_search.fill('pr-9300')
+            long_name = project_popup.get_by_role('option', name=re.compile('^PR-9300')).locator('[data-slot=item-title]')
+            expect(long_name).to_contain_text('para pantallas pequeñas')
+            assert long_name.evaluate("node => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth")
+            project_search.fill('Proyecto ficticio')
+            expect(project_popup.get_by_role('option', name='PR-9001 · Proyecto ficticio', exact=True)).to_be_visible()
+            project_search.fill('pr-9001')
+            expect(project_popup.get_by_role('option')).to_have_count(1)
+            if width == 1440:
+                project_search.press('ArrowDown')
+                project_search.press('Enter')
+            else:
+                project_popup.get_by_role('option', name='PR-9001 · Proyecto ficticio', exact=True).click()
+            expect(project_choice).to_have_text('PR-9001 · Proyecto ficticio')
+            expect(folder_choice).to_have_text('Contratos y actas ficticios')
             form.get_by_role('button', name='Abrir editor', exact=True).click()
             body = host.get_by_role('textbox', name='Contenido del documento')
             expect(body).to_contain_text('Proyecto ficticio')
@@ -131,6 +223,13 @@ try:
             title.fill(f'Acta ficticia {width}')
             host.get_by_role('button', name='Guardar', exact=True).click()
             expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+            linked = page.evaluate("title => officeTestRecords('documents').then(rows => rows.find(row => row.name === title))", f'Acta ficticia {width}')
+            assert (linked['sourceTemplateId'], linked['folderId'], linked['projectId']) == ('reunion', folder_id, '9001')
+            host.get_by_role('button', name='Cerrar documento', exact=True).click()
+            host.get_by_role('tab', name='Mis documentos').click()
+            host.get_by_role('button', name=f'Acta ficticia {width}', exact=True).click()
+            expect(title).to_have_value(f'Acta ficticia {width}')
+            expect(body).to_contain_text('Proyecto ficticio')
             if width == 1440:
                 host.get_by_role('button', name='Sugerir cambios', exact=True).click()
                 body.press('Control+End')
@@ -269,6 +368,7 @@ try:
                 host.get_by_role('button', name='Carpeta ficticia', exact=False).first.click()
                 expect(host.get_by_role('button', name='Acta importada', exact=True)).to_be_visible()
                 main.click()
+                host.get_by_role('textbox', name='Nombre', exact=True).fill('Paginación ficticia')
                 host.get_by_role('button', name='Abrir editor', exact=True).click()
                 expect(body).to_be_visible()
                 body.focus()

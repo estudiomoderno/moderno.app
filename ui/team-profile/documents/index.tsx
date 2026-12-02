@@ -6,7 +6,7 @@ export function mount(host: HTMLElement, props: Context, onError: () => void) {
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/office-documents/style.css?v=2';
+  sheet.href = '/brand/office-documents/style.css?v=3';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');

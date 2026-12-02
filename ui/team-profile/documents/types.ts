@@ -13,6 +13,7 @@ export type DocumentContent = {
   content: JSONContent;
   layout: Layout;
   projectId: string;
+  sourceTemplateId?: string;
   folderId: string;
   archived: boolean;
   template: boolean;
@@ -29,7 +30,7 @@ export type OfficeDocument = DocumentContent & {
 
 export type Folder = { id: string; name: string };
 export type Version = { revision: number; saved: number; snapshot: DocumentContent };
-export type Project = { id: string; name: string; address: string; reference: string; client: string };
+export type Project = { id: string; name: string; address: string; reference: string; client: string; title: string };
 export type Contact = { id: string; name: string; address: string; email: string; taxId: string };
 export type Legacy = {
   id: string; name: string; template: boolean; projectId: string;
@@ -43,6 +44,7 @@ export type Context = {
   valid: () => boolean;
   canAutosave: () => boolean;
   projects: Project[];
+  activeProjects: Project[];
   contacts: Contact[];
   study: { name: string; taxId: string; address: string; email: string };
   loadLogo: () => Promise<string | null>;
@@ -59,8 +61,8 @@ export const blankContent: JSONContent = { type: 'doc', content: [{ type: 'parag
 export const defaultLayout: Layout = { orientation: 'portrait', margins: [20, 20, 20, 20], header: '', footer: '', pageNumbers: true };
 
 export function snapshot(record: OfficeDocument): DocumentContent {
-  const { name, content, layout, projectId, folderId, archived, template, legal } = record;
-  return { name, content, layout, projectId, folderId, archived, template, legal };
+  const { name, content, layout, projectId, folderId, archived, template, legal, sourceTemplateId } = record;
+  return { name, content, layout, projectId, folderId, archived, template, legal, ...(sourceTemplateId !== undefined ? { sourceTemplateId } : {}) };
 }
 
 export function createDocument(values: Partial<OfficeDocument> = {}): OfficeDocument {
