@@ -40,7 +40,7 @@ window.ModernoOfficeDocuments = (() => {
     const available = projects();
     const knownProjects = available.map(project => ({
       id: String(project.id), name: [project.num, project.name].filter(Boolean).join(' · '),
-      address: project.addr || '', reference: project.num || '',
+      address: project.addr || '', reference: project.num || '', client: project.client || '',
     }));
     const directory = byBrand((state.clients || []).filter(Boolean))
       .filter(contact => !contact.brand || contact.brand === 'both' || wsVisible(contact.brand));
@@ -56,6 +56,12 @@ window.ModernoOfficeDocuments = (() => {
       return [{
         id: 'legacy-' + (record.id ?? index), name: record.name || 'Documento sin título',
         template: !record.generator || !!record.generator.template, projectId,
+        kind: record.generator ? dgType(record.generator) : 'Plantilla del estudio',
+        client: record.generator?.values?.cliente || '',
+        status: record.generator ? dgStatus(record.generator) : '',
+        date: typeof record.updated === 'string' ? record.updated : '',
+        sections: record.generator?.sections?.filter(section => section.enabled !== false)
+          .map(section => [section.title || '', section.text || '']) || [['Contenido', record.body || '']],
         open: () => {
           if (!valid()) return;
           const current = (state.docs || []).indexOf(record);
@@ -65,31 +71,13 @@ window.ModernoOfficeDocuments = (() => {
         },
       }];
     });
-    const attachments = available.flatMap(project => (project.files || []).flatMap((file, index) => {
-      if (ModernoProjectDocuments.category(file) !== 'archivos' || file.docKind || file.docRef || !fileOk(file)) return [];
-      return [{
-        id: 'file-' + project.id + '-' + (file.id ?? index), projectId: String(project.id), name: file.name || 'Archivo',
-        open: async () => {
-          const current = () => validProject(project.id)?.files?.indexOf(file) ?? -1;
-          if (!valid() || current() === -1) return;
-          if (ModernoProjectDocuments.type(file) === 'application/pdf') {
-            const url = await fileResolveForView(file);
-            const stillCurrent = () => valid() && current() !== -1;
-            if (url && stillCurrent() && window.ModernoDocumentEditor?.openAttachment({
-              url, title: file.name || 'Archivo', filename: file.name, valid: stillCurrent,
-            })) return;
-          }
-          if (valid() && current() !== -1) fileView(project.id, current());
-        },
-      }];
-    }));
     const selectedProject = validProject(selected);
     const brand = selectedProject?.brand || (state.brandFilter !== 'all' ? state.brandFilter : visibleWsOrder()[0]);
     const fiscal = BRAND[brand]?.fiscal || state.emitter || state.account || {};
     return {
       owner: entry.owner, author: state.sessionUser.name || '', valid,
       canAutosave: () => valid() && !window.ModernoUnsavedChanges?.active(),
-      projects: knownProjects, contacts, documents, attachments,
+      projects: knownProjects, contacts, documents,
       projectId: selectedProject ? String(selectedProject.id) : '',
       study: { name: fiscal.legalName || fiscal.name || BRAND[brand]?.name || state.account?.name || '',
         address: [fiscal.addr || fiscal.address, fiscal.city].filter(Boolean).join(', '), email: fiscal.email || fiscal.mail || state.account?.email || '', taxId: fiscal.nif || fiscal.taxId || '' },
@@ -138,7 +126,7 @@ window.ModernoOfficeDocuments = (() => {
       close();
       slot.textContent = 'No se pudo abrir la biblioteca de documentos. Vuelve a abrir la sección.';
     };
-    import('/brand/office-documents/index.js?v=1').then(module => {
+    import('/brand/office-documents/index.js?v=2').then(module => {
       if (!context(entry).valid()) return;
       host.textContent = '';
       entry.component = module.mount(host, context(entry), failure);

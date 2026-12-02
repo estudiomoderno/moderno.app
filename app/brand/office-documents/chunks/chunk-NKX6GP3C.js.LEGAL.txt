@@ -104,6 +104,7 @@ lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
 lucide-react/dist/esm/icons/external-link.mjs:
 lucide-react/dist/esm/icons/file-plus-corner.mjs:
+lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
@@ -114,6 +115,7 @@ lucide-react/dist/esm/icons/heading-3.mjs:
 lucide-react/dist/esm/icons/highlighter.mjs:
 lucide-react/dist/esm/icons/italic.mjs:
 lucide-react/dist/esm/icons/layers.mjs:
+lucide-react/dist/esm/icons/layout-grid.mjs:
 lucide-react/dist/esm/icons/link-2-off.mjs:
 lucide-react/dist/esm/icons/link.mjs:
 lucide-react/dist/esm/icons/list-filter-plus.mjs:

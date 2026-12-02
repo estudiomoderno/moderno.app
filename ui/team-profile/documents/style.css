@@ -154,3 +154,23 @@
   color: #606060;
   font-size: .75rem;
 }
+
+.office-library {
+  container: office-library / inline-size;
+}
+.office-library-search {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+@container office-library (min-width: 25rem) {
+  .office-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container office-library (min-width: 34rem) {
+  .office-library-search { flex: 1 1 14rem; max-width: 22rem; }
+}
+@container office-library (min-width: 53rem) {
+  .office-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container office-library (min-width: 68rem) {
+  .office-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
