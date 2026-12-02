@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import {
   ArrowDownToLineIcon, ArrowLeftIcon, EyeIcon, FileTextIcon, ImageIcon, ListTreeIcon, PrinterIcon,
@@ -14,9 +14,10 @@ import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel } from '.
 import { Input } from '../../vendor/reui/input';
 import { TooltipProvider } from '../../vendor/reui/tooltip';
 import { Choice } from '../selection';
-import { documentStore, DocumentConflict } from '../store';
+import { DocumentConflict } from '../store';
+import { repositoryFor } from '../repository';
 import { createDocument, snapshot, type Context, type Layout, type OfficeDocument, type Version } from '../types';
-import { fieldValues, legalNotice } from '../templates';
+import { fieldValues, legalNotice, templates } from '../templates';
 import { FormattingToolbar } from './formatting-toolbar';
 import { extensions, fontChoices, readImage } from './extensions';
 import { EditorPortals } from './portals';
@@ -68,14 +69,17 @@ type Props = {
   context: Context;
   container: HTMLElement;
   newFromTemplate: boolean;
+  recoveryKey?: string;
   onClose: () => void;
   onSave: (item: OfficeDocument) => void;
 };
 
-export function OfficeEditor({ initial, context, container, newFromTemplate, onClose, onSave }: Props) {
+export function OfficeEditor({ initial, context, container, newFromTemplate, recoveryKey, onClose, onSave }: Props) {
+  const repository = useMemo(() => repositoryFor(context), [context.owner, context.cloud?.study]);
+  const savedLabel = context.cloud ? 'Guardado en la nube' : 'Guardado en este navegador';
   const [record, setRecord] = useState(initial);
   const importWarnings = initial.original?.warnings ?? [];
-  const [status, setStatus] = useState(initial.revision ? 'Guardado en este navegador' : 'Borrador nuevo');
+  const [status, setStatus] = useState(recoveryKey ? 'Borrador recuperado' : initial.revision ? savedLabel : 'Borrador nuevo');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -87,7 +91,10 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [version, setVersion] = useState<Version | null>(null);
   const [zoom, setZoom] = useState('fit');
-  const [contactId, setContactId] = useState('');
+  const [contactId, setContactId] = useState(() => {
+    const matching = initial.clientName ? context.contacts.filter(contact => contact.name === initial.clientName) : [];
+    return matching.length === 1 ? matching[0].id : '';
+  });
   const [busy, setBusy] = useState(false);
   const image = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
@@ -95,6 +102,9 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   const saved = useRef(newFromTemplate ? '' : signature(initial));
   const pending = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recoveryId = useRef(recoveryKey || crypto.randomUUID());
+  const recoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recoveryQueue = useRef<Promise<void>>(Promise.resolve());
   const callbacks = useRef({ onSave, onClose });
   callbacks.current = { onSave, onClose };
   const editor = useEditor({
@@ -117,6 +127,25 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   const text = useRichTextSelector(editor, current => current?.storage.characterCount?.words() ?? 0);
   const dirty = () => signature(latest.current) !== saved.current;
 
+  function retainRecovery(record: OfficeDocument | null) {
+    if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
+    const storage = repository.recovery;
+    if (!storage) return Promise.resolve();
+    const key = recoveryId.current;
+    recoveryQueue.current = recoveryQueue.current.catch(() => {}).then(async () => {
+      if (record) await storage.write(key, record);
+      else await storage.clear(key);
+    });
+    recoveryQueue.current.catch(() => {});
+    return recoveryQueue.current;
+  }
+
+  function scheduleRecovery() {
+    if (!repository.recovery) return;
+    if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
+    recoveryTimer.current = setTimeout(() => { retainRecovery(dirty() ? latest.current : null); }, 250);
+  }
+
   function scheduleAutosave() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
@@ -129,8 +158,9 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   function change(patch: Partial<OfficeDocument>) {
     latest.current = { ...latest.current, ...patch };
     setRecord(latest.current);
-    setStatus(dirty() ? 'Cambios pendientes' : 'Guardado en este navegador');
+    setStatus(dirty() ? 'Cambios pendientes' : savedLabel);
     if (timer.current) clearTimeout(timer.current);
+    scheduleRecovery();
     if (dirty()) scheduleAutosave();
   }
 
@@ -142,23 +172,26 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
     }
     const current = latest.current;
     if (!checkpoint && !dirty() && (!manual || current.revision > 0)) return true;
-    const store = documentStore(context.owner, context.valid);
+    const recovery = retainRecovery(current).then(() => true, () => false);
     setStatus('Guardando…');
     setError('');
-    const task = store.save(current, manual).then(next => {
+    const task = repository.save(current, manual).then(async next => {
       if (!alive.current || !context.valid()) return false;
       latest.current = latest.current === current ? next : { ...latest.current, revision: next.revision, checkpoint: next.checkpoint, updated: next.updated };
       saved.current = signature(next);
       setRecord(latest.current);
-      setStatus(dirty() ? 'Cambios pendientes' : 'Guardado en este navegador');
+      await retainRecovery(dirty() ? latest.current : null).catch(() => {});
+      if (!alive.current || !context.valid()) return false;
+      setStatus(dirty() ? 'Cambios pendientes' : savedLabel);
       setConflict(false);
       callbacks.current.onSave(next);
       return true;
-    }).catch(err => {
+    }).catch(async err => {
+      const available = await recovery;
       if (alive.current) {
         setStatus('Error de guardado');
         setConflict(err instanceof DocumentConflict);
-        setError(err.message || 'El borrador sigue en el editor. Reintenta el guardado.');
+        setError((err.message || 'El borrador sigue en el editor. Reintenta el guardado.') + (repository.recovery && !available ? ' La copia de recuperación local tampoco se pudo guardar.' : ''));
       }
       throw err;
     }).finally(() => { if (pending.current === task) pending.current = null; });
@@ -177,8 +210,11 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
       },
       leave: () => {
         if (timer.current) clearTimeout(timer.current);
-        callbacks.current.onClose();
-        next();
+        if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
+        const finish = () => { callbacks.current.onClose(); next(); };
+        if (!repository.recovery) { finish(); return; }
+        Promise.resolve(pending.current).catch(() => {}).then(() => retainRecovery(null)).then(finish)
+          .catch(() => setError('No se pudo descartar la copia local. Vuelve a intentarlo.'));
       },
     });
   }
@@ -186,13 +222,20 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   useEffect(() => {
     alive.current = true;
     context.register({ dirty: () => dirty() || !!pending.current, leave });
-    if (newFromTemplate) {
+    if (newFromTemplate && !recoveryKey) {
       setStatus('Cambios pendientes');
+      scheduleRecovery();
       scheduleAutosave();
     }
+    const protect = () => {
+      if (document.visibilityState === 'hidden' && dirty()) retainRecovery(latest.current);
+    };
+    if (repository.recovery) document.addEventListener('visibilitychange', protect);
     return () => {
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
+      if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
+      document.removeEventListener('visibilitychange', protect);
       context.register(null);
     };
   }, [context.owner]);
@@ -229,7 +272,7 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
     } finally { if (alive.current) setBusy(false); }
   }
   async function showVersions() {
-    const versions = await documentStore(context.owner, context.valid).versions(record.id);
+    const versions = await repository.versions(record.id);
     if (!alive.current) return;
     setVersions(versions);
     setVersion(null);
@@ -244,9 +287,11 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
     setVersionsOpen(false);
   }
   async function saveCopy() {
-    const copy = createDocument({ ...snapshot(latest.current), name: latest.current.name + ' · copia', original: latest.current.original });
+    if (timer.current) clearTimeout(timer.current);
+    const copy = createDocument({ ...snapshot(latest.current), name: (latest.current.name + ' · copia').slice(0, 180), original: latest.current.original });
     await guarded(async () => {
-      const next = await documentStore(context.owner, context.valid).save(copy, true);
+      const next = await repository.save(copy, true);
+      await retainRecovery(null).catch(() => {});
       if (alive.current) {
         callbacks.current.onSave(next);
         callbacks.current.onClose();
@@ -258,6 +303,11 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   }
   const project = context.projects.find(item => item.id === record.projectId);
   const fields = fieldValues(context, context.contacts.find(item => item.id === contactId), project);
+  const categories = [...new Set(templates.map(item => item.kind))];
+  function selectContact(value: string) {
+    setContactId(value);
+    if (context.cloud) change({ clientName: context.contacts.find(contact => contact.id === value)?.name || '' });
+  }
   const changeImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
@@ -390,13 +440,22 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={record.layout.pageNumbers} onCheckedChange={pageNumbers => updateLayout({ pageNumbers })} /> Numerar páginas
             </label>
+            {context.cloud && <>
+              <Choice label="Tipo de documento" value={record.category || 'Documento'} options={categories.map(align)}
+                onChange={category => change({ category, legal: record.legal || templates.some(model => model.kind === category && model.legal) })} container={container} />
+              {record.template ? <label className="flex flex-col gap-1 text-sm">Descripción breve
+                <Input value={record.description || ''} maxLength={240} onChange={event => change({ description: event.target.value })} />
+              </label> : <Choice label="Estado del documento" value={record.status || 'Borrador'}
+                options={['Borrador', 'Finalizado'].map(align)}
+                onChange={status => change({ status: status === 'Finalizado' ? 'Finalizado' : 'Borrador' })} container={container} />}
+            </>}
             {!record.template && <>
               <Choice label="Proyecto asociado" value={record.projectId}
                 options={[{ value: '', label: 'Sin proyecto' }, ...context.projects.map(item => ({ value: item.id, label: item.name }))]}
                 onChange={projectId => change({ projectId })} container={container} />
-              <Choice label="Contacto para campos inteligentes" value={contactId}
+              <Choice label={context.cloud ? 'Cliente asociado' : 'Contacto para campos inteligentes'} value={contactId}
                 options={[{ value: '', label: 'Sin contacto' }, ...context.contacts.map(item => ({ value: item.id, label: item.name }))]}
-                onChange={setContactId} container={container} />
+                onChange={selectContact} container={container} />
             </>}
             <DialogFooter><Button onClick={() => setOptionsOpen(false)}>Aceptar</Button></DialogFooter>
           </DialogContent>

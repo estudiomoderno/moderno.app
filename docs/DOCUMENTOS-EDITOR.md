@@ -1,6 +1,6 @@
 # Documentos en el Taller de Moderno.app
 
-La ruta `/es/documentos` aparece en Oficina, entre Finanzas y Productos. Utiliza el acceso de administrador que ya tenía el generador documental. La biblioteca local abre también los documentos y plantillas del generador y los archivos autorizados de los proyectos, usando sus referencias existentes. Desde Documentos de un proyecto se abre la misma biblioteca filtrada.
+La ruta `/es/documentos` aparece en Oficina, entre Finanzas y Productos. Utiliza el acceso de administrador que ya tenía el generador documental. La biblioteca administrativa abre los documentos y plantillas del generador mediante sus referencias existentes. Los planos y adjuntos técnicos se consultan en sus respectivos proyectos. El acceso desde Archivos de un proyecto abre la biblioteca filtrada a los documentos vinculados.
 
 ## Edición y archivos
 
@@ -32,3 +32,12 @@ python scripts/office-documents-browser.test.py
 ```
 
 La prueba de navegador usa el servidor local oficial, un estudio ficticio y una conexión simulada. Cubre 320, 390, 768 y 1440 px, navegación, campos, plantillas, guardado, revisiones y documentos PDF de 1, 5 y 20 páginas. Comprueba también un PDF apaisado con tabla larga e imagen y una ida y vuelta por DOCX. El despliegue habitual verifica la ruta pública y los recursos de Documentos. La reversión se hace desde Git y las colecciones locales se conservan en su origen de navegador.
+
+
+## Persistencia en Moderno Prueba
+
+El adaptador de nube se habilita con el proyecto Supabase `chsilowzrtumbcofspwv` y el prefijo de almacenamiento que configura `scripts/dev-server.mjs` para Moderno Prueba. El SQL `SQL/documentos-nube-prueba.sql` prepara un esquema independiente para documentos, carpetas y revisiones. El documento y el DOCX original se descargan al abrirlos. La biblioteca consulta los metadatos.
+
+Cada registro pertenece al administrador que lo creó y a su estudio. Las cinco operaciones del editor usan RLS y su sesión habitual. Para vincular un proyecto se verifica su pertenencia al estudio mediante la consulta autorizada de proyectos. Compartir un PDF utiliza las opciones del dispositivo. La biblioteca de prueba se inicia vacía y conserva las plantillas y documentos del generador mediante las rutas existentes.
+
+El guardado comprueba la revisión vigente y guarda los puntos de recuperación junto al documento. Ante un fallo de conexión el navegador conserva temporalmente la edición pendiente y muestra la acción de recuperarla en la próxima sesión autorizada. El borrador local se retira al confirmar su guardado o al descartarlo. La edición y las pruebas de navegador se abren con el servidor local del Taller. `SQL/documentos-nube-prueba.test.sql` comprueba permisos, aislamiento y versiones en una transacción revertida. `scripts/office-documents-cloud-browser.test.py` comprueba la interfaz, el adaptador y la recuperación con perfiles de navegador independientes y un servidor RPC simulado.

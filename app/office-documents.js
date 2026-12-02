@@ -76,6 +76,8 @@ window.ModernoOfficeDocuments = (() => {
     const fiscal = BRAND[brand]?.fiscal || state.emitter || state.account || {};
     return {
       owner: entry.owner, author: state.sessionUser.name || '', valid,
+      ...(sb && SUPABASE_URL === 'https://chsilowzrtumbcofspwv.supabase.co' && LS_KEY === 'moderno_pruebas_chsilowzrtumbcofspwv'
+        ? { cloud: { study: ESTUDIO_ID, call: (procedure, parameters) => sb.rpc(procedure, parameters) } } : {}),
       canAutosave: () => valid() && !window.ModernoUnsavedChanges?.active(),
       projects: knownProjects, contacts, documents,
       projectId: selectedProject ? String(selectedProject.id) : '',
@@ -126,7 +128,7 @@ window.ModernoOfficeDocuments = (() => {
       close();
       slot.textContent = 'No se pudo abrir la biblioteca de documentos. Vuelve a abrir la sección.';
     };
-    import('/brand/office-documents/index.js?v=2').then(module => {
+    import('/brand/office-documents/index.js?v=3').then(module => {
       if (!context(entry).valid()) return;
       host.textContent = '';
       entry.component = module.mount(host, context(entry), failure);
