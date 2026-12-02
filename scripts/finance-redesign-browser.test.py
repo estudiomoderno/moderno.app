@@ -123,7 +123,8 @@ try:
         )
         for width, height in [(1440, 1000), (1100, 850), (768, 900), (430, 932), (390, 844), (375, 812), (320, 740)]:
             mobile = width <= 900
-            page = browser.new_page(viewport={"width": width, "height": height}, has_touch=mobile)
+            page = browser.new_page(viewport={"width": width, "height": height}, has_touch=mobile,
+                                    reduced_motion="reduce" if width == 1440 else "no-preference")
             errors = []
             writes = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -164,6 +165,75 @@ try:
                 ["9.680,00 €", "5.630,00 €", "4.050,00 €", "1.930,00 €", "7.750,00 €"]
             )
             expect(summary.get_by_text("Presupuestos y venta estimada", exact=True)).to_be_visible()
+            charts = page.locator("[data-finance-summary-charts]")
+            chart_panels = [charts.get_by_role("region", name=name, exact=True) for name in (
+                "Ingresos frente a gastos", "Cobros", "Evolución económica", "Facturación por proyecto"
+            )]
+            for panel in chart_panels:
+                expect(panel.locator("svg.recharts-surface")).to_be_visible()
+                assert_fits(panel, width)
+                assert_fits(panel.locator("svg.recharts-surface"), width)
+            expect(charts.locator("[data-finance-chart-paid]")).to_have_text("5.630,00 €")
+            expect(charts.locator("[data-finance-chart-pending]")).to_have_text("4.050,00 €")
+            expect(chart_panels[3].get_by_role("list", name="Desglose de los proyectos del gráfico")).to_contain_text("8.000,00 €")
+            if width == 1440:
+                assert chart_panels[0].bounding_box()["y"] == chart_panels[1].bounding_box()["y"]
+                assert chart_panels[0].bounding_box()["x"] < chart_panels[1].bounding_box()["x"]
+                bars = chart_panels[0].locator(".recharts-bar .recharts-rectangle")
+                bars.first.hover()
+                tooltip = chart_panels[0].locator(".recharts-tooltip-wrapper")
+                expect(tooltip).to_contain_text("01/10/2026 – 31/10/2026")
+                expect(tooltip).to_contain_text("3.630,00 €")
+                expect(tooltip).to_contain_text("680,00 €")
+                bars.first.click()
+                page.wait_for_function("state.view==='facturas'")
+                page.locator('[data-finance-view="informes"]').click()
+                chart_panels[3].locator(".recharts-bar .recharts-rectangle").first.click()
+                page.wait_for_function("state.view==='proyecto' && state.currentProject===9001 && state.projTab==='fin'")
+                page.evaluate("go('informes')")
+                segment = chart_panels[1].locator(".recharts-pie-sector .recharts-sector").first
+                segment.scroll_into_view_if_needed()
+                point = segment.evaluate("""shape => {
+                  const b=shape.getBBox();
+                  for(let j=1;j<10;j++)for(let i=1;i<10;i++){
+                    const p=new DOMPoint(b.x+b.width*i/10,b.y+b.height*j/10);
+                    if(!shape.isPointInFill(p))continue;
+                    const {x,y}=p.matrixTransform(shape.getScreenCTM());
+                    return {x,y};
+                  }
+                  return null;
+                }""")
+                assert point, 'The ring segment should have a clickable interior'
+                page.mouse.move(point['x'], point['y'])
+                expect(chart_panels[1].locator(".recharts-tooltip-wrapper")).to_contain_text("5.630,00 €")
+                page.mouse.click(point['x'], point['y'])
+                page.wait_for_function("state.view==='facturas'")
+                page.locator('[data-finance-view="informes"]').click()
+                chart_panels[0].locator('.recharts-bar').last.locator('.recharts-rectangle').first.click()
+                page.wait_for_function("state.view==='contabilidad'")
+                page.locator('[data-finance-view="informes"]').click()
+                page.evaluate("""()=>{
+                  state.entries.push({id:555,kind:'out',brand:'cm',amount:75,date:'20/06/2024'});
+                  render();
+                }""")
+                period = summary.get_by_role("combobox", name="Periodo del resumen")
+                period.select_option('year:2024')
+                for panel in (chart_panels[0], chart_panels[2]):
+                    expect(panel.locator("svg.recharts-surface")).to_be_visible()
+                for panel in (chart_panels[1], chart_panels[3]):
+                    expect(panel.get_by_role("status")).to_contain_text("Sin ")
+                    expect(panel.locator("svg.recharts-surface")).to_have_count(0)
+                period.select_option('all')
+                earlier = charts.get_by_role('button', name='Meses anteriores', exact=True)
+                expect(earlier).to_be_enabled()
+                earlier.click()
+                expect(charts.get_by_role('button', name='Meses siguientes', exact=True)).to_be_enabled()
+                expect(charts.get_by_role('group', name='Meses visibles en los gráficos')).to_contain_text('24')
+                page.evaluate("state.entries=state.entries.filter(entry=>entry.id!==555);render()")
+                period.select_option('year:2026')
+                expect(chart_panels[0].locator("svg.recharts-surface")).to_be_visible()
+            if mobile:
+                assert chart_panels[1].bounding_box()["y"] > chart_panels[0].bounding_box()["y"]
             if mobile:
                 assert_mobile_layout(page, width)
                 kpis = summary.locator(".finance-kpi")
@@ -377,6 +447,10 @@ try:
             assert page.locator(".finance-panel").first.evaluate(
                 "element=>getComputedStyle(element).backgroundColor"
             ) != "rgb(255, 255, 255)"
+            expect(charts).to_have_class(re.compile(r"\bdark\b"))
+            expect(chart_panels[0].locator("svg.recharts-surface")).to_be_visible()
+            dark_card = chart_panels[0].locator('[data-slot="card"]')
+            assert dark_card.evaluate("element=>getComputedStyle(element).backgroundColor") not in ("rgb(255, 255, 255)", "oklch(1 0 0)")
             if output and width == 1440:
                 page.screenshot(path=str(output / "finance-summary-dark-1440.png"), full_page=True)
 

@@ -16,6 +16,16 @@ El botón azul muestra **Nuevo presupuesto** en Resumen, Presupuestos y Previsi�
 
 La composición es más densa y profesional, con tarjetas neutras, tablas compactas, estados vacíos, modo oscuro, reducción de movimiento y adaptación para escritorio, tableta y móvil. El centro queda preparado mediante una reserva CSS inactiva para un futuro panel derecho de IA; no existe panel, conexión ni automatización de IA en esta entrega.
 
+## Gráficos de Resumen — v2.0.41
+
+El Resumen utiliza los patrones oficiales ReUI `c-chart-2`, `c-chart-12`, `c-chart-16`, `c-chart-19` y `c-chart-22`, con el componente Chart de shadcn/ui. Los colores y sus contornos de contraste se definen en el propio Resumen. El filtro de periodo y el espacio seleccionado alimentan los cuatro gráficos.
+
+- **Ingresos frente a gastos** suma los movimientos del Resumen por fecha de asiento. La evolución acumula los mismos movimientos desde el inicio del periodo. El histórico permite recorrer tramos de doce meses y mantiene la acumulación al cambiar de tramo.
+- **Cobros** parte de las facturas emitidas en el periodo con un asiento de ingreso único y un importe a cobrar positivo. Usa los cobros fechados hasta el fin del periodo o hasta hoy, lo que ocurra antes. Aplica la regla vigente de retenciones al calcular el importe a cobrar. Excluye vínculos ambiguos, cobros sin fecha o importe verificable, excesos y facturas marcadas como cobradas cuyo desglose no cubre el importe a cobrar. Los indicadores superiores conservan sus propios criterios contables.
+- **Facturación por proyecto** muestra la base sin IVA de hasta seis proyectos activos, con el cálculo del desglose económico limitado a asientos fechados en el periodo. Los accesos usan la navegación y los permisos vigentes.
+
+Para regenerar los recursos, instala las dependencias con `npm ci --prefix ui/team-profile` y `npm ci --prefix ui/team-profile/finance-summary`. Ejecuta `npm run build --prefix ui/team-profile/finance-summary`. Las pruebas de datos y navegador se ejecutan con `node --test scripts/finance-redesign.test.mjs` y `python scripts/finance-redesign-browser.test.py`. La prueba de navegador usa registros ficticios y bloquea escrituras y conexiones externas.
+
 ## Conservación y seguridad
 
 El rediseño usa las colecciones, cálculos, permisos, formularios y callbacks existentes. No cambia Supabase, Auth, Storage, RLS, esquemas, numeraciones, divisas, fiscalidad, documentos históricos, proyectos, clientes, proveedores ni archivos. Tampoco inventa saldo bancario, conciliación, pagos automáticos o datos de prueba en producción.
