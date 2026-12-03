@@ -27,6 +27,7 @@ var ModernoDesktopShell=(()=>{
  }
  const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
  function navigate(view){
+  if(view==='vista-proyecto'&&window.MODERNO_PROJECT_PREVIEW===true){window.location.assign('/es/vista-proyecto');return;}
   if(view==='home'){go('home');return;}
   if(view==='informes'&&window.MODERNO_SECRETARY_CONFIG?.financeNavigation===true&&window.ModernoSecretary?.enabled){
    ModernoSecretary.openFinance();return;
@@ -103,9 +104,10 @@ var ModernoDesktopShell=(()=>{
  }
  function snapshot(){
   const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};
+  const projectPreview=window.MODERNO_PROJECT_PREVIEW===true?[{view:'vista-proyecto',label:'Vista proyecto',current:false,href:'/es/vista-proyecto'}]:[];
   return {
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
-   settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
+   settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:[...sections(officeRoutes),...projectPreview],
    resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
    account:account(),listProjects:allowed('proyectos')?{
     view:'proyectos',label:'Ver todos los proyectos',current:state.view==='proyectos',href:ModernoRouter.path({view:'proyectos'}),
