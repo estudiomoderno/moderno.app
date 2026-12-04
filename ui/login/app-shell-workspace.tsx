@@ -3,11 +3,12 @@ import {
   ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
   BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
-  PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
+  PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon, FlaskConicalIcon,
 } from 'lucide-react';
 
 const icons = {
   home: HouseIcon,
+  pruebas: FlaskConicalIcon,
   informes: ChartNoAxesCombinedIcon,
   agenda: ContactRoundIcon,
   mail: MailIcon,
@@ -106,7 +107,8 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   const mail = officeRoutes.find(route => route.view === 'mail');
   const calendar = workspaceRoutes.find(route => route.view === 'calendario');
   const tasks = workspaceRoutes.find(route => route.view === 'workspace');
-  const office = [...officeRoutes.filter(route => route !== mail), ...workspaceRoutes.filter(route => route !== tasks && route !== calendar)];
+  const trials = workspaceRoutes.find(route => route.view === 'pruebas');
+  const office = [...officeRoutes.filter(route => route !== mail), ...workspaceRoutes.filter(route => route !== tasks && route !== calendar && route !== trials)];
   const projects: NavChild[] = workspace.recent.map(project => ({
     id: 'proyecto:' + project.id, label: project.title, isActive: project.id === workspace.projectId,
     activate: () => run(() => workspace.openProject(project.id)),
@@ -124,5 +126,6 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   if (mail) main.push(leaf(mail));
   if (calendar) main.push(leaf(calendar));
   if (tasks) main.push(leaf(tasks));
+  if (trials) main.push(leaf(trials));
   return { home: leaf(workspace.home), main, secondary };
 }

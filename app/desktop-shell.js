@@ -5,7 +5,7 @@ var ModernoDesktopShell=(()=>{
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
  const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
- const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
+ const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario'],['pruebas','Pruebas']];
  const officeRoutes=[
   ['agenda','Agenda'],['informes','Finanzas'],['documentos','Documentos'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
  ];

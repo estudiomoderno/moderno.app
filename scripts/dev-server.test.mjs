@@ -48,3 +48,28 @@ test('preview refuses other Supabase projects',async()=>{
  assert.notEqual((await once(child,'close'))[0],0);
  assert.match(error,/vista previa solo se puede abrir contra Moderno Prueba/);
 });
+
+test('Vista proyecto runs as a standalone, same-origin trial even when a key is inherited',async()=>{
+ const child=start({SUPABASE_URL:'https://chsilowzrtumbcofspwv.supabase.co'},['--vista-proyecto']);let timer;
+ try{
+  const port=await new Promise((resolve,reject)=>{
+   child.stdout.on('data',chunk=>{const match=/localhost:(\d+)/.exec(String(chunk));if(match)resolve(Number(match[1]));});
+   child.once('exit',()=>reject(Error('No se abrió Vista proyecto')));timer=setTimeout(()=>reject(Error('timeout')),5000);
+  });
+  const url='http://127.0.0.1:'+port;
+  const response=await fetch(url+'/es/vista-proyecto');
+  assert.equal(response.status,200);
+  assert.match(await response.text(),/<title>Vista proyecto · Moderno Prueba<\/title>/);
+  assert.match(response.headers.get('content-security-policy'),/connect-src 'self';/);
+  const root=await fetch(url,{redirect:'manual'});
+  assert.equal(root.headers.get('location'),'/es/vista-proyecto');
+  for(const pathname of ['/index.html','/brand/vista-proyecto/','/brand/project-icons/','/admin/']){
+   assert.equal((await fetch(url+pathname)).status,404,pathname);
+  }
+  assert.equal((await fetch(url+'/brand/vista-proyecto/example.pdf')).headers.get('content-type'),'application/pdf');
+ }finally{clearTimeout(timer);if(child.exitCode===null){const stopped=once(child,'exit');child.kill();await stopped;}}
+});
+test('Vista proyecto is gated to Moderno Prueba',async()=>{
+ const child=start({},['--vista-proyecto']);child.stderr.resume();
+ assert.notEqual((await once(child,'exit'))[0],0);
+});
