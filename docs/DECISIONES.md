@@ -1,5 +1,11 @@
 # Decisiones de TALLER
 
+## 2026-12-04 — Sistema visual original y pestañas de proyectos
+
+Toda interfaz nueva o rediseñada de Moderno.app reutilizará el código oficial de ReUI y ReUI Pro. Se conservan tipografías, tamaños, pesos, dimensiones de controles, espaciados, bordes, radios, sombras, variantes, estados y animaciones. Las adaptaciones se limitan a las funciones de Moderno.app, la distribución y su identidad, incluido el logotipo oficial. [Reglas de implementación](../AGENTS.md#sistema-visual-de-versión-2)
+
+Las pestañas de los proyectos existentes toman su diseño directamente del panel **Folder Tab Workspace** de `@reui/app-shell-31` y de su componente base **Tabs**. El diseño mantiene la forma, las proporciones y los estados del bloque. Los nombres, la apertura, la selección y el cierre se conectan con las funciones actuales de proyectos. [App Shell 31](https://reui.io/blocks/application/app-shell/app-shell-31) · [Tabs](https://reui.io/components/tabs)
+
 ## 2026-11-28 — ReUI Pro y símbolo oficial en Versión 2
 
 El propietario establece ReUI Pro como fuente exclusiva de recursos de interfaz para el rediseño. Cada pantalla usará las plantillas y los componentes originales con su forma, tamaños, fuentes y estilo. Se conservarán las variantes claro y oscuro y el comportamiento adaptable de la plantilla desde la primera entrega de cada pantalla. Si falta un botón en el catálogo, el Taller pedirá al propietario la referencia correspondiente.
