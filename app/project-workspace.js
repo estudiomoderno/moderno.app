@@ -52,7 +52,9 @@ var ModernoProjectWorkspace=(()=>{
   return false;
  }
  function open(id){
-  if(!active()||guardEdit(()=>open(id)))return false;
+  if(!active())return false;
+  if(projectViews.includes(state.view)&&key(state.currentProject)===key(id)){closePicker();focusCurrent();return true;}
+  if(guardEdit(()=>open(id)))return false;
   const pool=sync(),project=pool.find(p=>key(p.id)===key(id));if(!project||blocked())return false;
   if(projectViews.includes(state.view)&&key(state.currentProject)===key(id)){closePicker();focusCurrent();return true;}
   capture();const saved=windows.has(key(id))?{...windows.get(key(id))}:null;

@@ -125,6 +125,10 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    # Every exit uses the existing confirmation; cancelling retains both text and context.
    field.fill('Borrador protegido')
+   page.get_by_role('tab',name='Notas',exact=True).click()
+   page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
+   expect(page.get_by_role('alertdialog')).to_have_count(0)
+   expect(field).to_have_value('Borrador protegido')
    page.evaluate("state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'Otro proyecto ficticio',notes:'Otra nota'})")
    for action in ["projTab('tareas')","go('proyectos')","projectOpen(9002)","ModernoProjectWorkspace.close(9001)","projectChangeSpace('cm')","document.querySelector('#settings-switch [data-workspace=\"0\"]').click()","prepareAppReload(()=>{})","sbLogout()"]:
     page.evaluate(action);expect(page.get_by_role('alertdialog')).to_be_visible()

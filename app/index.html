@@ -4147,7 +4147,7 @@ function addWorkspaceGo(){
   persistNow(); cloudFlush();          // estructural: a la nube sin esperar al perezoso
   toast("✓ Espacio «"+n+"» creado — ponle logo en Creación de marca");
 }
-function projectChangeSpace(value){if(globalThis.ModernoProjectStudio?.navigate(()=>projectChangeSpace(value)))return;if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>projectChangeSpace(value));return;}state.brandFilter=value;drawBrandSwitch();render();}
+function projectChangeSpace(value){if(value===state.brandFilter)return;if(globalThis.ModernoProjectStudio?.navigate(()=>projectChangeSpace(value)))return;if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>projectChangeSpace(value));return;}state.brandFilter=value;drawBrandSwitch();render();}
 function drawBrandSwitch(){
   const els = [document.getElementById("brandSwitch"), document.getElementById("brandSwitchM")].filter(Boolean);
   const f = state.brandFilter;
@@ -4441,7 +4441,7 @@ const ico=(n,c="")=>UI_ICON_ALIASES[n]?uiIcon(UI_ICON_ALIASES[n],c):(ICONS[n]||"
 /* =================== ROUTER =================== */
 const V = document.getElementById("view");
 function projTab(t){
- if(globalThis.ModernoProjectStudio?.navigate(()=>projTab(t)))return;
+ if(projectTabKey(t)!==state.projTab||state.view==='estancia'){if(globalThis.ModernoProjectStudio?.navigate(()=>projTab(t)))return;}
  if(t==='resumen')t='proyecto';if(t==='chat')t='cliente';
  if(['utilidades','conversaciones'].includes(t)&&!canView(t)){toast('No tienes acceso a esta sección');return;}
  if(myAccessLevel()==="colab" && (t==="fin"||t==="resumen")){toast("No tienes acceso a los datos económicos");t="tareas";}
