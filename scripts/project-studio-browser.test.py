@@ -4,8 +4,8 @@ import ast,base64,os,socket,subprocess,time,urllib.request,sys,struct,zlib,shuti
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
-output=Path(sys.argv[1]) if len(sys.argv)>1 else Path('/tmp/moderno-project-studio')
-output.mkdir(parents=True,exist_ok=True)
+output=Path(sys.argv[1]) if len(sys.argv)>1 else None
+if output:output.mkdir(parents=True,exist_ok=True)
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
 # Simple fictitious floor plan, generated without image libraries or external files.
@@ -51,7 +51,7 @@ try:
    expect(page.locator('.studio-project-dock [data-slot=tooltip-content]')).to_contain_text('Notas')
    page.mouse.move(0,0)
    assert not errors,errors
-   page.screenshot(path=str(output/f'empty-{width}.png'))
+   if output:page.screenshot(path=str(output/f'empty-{width}.png'))
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
    expect(page.locator('.studio-canvas .plan-editor canvas').first).to_be_visible()
    page.wait_for_function("document.querySelector('.plan-paper')?.clientWidth>0")
@@ -67,7 +67,7 @@ try:
    assert page.locator('.plan-sheet canvas').first.evaluate("e=>getComputedStyle(e).visibility==='hidden'")
    page.get_by_role('checkbox',name='Documento base',exact=True).click()
    page.get_by_role('button',name='Cerrar visibilidad',exact=True).click()
-   page.screenshot(path=str(output/f'canvas-{width}.png'))
+   if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    page.get_by_role('tab',name='Compras',exact=True).click()
    page.get_by_role('tab',name='Con plano',exact=True).click()
    expect(page.locator('.studio-shopping')).to_be_visible()
@@ -82,7 +82,7 @@ try:
    page.get_by_role('tab',name='Con plano',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    page.get_by_role('button',name='Ajustar',exact=True).click()
-   page.screenshot(path=str(output/f'combined-{width}.png'))
+   if output:page.screenshot(path=str(output/f'combined-{width}.png'))
    assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
    dock=page.locator('.studio-project-dock').bounding_box()
    secretary=page.locator('#moderno-secretario-corner button.fixed').bounding_box()
@@ -168,21 +168,58 @@ try:
    for _ in range(10):page.get_by_role('button',name='Acercar',exact=True).click()
    page.locator('.plan-viewport').evaluate('e=>{e.scrollLeft=80;e.scrollTop=50}')
    position=page.evaluate('projectPlanDialog.context()')
-   page.evaluate('projectOpen(9002)');page.wait_for_function('state.currentProject===9002')
+   page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
+   page.get_by_role('combobox',name='Buscar proyecto para abrir',exact=True).fill('9002')
+   page.locator('.pw-project-choice').first.click()
+   page.wait_for_function('state.currentProject===9002')
+   expect(page.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_have_attribute('aria-expanded','false')
+   expect(page.locator('#project-window-9002')).to_be_visible()
    page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
    assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
    assert page.evaluate('projectPlanDialog.context()')==position
+   if width in [1440,320]:
+    page.get_by_role('tab',name='Notas',exact=True).click()
+    notes=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
+    notes.fill('Edición sin guardar al cambiar de pestaña')
+    page.locator('#project-window-9002').click()
+    expect(page.get_by_role('alertdialog')).to_be_visible()
+    page.get_by_role('button',name='Seguir editando',exact=True).click()
+    expect(page.get_by_role('alertdialog')).to_have_count(0)
+    expect(notes).to_have_value('Edición sin guardar al cambiar de pestaña')
+    assert page.evaluate('state.currentProject')==9001
+    notes.fill('Borrador protegido')
    # Many long names scroll inside the original tab controller, never the page.
    page.evaluate("()=>{for(let i=3;i<=14;i++)state.projects.push({...structuredClone(state.projects[0]),id:9000+i,num:'PR-'+(9000+i),name:'Proyecto ficticio con un nombre muy largo para revisar su pestaña '+i,files:[]})}")
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
-   assert page.locator('#project-window-bar [role=tab]').count()==14
+   windows=page.locator('#project-window-bar')
+   expect(windows.get_by_role('tab')).to_have_count(14)
+   expect(windows.locator('[data-folder-raised]')).to_have_count(1)
+   page.wait_for_function("""()=>{
+    const tabs=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot?.querySelector('.pw-tabs');
+    const active=tabs?.querySelector('[aria-selected=true]');
+    if(!active||tabs.scrollWidth<=tabs.clientWidth||!tabs.scrollLeft)return false;
+    return active.getBoundingClientRect().right<=tabs.getBoundingClientRect().right+1;
+   }""")
+   active=windows.get_by_role('tab',selected=True)
+   assert active.evaluate('e=>getComputedStyle(e).fontFamily.includes("Moderno ReUI Inter")')
+   assert active.evaluate('e=>getComputedStyle(e).fontWeight')=='500'
+   assert round(active.bounding_box()['height'])==(44 if width>=1024 else 36)
+   raised_path=windows.locator('[data-folder-raised]').get_attribute('d')
+   active.press('ArrowLeft')
+   page.wait_for_function('state.currentProject===9013')
+   assert windows.locator('[data-folder-raised]').get_attribute('d')!=raised_path
+   active.press('End')
+   page.wait_for_function('state.currentProject===9014')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    total=page.evaluate('state.projects.length')
-   page.locator('#project-window-bar [role=tab][aria-selected=true]').press('Delete')
+   active.press('Delete')
    page.wait_for_function('state.currentProject===9013')
-   assert page.locator('#project-window-bar [role=tab]').count()==13
+   expect(windows.get_by_role('tab')).to_have_count(13)
    assert page.evaluate('state.projects.length')==total
+   windows.locator('button.pw-close[data-project="9012"]').click()
+   expect(windows.get_by_role('tab')).to_have_count(12)
+   assert page.evaluate('[state.currentProject,state.projects.length]')==[9013,total]
    expect(page.get_by_role('button',name='Resumen del proyecto',exact=True)).to_be_visible()
    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
    assert page.get_by_role('tab',name='Finanzas',exact=True).count()==0
@@ -190,7 +227,18 @@ try:
    if width in [1440,390]:
     page.evaluate("document.body.classList.add('dark');projTab('notas')")
     expect(page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_be_visible()
-    page.screenshot(path=str(output/f'notes-dark-{width}.png'))
+    page.wait_for_function("""()=>{
+     const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
+     const element=root?.querySelector('.style-nova.dark .pw-tabs [aria-selected=true]');
+     if(!element)return false;
+     const reference=document.createElement('span');
+     reference.style.color='var(--shell-ink)';
+     element.append(reference);
+     const matches=getComputedStyle(element).color===getComputedStyle(reference).color;
+     reference.remove();
+     return matches;
+    }""")
+    if output:page.screenshot(path=str(output/f'notes-dark-{width}.png'))
     assert page.get_by_role('textbox',name='Notas internas del proyecto',exact=True).evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e).backgroundColor')
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: empty, fitted plan, zoom, panels, visibility, shared shopping, protected notes, responsive',flush=True)
