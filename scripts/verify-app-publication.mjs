@@ -22,6 +22,7 @@ for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const retiredProjectAssets=['example.pdf','host.css','host.js','index.js','native-storage.js','native.html','preview.html','stage.css','stage.js','style.css'];
 export async function verifyDirectSignupEndpoint({fetchResource=fetch}={}){
   const origin='https://app.moderno.app';
   const url='https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/alta-directa';
@@ -44,7 +45,7 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   const documentChunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url)))
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/office-documents/chunks/'+name);
   const entries=[...files,...documentChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
-  entries.push(['index.html','/es/documentos'],['index.html','/es/informes']);
+  entries.push(['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;
     const expected=await readResource(name);
@@ -54,6 +55,14 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
     const actual=new Uint8Array(await response.arrayBuffer());
     if(hash(actual)!==hash(expected))throw Error(label+': el recurso público no coincide con el commit desplegado');
     console.log(label+': contenido público verificado');
+  }
+  for(const name of retiredProjectAssets){
+    const url=new URL('/brand/vista-proyecto/'+name,'https://app.moderno.app');
+    url.searchParams.set('publication',revision);
+    const response=await fetchResource(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(20000),headers:{'Cache-Control':'no-cache'}});
+    if(![404,410].includes(response.status))throw Error(url.pathname+': el recurso retirado sigue disponible (HTTP '+response.status+')');
+    await response.body?.cancel();
+    console.log(url.pathname+': retirada pública verificada');
   }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
