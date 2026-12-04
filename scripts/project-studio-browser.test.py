@@ -225,7 +225,10 @@ try:
    if width in [1440,390]:
     page.evaluate("document.body.classList.add('dark');projTab('notas')")
     expect(page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_be_visible()
-    assert active.evaluate("""element=>{
+    page.wait_for_function("""()=>{
+     const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
+     const element=root?.querySelector('.style-nova.dark .pw-tabs [aria-selected=true]');
+     if(!element)return false;
      const reference=document.createElement('span');
      reference.style.color='var(--shell-ink)';
      element.append(reference);
