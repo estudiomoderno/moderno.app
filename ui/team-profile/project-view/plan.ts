@@ -1,6 +1,7 @@
 import type { Plan } from './model'
 
-type Reader = { pages: number; render(page: number, target: HTMLCanvasElement): Promise<void>; close(): Promise<void> }
+export type CadLayer = { name: string; color: string }
+type Reader = { pages: number; metadata?: { layers: CadLayer[] }; render(page: number, target: HTMLCanvasElement, options?: { hiddenLayers?: string[] }): Promise<void>; close(): Promise<void> }
 declare const ModernoPlanEditor: { openFile(file: Blob, options: { pdfjs: unknown }): Promise<Reader> }
 declare const ModernoCadViewer: { open(file: Blob): Promise<Reader> }
 const pdfRoot = '/brand/document-pdf/'

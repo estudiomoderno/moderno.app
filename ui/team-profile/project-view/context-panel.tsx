@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react'
-import { ArrowLeftIcon, XIcon } from 'lucide-react'
+import { ArrowLeftIcon, EyeIcon, EyeOffIcon, LockIcon, UnlockIcon, XIcon } from 'lucide-react'
 import { Button } from '../vendor/reui/button'
 import { ScrollArea } from '../vendor/reui/scroll-area'
 import { Sheet, SheetContent, SheetClose, SheetHeader, SheetTitle, SheetDescription } from '../vendor/reui/sheet'
-import { Field, FieldContent, FieldDescription, FieldLabel } from '../vendor/reui/field'
+import { useTree } from '@headless-tree/react'
+import { hotkeysCoreFeature, selectionFeature, syncDataLoaderFeature } from '@headless-tree/core'
+import { Tree, TreeItem, TreeItemLabel } from './reui-tree'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './reui-resizable'
+import { IconButton } from './controls'
+import type { CadLayer } from './plan'
 import { Switch } from '../vendor/reui/switch'
 import type { Layer, Trial } from './model'
 
@@ -18,6 +23,10 @@ export function ContextPanel({ title, mobile, wide, children, onClose, onBack }:
     </ScrollArea>
   </div>
   if (!mobile) return (
+    <ResizablePanelGroup orientation="horizontal" className="pv-panel-track">
+      <ResizablePanel minSize="28%" />
+      <ResizableHandle withHandle className="pv-panel-handle" />
+      <ResizablePanel defaultSize={wide ? '430px' : '340px'} minSize="255px" maxSize="66%" className="pv-panel-container">
     <aside className="pv-panel" data-wide={wide} aria-labelledby="pv-panel-title">
       <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b px-4">
         <div className="flex min-w-0 items-center gap-2">{back}<h2 id="pv-panel-title" className="text-base font-semibold">{title}</h2></div>
@@ -25,6 +34,8 @@ export function ContextPanel({ title, mobile, wide, children, onClose, onBack }:
       </div>
       {scroll}
     </aside>
+      </ResizablePanel>
+    </ResizablePanelGroup>
   )
   return (
     <Sheet open onOpenChange={open => { if (!open) onClose() }}>
@@ -45,24 +56,57 @@ export function ContextPanel({ title, mobile, wide, children, onClose, onBack }:
   )
 }
 
-const layerOptions: { id: Layer; label: string; description: string }[] = [
-  { id: 'purchases', label: 'Compras', description: 'Referencias de productos en el plano.' },
-  { id: 'visits', label: 'Visitas', description: 'Observaciones registradas en obra.' },
-  { id: 'annotations', label: 'Anotaciones', description: 'Notas de trabajo sobre el plano.' },
+const layerOptions: { id: Layer; label: string }[] = [
+  { id: 'base', label: 'Plano base' },
+  { id: 'purchases', label: 'Compras' },
+  { id: 'tasks', label: 'Tareas' },
+  { id: 'visits', label: 'Visitas de obra' },
+  { id: 'annotations', label: 'Anotaciones y mediciones' },
 ]
+type LayerRow = { name: string; children?: string[]; layer?: Layer; cad?: string }
 
-// ReUI Pro sheet-6 · original view customizer switch rows in the shared panel.
-export function Layers({ values, onChange }: { values: Trial['layers']; onChange: (id: Layer, checked: boolean) => void }) {
-  return <div className="px-3">
-    {layerOptions.map(item => {
-      const switchId = 'view-customizer-' + item.id
-      return <Field key={item.id} orientation="horizontal" className="border-b py-3 last:border-b-0">
-        <FieldContent className="min-w-0 gap-0.5">
-          <FieldLabel htmlFor={switchId} className="cursor-pointer truncate text-sm font-medium">{item.label}</FieldLabel>
-          <FieldDescription className="text-muted-foreground truncate text-xs">{item.description}</FieldDescription>
-        </FieldContent>
-        <Switch id={switchId} size="sm" checked={values[item.id]} onCheckedChange={checked => onChange(item.id, checked)} />
-      </Field>
-    })}
+export function Layers({ values, locked, grid, cad, hidden, onGrid, onChange, onLock, onCadChange }: {
+  values: Trial['layers']; locked: Record<Layer, boolean>; grid: boolean; cad: CadLayer[]; hidden: string[]
+  onGrid: (enabled: boolean) => void; onChange: (id: Layer, checked: boolean) => void; onLock: (id: Layer, checked: boolean) => void
+  onCadChange: (id: string, checked: boolean) => void
+}) {
+  const rows: Record<string, LayerRow> = Object.fromEntries(layerOptions.map(item => [item.id, { name: item.label, layer: item.id }]))
+  const cadItems = cad.map(({ name }, index) => {
+    const id = 'native-layer-' + index
+    rows[id] = { name, cad: name }
+    return id
+  })
+  rows.moderno = { name: 'Moderno', children: layerOptions.map(item => item.id) }
+  rows.cad = { name: 'Capas nativas DXF', children: cadItems }
+  rows.root = { name: 'Capas del plano', children: cad.length ? ['moderno', 'cad'] : ['moderno'] }
+  const tree = useTree<LayerRow>({
+    rootItemId: 'root',
+    initialState: { expandedItems: ['moderno', 'cad'] },
+    getItemName: item => item.getItemData().name,
+    isItemFolder: item => Boolean(item.getItemData().children),
+    dataLoader: { getItem: id => rows[id], getChildren: id => rows[id].children ?? [] },
+    features: [syncDataLoaderFeature, selectionFeature, hotkeysCoreFeature],
+  })
+  return <div className="grid gap-3 p-2">
+    <Tree tree={tree} indent={14} aria-label="Capas del plano">
+      {tree.getItems().map(item => {
+        const row = item.getItemData()
+        const layer = row.layer
+        const visible = layer ? values[layer] !== false : !hidden.includes(row.cad ?? '')
+        return <div key={item.getId()} className="relative">
+          <TreeItem item={item} className={layer || row.cad !== undefined ? 'pe-18' : undefined}><TreeItemLabel>{row.name}</TreeItemLabel></TreeItem>
+          {(layer || row.cad !== undefined) && <div className="absolute inset-y-0 end-1 flex items-center gap-1">
+            <IconButton label={(visible ? 'Ocultar ' : 'Mostrar ') + row.name} aria-pressed={visible}
+              onClick={() => layer ? onChange(layer, !visible) : onCadChange(row.cad!, !visible)}>{visible ? <EyeIcon /> : <EyeOffIcon />}</IconButton>
+            {layer && <IconButton label={(locked[layer] ? 'Desbloquear ' : 'Bloquear ') + row.name} aria-pressed={locked[layer]}
+              onClick={() => onLock(layer, !locked[layer])}>{locked[layer] ? <LockIcon /> : <UnlockIcon />}</IconButton>}
+          </div>}
+        </div>
+      })}
+    </Tree>
+    <div className="flex items-center justify-between border-t px-3 pt-3">
+      <label htmlFor="trial-grid" className="text-sm">Cuadrícula</label>
+      <Switch id="trial-grid" size="sm" checked={grid} onCheckedChange={onGrid} />
+    </div>
   </div>
 }

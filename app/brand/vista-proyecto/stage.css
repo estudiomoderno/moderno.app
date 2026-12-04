@@ -1,0 +1,31 @@
+html[data-project-fixture=shell] body:has(#project-trial-preview) :is(#desktop-header,#syncTag,.topbar,#moderno-secretario-corner) {
+  display:none!important;
+}
+html[data-project-fixture=shell] body:has(#project-trial-preview) :is(.app,.main,#view,[data-reui-workspace]) {
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  top:0!important;
+  box-shadow:none!important;
+}
+html[data-project-fixture=shell] #project-trial-preview {
+  height:100dvh;
+  border:0;
+  border-radius:0;
+  background:var(--app-surface);
+}
+html[data-project-fixture=native] :is(aside.sidebar,#mHeader,#mNav,#desktop-header,#syncTag,.topbar,.crumbs,.project-windows,.project-tabs,.project-detail-head,#moderno-secretario-corner) {
+  display:none!important;
+}
+html[data-project-fixture=native] :is(.app,.main,#view) {
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  height:auto!important;
+  min-height:0;
+  width:100%;
+  max-width:none;
+}
+html[data-project-fixture=native] .app {display:block;padding:0}
+html[data-project-fixture=native] .main {padding:clamp(.65rem,2vw,1.25rem)!important}

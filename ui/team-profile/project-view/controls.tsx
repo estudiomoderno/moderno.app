@@ -52,21 +52,37 @@ function ToolToggle({ value, label, icon, disabled }: {
   )
 }
 
+// Order and labels match projectTabsHtml in app/project-ui.js.
+export const dockGroups = [
+  [['tareas', 'Tareas', 'Tareas'], ['listas', 'Compras', 'Compras'], ['ai', 'AI Asistente', 'Ai Asistente'], ['conversaciones', 'Conversaciones', 'Conversacion']],
+  [['planos', 'Planos', 'Planos'], ['obra', 'Obra', 'Obra'], ['diario', 'Diario', 'Diario'], ['calobra', 'Calendario', 'Calendario']],
+  [['estudio', 'Estudio de Diseño', 'Estudio'], ['pres', 'Presentaciones', 'Presentaciones'], ['mediciones', 'Mediciones', 'Mediciones'], ['utilidades', 'Utilidades', 'Utilidades']],
+  [['fin', 'Finanzas', 'Finanzas'], ['cliente', 'Portal Cliente', 'Portal Cliente'], ['archivos', 'Documentos', 'Documentos'], ['ajustes', 'Ajustes (Editar)', 'Ajustes']],
+] as const
+export type DockKey = typeof dockGroups[number][number][0]
+
 // ReUI Pro whiteboard-1 · canvas control groups and tooltips, moved to Moderno's bottom dock.
-export function Dock({ tool, placementAvailable, zoom, active, onTool, onZoom, onFit, onOpen }: {
-  tool: Tool; placementAvailable: boolean; zoom: number; active?: string
-  onTool: (value: Tool) => void; onZoom: (factor: number) => void; onFit: () => void; onOpen: (panel: 'plans' | 'purchases' | 'visits' | 'annotationList' | 'layers') => void
+export function Dock({ tool, placementAvailable, zoom, active, onTool, onZoom, onFit, onOpen, onProject, nativeActive }: {
+  tool: Tool; placementAvailable: boolean; zoom: number; active?: string; nativeActive?: DockKey
+  onTool: (value: Tool) => void; onZoom: (factor: number) => void; onFit: () => void; onOpen: (panel: 'layers') => void; onProject: (key: DockKey, title: string) => void
 }) {
   return (
     <footer className="pv-tools" aria-label="Herramientas inferiores del proyecto">
-      <nav className="flex items-center gap-1 rounded-xl border bg-background p-1" aria-label="Menú inferior del proyecto">
-        <IconButton label="Planos" onClick={() => onOpen('plans')} aria-pressed={active === 'plans'}><Icon src={projectIcon('Planos')} /></IconButton>
-        <IconButton label="Compras" onClick={() => onOpen('purchases')} aria-pressed={active === 'purchases'}><Icon src={projectIcon('Compras')} /></IconButton>
-        <IconButton label="Visitas de obra" onClick={() => onOpen('visits')} aria-pressed={active === 'visits'}><Icon src={projectIcon('Obra')} /></IconButton>
-        <IconButton label="Anotaciones" onClick={() => onOpen('annotationList')} aria-pressed={active === 'annotationList'}><Icon src={planIcon('Comentar')} /></IconButton>
+      <nav className="pv-project-dock" aria-label="Menú inferior del proyecto">
+        {dockGroups.map((entries, index) => <div key={index} className="pv-project-dock-group">
+          {entries.map(([key, label, icon]) => {
+            const unavailable = key === 'estudio' || key === 'mediciones'
+            const shown = nativeActive === key || (key === 'listas' && ['purchases', 'purchase'].includes(active ?? ''))
+              || key === 'planos' && ['plans', 'upload'].includes(active ?? '') || key === 'diario' && ['visits', 'visit', 'newVisit', 'observation'].includes(active ?? '')
+            return <IconButton key={key} label={label} aria-pressed={shown} aria-disabled={unavailable || undefined}
+              title={unavailable ? label + ' · No disponible todavía' : undefined} onClick={() => { if (!unavailable) onProject(key, label) }}>
+              <Icon src={projectIcon(icon)} />
+            </IconButton>
+          })}
+        </div>)}
       </nav>
       <div className="flex min-w-0 items-center gap-1 rounded-xl border bg-background p-1">
-        <ToggleGroup aria-label="Herramienta del lienzo" value={[tool]}
+        <ToggleGroup aria-label="Herramienta del lienzo" value={tool === 'crop' ? [] : [tool]}
           onValueChange={(value: string[]) => { if (value[0]) onTool(value[0] as Tool) }}
           variant="outline" size="sm" spacing={0}>
           {tools.map(item => <ToolToggle key={item.id} value={item.id} label={item.label}
@@ -75,7 +91,7 @@ export function Dock({ tool, placementAvailable, zoom, active, onTool, onZoom, o
         <Separator orientation="vertical" className="mx-1 h-4 self-center" />
         <ButtonGroup aria-label="Zoom del documento">
           <IconButton label="Alejar" onClick={() => onZoom(1 / 1.25)} disabled={zoom <= .5}><Icon src={planIcon('zoom-out')} /></IconButton>
-          <IconButton label="Ajustar a pantalla" onClick={onFit}><MaximizeIcon /></IconButton>
+          <IconButton label="Ajustar plano" onClick={onFit}><MaximizeIcon /></IconButton>
           <IconButton label="Ampliar" onClick={() => onZoom(1.25)} disabled={zoom >= 5}><Icon src={planIcon('zoom-in')} /></IconButton>
         </ButtonGroup>
         <span className="pv-tool-label text-muted-foreground min-w-10 text-right text-xs tabular-nums" aria-label="Zoom actual">{Math.round(zoom * 100)} %</span>

@@ -9,6 +9,8 @@ const previewEnabled = process.argv.slice(2).includes('--preview');
 const projectPreviewEnabled = process.argv.slice(2).includes('--vista-proyecto');
 const projectPreviewPath = '/es/vista-proyecto';
 const projectPreviewRoot = '/brand/vista-proyecto/';
+const fixtureShellPath = '/es/pruebas';
+const fixtureNativePath = '/es/pruebas/proyecto-demo';
 const testHost = 'chsilowzrtumbcofspwv.supabase.co';
 const backend = new URL(process.env.SUPABASE_URL || 'https://sin-configurar.invalid');
 const anonKey = process.env.SUPABASE_ANON_KEY || '';
@@ -33,11 +35,8 @@ const secretaryConfig=secretaryEnabled?{
   endpoint:safeBackend+'/functions/v1/secretario',
   feedbackEnabled:process.env.MODERNO_SECRETARY_FEEDBACK_ENABLED==='true'
 }:null;
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
-const projectFiles = new Set(['/plan-editor.js','/cad-viewer.js','/brand/reui/inter-latin-wght-normal.woff2','/brand/moderno_app_simbolo_negro.svg','/brand/moderno_app_simbolo_blanco.svg']);
-function projectAsset(pathname) {
-  return projectFiles.has(pathname) || ['/brand/document-pdf/', '/brand/project-icons/', '/brand/icons/plan-viewer/'].some(prefix => pathname.startsWith(prefix));
-}
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+const fixtureTables = new Set(['.bcmap','.icc','.ttf','.otf','.json','.jpg','.jpeg','.gif']);
 const server = http.createServer(async (req, res) => {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return;
@@ -48,19 +47,25 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(403); res.end(); return;
     }
     if (standaloneProject && pathname === '/') {
-      res.writeHead(302, { Location: projectPreviewPath }); res.end(); return;
+      res.writeHead(302, { Location: fixtureShellPath }); res.end(); return;
     }
     const projectPage = pathname === projectPreviewPath || pathname === projectPreviewPath + '/';
     const projectBundle = pathname.startsWith(projectPreviewRoot);
-    if ((!projectPreviewEnabled && projectPage) ||
-        (standaloneProject && !projectPage && !projectBundle && !projectAsset(pathname))) {
+    const fixtureNative = pathname === fixtureNativePath;
+    const fixtureShell = standaloneProject && [fixtureShellPath, fixtureShellPath + '/'].includes(pathname);
+    const fixtureApp = fixtureShell || (projectPreviewEnabled && fixtureNative);
+    const ext = path.extname(pathname);
+    const previewAsset = Boolean(ext && ext !== '.html' && (types[ext] || fixtureTables.has(ext)));
+    if ((!projectPreviewEnabled && (projectPage || fixtureNative)) ||
+        (standaloneProject && !projectPage && !fixtureApp && !previewAsset && pathname !== projectPreviewRoot + 'preview.html')) {
       res.writeHead(404); res.end(); return;
     }
     let file = path.resolve(root, '.' + pathname);
     if (file !== path.resolve(root) && !file.startsWith(root)) {
       res.writeHead(403); res.end(); return;
     }
-    if (projectPage) file = path.join(root, projectPreviewRoot, 'preview.html');
+    if (fixtureApp) file = path.join(root, 'index.html');
+    else if (projectPage) file = path.join(root, projectPreviewRoot, 'preview.html');
     else if (pathname === '/' || !path.extname(pathname)) {
       if (projectBundle || standaloneProject) {
         res.writeHead(404); res.end(); return;
@@ -68,17 +73,34 @@ const server = http.createServer(async (req, res) => {
       file = path.join(root, 'index.html');
     }
     let body = await readFile(file);
-    const isProjectPreview = projectPage || projectBundle || standaloneProject;
-    if(projectPage)body=Buffer.from(body.toString().replace('<html lang="es"', '<html data-standalone lang="es"'));
-    if(path.extname(file)==='.html'&&!isProjectPreview){
+    const isProjectPreview = projectPage || projectBundle || standaloneProject || fixtureApp;
+    if (projectPage || (projectPreviewEnabled && pathname === projectPreviewRoot + 'preview.html')) {
+      body=Buffer.from(body.toString().replace('<html lang="es"', '<html data-integrated'+(projectPage?' data-standalone':'')+' lang="es"'));
+    }
+    if(path.extname(file)==='.html'&&(!isProjectPreview||fixtureApp)){
+      const localKey=fixtureApp?'moderno_lienzo_ficticio_'+(fixtureNative?'native':'shell'):'moderno_pruebas_'+backend.hostname.split('.')[0];
+      const secretary=fixtureApp?{enabled:false}:(secretaryConfig||{enabled:false});
       body=Buffer.from(body.toString()
       .replace('const SUPABASE_URL = "https://auth.moderno.app";', 'const SUPABASE_URL = '+JSON.stringify(safeBackend)+';')
-      .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(anonKey)+';')
-      .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');')
-      .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';'));
-      if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');'))throw new Error('No se pudo aislar el HTML');
+      .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(fixtureApp?'':anonKey)+';')
+      .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretary)+');')
+      .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify(localKey)+';'));
+      if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify(localKey)+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretary)+');'))throw new Error('No se pudo aislar el HTML');
+      if(fixtureApp){
+        const role=fixtureNative?'native':'shell';
+        body=Buffer.from(body.toString()
+          .replace(/const MAIL_FUNCTION_(URL|ANON_KEY) = "[^"]*";/g, 'const MAIL_FUNCTION_$1 = "";')
+          .replace(/<script\b[^>]*\bsrc="https?:[^"]*"[^>]*>\s*<\/script>/gi, '')
+          .replace(/<link\b[^>]*\bhref="https?:[^"]*"[^>]*>/gi, '')
+          .replace(/@import\s+url\(["']?https?:[^;]+;/gi, '')
+          .replace('<html lang="es">','<html lang="es" data-project-fixture="'+role+'">')
+          .replace('</head>','<link rel="stylesheet" href="/brand/vista-proyecto/stage.css"></head>')
+          .replace(/<\/body>(\s*<\/html>\s*)$/,'<script src="/brand/vista-proyecto/stage.js"></script></body>$1'));
+      }
     }
-    const csp = isProjectPreview
+    const csp = fixtureApp
+      ? "default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'self' blob:; form-action 'none'; base-uri 'none'"
+      : isProjectPreview
       ? "default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; form-action 'none'; base-uri 'none'"
       : "connect-src 'self' "+safeBackend+' wss://'+backend.hostname;
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Security-Policy':csp });
