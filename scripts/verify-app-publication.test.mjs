@@ -30,18 +30,16 @@ test('publication checks every public entry/module with no credentials and a fix
  await verifyPublication({readResource:async name=>Buffer.from(name),revision:'fictional-revision',fetchResource:async(url,options)=>{
   assert.equal(url.hostname,'app.moderno.app');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(url.searchParams.get('publication'),'fictional-revision');
   seen.push(url.pathname);
-  return new Response(['/','/es/documentos','/es/informes','/es/pruebas'].includes(url.pathname)?'index.html':url.pathname.slice(1));
+  return new Response(['/','/es/documentos','/es/informes'].includes(url.pathname)?'index.html':url.pathname.slice(1));
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(seen.length,207+chunks.length);
+ assert.equal(seen.length,197+chunks.length);
+ assert.ok(seen.includes('/retire-project-trial.js'));
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
  assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));
  assert.ok(seen.includes('/es/documentos'));
  assert.ok(seen.includes('/es/informes'));
- assert.ok(seen.includes('/es/pruebas'));
- assert.ok(seen.includes('/brand/vista-proyecto/example.pdf'));
- assert.ok(seen.includes('/brand/vista-proyecto/native.html'));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{

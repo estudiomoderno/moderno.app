@@ -40,12 +40,11 @@ var ModernoCadViewer=(()=>{
   for(const e of model.entities){e.points.forEach(p=>p&&add(p.x,p.y));if(['CIRCLE','ARC'].includes(e.type)&&e.points[0]){add(e.points[0].x-e.radius,e.points[0].y-e.radius);add(e.points[0].x+e.radius,e.points[0].y+e.radius);}}
   if(!Number.isFinite(minX)||maxX===minX||maxY===minY)throw Error('El DXF no contiene una extensión visible.');return {minX,minY,maxX,maxY,width:maxX-minX,height:maxY-minY};
  }
- function paint(model,canvas,{quality='display',hiddenLayers=[]}={}){
+ function paint(model,canvas,{quality='display'}={}){
   const box=bounds(model),density=quality==='display'?Math.max(1,Math.min(2,Number(globalThis.devicePixelRatio)||1)):1,max=Math.min(3600,2400*density),ratio=box.width/box.height;canvas.width=Math.max(640*density,Math.min(max,Math.round(ratio>=1?max:max*ratio)));canvas.height=Math.max(480*density,Math.min(max,Math.round(ratio>=1?max/ratio:max)));
   const ctx=canvas.getContext('2d'),pad=Math.max(28,Math.min(canvas.width,canvas.height)*.05),scale=Math.min((canvas.width-pad*2)/box.width,(canvas.height-pad*2)/box.height),sx=x=>pad+(x-box.minX)*scale,sy=y=>canvas.height-pad-(y-box.minY)*scale;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.lineWidth=Math.max(1,Math.min(2,scale*.02));ctx.lineCap='round';ctx.lineJoin='round';
-  const hidden=new Set(hiddenLayers);
-  for(const e of model.entities){if(hidden.has(e.layer))continue;ctx.strokeStyle=e.color||model.layers.find(l=>l.name===e.layer)?.color||'#343434';ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();
+  for(const e of model.entities){ctx.strokeStyle=e.color||model.layers.find(l=>l.name===e.layer)?.color||'#343434';ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();
    if(e.type==='LINE'&&e.points[1]){ctx.moveTo(sx(e.points[0].x),sy(e.points[0].y));ctx.lineTo(sx(e.points[1].x),sy(e.points[1].y));ctx.stroke();}
    else if(e.type==='LWPOLYLINE'){e.points.forEach((p,i)=>i?ctx.lineTo(sx(p.x),sy(p.y)):ctx.moveTo(sx(p.x),sy(p.y)));if(e.closed)ctx.closePath();ctx.stroke();}
    else if(e.type==='CIRCLE'){ctx.arc(sx(e.points[0].x),sy(e.points[0].y),Math.abs(e.radius*scale),0,Math.PI*2);ctx.stroke();}

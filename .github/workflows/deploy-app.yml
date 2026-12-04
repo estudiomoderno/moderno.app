@@ -57,7 +57,6 @@ jobs:
         run: |
           mkdir -p release-assets release-entry
           cp -a app/. release-assets/
-          node scripts/project-demo-page.mjs release-assets/brand/vista-proyecto/native.html
           mv release-assets/index.html release-entry/index.html
           mkdir -p release-mail-support/api release-mail-entry/api
           cp mailer/autorizar-invitacion.php release-mail-support/api/
