@@ -80,7 +80,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
 @media(max-width:760px){
  .studio-shopping .shopping-room-picker{flex:1 1 160px;min-width:120px}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
- body.project-studio-active #secretary-reopen{bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}
+ body.project-studio-active #secretary-reopen[data-mode=finance-local]{bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}
  body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
  body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px);bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}
 }
