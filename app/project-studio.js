@@ -107,7 +107,8 @@ window.ModernoProjectStudio=(()=>{
   const ctx=context(),sec=section();
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='notas'){
-   if(!notes||notes.pid!==p.id){const value=typeof p.notes==='string'?p.notes:'';notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly:p.notes!=null&&typeof p.notes!=='string'};}
+   const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
+   if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};
    panel.replaceChildren();const target=host(panel,'studio-notes-host');mount(target,notesProps());return;
   }
   if(sec!=='planos'&&sec!=='listas')return;

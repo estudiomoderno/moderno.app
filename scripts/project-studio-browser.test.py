@@ -95,6 +95,9 @@ try:
    page.get_by_role('tab',name='Notas',exact=True).click()
    field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
    expect(field).to_have_value('Notas anteriores que deben conservarse')
+   page.evaluate("state.projects[0].notes='Nota remota ficticia';render()")
+   expect(field).to_have_value('Nota remota ficticia')
+   page.evaluate("state.projects[0].notes='Notas anteriores que deben conservarse';render()")
    field.fill('Nota de prueba sin guardar')
    page.get_by_role('tab',name='Tareas',exact=True).click()
    expect(page.get_by_role('alertdialog')).to_be_visible()
@@ -113,7 +116,7 @@ try:
    # Every exit uses the existing confirmation; cancelling retains both text and context.
    field.fill('Borrador protegido')
    page.evaluate("state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'Otro proyecto ficticio',notes:'Otra nota'})")
-   for action in ["projTab('tareas')","go('proyectos')","projectOpen(9002)","ModernoProjectWorkspace.close(9001)","projectChangeSpace('cm')","prepareAppReload(()=>{})","sbLogout()"]:
+   for action in ["projTab('tareas')","go('proyectos')","projectOpen(9002)","ModernoProjectWorkspace.close(9001)","projectChangeSpace('cm')","document.querySelector('#settings-switch [data-workspace=\"0\"]').click()","prepareAppReload(()=>{})","sbLogout()"]:
     page.evaluate(action);expect(page.get_by_role('alertdialog')).to_be_visible()
     page.get_by_role('button',name='Seguir editando',exact=True).click()
     expect(field).to_have_value('Borrador protegido')

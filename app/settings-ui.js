@@ -189,7 +189,7 @@ window.SettingsUI=(()=>{
     const bank=e.target.closest('[data-settings-bank]');if(bank&&draft&&section==='impuestos'&&!busy){draft.paymentIban=bank.dataset.settingsBank==='account'?state.account.iban:state.emitter.iban;status('Cuenta elegida. Pulsa Guardar cambios.');render();return;}
     const b=e.target.closest('[data-settings-section],[data-settings-action],[data-workspace],[data-workspace-edit]');if(!b)return;
     if(b.dataset.settingsSection){open(b.dataset.settingsSection);return;}
-    if(b.dataset.workspace!==undefined){discardThen(()=>{const k=b.dataset.workspace==='all'?'all':visibleWsOrder()[+b.dataset.workspace];if(k){state.brandFilter=k;render();document.getElementById('settings-switch').open=false;}});return;}
+    if(b.dataset.workspace!==undefined){discardThen(()=>{const k=b.dataset.workspace==='all'?'all':visibleWsOrder()[+b.dataset.workspace];if(k){projectChangeSpace(k);document.getElementById('settings-switch').open=false;}});return;}
     if(b.dataset.workspaceEdit!==undefined){discardThen(()=>wsEditModal(visibleWsOrder()[+b.dataset.workspaceEdit]));return;}
     const a=b.dataset.settingsAction;
     if(a==='photo')document.getElementById('settings-photo').click();
