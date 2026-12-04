@@ -172,6 +172,8 @@ try:
    page.get_by_role('combobox',name='Buscar proyecto para abrir',exact=True).fill('9002')
    page.locator('.pw-project-choice').first.click()
    page.wait_for_function('state.currentProject===9002')
+   expect(page.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_have_attribute('aria-expanded','false')
+   expect(page.locator('#project-window-9002')).to_be_visible()
    page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
    assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
    assert page.evaluate('projectPlanDialog.context()')==position
@@ -191,7 +193,7 @@ try:
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
    windows=page.locator('#project-window-bar')
-   assert windows.get_by_role('tab').count()==14
+   expect(windows.get_by_role('tab')).to_have_count(14)
    expect(windows.locator('[data-folder-raised]')).to_have_count(1)
    page.wait_for_function("""()=>{
     const tabs=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot?.querySelector('.pw-tabs');
@@ -213,7 +215,7 @@ try:
    total=page.evaluate('state.projects.length')
    active.press('Delete')
    page.wait_for_function('state.currentProject===9013')
-   assert page.locator('#project-window-bar [role=tab]').count()==13
+   expect(windows.get_by_role('tab')).to_have_count(13)
    assert page.evaluate('state.projects.length')==total
    windows.locator('button.pw-close[data-project="9012"]').click()
    expect(windows.get_by_role('tab')).to_have_count(12)

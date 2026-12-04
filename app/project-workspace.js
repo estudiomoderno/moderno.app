@@ -68,7 +68,7 @@ var ModernoProjectWorkspace=(()=>{
    utilCalc();
   }
   const main=$('.main');if(main)main.scrollTop=saved?.scroll||0;
-  focusCurrent();return true;
+  closePicker();focusCurrent();return true;
  }
  function close(id){
   if(!active()||guardEdit(()=>close(id)))return false;sync();if(!windows.has(key(id))||blocked())return false;

@@ -82,7 +82,6 @@ export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearch
  const norm=(value:string)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const matches=useMemo(()=>projects.filter(item=>norm(item.search).includes(norm(query))).slice(0,50),[projects,query]);
  useEffect(()=>{setQuery('');if(searchOpen)input.current?.focus();},[searchOpen]);
- function choose(id:string){if(onOpen(id))onSearchClose();}
  return <div className="pw-window-controls flex items-center gap-1" data-search-open={searchOpen}>
   <Button size="icon" variant="outline" className="relative pw-all" aria-label="Ver todos los proyectos" title="Ver todos los proyectos" onClick={onList}>
    <HouseIcon aria-hidden="true"/>
@@ -99,7 +98,7 @@ export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearch
       {searchOpen&&<AutocompleteContent container={container}>
        <AutocompleteEmpty>No hay proyectos que coincidan.</AutocompleteEmpty>
        <AutocompleteList>
-        {(item:ProjectOption)=><AutocompleteItem key={item.id} value={item} className="pw-project-choice" onClick={()=>choose(item.id)}>{item.value}</AutocompleteItem>}
+        {(item:ProjectOption)=><AutocompleteItem key={item.id} value={item} className="pw-project-choice" onClick={()=>onOpen(item.id)}>{item.value}</AutocompleteItem>}
        </AutocompleteList>
       </AutocompleteContent>}
      </Autocomplete>
