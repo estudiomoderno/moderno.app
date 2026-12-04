@@ -4557,7 +4557,7 @@ function render(){
 /* =================== VIEWS =================== */
 function projectTrialUrl(){
   const scope=encodeURIComponent(JSON.stringify([String(ESTUDIO_ID),String(state.sessionUser.id)]));
-  return "/brand/vista-proyecto/preview.html?v=3#"+scope;
+  return "/brand/vista-proyecto/preview.html?v=5#"+scope;
 }
 function vProjectTrials(){
   return '<iframe id="project-trial-preview" title="Vista proyecto" referrerpolicy="no-referrer" src="'+projectTrialUrl()+'"></iframe>';
@@ -11855,7 +11855,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.42";
+const MODERNO_VER="v2.0.43";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14163,7 +14163,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2028">
 <script src="/page-breadcrumbs.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2030">
-<link rel="stylesheet" href="/brand/vista-proyecto/host.css?v=3">
+<link rel="stylesheet" href="/brand/vista-proyecto/host.css?v=5">
+<script src="/brand/vista-proyecto/host.js?v=5"></script>
 <script src="/finance-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/calendar-ui.js?v=2011"></script>

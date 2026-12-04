@@ -69,6 +69,7 @@ def exercise(browser, width, height):
     page.route('**/*', isolate)
     page.goto(URL)
     frame = page.frame_locator('#project-trial-preview')
+    page.evaluate("localStorage.setItem('test-real-state','original'); sessionStorage.setItem('test-real-state','original')")
     expect(frame.get_by_role('heading', name='Casa Lirio')).to_be_visible()
     paper(frame)
     expect(page.locator('#desktop-header')).to_be_hidden()
@@ -134,6 +135,14 @@ def exercise(browser, width, height):
     button(panel, 'Abrir lista completa').click()
     full = frame.frame_locator('.pv-native-frame')
     expect(full.get_by_text('Presupuesto de la estancia', exact=True)).to_be_visible(timeout=18000)
+    assert full.locator('html').evaluate("""() => {
+      if (sb !== null || window.indexedDB !== undefined || localStorage.getItem('test-real-state')
+        || sessionStorage.getItem('test-real-state')) return false;
+      localStorage.setItem('test-real-state', 'demo');
+      sessionStorage.setItem('test-real-state', 'demo');
+      return true;
+    }""")
+    assert page.evaluate("localStorage.getItem('test-real-state')==='original' && sessionStorage.getItem('test-real-state')==='original'")
     expect(full.get_by_text('980,00 €', exact=True).first).to_be_visible()
     button(full, 'Editar Sofá modular').click()
     expect(full.locator('#itQty')).to_have_value('1')

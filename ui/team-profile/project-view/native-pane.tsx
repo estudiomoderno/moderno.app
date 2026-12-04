@@ -56,7 +56,8 @@ export function NativePane({ title, tab, data, roomId, onEdit, onClose }: {
     </header>
     {error && <p role="alert" className="text-destructive px-3 py-2">{error}</p>}
     {!ready && !error && <p role="status" className="flex items-center gap-2 p-3 text-sm"><Spinner /> Abriendo {title.toLocaleLowerCase('es')}…</p>}
-    <iframe ref={iframe} title={title} src="/es/pruebas/proyecto-demo" className="pv-native-frame" referrerPolicy="no-referrer"
+    <iframe ref={iframe} title={title} src="/brand/vista-proyecto/native.html?v=5" className="pv-native-frame" referrerPolicy="no-referrer"
+      sandbox="allow-scripts allow-same-origin allow-modals allow-downloads"
       onLoad={() => {
         const api = bridge()
         if (!api) { setError('No se pudo abrir la vista en el entorno de pruebas.'); return }

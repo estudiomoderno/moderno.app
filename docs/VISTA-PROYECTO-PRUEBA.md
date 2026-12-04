@@ -12,6 +12,8 @@ SUPABASE_URL=https://chsilowzrtumbcofspwv.supabase.co PORT=3000 node scripts/dev
 
 La ruta integrada es **/es/pruebas**. Abre la URL de HTTP Preview del puerto 3000 con esa ruta. **/es/vista-proyecto** abre el lienzo aislado para comprobaciones sin la navegación general. El servidor aplica una configuración sin autenticación remota a la carcasa ficticia y a la vista de apartados nativos.
 
+La demo también se sirve desde **app.moderno.app → Pruebas**, con el mismo acceso que tenía esa entrada. El despliegue genera la vista nativa a partir del HTML actual, con conexiones de datos desactivadas y almacenamiento temporal aislado. Solo el lienzo guarda las modificaciones ficticias en su espacio local del navegador.
+
 ## Recorridos
 
 - **Compras** abre las filas compactas junto al plano. Seleccionar una fila marca sus referencias y **Ver en plano** centra una de ellas. **Abrir lista completa** usa vProject, vRoom y los manejadores originales de Moderno para navegar por las listas, editar productos y calcular sus importes. La edición y la ficha visual utilizan los mismos identificadores de partida. **Volver al plano** recupera el encuadre y la selección.

@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import {projectDemoAsset, projectDemoCsp, projectDemoPage} from './project-demo-page.mjs';
 
 const root = fileURLToPath(new URL('../app/', import.meta.url));
 const port = Number(process.env.PORT || 3000);
@@ -10,7 +11,7 @@ const projectPreviewEnabled = process.argv.slice(2).includes('--vista-proyecto')
 const projectPreviewPath = '/es/vista-proyecto';
 const projectPreviewRoot = '/brand/vista-proyecto/';
 const fixtureShellPath = '/es/pruebas';
-const fixtureNativePath = '/es/pruebas/proyecto-demo';
+const fixtureNativePath = '/' + projectDemoAsset;
 const testHost = 'chsilowzrtumbcofspwv.supabase.co';
 const backend = new URL(process.env.SUPABASE_URL || 'https://sin-configurar.invalid');
 const anonKey = process.env.SUPABASE_ANON_KEY || '';
@@ -77,28 +78,19 @@ const server = http.createServer(async (req, res) => {
     if (projectPage || (projectPreviewEnabled && pathname === projectPreviewRoot + 'preview.html')) {
       body=Buffer.from(body.toString().replace('<html lang="es"', '<html data-integrated'+(projectPage?' data-standalone':'')+' lang="es"'));
     }
-    if(path.extname(file)==='.html'&&(!isProjectPreview||fixtureApp)){
-      const localKey=fixtureApp?'moderno_lienzo_ficticio_'+(fixtureNative?'native':'shell'):'moderno_pruebas_'+backend.hostname.split('.')[0];
-      const secretary=fixtureApp?{enabled:false}:(secretaryConfig||{enabled:false});
+    if(fixtureApp){
+      body=Buffer.from(projectDemoPage(body.toString(),fixtureNative?'native':'shell'));
+    }else if(path.extname(file)==='.html'&&!isProjectPreview){
+      const localKey='moderno_pruebas_'+backend.hostname.split('.')[0];
+      const secretary=secretaryConfig||{enabled:false};
       body=Buffer.from(body.toString()
       .replace('const SUPABASE_URL = "https://auth.moderno.app";', 'const SUPABASE_URL = '+JSON.stringify(safeBackend)+';')
-      .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(fixtureApp?'':anonKey)+';')
+      .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(anonKey)+';')
       .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretary)+');')
       .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify(localKey)+';'));
       if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify(localKey)+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretary)+');'))throw new Error('No se pudo aislar el HTML');
-      if(fixtureApp){
-        const role=fixtureNative?'native':'shell';
-        body=Buffer.from(body.toString()
-          .replace(/const MAIL_FUNCTION_(URL|ANON_KEY) = "[^"]*";/g, 'const MAIL_FUNCTION_$1 = "";')
-          .replace(/<script\b[^>]*\bsrc="https?:[^"]*"[^>]*>\s*<\/script>/gi, '')
-          .replace(/<link\b[^>]*\bhref="https?:[^"]*"[^>]*>/gi, '')
-          .replace(/@import\s+url\(["']?https?:[^;]+;/gi, '')
-          .replace('<html lang="es">','<html lang="es" data-project-fixture="'+role+'">')
-          .replace('</head>','<link rel="stylesheet" href="/brand/vista-proyecto/stage.css"></head>')
-          .replace(/<\/body>(\s*<\/html>\s*)$/,'<script src="/brand/vista-proyecto/stage.js"></script></body>$1'));
-      }
     }
-    const csp = fixtureApp
+    const csp = fixtureNative ? projectDemoCsp : fixtureApp
       ? "default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'self' blob:; form-action 'none'; base-uri 'none'"
       : isProjectPreview
       ? "default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; form-action 'none'; base-uri 'none'"

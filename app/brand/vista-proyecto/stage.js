@@ -1,4 +1,4 @@
-/* Bootstrap only the fixture pages emitted by the isolated dev server. */
+/* Bootstrap only the generated pages that have no Supabase client. */
 (()=>{
  'use strict';
  const role=document.documentElement.dataset.projectFixture;
@@ -48,21 +48,8 @@
  showLogin(false);
  ModernoAppLoading.sessionReady();
  if(role==='shell'){
-  window.ModernoTrialShell={
-   toggleMenu(){
-    const trigger=document.querySelector('#moderno-reui-shell [data-sidebar="trigger"]')
-      ||document.querySelector('.sb-toggle');
-    trigger?.click();
-   }
-  };
   go('pruebas');
   document.getElementById('toast')?.classList.remove('show','on');
-  const collapse=()=>{
-   if(matchMedia('(max-width:767px)').matches)return;
-   const trigger=document.querySelector('#moderno-reui-shell [data-sidebar="trigger"][aria-expanded="true"]');
-   trigger?.click();
-  };
-  requestAnimationFrame(()=>requestAnimationFrame(collapse));
   return;
  }
 
