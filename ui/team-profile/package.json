@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "install:document-form": "node install-document-form.mjs",
+    "install:project-tabs": "node install-project-tabs.mjs",
     "build:documents": "node documents/build.mjs"
   },
   "dependencies": {

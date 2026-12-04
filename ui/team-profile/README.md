@@ -10,7 +10,7 @@ Componente aislado encargado por el propietario el 18/10/2026 desde https://reui
 
 `project-settings.tsx` utiliza el último patrón DropdownMenu enviado por el propietario para las opciones del proyecto: Button outline/icon con EllipsisVerticalIcon, contenido w-48 alineado al final, etiqueta Acciones y eliminación destructiva separada. Se conservan las cinco acciones actuales mediante sus botones nativos; no se añaden submenús, atajos o acciones ficticias del ejemplo. Comparte fuente, primitiva y estilos originales con los otros componentes aislados.
 
-`project-windows.tsx` incorpora el patrón Badge outline con `gap-0.5` y Button ghost/icon `size-3 hover:bg-transparent` que envió el propietario: el título selecciona la pestaña y XIcon la cierra. Conserva las medidas originales del Badge (20 px, texto 12 px) y del cierre (12 px). La casa usa el mismo Button outline/icon de 32 px que las notificaciones, con HouseIcon de 16 px y sin contador. El código de ventanas mantiene sus guardas y callbacks; el estado de navegación no se duplica en React. Se conserva el componente entre cambios de pestaña, y se elimina al salir de su ámbito. La variante style-nova procede literalmente de styles/globals.css para respetar el radio original del Badge.
+Antes de App Shell 31, `project-windows.tsx` usaba el patrón Badge outline y el botón de cierre pequeño que envió el propietario. La casa utiliza Button outline/icon de 32 px, con HouseIcon de 16 px. El código de ventanas mantiene sus guardas y callbacks. El componente se conserva al cambiar de pestaña y se desmonta al salir de su ámbito.
 
 Desde v3.65.53, el propietario pide alinear toda la franja: el Badge adopta `h-8` (32 px) sin cambiar texto ni cierre. «+» usa Button ghost/icon con PlusIcon y despliega hacia la derecha, durante 220 ms, el patrón Autocomplete original. Se conservan su Input de 32 px/texto de 14 px, listado, Empty y ScrollArea originales. Los proyectos existentes reemplazan los elementos de ejemplo, con búsqueda por número, nombre y cliente, incluyendo acentos; se muestran hasta 50 coincidencias. La adaptación de Autocomplete se limita a un contenedor opcional para mantener su portal en Shadow DOM, igual que el menú. Procedencia de ambas primitivas en SOURCE.json. La sección Scroll Area de style-nova.css se copia literalmente del mismo origen. Escape/cierre exterior vuelven a contraer el campo; movimiento reducido desactiva la transición. El contenedor usa overflow:clip para evitar desplazamientos de la entrada al recibir foco durante el despliegue.
 
@@ -20,6 +20,8 @@ Construcción reproducible, desde la raíz del repositorio:
 
 ```sh
 npm ci --prefix ui/team-profile --ignore-scripts --no-audit --no-fund
+npm run install:document-form --prefix ui/team-profile
+npm run install:project-tabs --prefix ui/team-profile
 npm run build --prefix ui/team-profile
 node --test scripts/reui-profile-build.test.mjs
 ```
@@ -45,3 +47,11 @@ La presentación se monta después de cargar su CSS para que Cancelar reciba el 
 `document-form.tsx` adapta la tarjeta, la barra y las secciones de `@reui/form-3` a los datos y operaciones de Moderno.app. La sección original se recupera con la licencia existente y permanece en `licensed/`, fuera de Git. Para recompilar desde este directorio, ejecuta `npm ci`, `npm run install:document-form` y `npm run build`. En Codex Cloud, el instalador de Node usa `NODE_USE_ENV_PROXY=1` cuando el entorno exige pasar por el proxy.
 
 La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegido en la sesión es una preferencia de presentación y queda fuera del registro financiero y de la revisión de Compras. Las pruebas de navegador usan documentos ficticios y bloquean las escrituras de red.
+
+## Pestañas de proyectos · App Shell 31
+
+`install:project-tabs` recupera **Folder Tab Workspace** en la variante Base Nova con la licencia existente. El instalador comprueba la identidad de las dos fuentes y extrae las curvas SVG, los tonos, la tipografía y los estados de `workspace-panel.tsx` en `licensed/`. La compilación integra esas piezas en el producto. [Bloque oficial](https://reui.io/blocks/application/app-shell/app-shell-31)
+
+`project-windows.tsx` emplea Tabs originales y extiende el carril del bloque para el número variable de proyectos del estudio. Los nombres largos se desplazan dentro del carril. El buscador, la casa y el cierre delegan en el controlador actual. Este conserva el apartado, el plano, el encuadre y la protección de los cambios pendientes. En móvil estrecho, el buscador ocupa temporalmente el espacio del carril.
+
+`scripts/project-studio-browser.test.py` comprueba la geometría, los controles y la conservación del contexto con datos ficticios. La reversión consiste en revertir el cambio de interfaz y publicar la revisión anterior.

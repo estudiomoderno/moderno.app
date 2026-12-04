@@ -16,6 +16,7 @@
 @source "./shopping-add.tsx";
 @source "./new-project.tsx";
 @source "./project-windows.tsx";
+@source "./licensed/project-folder-track.ts";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";
@@ -91,19 +92,32 @@
 .mail-signature-save:hover{background:#0055dc!important}
 .mail-signature-editor:empty:before{content:attr(data-placeholder);color:var(--muted-foreground);pointer-events:none}
 .ha-menu-icon {display:inline-block;width:16px;height:16px;flex:0 0 16px;background:currentColor;mask:var(--ha-menu-icon) center/contain no-repeat;-webkit-mask:var(--ha-menu-icon) center/contain no-repeat}
-/* Layout only: retain original Badge typography/height and size-3 close Button. */
+/* Adapt the width of the App Shell 31 track to an arbitrary number of projects. */
 .pw-window-controls {min-width:0}
-.pw-tabs {min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px}
+.pw-tabs {display:block;width:var(--folder-track-compact);min-width:0;overflow-x:auto;scrollbar-width:none}
 .pw-tabs::-webkit-scrollbar {display:none}
-.pw-tabs:empty {display:none}
-.pw-tab.is-active {background:var(--muted)}
-.pw-tab-select {min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.pw-tab-title {display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pw-tab-select:focus-visible {outline:2px solid var(--ring);outline-offset:1px}
+.pw-folder-track {width:var(--folder-track-compact);height:37px}
+.pw-folder-track:has(.pw-tab:only-child) {width:100%}
+.pw-tab-title {display:block;max-width:calc(100% - 1.5rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-tab .pw-close {position:absolute;inset-inline-end:.25rem;top:50%;translate:0 -50%}
+@media(min-width:1024px){
+ .pw-tabs,.pw-folder-track {width:var(--folder-track-width)}
+ .pw-folder-track {height:45px}
+}
+@media(max-width:1023px){
+ .pw-tab-title {max-width:calc(100% - 3.25rem)}
+}
 .pw-search-group {display:flex;align-items:center;flex:none}
 .pw-search-collapse {--search-width:clamp(176px,22vw,280px);width:0;height:38px;margin-left:0;overflow:clip;opacity:0;visibility:hidden;transition:width 220ms ease,margin-left 220ms ease,opacity 180ms ease,visibility 0s 220ms}
 .pw-search-collapse[data-open=true] {width:calc(var(--search-width) + 6px);margin-left:5px;opacity:1;visibility:visible;transition:width 220ms ease,margin-left 220ms ease,opacity 180ms ease}
 .pw-search-inner {width:calc(var(--search-width) + 6px);height:38px;max-width:none;box-sizing:border-box;padding:3px}
+@media(max-width:760px){
+ .pw-search-group {min-width:0;flex-shrink:1}
+ .pw-window-controls[data-search-open=true] .pw-tabs {display:none}
+ .pw-window-controls[data-search-open=true] .pw-search-group {flex:1}
+ .pw-search-collapse,.pw-search-inner {min-width:0}
+ .pw-search-inner {max-width:100%}
+}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 
 /* Keep a long route on the shared header row; source typography is unchanged. */
