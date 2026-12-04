@@ -463,3 +463,17 @@
   .finance-period, .finance-context, .finance-secondary > summary, .finance-more, .finance-subnav { display: none !important; }
   .finance-secondary:not([open]) > *:not(summary) { display: block; }
 }
+
+/* The trial owns its canvas and footer within the Finance workspace. */
+#finance-project-preview {
+  display:block;
+  width:100%;
+  height:max(440px,calc(100dvh - 144px));
+  border:1px solid var(--ui-line);
+  border-radius:var(--radius,10px);
+  background:var(--app-surface);
+}
+@media (max-width:699px) {
+  #finance-project-preview {height:max(380px,calc(100dvh - 150px))}
+}
+body:has(#finance-project-preview) #moderno-secretario-corner {visibility:hidden}

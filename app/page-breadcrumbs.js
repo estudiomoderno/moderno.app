@@ -9,10 +9,11 @@ var ModernoPageBreadcrumbs=(()=>{
   {view:'facturas',label:'Ventas'},
   {view:'contabilidad',label:'Gastos'},
   {view:'presupuestos',label:'Presupuestos'},
-  {view:'prevision',label:'Previsión'}
+  {view:'prevision',label:'Previsión'},
+  {view:'vistaproyecto',label:'Vista proyecto'}
  ];
- const financeViews=['informes','presupuestos','facturas','contabilidad','prevision'];
- const labels={documentos:'Documentos',home:'Inicio',proyectos:'Proyectos',proyecto:'Proyecto',estancia:'Estancia',informes:'Resumen',facturas:'Ventas',presupuestos:'Presupuestos',contabilidad:'Gastos',prevision:'Previsión',workspace:'Tareas',agenda:'Agenda',mail:'Mail',calendario:'Calendario',conversaciones:'Conversaciones',biblioteca:'Productos',catalogo:'Servicios',automatizaciones:'Automatizaciones',utilidades:'Utilidades',integraciones:'Integraciones',plugins:'Plugins',plantillas:'Plantillas',tutoriales:'Tutoriales',soporte:'Soporte',ajustes:'Ajustes',admin:'Administración'};
+ const financeViews=finance.map(item=>item.view);
+ const labels={documentos:'Documentos',home:'Inicio',proyectos:'Proyectos',proyecto:'Proyecto',estancia:'Estancia',informes:'Resumen',facturas:'Ventas',presupuestos:'Presupuestos',contabilidad:'Gastos',prevision:'Previsión',vistaproyecto:'Vista proyecto',workspace:'Tareas',agenda:'Agenda',mail:'Mail',calendario:'Calendario',conversaciones:'Conversaciones',biblioteca:'Productos',catalogo:'Servicios',automatizaciones:'Automatizaciones',utilidades:'Utilidades',integraciones:'Integraciones',plugins:'Plugins',plantillas:'Plantillas',tutoriales:'Tutoriales',soporte:'Soporte',ajustes:'Ajustes',admin:'Administración'};
  const allowed=()=>finance.filter(item=>canView(item.view)&&document.querySelector('aside.sidebar .nav-item[data-view="'+item.view+'"]'));
  const financial=()=>financeViews.includes(state.view);
  function routeName(){
@@ -101,6 +102,7 @@ var ModernoPageBreadcrumbs=(()=>{
   const tabs=document.createElement('nav');tabs.className='finance-fallback';tabs.setAttribute('aria-label','Secciones de Finanzas');toolbar.append(tabs);
   const symbols={informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷'};
   sections.forEach(item=>{const b=document.createElement('button');b.type='button';b.dataset.financeView=item.view;const icon=document.createElement('span');icon.className='finance-fallback-icon';icon.setAttribute('aria-hidden','true');icon.textContent=symbols[item.view]||'•';b.append(icon,document.createTextNode(item.label));if(state.view===item.view)b.setAttribute('aria-current','page');b.addEventListener('click',()=>navigate(item.view));tabs.append(b);});
+  if(state.view==='vistaproyecto'){financeBar.append(toolbar);return;}
   const finder=document.createElement('div');finder.className='finance-fallback-search';finder.setAttribute('role','search');finder.setAttribute('aria-label','Buscar en Finanzas');
   const label=document.createElement('button');label.type='button';label.textContent='Buscar';
   const input=document.createElement('input');input.id='finance-search';input.type='search';input.value=state.financeSearch||'';input.placeholder='Factura, presupuesto, cliente o proyecto';input.setAttribute('aria-label','Buscar en Finanzas');label.addEventListener('click',()=>input.focus());input.addEventListener('input',()=>search(input.value));finder.append(label,input);toolbar.append(finder);

@@ -79,10 +79,10 @@ type FinanceToolbarProps={
  onBudgetMode?:(value:string)=>void;
 };
 
-const financeIcons={informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,contabilidad:LandmarkIcon,presupuestos:FileTextIcon,prevision:ChartNoAxesCombinedIcon};
+const financeIcons={informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,contabilidad:LandmarkIcon,presupuestos:FileTextIcon,prevision:ChartNoAxesCombinedIcon,vistaproyecto:FolderKanbanIcon};
 const routeIcons={
  home:LayoutDashboardIcon,proyectos:FolderKanbanIcon,proyecto:FolderKanbanIcon,estancia:FolderKanbanIcon,
- informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,presupuestos:FileTextIcon,contabilidad:LandmarkIcon,prevision:ChartNoAxesCombinedIcon,
+ informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,presupuestos:FileTextIcon,contabilidad:LandmarkIcon,prevision:ChartNoAxesCombinedIcon,vistaproyecto:FolderKanbanIcon,
  workspace:ListTodoIcon,agenda:ContactRoundIcon,mail:MailIcon,calendario:CalendarDaysIcon,conversaciones:MessageSquareIcon,
  biblioteca:PackageIcon,catalogo:WrenchIcon,automatizaciones:ZapIcon,utilidades:CalculatorIcon,integraciones:PlugIcon,plugins:PuzzleIcon,
  plantillas:LayoutTemplateIcon,tutoriales:CirclePlayIcon,soporte:LifeBuoyIcon,ajustes:SettingsIcon,admin:ShieldCheckIcon,
@@ -136,7 +136,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
       </TabsList>
      </div>
     </Tabs>
-    <div className="finance-navbar-controls flex min-w-0 items-center justify-end gap-2">
+    {current!=='vistaproyecto'&&<div className="finance-navbar-controls flex min-w-0 items-center justify-end gap-2">
      <InputGroup className="finance-navbar-search" role="search" aria-label="Buscar en Finanzas">
       <InputGroupAddon>
        <InputGroupButton onClick={()=>searchRef.current?.focus()}><SearchIcon aria-hidden="true" />Buscar</InputGroupButton>
@@ -148,7 +148,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
       {actionLabel&&<Button type="button" className="min-w-0 shrink whitespace-normal" onClick={onCreate}><PlusIcon aria-hidden="true" /><span>{actionLabel}</span></Button>}
       <Button type="button" variant="outline" size="icon" aria-label="Compartir Finanzas" title="Compartir" onClick={onShare}><Share2Icon aria-hidden="true" /></Button>
      </div>
-    </div>
+    </div>}
    </div>
   </header>
   {budgetMode && <Tabs value={budgetMode} data-horizontal="" onValueChange={value=>onBudgetMode?.(String(value))}>

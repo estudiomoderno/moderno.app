@@ -66,7 +66,7 @@ function VisitForm({ onSave }: { onSave: (name: string, date: string) => Promise
   </form>
 }
 
-function ProjectView() {
+function ProjectView({ scope }: { scope: string }) {
   const [data, setData] = useState<Trial>()
   const [panel, setPanel] = useState<Panel>()
   const [selected, setSelected] = useState<string>()
@@ -85,12 +85,12 @@ function ProjectView() {
   const shell = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    recoverTrial().then(setData).catch(() => setFeedback({ text: 'No se pudo leer el almacenamiento de la prueba. Comprueba los permisos de almacenamiento del navegador y vuelve a cargar.', error: true }))
+    recoverTrial(scope).then(setData).catch(() => setFeedback({ text: 'No se pudo leer el almacenamiento de la prueba. Comprueba los permisos de almacenamiento del navegador y vuelve a cargar.', error: true }))
     const media = matchMedia('(max-width: 699px)')
     const update = () => setMobile(media.matches)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
-  }, [])
+  }, [scope])
   useEffect(() => { document.documentElement.classList.toggle('dark', dark) }, [dark])
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
@@ -112,7 +112,7 @@ function ProjectView() {
 
   async function persist(update: (value: Trial) => Trial, message = '') {
     try {
-      setData(await saveTrial(update))
+      setData(await saveTrial(scope, update))
       setFeedback({ text: message, error: false })
       return true
     } catch {
@@ -321,7 +321,7 @@ function ProjectView() {
   return <div ref={shell} className="pv-shell">
     {/* ReUI Pro whiteboard-1 board-toolbar · compact header and grouped document actions. */}
     <header className="bg-background @container/header z-20 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="pv-header-identity flex min-w-0 flex-1 items-center gap-2">
         <img src={dark ? '/brand/moderno_app_simbolo_blanco.svg' : '/brand/moderno_app_simbolo_negro.svg'} className="size-4 shrink-0" alt="" />
         <h1 className="text-sm font-medium whitespace-nowrap">Vista proyecto</h1>
         <span className="text-muted-foreground min-w-0 truncate text-xs">Casa Lirio</span>
@@ -342,7 +342,7 @@ function ProjectView() {
       <PlanCanvas key={plan.id} plan={plan} page={data.page} camera={camera} tool={tool} markers={markers} selected={selected} mobile={mobile}
         onCamera={setCamera} onPages={setPages} onMarker={openMarker} onPlace={anchor => { void placeAt(anchor) }} />
       <div className="pointer-events-none absolute start-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2">
-        <Badge variant="outline" className="bg-background">Moderno Prueba</Badge>
+        <Badge variant="outline" className="bg-background">{scope === 'state' ? 'Moderno Prueba' : 'Vista preliminar'}</Badge>
         <span className="bg-background text-muted-foreground rounded-md border px-2 py-1 text-xs">Datos ficticios · Guardado en este navegador</span>
       </div>
       {tool === 'place' && <div className="bg-background absolute inset-x-3 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border p-2 text-xs">
@@ -389,4 +389,21 @@ function upsertObservation(current: Trial, entry: Observation): Trial {
       : [...current.observations, entry],
   }
 }
-createRoot(document.getElementById('project-view')!).render(<TooltipProvider delay={300}><ProjectView /></TooltipProvider>)
+function previewScope() {
+  if (document.documentElement.hasAttribute('data-standalone')) return 'state'
+  if (window.parent === window) return null
+  try {
+    const context: unknown = JSON.parse(decodeURIComponent(location.hash.slice(1)))
+    if (Array.isArray(context) && context.length === 2 && context.every(value => typeof value === 'string' && /^[a-z0-9_-]{1,80}$/i.test(value))) {
+      return JSON.stringify(context)
+    }
+  } catch { /* An incomplete embed returns to the application entry. */ }
+  return null
+}
+
+const scope = previewScope()
+if (scope) {
+  createRoot(document.getElementById('project-view')!).render(<TooltipProvider delay={300}><ProjectView scope={scope} /></TooltipProvider>)
+} else {
+  location.replace('/es/finanzas/vista-proyecto')
+}

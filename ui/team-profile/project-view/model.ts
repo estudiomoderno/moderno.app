@@ -40,35 +40,38 @@ export function example(): Trial {
   }
 }
 
-const database = new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open('moderno-prueba-vista-proyecto', 1)
-  request.onupgradeneeded = () => request.result.createObjectStore('trial')
-  request.onsuccess = () => resolve(request.result)
-  request.onerror = () => reject(request.error)
-  request.onblocked = () => reject(new Error('Cierra las otras pestañas de la prueba y vuelve a abrirla.'))
-})
+let database: Promise<IDBDatabase> | undefined
+function trialDatabase() {
+  return database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('moderno-prueba-vista-proyecto', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('trial')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => reject(new Error('Cierra las otras pestañas de la prueba y vuelve a abrirla.'))
+  })
+}
 
-export async function recoverTrial(): Promise<Trial> {
-  const db = await database
+export async function recoverTrial(scope: string): Promise<Trial> {
+  const db = await trialDatabase()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('trial')
-    const request = transaction.objectStore('trial').get('state')
+    const request = transaction.objectStore('trial').get(scope)
     request.onsuccess = () => resolve(request.result ?? example())
     request.onerror = () => reject(request.error)
   })
 }
 
-export async function saveTrial(update: (current: Trial) => Trial): Promise<Trial> {
-  const db = await database
+export async function saveTrial(scope: string, update: (current: Trial) => Trial): Promise<Trial> {
+  const db = await trialDatabase()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('trial', 'readwrite')
     const store = transaction.objectStore('trial')
-    const request = store.get('state')
+    const request = store.get(scope)
     let next: Trial
     request.onsuccess = () => {
       try {
         next = update(request.result ?? example())
-        store.put(next, 'state')
+        store.put(next, scope)
       } catch (error) {
         reject(error)
         transaction.abort()

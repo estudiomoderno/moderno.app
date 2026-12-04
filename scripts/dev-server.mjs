@@ -52,7 +52,7 @@ const server = http.createServer(async (req, res) => {
     }
     const projectPage = pathname === projectPreviewPath || pathname === projectPreviewPath + '/';
     const projectBundle = pathname.startsWith(projectPreviewRoot);
-    if ((!projectPreviewEnabled && (projectPage || projectBundle)) ||
+    if ((!projectPreviewEnabled && projectPage) ||
         (standaloneProject && !projectPage && !projectBundle && !projectAsset(pathname))) {
       res.writeHead(404); res.end(); return;
     }
@@ -69,6 +69,7 @@ const server = http.createServer(async (req, res) => {
     }
     let body = await readFile(file);
     const isProjectPreview = projectPage || projectBundle || standaloneProject;
+    if(projectPage)body=Buffer.from(body.toString().replace('<html lang="es"', '<html data-standalone lang="es"'));
     if(path.extname(file)==='.html'&&!isProjectPreview){
       body=Buffer.from(body.toString()
       .replace('const SUPABASE_URL = "https://auth.moderno.app";', 'const SUPABASE_URL = '+JSON.stringify(safeBackend)+';')
@@ -76,7 +77,6 @@ const server = http.createServer(async (req, res) => {
       .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');')
       .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';'));
       if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');'))throw new Error('No se pudo aislar el HTML');
-      if(projectPreviewEnabled)body=Buffer.from(body.toString().replace('<head>', '<head><script>window.MODERNO_PROJECT_PREVIEW=true</script>'));
     }
     const csp = isProjectPreview
       ? "default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; form-action 'none'; base-uri 'none'"

@@ -3,6 +3,7 @@
 @import "./vendor/reui/theme.css";
 @import "./vendor/reui/style-nova.css" layer(base);
 @source not "./documents";
+@source not "./project-view";
 @source "./pattern.tsx";
 @source "./notifications.tsx";
 @source "./project-settings.tsx";

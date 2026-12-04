@@ -1,5 +1,5 @@
 (function(root){
-  const locales={es:{home:'',workspace:'workspace',biblioteca:'biblioteca',proyectos:'proyectos',agenda:'agenda',calendario:'calendario',contabilidad:'contabilidad',prevision:'prevision-cobros',facturas:'facturas',presupuestos:'presupuestos',catalogo:'catalogo',compras:'compras',informes:'informes',documentos:'documentos',plantillas:'plantillas',tutoriales:'tutoriales',soporte:'soporte',utilidades:'utilidades',automatizaciones:'automatizaciones',integraciones:'integraciones',plugins:'plugins',mail:'mail',conversaciones:'conversaciones',admin:'administracion',ajustes:'ajustes'}};
+  const locales={es:{home:'',workspace:'workspace',biblioteca:'biblioteca',proyectos:'proyectos',agenda:'agenda',calendario:'calendario',contabilidad:'contabilidad',prevision:'prevision-cobros',facturas:'facturas',presupuestos:'presupuestos',catalogo:'catalogo',compras:'compras',informes:'informes',vistaproyecto:'finanzas/vista-proyecto',documentos:'documentos',plantillas:'plantillas',tutoriales:'tutoriales',soporte:'soporte',utilidades:'utilidades',automatizaciones:'automatizaciones',integraciones:'integraciones',plugins:'plugins',mail:'mail',conversaciones:'conversaciones',admin:'administracion',ajustes:'ajustes'}};
   const id=v=>/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))?Number(v):null;
   function authCallback(location){return !!(location.hash&&!/^#\//.test(location.hash)&&location.hash!=='#')||/[?&](code|error|access_token|refresh_token)=/.test(location.search||'');}
   function parse(location){
@@ -14,8 +14,8 @@
       else if(parts.length!==2)return null;
       return route;
     }
-    const view=Object.keys(locales.es).find(v=>locales.es[v]===parts[0]);
-    return view!==undefined&&parts.length===1?{locale:'es',view}:null;
+    const view=Object.keys(locales.es).find(v=>locales.es[v]===parts.join('/'));
+    return view!==undefined?{locale:'es',view}:null;
   }
   function path(route){
     if(!locales[route.locale||'es'])throw Error('Idioma no disponible');
