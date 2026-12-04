@@ -100,6 +100,8 @@ try:
    assert popup_box['y']>=0 and popup_box['y']+popup_box['height']<=min(sync['y'],dock['y']), (width,popup_box,sync,dock)
    popup.get_by_role('button',name='Plegar chat',exact=True).click()
    expect(popup).to_be_hidden()
+   minimized=corner.get_by_role('button',name='Restaurar chat',exact=True).bounding_box()
+   assert minimized['y']+minimized['height']<=min(sync['y'],dock['y']), (width,minimized,sync,dock)
    page.get_by_role('tab',name='Notas',exact=True).click()
    field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
    expect(field).to_have_value('Notas anteriores que deben conservarse')
