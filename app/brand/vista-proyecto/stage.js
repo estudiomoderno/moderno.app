@@ -92,7 +92,7 @@
    onChange=change;
   },
   leave(){
-   if(document.querySelector('.overlay.open,dialog[open]'))return {blocked:true};
+   if(document.querySelector('.overlay.open,dialog[open]')||window.ModernoProjectEdit?.active()||window.ModernoUnsavedChanges?.active())return {blocked:true};
    const focused=document.activeElement;
    if(focused instanceof HTMLElement)focused.blur();
    clearTimeout(timer);
