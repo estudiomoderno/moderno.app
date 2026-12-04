@@ -34,13 +34,14 @@ test('publication checks every public entry/module with no credentials and a fix
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(seen.length,202+chunks.length);
+ assert.equal(seen.length,207+chunks.length);
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
  assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));
  assert.ok(seen.includes('/es/documentos'));
  assert.ok(seen.includes('/es/informes'));
  assert.ok(seen.includes('/es/pruebas'));
  assert.ok(seen.includes('/brand/vista-proyecto/example.pdf'));
+ assert.ok(seen.includes('/brand/vista-proyecto/native.html'));
 });
 
 test('HTTP success cannot disguise an old entry, login proxy, or changed asset',async()=>{

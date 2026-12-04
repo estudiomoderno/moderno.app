@@ -12,7 +12,7 @@ import { FileUploadCompact } from '../file-upload-compact'
 import { Choice, choices, RoomChoice } from './controls'
 import { EditableDetailRow } from './editable-detail-row'
 import { downloadBlob } from './plan'
-import { formattedDate, observationStatuses, purchaseStatuses, rooms, units, tasks, type Visit, type Observation, type Purchase } from './model'
+import { formattedDate, observationStatuses, purchaseStatuses, rooms, units, type Reference, type Visit, type Observation, type Purchase } from './model'
 
 function Property({ label, value, display, inputType = 'text', options, room, onSave }: {
   label: string; value: string; display?: ReactNode; inputType?: string; options?: string[]; room?: boolean; onSave: (value: string) => Promise<boolean>
@@ -35,7 +35,7 @@ function Property({ label, value, display, inputType = 'text', options, room, on
     <EditableDetailRow label={label} display={display ?? <span className="min-w-0 wrap-break-word text-sm">{value}</span>}
       editing={editing} saving={saving} onEdit={() => { setDraft(value); setError(''); setEditing(true) }}
       onSave={save} onCancel={() => { setError(''); setEditing(false) }}
-      renderEdit={active => room ? <RoomChoice rooms={rooms} value={draft} onChange={setDraft} />
+      renderEdit={active => room ? <RoomChoice rooms={options ?? (rooms.includes(value) ? rooms : [...rooms, value])} value={draft} onChange={setDraft} />
         : options ? <Choice label={label} value={draft} options={choices(options)} onChange={setDraft} className="w-full border-0 shadow-none" />
         : <InputGroupInput type={inputType} step={inputType === 'number' ? 'any' : undefined}
           aria-label={label} disabled={!active} value={draft} onChange={event => setDraft(event.target.value)}
@@ -49,8 +49,8 @@ function Property({ label, value, display, inputType = 'text', options, room, on
 }
 
 // ReUI Pro form-7 · shared Frame and reusable property rows in desktop and mobile.
-export function PurchaseDetails({ item, onChange, onPlace, onRemove, onLocate, onObservation, observations, onOpenObservation }: {
-  item: Purchase; onChange: (patch: Partial<Purchase>) => Promise<boolean>; onPlace: () => void; onRemove: () => void;
+export function PurchaseDetails({ item, reference, referenceCount, canPlace, onChange, onPlace, onAdd, onRemove, onLocate, onObservation, observations, onOpenObservation }: {
+  item: Purchase; reference?: Reference; referenceCount: number; canPlace: boolean; onAdd: () => void; onChange: (patch: Partial<Purchase>) => Promise<boolean>; onPlace: () => void; onRemove: () => void;
   onLocate: () => void; onObservation: () => void; observations: Observation[]; onOpenObservation: (item: Observation) => void
 }) {
   return <div className="grid gap-3">
@@ -67,9 +67,10 @@ export function PurchaseDetails({ item, onChange, onPlace, onRemove, onLocate, o
       </FramePanel>
     </Frame>
     <div className="flex flex-wrap gap-2 px-2">
-      {item.anchor && <Button variant="outline" size="sm" onClick={onLocate}><MapPinIcon /> Localizar en el plano</Button>}
-      <Button variant="outline" size="sm" onClick={onPlace}>{item.anchor ? 'Mover referencia' : 'Colocar referencia'}</Button>
-      {item.anchor && <Button variant="outline" size="sm" onClick={onRemove}>Quitar referencia</Button>}
+      {reference && <Button variant="outline" size="sm" onClick={onLocate}><MapPinIcon /> Ver en plano</Button>}
+      <Button variant="outline" size="sm" disabled={!canPlace} onClick={onPlace}>{reference ? 'Mover referencia' : 'Colocar referencia'}</Button>
+      {reference && <Button variant="outline" size="sm" disabled={!canPlace} onClick={onRemove}>Quitar referencia</Button>}
+      {referenceCount > 0 && <Button variant="outline" size="sm" disabled={!canPlace} onClick={onAdd}>Añadir otra referencia</Button>}
     </div>
     <div className="grid gap-2 px-2">
       <h3 className="text-sm font-medium">Observaciones relacionadas</h3>
@@ -123,9 +124,9 @@ export function VisitTimeline({ entries, visit, onOpen }: { entries: Observation
   </section>
 }
 
-export function ObservationForm({ initial, purchases, visits, onSave, onLocate, allowMove }: {
-  initial: Observation; purchases: Purchase[]; visits: Visit[]; onSave: (entry: Observation, place: boolean) => Promise<boolean>;
-  onLocate?: () => void; allowMove?: boolean
+export function ObservationForm({ initial, purchases, visits, tasks, onSave, onLocate, allowMove, allowPlacement }: {
+  initial: Observation; purchases: Purchase[]; visits: Visit[]; tasks: { id: string; name: string }[]; onSave: (entry: Observation, place: boolean) => Promise<boolean>;
+  onLocate?: () => void; allowMove?: boolean; allowPlacement?: boolean
 }) {
   const [entry, setEntry] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -161,7 +162,7 @@ export function ObservationForm({ initial, purchases, visits, onSave, onLocate, 
       if (request === photoRequest.current) setError(cause instanceof Error ? cause.message : 'No se pudo abrir la foto.')
     } finally { if (request === photoRequest.current) setLoadingPhoto(false) }
   }
-  return <form className="grid min-w-0 gap-3 px-2 pt-2" onSubmit={event => { event.preventDefault(); void save(!initial.anchor) }}>
+  return <form className="grid min-w-0 gap-3 px-2 pt-2" onSubmit={event => { event.preventDefault(); void save(!initial.anchor && Boolean(allowPlacement)) }}>
     <div className="grid gap-1 text-sm"><span>Visita</span><Choice label="Visita" value={entry.visitId} options={visits.map(visit => ({ value: visit.id, label: visit.name }))} onChange={visitId => patch({ visitId })} className="w-full" /></div>
     <label className="grid gap-1 text-sm">Nombre<Input value={entry.name} onChange={event => patch({ name: event.target.value })} required /></label>
     <label className="grid gap-1 text-sm">Observación<Textarea value={entry.text} onChange={event => patch({ text: event.target.value })} required rows={3} /></label>
@@ -181,7 +182,7 @@ export function ObservationForm({ initial, purchases, visits, onSave, onLocate, 
     </div>
     {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="submit" disabled={busy || loadingPhoto}>{initial.anchor ? 'Guardar observación' : 'Guardar y colocar'}</Button>
+      <Button type="submit" disabled={busy || loadingPhoto}>{initial.anchor || !allowPlacement ? 'Guardar observación' : 'Guardar y colocar'}</Button>
       {onLocate && <Button type="button" variant="outline" onClick={onLocate}>Localizar</Button>}
       {allowMove && <Button type="button" variant="outline" disabled={busy || loadingPhoto} onClick={() => { void save(true) }}>Mover referencia</Button>}
     </div>

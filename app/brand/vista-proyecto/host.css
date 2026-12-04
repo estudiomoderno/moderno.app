@@ -1,12 +1,24 @@
 #project-trial-preview {
   display:block;
   width:100%;
-  height:max(440px,calc(100dvh - 106px));
-  border:1px solid var(--ui-line);
-  border-radius:var(--radius,10px);
+  height:100dvh;
+  border:0;
   background:var(--app-surface);
 }
-@media (max-width:699px) {
-  #project-trial-preview {height:max(380px,calc(100dvh - 116px))}
+body:has(#project-trial-preview) :is(#desktop-header,#syncTag,.topbar,#moderno-secretario-corner) {
+  display:none!important;
 }
-body:has(#project-trial-preview) #moderno-secretario-corner {visibility:hidden}
+body:has(#project-trial-preview) :is(.app,.main,#view,[data-reui-workspace]) {
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  top:0!important;
+  box-shadow:none!important;
+}
+html:has(#project-trial-preview),
+body:has(#project-trial-preview),
+body:has(#project-trial-preview) :is(.app,.main,#view) {
+  overflow:hidden!important;
+  scrollbar-gutter:auto!important;
+}

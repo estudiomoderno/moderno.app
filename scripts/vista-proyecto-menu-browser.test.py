@@ -75,7 +75,7 @@ try:
             frame = page.frame_locator("#project-trial-preview")
             expect(frame.locator(".pv-paper:not([hidden]) canvas")).to_be_visible(timeout=15000)
             expect(frame.get_by_text("Casa Lirio", exact=True)).to_be_visible()
-            expect(frame.get_by_text("Vista preliminar", exact=True)).to_be_visible()
+            expect(frame.get_by_text("Prueba local", exact=True)).to_be_visible()
             assert frame.locator(".pv-tools").bounding_box()["y"] < height
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             sofa = frame.get_by_role("button", name="Sofá modular", exact=True)

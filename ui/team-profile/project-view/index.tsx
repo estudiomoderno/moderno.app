@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLineIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, MapPinIcon } from 'lucide-react'
+import { ArrowDownToLineIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, MapPinIcon, PanelLeftIcon } from 'lucide-react'
 import { Button } from '../vendor/reui/button'
 import { ButtonGroup } from '../vendor/reui/button-group'
 import { Badge } from '../vendor/reui/badge'
@@ -9,19 +9,21 @@ import { TooltipProvider } from '../vendor/reui/tooltip'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../vendor/reui/alert-dialog'
 import { FileUploadCompact } from '../file-upload-compact'
 import { PlanCanvas, fitCamera, type Marker, type Tool } from './canvas'
-import { Choice, choices, Dock, IconButton, planIcon, projectIcon, UtilityButtons } from './controls'
+import { Choice, choices, Dock, IconButton, planIcon, projectIcon, UtilityButtons, type DockKey } from './controls'
 import { ContextPanel, Layers } from './context-panel'
 import { PurchaseDetails, ObservationForm, VisitTimeline } from './details'
-import { PurchasesGrid } from './purchases'
-import { example, floors, formattedDate, recoverTrial, saveTrial, today, type Anchor, type Observation, type Plan, type Purchase, type Trial } from './model'
-import { downloadBlob, validatePlan } from './plan'
+import { PurchaseList } from './purchase-list'
+import { NativePane } from './native-pane'
+import { mergeNative, nativeSnapshot } from './native-model'
+import { example, floors, formattedDate, recoverTrial, saveTrial, today, references, initialLocks, exampleArea, frameKey, tasks, type Area, type Anchor, type NativeSnapshot, type Observation, type Plan, type Purchase, type Trial } from './model'
+import { downloadBlob, validatePlan, type CadLayer } from './plan'
 
-type Panel = 'plans' | 'purchases' | 'purchase' | 'visits' | 'visit' | 'newVisit' | 'observation' | 'layers' | 'annotationList' | 'annotation' | 'upload'
-type Placement = { kind: 'purchase'; id: string } | { kind: 'observation'; entry: Observation }
+type Panel = 'plans' | 'purchases' | 'purchase' | 'visits' | 'visit' | 'newVisit' | 'observation' | 'layers' | 'annotationList' | 'annotation' | 'upload' | 'task'
+type Placement = { kind: 'purchase'; id: string; referenceId?: string } | { kind: 'observation'; entry: Observation } | { kind: 'task' | 'annotation'; id: string }
 const panelTitles: Record<Panel, string> = {
   plans: 'Documentos del plano', purchases: 'Compras', purchase: 'Ficha de compra',
   visits: 'Visitas de obra', visit: 'Historial de la visita', newVisit: 'Nueva visita',
-  observation: 'Observación de obra', layers: 'Capas', annotationList: 'Anotaciones', annotation: 'Anotación del plano', upload: 'Cargar plano de prueba',
+  observation: 'Observación de obra', layers: 'Capas', annotationList: 'Anotaciones', annotation: 'Anotación del plano', upload: 'Cargar plano de prueba', task: 'Ficha de tarea',
 }
 const parentPanel: Partial<Record<Panel, Panel>> = { purchase: 'purchases', visit: 'visits', newVisit: 'visits', observation: 'visit', annotation: 'annotationList', upload: 'plans' }
 
@@ -70,6 +72,14 @@ function ProjectView({ scope }: { scope: string }) {
   const [data, setData] = useState<Trial>()
   const [panel, setPanel] = useState<Panel>()
   const [selected, setSelected] = useState<string>()
+  const [selectedRef, setSelectedRef] = useState<string>()
+  const [cadLayers, setCadLayers] = useState<CadLayer[]>([])
+  const [nativeTab, setNativeTab] = useState<{ key: DockKey; title: string; data: NativeSnapshot; roomId?: number }>()
+  const [pendingSaves, setPendingSaves] = useState(0)
+  const [hasSaved, setHasSaved] = useState(false)
+  const stageWindow = window.parent === window ? undefined : window.parent as Window & { ModernoTrialShell?: { toggleMenu(): void } }
+  const trialShell = stageWindow?.ModernoTrialShell
+
   const [visitId, setVisitId] = useState('visita-inicial')
   const [observation, setObservation] = useState<Observation>()
   const [placement, setPlacement] = useState<Placement>()
@@ -96,7 +106,7 @@ function ProjectView({ scope }: { scope: string }) {
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || mobile || resetting) return
       if (panel) setPanel(undefined)
-      else if (tool === 'place') {
+      else if (tool === 'place' || tool === 'crop') {
         if (placement?.kind === 'observation') {
           setObservation(placement.entry)
           setPanel('observation')
@@ -111,54 +121,101 @@ function ProjectView({ scope }: { scope: string }) {
   }, [panel, tool, mobile, resetting, placement, data !== undefined])
 
   async function persist(update: (value: Trial) => Trial, message = '') {
+    setPendingSaves(value => value + 1)
     try {
       setData(await saveTrial(scope, update))
       setFeedback({ text: message, error: false })
+      setHasSaved(true)
       return true
     } catch {
       setFeedback({ text: 'No se pudo guardar en este navegador. Comprueba el espacio disponible y vuelve a intentarlo.', error: true })
       return false
-    }
+    } finally { setPendingSaves(value => value - 1) }
   }
 
   if (!data) return <div className="grid h-full place-items-center px-6 text-center"><p role={feedback.error ? 'alert' : 'status'}>{feedback.text || 'Abriendo Vista proyecto…'}</p></div>
-  const plan = data.documents.find(record => record.id === data.documentId)!
-  const floor = plan.floor || floors[Math.min(data.page - 1, floors.length - 1)]
+  const plan = data.documents.find(record => record.id === data.documentId)
+  const floor = plan?.floor || floors[Math.min(data.page - 1, floors.length - 1)]
+  const locks = { ...initialLocks, ...data.locked }
+  const cropId = frameKey(data.documentId, data.page)
+  const crop = data.crops?.[cropId]
+  const area = crop?.full ? undefined : crop?.area ?? (plan?.id === 'casa-lirio' ? exampleArea : undefined)
   const purchase = data.purchases.find(record => 'purchase:' + record.id === selected)
+  const purchaseRefs = purchase ? references(purchase) : []
+  const currentRef = purchaseRefs.find(item => item.id === selectedRef) ?? purchaseRefs.find(item => item.documentId === data.documentId && item.page === data.page) ?? purchaseRefs[0]
   const visit = data.visits.find(record => record.id === visitId) ?? data.visits[0]
   const annotation = data.annotations.find(record => 'annotation:' + record.id === selected)
+  const projectTasks = data.native?.project.tasks.map(item => ({ id: String(item.id), name: item.title, status: item.col }))
+    ?? tasks.map(item => ({ ...item, status: 'pend' }))
+  const task = projectTasks.find(item => 'task:' + item.id === selected)
+  const taskAnchors = data.taskAnchors ?? example().taskAnchors!
   const markers: Marker[] = [
-    ...(data.layers.purchases ? data.purchases.flatMap(item => item.anchor ? [{ key: 'purchase:' + item.id, label: item.name, anchor: item.anchor, icon: projectIcon('Compras') }] : []) : []),
+    ...(data.layers.purchases ? data.purchases.flatMap(item => references(item).map(ref => ({
+      key: 'purchase:' + item.id + ':' + ref.id, group: 'purchase:' + item.id,
+      label: item.name, anchor: ref, icon: projectIcon('Compras'),
+    }))) : []),
+    ...(data.layers.tasks !== false ? projectTasks.flatMap(item => taskAnchors[item.id] ? [{
+      key: 'task:' + item.id, label: item.name, anchor: taskAnchors[item.id], icon: projectIcon('Tareas'),
+    }] : []) : []),
     ...(data.layers.visits ? data.observations.flatMap(item => item.anchor ? [{ key: 'observation:' + item.id, label: item.name, anchor: item.anchor, icon: planIcon('Comentar') }] : []) : []),
     ...(data.layers.annotations ? data.annotations.map(item => ({ key: 'annotation:' + item.id, label: item.name, anchor: item.anchor, icon: planIcon('Texto') })) : []),
   ]
+  const cadHidden = data.cadHidden?.[data.documentId] ?? []
 
+  function openNative(key: DockKey, title: string, room?: Purchase) {
+    if (nativeTab) return
+    const snapshot = nativeSnapshot(data!)
+    const roomId = room && snapshot.project.rooms.find(item => item.name === room.room)?.id
+    setNativeTab({ key, title, roomId, data: snapshot })
+  }
+  function projectTool(key: DockKey, title: string) {
+    if (nativeTab) return
+    if (key === 'listas') show('purchases')
+    else if (key === 'planos') show('plans')
+    else if (key === 'diario') show('visits')
+    else openNative(key, key === 'ai' ? 'Secretario' : title)
+  }
+  function setArea(next?: Area) {
+    void persist(current => ({
+      ...current, crops: { ...current.crops, [cropId]: { area: next ?? crop?.area ?? exampleArea, full: !next } },
+    })).then(saved => { if (saved) { setTool('select'); setCamera(fitCamera) } })
+  }
   function show(view: Panel) {
     setPanel(current => current === view ? undefined : view)
   }
   async function openDocument(documentId: string, page = 1, focus?: Anchor, layer?: keyof Trial['layers']) {
     const changed = documentId !== data!.documentId || page !== data!.page
-    if (changed || (layer && !data!.layers[layer])) {
+    const key = frameKey(documentId, page)
+    const targetCrop = data!.crops?.[key]
+    const targetArea = targetCrop?.full ? undefined : targetCrop?.area ?? (documentId === 'casa-lirio' ? exampleArea : undefined)
+    const outside = Boolean(focus && targetArea && (focus.x < targetArea.x || focus.y < targetArea.y || focus.x > targetArea.x + targetArea.width || focus.y > targetArea.y + targetArea.height))
+    if (changed || (layer && data!.layers[layer] === false) || outside) {
       const ok = await persist(current => ({
         ...current, documentId, page,
         layers: layer ? { ...current.layers, [layer]: true } : current.layers,
+        crops: outside && targetArea ? {...current.crops, [key]: { area: targetArea, full: true }} : current.crops,
       }))
       if (!ok) return
       if (documentId !== data!.documentId) setPages(0)
     }
-    if (focus) setCamera(value => ({ ...value, x: focus.x, y: focus.y }))
+    const fit = outside ? undefined : targetArea
+    if (focus) setCamera(value => ({ ...value, x: focus.x - (fit ? fit.x + fit.width / 2 - .5 : 0), y: focus.y - (fit ? fit.y + fit.height / 2 - .5 : 0) }))
     else if (changed) setCamera(fitCamera)
   }
   function locate(anchor: Anchor, layer: keyof Trial['layers']) {
     void openDocument(anchor.documentId, anchor.page, anchor, layer)
   }
-  function openPurchase(id: string, locateOnOpen = true) {
-    const item = data!.purchases.find(record => record.id === id)
-    if (!item) return
-    setSelected('purchase:' + id)
-    setPanel('purchase')
+  function selectPurchase(item: Purchase, ref?: string) {
+    setSelected('purchase:' + item.id)
+    setSelectedRef(ref)
     setTool('select')
-    if (locateOnOpen && item.anchor) locate(item.anchor, 'purchases')
+  }
+  function locatePurchase(item: Purchase) {
+    const refs = references(item)
+    const ref = refs.find(entry => entry.documentId === data!.documentId && entry.page === data!.page) ?? refs[0]
+    selectPurchase(item, ref?.id)
+    if (ref) locate(ref, 'purchases')
+    if (mobile) setPanel(undefined)
   }
   function openObservation(item: Observation, locateOnOpen = true) {
     setObservation(item)
@@ -171,9 +228,14 @@ function ProjectView({ scope }: { scope: string }) {
   function openMarker(key: string) {
     const item = data!.observations.find(record => 'observation:' + record.id === key)
     if (item) { openObservation(item, false); return }
-    if (key.startsWith('purchase:')) { openPurchase(key.slice(9), false); return }
+    const product = data!.purchases.find(record => key.startsWith('purchase:' + record.id + ':'))
+    if (product) {
+      selectPurchase(product, key.slice(('purchase:' + product.id + ':').length))
+      setPanel('purchase')
+      return
+    }
     setSelected(key)
-    setPanel('annotation')
+    setPanel(key.startsWith('task:') ? 'task' : 'annotation')
   }
   function newObservation(linked?: Purchase) {
     setObservation({
@@ -184,6 +246,8 @@ function ProjectView({ scope }: { scope: string }) {
   }
 
   function beginPlacement(target: Placement) {
+    const layer = target.kind === 'purchase' ? 'purchases' : target.kind === 'observation' ? 'visits' : target.kind === 'task' ? 'tasks' : 'annotations'
+    if (!plan || locks[layer]) return
     setPlacement(target)
     setTool('place')
     setPanel(undefined)
@@ -195,25 +259,34 @@ function ProjectView({ scope }: { scope: string }) {
     savingPlacement.current = true
     try {
       if (target.kind === 'purchase') {
+        const ref = { ...anchor, id: target.referenceId ?? crypto.randomUUID() }
         if (await persist(current => ({
           ...current, layers: { ...current.layers, purchases: true },
-          purchases: current.purchases.map(item => item.id === target.id ? { ...item, anchor } : item),
-        }), 'Referencia guardada.')) setSelected('purchase:' + target.id)
+          purchases: current.purchases.map(item => item.id === target.id ? {
+            ...item, anchor: undefined, references: [...references(item).filter(entry => entry.id !== ref.id), ref],
+          } : item),
+        }), 'Referencia guardada.')) { setSelected('purchase:' + target.id); setSelectedRef(ref.id) }
         else return
-      } else {
+      } else if (target.kind === 'observation') {
         const updated = { ...target.entry, anchor }
         if (!await persist(current => ({
           ...upsertObservation(current, updated), layers: { ...current.layers, visits: true },
         }), 'Observación guardada.')) return
         setObservation(updated)
         setSelected('observation:' + updated.id)
+      } else if (target.kind === 'task') {
+        if (!await persist(current => ({ ...current, layers: { ...current.layers, tasks: true },
+          taskAnchors: { ...(current.taskAnchors ?? taskAnchors), [target.id]: anchor } }), 'Referencia guardada.')) return
+      } else {
+        if (!await persist(current => ({ ...current, layers: { ...current.layers, annotations: true },
+          annotations: current.annotations.map(item => item.id === target.id ? { ...item, anchor } : item) }), 'Referencia guardada.')) return
       }
       setTool('select')
       setPlacement(undefined)
     } finally { savingPlacement.current = false }
   }
   function changeTool(next: Tool) {
-    if (next === 'place' && purchase) { beginPlacement({ kind: 'purchase', id: purchase.id }); return }
+    if (next === 'place' && purchase) { beginPlacement({ kind: 'purchase', id: purchase.id, referenceId: currentRef?.id }); return }
     if (next !== 'place') {
       if (tool === 'place' && placement?.kind === 'observation') {
         setObservation(placement.entry)
@@ -229,26 +302,43 @@ function ProjectView({ scope }: { scope: string }) {
   function currentPanel(): ReactNode {
     switch (panel) {
       case 'layers':
-        return <Layers values={data!.layers} onChange={(id, checked) => { void persist(current => ({ ...current, layers: { ...current.layers, [id]: checked } })) }} />
+        return <Layers values={data!.layers} locked={locks} grid={Boolean(data!.grid)} cad={cadLayers} hidden={cadHidden}
+          onGrid={grid => { void persist(current => ({ ...current, grid })) }}
+          onChange={(id, checked) => { void persist(current => ({ ...current, layers: { ...current.layers, [id]: checked } })) }}
+          onLock={(id, checked) => { void persist(current => ({ ...current, locked: { ...initialLocks, ...current.locked, [id]: checked } })) }}
+          onCadChange={(id, checked) => { void persist(current => ({
+            ...current, cadHidden: { ...current.cadHidden, [data!.documentId]: checked ? cadHidden.filter(value => value !== id) : [...cadHidden, id] },
+          })) }} />
       case 'purchases':
-        return <PurchasesGrid purchases={data!.purchases} onOpen={openPurchase}
-          onSave={patch => persist(current => ({
-            ...current, purchases: current.purchases.map(item => {
-              const changes = patch[item.id]
-              return changes ? { ...item, ...changes, name: changes.name?.trim() ?? item.name, quantity: changes.quantity === undefined ? item.quantity : Number(changes.quantity) } : item
-            }),
-          }), 'Compras guardadas.')} />
+        return <PurchaseList purchases={data!.purchases} selected={purchase?.id} onSelect={item => selectPurchase(item)}
+          onOpen={item => { selectPurchase(item); setPanel('purchase') }}
+          onLocate={locatePurchase} onFull={() => openNative('listas', 'Lista completa de compras', purchase)} />
       case 'purchase':
-        return purchase && <PurchaseDetails key={purchase.id} item={purchase}
+        return purchase && <PurchaseDetails key={purchase.id} item={purchase} canPlace={Boolean(plan && !locks.purchases)}
+          reference={currentRef} referenceCount={purchaseRefs.length}
           onChange={patch => persist(current => ({ ...current, purchases: current.purchases.map(item => item.id === purchase.id ? { ...item, ...patch } : item) }), 'Compra guardada.')}
-          onLocate={() => { if (purchase.anchor) locate(purchase.anchor, 'purchases'); if (mobile) setPanel(undefined) }}
-          onPlace={() => beginPlacement({ kind: 'purchase', id: purchase.id })}
-          onRemove={() => { void persist(current => ({ ...current, purchases: current.purchases.map(item => item.id === purchase.id ? { ...item, anchor: undefined } : item) }), 'Referencia quitada. La compra se conserva.') }}
+          onLocate={() => { if (currentRef) locate(currentRef, 'purchases'); if (mobile) setPanel(undefined) }}
+          onPlace={() => beginPlacement({ kind: 'purchase', id: purchase.id, referenceId: currentRef?.id })}
+          onAdd={() => beginPlacement({ kind: 'purchase', id: purchase.id })}
+          onRemove={() => { void persist(current => ({
+            ...current, purchases: current.purchases.map(item => item.id === purchase.id ? {
+              ...item, anchor: undefined, references: references(item).filter(ref => ref.id !== currentRef?.id),
+            } : item),
+          }), 'Referencia quitada. La compra se conserva.') }}
           observations={data!.observations.filter(item => item.purchaseId === purchase.id)}
           onObservation={() => newObservation(purchase)} onOpenObservation={item => openObservation(item)} />
+      case 'task':
+        return task && <div className="grid gap-3 p-2">
+          <h3 className="font-medium">{task.name}</h3>
+          <Badge variant="outline" className="justify-self-start">{({ pend: 'Pendiente', prog: 'En progreso', rev: 'En revisión', done: 'Lista' } as Record<string, string>)[task.status] ?? task.status}</Badge>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => openNative('tareas', 'Tareas')}>Abrir tablero de tareas</Button>
+            <Button size="sm" variant="outline" disabled={!plan || locks.tasks} onClick={() => beginPlacement({ kind: 'task', id: task.id })}>Mover referencia</Button>
+          </div>
+        </div>
       case 'visits':
         return <div className="grid gap-2 p-2">
-          <Button size="sm" className="justify-self-start" onClick={() => setPanel('newVisit')}>Iniciar visita</Button>
+          <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => setPanel('newVisit')}>Iniciar visita</Button><Button size="sm" variant="outline" onClick={() => openNative('diario', 'Diario de obra')}>Abrir diario completo</Button></div>
           {[...data!.visits].sort((a, b) => b.date.localeCompare(a.date)).map(item =>
             <Button key={item.id} variant="outline" className="h-auto min-h-10 justify-between gap-2 whitespace-normal text-left" onClick={() => { setVisitId(item.id); setPanel('visit') }}>
               <span>{item.name}</span><span className="text-muted-foreground shrink-0 text-xs">{formattedDate(item.date)}</span>
@@ -257,7 +347,7 @@ function ProjectView({ scope }: { scope: string }) {
       case 'newVisit':
         return <VisitForm onSave={async (name, date) => {
           const id = crypto.randomUUID()
-          const next = { id, name, date, documentId: plan.id, page: data!.page }
+          const next = { id, name, date, documentId: data!.documentId, page: data!.page }
           const saved = await persist(current => ({ ...current, visits: [...current.visits, next] }), 'Visita guardada.')
           if (saved) { setVisitId(id); setPanel('visit') }
           return saved
@@ -272,15 +362,16 @@ function ProjectView({ scope }: { scope: string }) {
           <VisitTimeline visit={visit} entries={data!.observations.filter(item => item.visitId === visit.id).sort((a, b) => a.date.localeCompare(b.date))} onOpen={item => openObservation(item)} />
         </div>
       case 'observation':
-        return observation && <ObservationForm key={observation.id} initial={observation} visits={data!.visits} purchases={data!.purchases}
+        return observation && <ObservationForm key={observation.id} initial={observation} visits={data!.visits} purchases={data!.purchases} tasks={projectTasks}
           onSave={async (entry, place) => {
-            if (place) { beginPlacement({ kind: 'observation', entry }); return true }
+            if (place && plan && !locks.visits) { beginPlacement({ kind: 'observation', entry }); return true }
             const saved = await persist(current => upsertObservation(current, entry), 'Observación guardada.')
             if (saved) { setObservation(entry); setVisitId(entry.visitId) }
             return saved
           }}
           onLocate={observation.anchor ? () => { locate(observation.anchor!, 'visits'); if (mobile) setPanel(undefined) } : undefined}
-          allowMove={Boolean(observation.anchor)}
+          allowMove={Boolean(observation.anchor && !locks.visits && plan)}
+          allowPlacement={Boolean(!locks.visits && plan)}
         />
       case 'annotationList':
         return <div className="grid gap-2 p-2">{data!.annotations.map(item =>
@@ -289,6 +380,7 @@ function ProjectView({ scope }: { scope: string }) {
         return annotation && <div className="grid gap-3 p-2">
           <h3 className="font-medium">{annotation.name}</h3><p className="text-muted-foreground text-sm">{annotation.text}</p>
           <Button variant="outline" size="sm" className="justify-self-start" onClick={() => { locate(annotation.anchor, 'annotations'); if (mobile) setPanel(undefined) }}>Localizar en el plano</Button>
+          <Button size="sm" variant="outline" className="justify-self-start" disabled={!plan || locks.annotations} onClick={() => beginPlacement({ kind: 'annotation', id: annotation.id })}>Mover referencia</Button>
         </div>
       case 'upload':
         return <UploadPlan onUpload={async next => {
@@ -298,7 +390,15 @@ function ProjectView({ scope }: { scope: string }) {
         }} />
       case 'plans':
         return <div className="grid gap-2 p-2">
-          <Button size="sm" className="justify-self-start" onClick={() => setPanel('upload')}>Cargar plano de prueba</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setPanel('upload')}>Cargar plano de prueba</Button>
+            {plan?.format === 'PDF' && <>
+              <Button size="sm" variant="outline" onClick={() => { setTool('crop'); setPanel(undefined) }}>Definir área de trabajo</Button>
+              {area && <Button size="sm" variant="outline" onClick={() => setArea()}>Ver documento completo</Button>}
+              {crop?.full && <Button size="sm" variant="outline" onClick={() => setArea(crop.area)}>Volver al área de trabajo</Button>}
+            </>}
+            <Button size="sm" variant="outline" onClick={() => show('annotationList')}>Anotaciones</Button>
+          </div>
           {data!.documents.map(item => <div key={item.id} className="flex min-w-0 items-center gap-1 rounded-lg border p-1">
             <Button variant="ghost" className="min-w-0 flex-1 justify-start" onClick={() => { void openDocument(item.id); if (mobile) setPanel(undefined) }}><FileTextIcon /> <span className="min-w-0 truncate">{item.name}</span></Button>
             <IconButton label={'Descargar original · ' + item.name} onClick={() => {
@@ -316,22 +416,22 @@ function ProjectView({ scope }: { scope: string }) {
     }
   }
 
-  const allDocuments = data.documents.map(item => ({ value: item.id, label: item.name }))
-  const floorOptions = choices(plan.floor ? [plan.floor] : floors)
+  const allDocuments = [{ value: '', label: 'Sin plano' }, ...data.documents.map(item => ({ value: item.id, label: item.name }))]
+  const floorOptions = choices(plan?.floor ? [plan.floor] : floors)
   return <div ref={shell} className="pv-shell">
     {/* ReUI Pro whiteboard-1 board-toolbar · compact header and grouped document actions. */}
     <header className="bg-background @container/header z-20 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5">
       <div className="pv-header-identity flex min-w-0 flex-1 items-center gap-2">
-        <img src={dark ? '/brand/moderno_app_simbolo_blanco.svg' : '/brand/moderno_app_simbolo_negro.svg'} className="size-4 shrink-0" alt="" />
-        <h1 className="text-sm font-medium whitespace-nowrap">Vista proyecto</h1>
-        <span className="text-muted-foreground min-w-0 truncate text-xs">Casa Lirio</span>
+        {trialShell && <IconButton label="Menú principal" onClick={trialShell.toggleMenu}><PanelLeftIcon /></IconButton>}
+        <h1 className="text-sm font-medium whitespace-nowrap">Casa Lirio</h1>
       </div>
+      <span className="pv-save text-muted-foreground text-xs" role="status">{pendingSaves ? 'Guardando…' : feedback.error ? 'Error al guardar' : hasSaved ? 'Guardado en este navegador' : 'Prueba local'}</span>
       <UtilityButtons dark={dark} onTheme={() => setDark(value => !value)} onUpload={() => show('upload')} onReset={() => setResetting(true)} />
       <div className="pv-document-bar flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Documento y revisión">
-        <Choice label="Planta" value={floor} options={floorOptions} onChange={value => { if (!plan.floor) void openDocument(plan.id, floors.indexOf(value) + 1) }} />
-        <Choice label="Documento" value={plan.id} options={allDocuments} className="pv-document-picker" onChange={id => { void openDocument(id) }} />
-        <Badge variant="outline" aria-label={'Revisión ' + plan.revision}>{plan.revision}</Badge>
-        {pages > 1 && <ButtonGroup className="items-center" aria-label="Páginas del plano">
+        {plan && <Choice label="Planta" value={floor} options={floorOptions} onChange={value => { if (!plan.floor) void openDocument(plan.id, floors.indexOf(value) + 1) }} />}
+        <Choice label="Documento" value={data.documentId} options={allDocuments} className="pv-document-picker" onChange={id => { void openDocument(id) }} />
+        {plan && <Badge variant="outline" aria-label={'Revisión ' + plan.revision}>{plan.revision}</Badge>}
+        {plan && pages > 1 && <ButtonGroup className="items-center" aria-label="Páginas del plano">
           <IconButton label="Página anterior" onClick={() => { void openDocument(plan.id, data.page - 1) }} disabled={data.page <= 1}><ChevronLeftIcon /></IconButton>
           <span className="px-1 text-xs tabular-nums" aria-label={'Página ' + data.page + ' de ' + pages}>{data.page}/{pages}</span>
           <IconButton label="Página siguiente" onClick={() => { void openDocument(plan.id, data.page + 1) }} disabled={data.page >= pages}><ChevronRightIcon /></IconButton>
@@ -339,25 +439,30 @@ function ProjectView({ scope }: { scope: string }) {
       </div>
     </header>
     <main className="pv-viewport" aria-label="Área de trabajo">
-      <PlanCanvas key={plan.id} plan={plan} page={data.page} camera={camera} tool={tool} markers={markers} selected={selected} mobile={mobile}
-        onCamera={setCamera} onPages={setPages} onMarker={openMarker} onPlace={anchor => { void placeAt(anchor) }} />
-      <div className="pointer-events-none absolute start-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2">
-        <Badge variant="outline" className="bg-background">{scope === 'state' ? 'Moderno Prueba' : 'Vista preliminar'}</Badge>
-        <span className="bg-background text-muted-foreground rounded-md border px-2 py-1 text-xs">Datos ficticios · Guardado en este navegador</span>
-      </div>
-      {tool === 'place' && <div className="bg-background absolute inset-x-3 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border p-2 text-xs">
-        Pulsa en el plano para fijar la referencia.
+      {plan ? <PlanCanvas key={plan.id} plan={plan} page={data.page} camera={camera} tool={tool} markers={markers} selected={selected} mobile={mobile}
+        area={area} grid={data.grid} baseVisible={data.layers.base !== false} baseLocked={locks.base} cadHidden={cadHidden} onCadLayers={setCadLayers}
+        onCamera={setCamera} onPages={setPages} onMarker={openMarker} onPlace={anchor => { void placeAt(anchor) }} onCrop={setArea} />
+        : <div className="absolute inset-0 grid place-items-center">
+          <Button variant="outline" onClick={() => show('upload')}>Cargar un plano</Button>
+        </div>}
+      {(tool === 'place' || tool === 'crop') && <div className="bg-background absolute inset-x-3 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border p-2 text-xs">
+        {tool === 'place' ? 'Pulsa en el plano para fijar la referencia.' : 'Marca dos esquinas opuestas del área de trabajo.'}
         <Button size="sm" variant="outline" onClick={() => changeTool('select')}>Cancelar</Button>
       </div>}
-      {feedback.text && !(feedback.error && panel) && <div role={feedback.error ? 'alert' : 'status'} className="pv-feedback bg-background rounded-lg border p-2 text-xs">{feedback.text}</div>}
-      {panel && <ContextPanel title={panelTitles[panel]} mobile={mobile} wide={panel === 'purchases'} onClose={() => setPanel(undefined)}
+      {feedback.text && !(feedback.error && panel) && <div role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'pv-feedback bg-background rounded-lg border p-2 text-xs' : 'sr-only'}>{feedback.text}</div>}
+      {panel && (!nativeTab || !mobile) && <ContextPanel title={panelTitles[panel]} mobile={mobile} wide={panel === 'purchases'} onClose={() => setPanel(undefined)}
         onBack={parentPanel[panel] ? () => setPanel(parentPanel[panel]) : undefined}>
         {feedback.error && <p role="alert" className="text-destructive px-2 py-1 text-sm">{feedback.text}</p>}
         {currentPanel()}
       </ContextPanel>}
+      {nativeTab && <NativePane key={nativeTab.key} title={nativeTab.title} tab={nativeTab.key} data={nativeTab.data} roomId={nativeTab.roomId}
+        onEdit={snapshot => persist(current => mergeNative(current, snapshot))}
+        onClose={() => setNativeTab(undefined)} />}
     </main>
-    <Dock tool={tool} placementAvailable={Boolean(purchase || placement)} zoom={camera.zoom} active={panel}
-      onTool={changeTool} onZoom={zoom} onFit={() => setCamera(fitCamera)} onOpen={show} />
+    <div inert={Boolean(nativeTab)}>
+      <Dock tool={tool} placementAvailable={Boolean(plan && ((purchase && !locks.purchases) || placement))} zoom={camera.zoom} active={panel} nativeActive={nativeTab?.key}
+        onTool={changeTool} onZoom={zoom} onFit={() => setCamera(fitCamera)} onOpen={show} onProject={projectTool} />
+    </div>
     <AlertDialog open={resetting} onOpenChange={open => { if (!resetBusy) setResetting(open) }}>
       <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-sm">
         <AlertDialogHeader>
