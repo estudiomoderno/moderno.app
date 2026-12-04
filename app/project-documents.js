@@ -52,7 +52,7 @@ var ModernoProjectDocuments = (() => {
 
 let projectPlanDialog=null;
 function projectPlanIdentity(){return fileViewIdentity()+'|'+(state.sessionUser?.mail||state.sessionUser?.id||'');}
-async function projectPlanOpen(pid,index,collection='files'){
+async function projectPlanOpen(pid,index,collection='files',workspace=null){
   if(projectPlanDialog)return;
   if(!['files','obraPlanos'].includes(collection))return;
   const project=state.projects.find(p=>p.id===pid),file=project?.[collection]?.[index],kind=ModernoProjectDocuments.type(file);
@@ -63,24 +63,25 @@ async function projectPlanOpen(pid,index,collection='files'){
     return !_accessLoading&&['admin','miembro','colaborador'].includes(_accessRole)&&!state.portalAnon&&Boolean(state.sessionUser?.mail||state.sessionUser?.id)&&identity===projectPlanIdentity()&&current&&fileSrc(current)===source&&String(current.id??index)===String(file.id??index)&&ModernoProjectDocuments.type(current)===kind;
   };
   if(!allowed()){toast('Comprueba tu sesión y tu acceso al proyecto');return;}
-  const controller=new AbortController(),dialog=document.createElement('section');dialog.className='project-plan-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-label','Plano del proyecto');
+  const controller=new AbortController(),dialog=document.createElement('section');dialog.className='project-plan-dialog';dialog.setAttribute('role',workspace?'region':'dialog');dialog.setAttribute('aria-label','Plano del proyecto');
   const header=document.createElement('header'),title=document.createElement('strong'),close=document.createElement('button'),root=document.createElement('section');
   const actions=document.createElement('div'),save=document.createElement('button'),saveCopy=document.createElement('button'),remove=document.createElement('button'),edit=document.createElement('button');actions.className='plan-dialog-actions';
   save.type='button';save.className='project-plan-action project-plan-save';save.dataset.slot='button';save.dataset.variant='default';save.dataset.size='default';save.textContent='Guardar';save.disabled=true;
   saveCopy.type='button';saveCopy.className='project-plan-action project-plan-icon-button project-plan-copy';saveCopy.dataset.slot='button';saveCopy.dataset.variant='outline';saveCopy.dataset.size='icon';saveCopy.disabled=true;saveCopy.title='Guardar como copia';saveCopy.dataset.tooltip='Guardar como copia';saveCopy.setAttribute('aria-label','Guardar como copia');saveCopy.innerHTML=uiIcon('guardar-como-copia');
-  remove.type='button';remove.className='project-plan-action project-plan-delete';remove.dataset.slot='button';remove.dataset.variant='destructive';remove.dataset.size='default';remove.innerHTML=uiIcon('eliminar')+'<span>Eliminar</span>';
-  edit.type='button';edit.className='project-plan-action project-plan-edit';edit.dataset.slot='button';edit.dataset.variant='ghost';edit.dataset.size='default';edit.innerHTML=uiIcon('ajustes')+'<span>Editar</span>';
+  remove.type='button';remove.setAttribute('aria-label','Eliminar plano');remove.className='project-plan-action project-plan-delete';remove.dataset.slot='button';remove.dataset.variant='destructive';remove.dataset.size='default';remove.innerHTML=uiIcon('eliminar')+'<span>Eliminar</span>';
+  edit.type='button';edit.setAttribute('aria-label','Editar plano');edit.className='project-plan-action project-plan-edit';edit.dataset.slot='button';edit.dataset.variant='ghost';edit.dataset.size='default';edit.innerHTML=uiIcon('ajustes')+'<span>Editar</span>';
   close.type='button';close.className='project-plan-action project-plan-icon-button project-plan-close';close.dataset.slot='button';close.dataset.variant='outline';close.dataset.size='icon-xs';close.title='Cerrar';close.setAttribute('aria-label','Cerrar');close.innerHTML=uiIcon('cerrar');
-  title.textContent=file.name;actions.append(save,saveCopy,remove,edit,close);header.append(title,actions);root.textContent='Abriendo plano…';dialog.append(header,root);const view=document.getElementById('project-tab-panel')||document.getElementById('view');if(!view)throw Error('Vista del proyecto no disponible');view.replaceChildren(dialog);
-  const fitDialog=()=>{const top=Math.max(0,Math.round(dialog.getBoundingClientRect().top));dialog.style.height=`calc(100dvh - ${top}px)`;dialog.style.minHeight='0';};fitDialog();window.addEventListener('resize',fitDialog,{signal:controller.signal});close.focus();
+  title.textContent=file.name;actions.append(save,saveCopy,remove,edit,close);header.append(title,actions);root.textContent='Abriendo plano…';dialog.append(header,root);const view=workspace?.host||document.getElementById('project-tab-panel')||document.getElementById('view');if(!view)throw Error('Vista del proyecto no disponible');view.replaceChildren(dialog);
+  const fitDialog=()=>{const top=Math.max(0,Math.round(dialog.getBoundingClientRect().top));dialog.style.height=`calc(100dvh - ${top}px)`;dialog.style.minHeight='0';};if(!workspace){fitDialog();window.addEventListener('resize',fitDialog,{signal:controller.signal});close.focus();}else dialog.classList.add('studio-plan-dialog');
   let editor=null,doc=null,closed=false,closing=false,saving=false;
   async function dismiss(force=false,renderView=true){
     if(closed||closing||saving&&!force)return;closing=true;
     try{
-      if(editor&&!force&&editor.hasChanges()){showExitAlert(renderView?render:()=>{});return false;}
+      if(editor&&!force&&editor.hasChanges()){showExitAlert(renderView?(workspace?workspace.onClose:render):()=>{});return false;}
+      if(workspace&&editor)workspace.onContext?.(editor.viewContext());
       if(editor&&!force)await editor.close();
       else if(editor)await editor.discard();else await doc?.close?.();
-      closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();dialog.remove();projectPlanDialog=null;if(renderView)render();return true;
+      closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();dialog.remove();if(projectPlanDialog===handle)projectPlanDialog=null;if(renderView){if(workspace)workspace.onClose();else render();}return true;
     }finally{closing=false;}
   }
   const timer=setInterval(()=>{if(!saving&&!allowed())dismiss(true);},250);
@@ -140,7 +141,7 @@ async function projectPlanOpen(pid,index,collection='files'){
     document.body.append(warning);warning.showModal();warning.querySelector('[data-cancel]').focus();
   }
   const escape=event=>{if(event.key==='Escape'&&!globalThis.ModernoUnsavedChanges?.active()&&!document.querySelector('dialog[open]')){event.preventDefault();dismiss();}};window.addEventListener('keydown',escape,{signal:controller.signal});
-  projectPlanDialog={dismiss,navigate};save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
+  const handle={dismiss,navigate,workspace:!!workspace,context:()=>editor?.viewContext(),hasChanges:()=>editor?.hasChanges(),details:()=>editor?{readOnly:kind==='application/dxf',layers:doc?.metadata?.layers||[]}:null,visibility:value=>editor?.setVisibility(value)};projectPlanDialog=handle;save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
   try{
     const resolved=await fileResolveForView(file);
     if(!resolved)throw Error('Archivo no disponible; comprueba tu acceso o vuelve a subirlo desde Archivos.');
@@ -155,10 +156,10 @@ async function projectPlanOpen(pid,index,collection='files'){
     if(file.planAnnotations?.record)model.load(file.planAnnotations.record,String(file.planAnnotations.revision||'stored-comments'));
     const products=(project.rooms||[]).flatMap((room,ri)=>(room.sections||[]).flatMap((section,si)=>(section.items||[]).map((item,ii)=>({id:String(item.instanceId||item.id||`${ri}:${si}:${ii}`),name:String(item.name||'Producto'),room:String(room.name||''),reference:String(item.sku||item.ref||'')}))));
     const author={id:String(state.sessionUser?.id||state.sessionUser?.mail||'usuario'),name:String(state.sessionUser?.name||'Equipo'),avatar:String(state.sessionUser?.avatar||'')};
-    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:kind==='application/dxf',products,author,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();projectPlanDialog=null;}});save.disabled=kind==='application/dxf';saveCopy.disabled=kind==='application/dxf';
+    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:kind==='application/dxf',products,author,workspace:!!workspace,initialContext:workspace?.context,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=kind==='application/dxf';saveCopy.disabled=kind==='application/dxf';
     if(closed){await editor.discard();return;}
-    root.querySelector('h2').textContent=file.name;
-  }catch(error){if(!closed){root.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent=error.name==='AbortError'?'Lectura cancelada':error.message;root.append(message);}}
+    root.querySelector('h2').textContent=file.name;if(workspace){editor.setVisibility(workspace.visibility);workspace.onReady?.();}
+  }catch(error){if(!closed){root.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent=error.name==='AbortError'?'Lectura cancelada':error.message;root.append(message);workspace?.onError?.(root,error);}}
 }
 if(typeof module!=='undefined')module.exports=ModernoProjectDocuments;
 

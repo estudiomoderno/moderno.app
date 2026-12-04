@@ -27,7 +27,7 @@ function projectClientAvatar(p){
  const E=ModernoDaily.escape,initials=String(p.client).trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
  return `<span class="project-client-avatar" tabindex="0" aria-label="Cliente: ${E(p.client)}" data-client="${E(p.client)}" title="${E(p.client)}"><span aria-hidden="true">${E(initials)}</span><span class="project-avatar-tooltip" role="tooltip">${E(p.client)}</span></span>`;
 }
-function projectOpen(id){if(typeof ModernoProjectWorkspace==='object'&&ModernoProjectWorkspace.active())return ModernoProjectWorkspace.open(id);go('proyecto',id);if(state.projTab!=='proyecto')projTab('proyecto');}
+function projectOpen(id){if(typeof ModernoProjectWorkspace==='object'&&ModernoProjectWorkspace.active())return ModernoProjectWorkspace.open(id);go('proyecto',id);if(state.projTab!=='planos')projTab('planos');}
 function projectsArchivedToggle(){state.showArchived=!state.showArchived;render();projectsFadeRows();}
 function projectFinanceIcon(){return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svgi" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M17.1 8.648a.568 .568 0 0 1 -.761 .011a5.682 5.682 0 0 0 -3.659 -1.34c-1.102 0 -2.205 .363 -2.205 1.374c0 1.023 1.182 1.364 2.546 1.875c2.386 .796 4.363 1.796 4.363 4.137c0 2.545 -1.977 4.295 -5.204 4.488l-.295 1.364a.557 .557 0 0 1 -.546 .443h-2.034l-.102 -.011a.568 .568 0 0 1 -.432 -.67l.318 -1.444a7.432 7.432 0 0 1 -3.273 -1.784v-.011a.545 .545 0 0 1 0 -.773l1.137 -1.102c.214 -.2 .547 -.2 .761 0a5.495 5.495 0 0 0 3.852 1.5c1.478 0 2.466 -.625 2.466 -1.614c0 -.989 -1 -1.25 -2.886 -1.954c-2 -.716 -3.898 -1.728 -3.898 -4.091c0 -2.75 2.284 -4.091 4.989 -4.216l.284 -1.398a.545 .545 0 0 1 .545 -.432h2.023l.114 .012a.544 .544 0 0 1 .42 .647l-.307 1.557a8.528 8.528 0 0 1 2.818 1.58l.023 .022c.216 .228 .216 .569 0 .773l-1.057 1.057" /></svg>';}
 function shoppingRoomActions(pid,rid){
@@ -309,16 +309,18 @@ function shoppingRoomDelete(pid,rid,onCancel,guard){
 }
 function projectTabsHtml(current){
  const groups=[
-  [['tareas','Tareas','Tareas'],['listas','Compras','Compras'],['ai','AI Asistente','Ai Asistente'],['conversaciones','Conversaciones','Conversacion']],
-  [['planos','Planos','Planos'],['obra','Obra','Obra'],['diario','Diario','Diario'],['calobra','Calendario','Calendario']],
-  [['estudio','Estudio de Diseño','Estudio'],['pres','Presentaciones','Presentaciones'],['mediciones','Mediciones','Mediciones'],['utilidades','Utilidades','Utilidades']],
-  [['fin','Finanzas','Finanzas'],['cliente','Portal Cliente','Portal Cliente'],['archivos','Documentos','Documentos'],['ajustes','Ajustes (Editar)','Ajustes']]
+  [['planos','Planos','Planos'],['archivos','Documentos','Documentos']],
+  [['listas','Compras','Compras'],['fin','Finanzas','Finanzas']],
+  [['tareas','Tareas','Tareas'],['calobra','Calendario','Calendario']],
+  [['obra','Obra','Obra'],['diario','Diario de obra','Diario']],
+  [['notas','Notas','Diario'],['conversaciones','Conversaciones','Conversacion']],
+  [['pres','Presentaciones','Presentaciones'],['cliente','Portal cliente','Portal Cliente']]
  ].map(group=>group.map((item,index)=>[...item,index]).filter(([key])=>(key!=='fin'||myAccessLevel()!=='colab')&&(!['utilidades','conversaciones'].includes(key)||canView(key)))).filter(group=>group.length);
  const selected=groups.flat().some(([key])=>key===current)?current:groups[0][0][0];
- return `<div class="project-tabs project-dock" role="tablist" aria-label="Secciones del proyecto">${groups.map((group,groupIndex)=>group.map(([key,label,icon,index])=>{
+ return `<div class="project-tabs project-dock" style="grid-template-columns:repeat(5,32px 1px) 32px" role="tablist" aria-label="Secciones del proyecto">${groups.map((group,groupIndex)=>group.map(([key,label,icon,index])=>{
   const unavailable=['estudio','mediciones'].includes(key),edit=key==='ajustes';
   const action=unavailable?'':edit?'customizeModal(state.currentProject)':`projTab('${key}')`;
-  return `<button type="button" style="grid-column:${groupIndex*3+index%2+1};grid-row:${Math.floor(index/2)+1};--label-rise:${index<2?12:44}px" role="${edit?'button':'tab'}" id="project-tab-${key}" ${edit?'aria-haspopup="dialog"':`aria-controls="project-tab-panel" aria-selected="${current===key}"`} ${unavailable?'aria-disabled="true"':''} tabindex="${edit||selected===key?0:-1}" class="${current===key?'on':''}" aria-label="${label}" title="${label}${unavailable?' — No disponible todavía':''}" onclick="${action}"><img src="/brand/project-icons/${encodeURIComponent(icon)}.svg" alt="" aria-hidden="true" width="24" height="24"><span class="project-tab-label" aria-hidden="true">${label}${unavailable?' — No disponible todavía':''}</span></button>`;
+  return `<button type="button" style="grid-column:${groupIndex*2+1};grid-row:${index+1};--label-rise:${index<2?12:44}px" role="${edit?'button':'tab'}" id="project-tab-${key}" ${edit?'aria-haspopup="dialog"':`aria-controls="project-tab-panel" aria-selected="${current===key}"`} ${unavailable?'aria-disabled="true"':''} tabindex="${edit||selected===key?0:-1}" class="${current===key?'on':''}" aria-label="${label}" title="${label}${unavailable?' — No disponible todavía':''}" onclick="${action}"><img src="/brand/project-icons/${encodeURIComponent(icon)}.svg" alt="" aria-hidden="true" width="24" height="24"><span class="project-tab-label" aria-hidden="true">${label}${unavailable?' — No disponible todavía':''}</span></button>`;
  }).join('')).join('<span class="project-tab-separator" role="separator" aria-orientation="vertical"></span>')}</div>`;
 }
 function projectDrawerOpen(){

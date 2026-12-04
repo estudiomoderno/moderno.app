@@ -1,0 +1,199 @@
+"""Real project composition against isolated fictional data; no remote reads or writes."""
+from pathlib import Path
+import ast,base64,os,socket,subprocess,time,urllib.request,sys,struct,zlib,shutil
+from playwright.sync_api import sync_playwright,expect
+
+repo=Path(__file__).resolve().parents[1]
+output=Path(sys.argv[1]) if len(sys.argv)>1 else Path('/tmp/moderno-project-studio')
+output.mkdir(parents=True,exist_ok=True)
+parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
+setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
+# Simple fictitious floor plan, generated without image libraries or external files.
+def chunk(kind,payload):return struct.pack('>I',len(payload))+kind+payload+struct.pack('>I',zlib.crc32(kind+payload)&0xffffffff)
+rows=[]
+for y in range(800):
+ row=bytearray()
+ for x in range(1200):
+  wall=(50<=x<=1150 and (50<=y<58 or 742<=y<=750)) or (50<=y<=750 and (50<=x<58 or 1142<=x<=1150 or 546<=x<554)) or (50<=x<=550 and 396<=y<404)
+  row.extend((0,0,0) if wall else (255,255,255))
+ rows.append(b'\x00'+row)
+png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1200,800,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows)))+chunk(b'IEND',b'')
+data='data:image/png;base64,'+base64.b64encode(png).decode()
+with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+origin=f'http://127.0.0.1:{port}'
+server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://project-studio-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+try:
+ for _ in range(100):
+  try:
+   with opener.open(origin,timeout=1) as r:assert 'moderno_pruebas_project-studio-fixture' in r.read().decode()
+   break
+  except OSError:time.sleep(.05)
+ else:raise AssertionError('Official isolated server unavailable')
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+  for width,height in [(1440,1000),(1024,900),(768,1024),(390,844),(320,740)]:
+   page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   def route(r):
+    if r.request.url.startswith('data:'):r.continue_();return
+    if not r.request.url.startswith(origin+'/'):r.abort();return
+    if r.request.url==origin+'/fixture-plan.png':r.fulfill(content_type='image/png',body=png);return
+    if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
+    r.continue_()
+   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
+   page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
+   expect(page.get_by_role('button',name='Subir plano',exact=True).last).to_be_visible()
+   expect(page.locator('.studio-project-dock')).to_be_visible()
+   assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
+   page.get_by_role('tab',name='Notas',exact=True).hover()
+   expect(page.locator('.studio-project-dock [data-slot=tooltip-content]')).to_contain_text('Notas')
+   page.mouse.move(0,0)
+   assert not errors,errors
+   page.screenshot(path=str(output/f'empty-{width}.png'))
+   page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
+   expect(page.locator('.studio-canvas .plan-editor canvas').first).to_be_visible()
+   page.wait_for_function("document.querySelector('.plan-paper')?.clientWidth>0")
+   assert page.locator('.plan-paper').evaluate("e=>getComputedStyle(e).boxShadow==='none'")
+   fitted=page.locator('.plan-paper').bounding_box();viewport=page.locator('.plan-viewport').bounding_box()
+   assert fitted['width']<=viewport['width'] and fitted['height']<=viewport['height'],(width,fitted,viewport)
+   page.get_by_role('button',name='Acercar',exact=True).click()
+   before=page.evaluate('projectPlanDialog.context()')
+   page.get_by_role('button',name='Cerrar recursos',exact=True).first.click()
+   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
+   page.get_by_role('button',name='Visibilidad del plano',exact=True).click()
+   page.get_by_role('checkbox',name='Documento base',exact=True).click()
+   assert page.locator('.plan-sheet canvas').first.evaluate("e=>getComputedStyle(e).visibility==='hidden'")
+   page.get_by_role('checkbox',name='Documento base',exact=True).click()
+   page.get_by_role('button',name='Cerrar visibilidad',exact=True).click()
+   page.screenshot(path=str(output/f'canvas-{width}.png'))
+   page.get_by_role('tab',name='Compras',exact=True).click()
+   page.get_by_role('tab',name='Con plano',exact=True).click()
+   expect(page.locator('.studio-shopping')).to_be_visible()
+   expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
+   purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
+   page.evaluate('openRoom(9001,8001)')
+   expect(page.locator('.studio-shopping .shopping-product-card').first).to_be_visible()
+   assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases
+   page.get_by_role('tab',name='Lista completa',exact=True).click()
+   expect(page.locator('.studio-canvas')).to_have_count(0)
+   assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases
+   page.get_by_role('tab',name='Con plano',exact=True).click()
+   expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
+   page.get_by_role('button',name='Ajustar',exact=True).click()
+   page.screenshot(path=str(output/f'combined-{width}.png'))
+   assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
+   dock=page.locator('.studio-project-dock').bounding_box()
+   secretary=page.locator('#moderno-secretario-corner button.fixed').bounding_box()
+   if width<761:
+    main=page.locator('.main').bounding_box();sync=page.locator('#syncTag').bounding_box()
+    assert main['y']+main['height']<=min(sync['y'],secretary['y']), (width,main,sync,secretary)
+   assert secretary and (secretary['y']+secretary['height']<=dock['y'] or secretary['x']>=dock['x']+dock['width']), (width,secretary,dock)
+   assert page.locator('.studio-layout').bounding_box()['width']>width*.85 if width<761 else True
+
+   corner=page.locator('#moderno-secretario-corner')
+   corner.get_by_role('button',name='Secretario',exact=True).click()
+   popup=corner.get_by_role('dialog',name='Secretario',exact=True)
+   expect(popup).to_be_visible()
+   popup_box=popup.bounding_box();sync=page.locator('#syncTag').bounding_box()
+   assert popup_box['y']>=0 and popup_box['y']+popup_box['height']<=min(sync['y'],dock['y']), (width,popup_box,sync,dock)
+   popup.get_by_role('button',name='Plegar chat',exact=True).click()
+   expect(popup).to_be_hidden()
+   minimized=corner.get_by_role('button',name='Restaurar chat',exact=True).bounding_box()
+   assert minimized['y']+minimized['height']<=min(sync['y'],dock['y']), (width,minimized,sync,dock)
+   page.get_by_role('tab',name='Notas',exact=True).click()
+   field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
+   expect(field).to_have_value('Notas anteriores que deben conservarse')
+   page.evaluate("state.projects[0].notes='Nota remota ficticia';render()")
+   expect(field).to_have_value('Nota remota ficticia')
+   page.evaluate("state.projects[0].notes='Notas anteriores que deben conservarse';render()")
+   field.fill('Nota de prueba sin guardar')
+   page.get_by_role('tab',name='Tareas',exact=True).click()
+   expect(page.get_by_role('alertdialog')).to_be_visible()
+   page.get_by_role('button',name='Seguir editando',exact=True).click()
+   expect(field).to_have_value('Nota de prueba sin guardar')
+   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.get_by_role('button',name='Salir sin guardar',exact=True).click()
+   expect(page.locator('.kanban')).to_be_visible()
+   assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
+   page.get_by_role('tab',name='Notas',exact=True).click();field.fill('Nota de prueba guardada')
+   page.get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(page.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
+   assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
+   assert not page.evaluate('ModernoProjectStudio.dirty()')
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   # Every exit uses the existing confirmation; cancelling retains both text and context.
+   field.fill('Borrador protegido')
+   page.get_by_role('tab',name='Notas',exact=True).click()
+   page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
+   expect(page.get_by_role('alertdialog')).to_have_count(0)
+   expect(field).to_have_value('Borrador protegido')
+   page.evaluate("state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'Otro proyecto ficticio',notes:'Otra nota'})")
+   for action in ["projTab('tareas')","go('proyectos')","projectOpen(9002)","ModernoProjectWorkspace.close(9001)","projectChangeSpace('cm')","document.querySelector('#settings-switch [data-workspace=\"0\"]').click()","prepareAppReload(()=>{})","sbLogout()"]:
+    page.evaluate(action);expect(page.get_by_role('alertdialog')).to_be_visible()
+    page.get_by_role('button',name='Seguir editando',exact=True).click()
+    expect(field).to_have_value('Borrador protegido')
+    assert page.evaluate('state.currentProject')==9001
+   assert page.evaluate("(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})()")
+   page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
+   page.get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(page.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
+   assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
+   expect(field).to_have_value('Borrador protegido')
+   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.get_by_role('alertdialog').get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(page.get_by_role('alertdialog').get_by_role('alert')).to_contain_text('Fallo ficticio')
+   page.evaluate('()=>{persistEditorCopy=window.realPersistEditorCopy;}')
+   page.get_by_role('alertdialog').get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(page.locator('.kanban')).to_be_visible()
+   assert page.evaluate('state.projects[0].notes')=='Borrador protegido'
+   # Keyboard and all real project sections, including existing diary and delivery.
+   for key,label in [('planos','Planos'),('archivos','Documentos'),('listas','Compras'),('fin','Finanzas'),('tareas','Tareas'),('calobra','Calendario'),('obra','Obra'),('diario','Diario de obra'),('notas','Notas'),('conversaciones','Conversaciones'),('pres','Presentaciones'),('cliente','Portal cliente')]:
+    page.get_by_role('tab',name=label,exact=True).click()
+    page.wait_for_function('key=>state.projTab===key',arg=key)
+   page.get_by_role('tab',name='Portal cliente',exact=True).press('Home')
+   expect(page.get_by_role('tab',name='Planos',exact=True)).to_be_focused()
+   page.get_by_role('tab',name='Planos',exact=True).press('ArrowRight')
+   expect(page.get_by_role('tab',name='Documentos',exact=True)).to_be_focused()
+   page.get_by_role('button',name='Resumen del proyecto',exact=True).click()
+   assert page.evaluate('state.projTab')=='proyecto'
+   # More than one compatible file asks for a real selection.
+   page.evaluate("()=>{const p=state.projects[0];p.files.push({...p.files[0],id:'plan-two',name:'Segundo plano.png'});ModernoProjectStudio.context().selected=null;ModernoProjectStudio.context().library=false;projTab('planos')}")
+   expect(page.get_by_role('button',name='Elegir plano',exact=True)).to_be_visible()
+   page.get_by_role('button',name='Elegir plano',exact=True).click()
+   page.get_by_role('button',name='Segundo plano.png',exact=True).click()
+   expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
+   page.get_by_role('button',name='Acercar',exact=True).click()
+   for _ in range(10):page.get_by_role('button',name='Acercar',exact=True).click()
+   page.locator('.plan-viewport').evaluate('e=>{e.scrollLeft=80;e.scrollTop=50}')
+   position=page.evaluate('projectPlanDialog.context()')
+   page.evaluate('projectOpen(9002)');page.wait_for_function('state.currentProject===9002')
+   page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
+   assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
+   assert page.evaluate('projectPlanDialog.context()')==position
+   # Many long names scroll inside the original tab controller, never the page.
+   page.evaluate("()=>{for(let i=3;i<=14;i++)state.projects.push({...structuredClone(state.projects[0]),id:9000+i,num:'PR-'+(9000+i),name:'Proyecto ficticio con un nombre muy largo para revisar su pestaña '+i,files:[]})}")
+   for id in range(9003,9015):
+    page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
+   assert page.locator('#project-window-bar [role=tab]').count()==14
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   total=page.evaluate('state.projects.length')
+   page.locator('#project-window-bar [role=tab][aria-selected=true]').press('Delete')
+   page.wait_for_function('state.currentProject===9013')
+   assert page.locator('#project-window-bar [role=tab]').count()==13
+   assert page.evaluate('state.projects.length')==total
+   expect(page.get_by_role('button',name='Resumen del proyecto',exact=True)).to_be_visible()
+   page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
+   assert page.get_by_role('tab',name='Finanzas',exact=True).count()==0
+   assert page.get_by_role('button',name='Utilidades',exact=True).count()==0
+   if width in [1440,390]:
+    page.evaluate("document.body.classList.add('dark');projTab('notas')")
+    expect(page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_be_visible()
+    page.screenshot(path=str(output/f'notes-dark-{width}.png'))
+    assert page.get_by_role('textbox',name='Notas internas del proyecto',exact=True).evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e).backgroundColor')
+   assert not errors,errors;assert not writes,writes
+   print(width,'PASS: empty, fitted plan, zoom, panels, visibility, shared shopping, protected notes, responsive',flush=True)
+   page.close()
+  browser.close()
+finally:server.terminate();server.wait(timeout=5)

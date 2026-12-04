@@ -122,6 +122,10 @@ window.ModernoSecretaryCorner = (() => {
         host=element;host.id='moderno-secretario-corner';host.hidden=true;
         document.body.append(host);
         const mounted=await mountSecretaryCorner(element,session,error=>recover(error,next));
+        // Keep the existing Secretary clear of the project dock and save indicator.
+        const placement=document.createElement('style');
+        placement.textContent='.fixed.bottom-4{bottom:var(--project-secretary-bottom,16px)}.fixed.bottom-4:not(button){bottom:var(--project-secretary-panel-bottom,var(--project-secretary-bottom,16px));--window-max-h:calc(100svh - var(--project-secretary-panel-bottom,var(--project-secretary-bottom,16px)) - 16px);--window-h:min(40rem,calc(100svh - var(--project-secretary-panel-bottom,var(--project-secretary-bottom,16px)) - 16px))}';
+        element.shadowRoot.append(placement);
         if (owner!==next || host!==element) {mounted.unmount();return;}
         widget=mounted;
         ModernoSecretary.corner.present(true);

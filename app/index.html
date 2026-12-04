@@ -1264,15 +1264,15 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36511"></script>
-<script src="/project-ui.js?v=36619"></script>
+<script src="/project-ui.js?v=2038"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365133"></script>
 <script src="/shopping-export.js?v=365113"></script>
 <script src="/plan-annotations.js?v=202.10"></script>
-<script src="/plan-editor.js?v=202.13"></script>
+<script src="/plan-editor.js?v=2038"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
-<script src="/project-documents.js?v=202.17"></script>
+<script src="/project-documents.js?v=2038"></script>
 <script src="/plan-options.js?v=202.6"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -4147,6 +4147,7 @@ function addWorkspaceGo(){
   persistNow(); cloudFlush();          // estructural: a la nube sin esperar al perezoso
   toast("✓ Espacio «"+n+"» creado — ponle logo en Creación de marca");
 }
+function projectChangeSpace(value){if(value===state.brandFilter)return;if(globalThis.ModernoProjectStudio?.navigate(()=>projectChangeSpace(value)))return;if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>projectChangeSpace(value));return;}state.brandFilter=value;drawBrandSwitch();render();}
 function drawBrandSwitch(){
   const els = [document.getElementById("brandSwitch"), document.getElementById("brandSwitchM")].filter(Boolean);
   const f = state.brandFilter;
@@ -4160,16 +4161,12 @@ function drawBrandSwitch(){
     inner = `<button data-b="all" class="${f==="all"?"on":""}">Todos</button>`;
     inner += wsOrder.map(k=>`<button data-b="${k}" class="${f===k?"on":""}">${BRAND[k].name}</button>`).join("");
   } else {
-    inner = `<select class="sel-pill" style="font-weight:700;background:transparent" onchange="state.brandFilter=this.value;render()">
+    inner = `<select class="sel-pill" style="font-weight:700;background:transparent" onchange="projectChangeSpace(this.value)">
       <option value="all" ${f==="all"?"selected":""}>Todos</option>${wsOptions(f)}</select>`;
   }
   els.forEach(el=>{
     el.innerHTML = inner;
-    el.querySelectorAll("button[data-b]").forEach(b=>b.onclick=()=>{
-      state.brandFilter=b.dataset.b;
-      els.forEach(e2=>e2.querySelectorAll("button[data-b]").forEach(x=>x.classList.toggle("on",x.dataset.b===b.dataset.b)));
-      render();
-    });
+    el.querySelectorAll("button[data-b]").forEach(b=>b.onclick=()=>projectChangeSpace(b.dataset.b));
   });
 }
 const PALETTE = {
@@ -4444,6 +4441,7 @@ const ico=(n,c="")=>UI_ICON_ALIASES[n]?uiIcon(UI_ICON_ALIASES[n],c):(ICONS[n]||"
 /* =================== ROUTER =================== */
 const V = document.getElementById("view");
 function projTab(t){
+ if(projectTabKey(t)!==state.projTab||state.view==='estancia'){if(globalThis.ModernoProjectStudio?.navigate(()=>projTab(t)))return;}
  if(t==='resumen')t='proyecto';if(t==='chat')t='cliente';
  if(['utilidades','conversaciones'].includes(t)&&!canView(t)){toast('No tienes acceso a esta sección');return;}
  if(myAccessLevel()==="colab" && (t==="fin"||t==="resumen")){toast("No tienes acceso a los datos económicos");t="tareas";}
@@ -4491,6 +4489,7 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
 function go(view, arg){
+ if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
   // Keep the deep link while the study and its permissions are loading.
@@ -4512,7 +4511,7 @@ function go(view, arg){
   if(view==="proyectos" && state.view!=="proyectos") state.projQ="";
   ModernoMail.onNavigate(view);
   setTimeout(()=>{ try{ presenceTrack(); }catch(e){} }, 0); if(view!=="presupuestos") state.qView=null; if(view!=="facturas") state.fView=null;
-  if(view==="proyecto" && state.view!=="proyecto" && state.view!=="estancia" && state.view!=="presedit") state.projTab="tareas";
+  if(view==="proyecto" && (arg!=null&&arg!==state.currentProject || state.view!=="proyecto"&&state.view!=="estancia"&&state.view!=="presedit")) state.projTab="planos";
   if(view==="contabilidad" && state.view!=="contabilidad"){ state.period=Object.assign(state.period||{}, {mode:"todo", year:new Date().getFullYear(), month:new Date().getMonth()+1, quarter:Math.ceil((new Date().getMonth()+1)/3)}); state.accTab="in"; state.accF={}; state.accQ={}; state.accN={}; state.accSort="desc"; }
   if(view==="workspace" && state.view!=="workspace") wsSessionViews.delete(wsViewKey());
   state.view=view; state.currentProject = arg ?? state.currentProject;
@@ -11844,7 +11843,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.44";
+const MODERNO_VER="v2.0.45";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11931,6 +11930,8 @@ function sbEnter(user, saluda){
   }
 }
 async function sbLogout(){
+  if(globalThis.ModernoProjectStudio?.navigate(sbLogout))return;
+  if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(sbLogout);return;}
   window.ModernoDocumentEditor?.closePreview(false);
   teamPresence?.stop();
   _accessAttempt++;_accessConnecting=false;_accessError='';window._cloudConflicts={};
@@ -13036,6 +13037,7 @@ function routeParse(){
 }
 function routeHistory(){
   const retry=()=>history.back();
+  if(globalThis.ModernoProjectStudio?.dirty()){routeWrite();ModernoProjectStudio.navigate(retry);return;}
   if(globalThis.ModernoUnsavedChanges?.active()){routeWrite();return;}
   if(globalThis.ModernoOfficeDocuments?.dirty()){
     routeWrite();ModernoOfficeDocuments.navigate(retry);return;
@@ -13826,6 +13828,8 @@ document.addEventListener("change", e=>{
 }, true);
 /* Centinela de caché: compara la versión que corre con la que hay subida al servidor */
 async function prepareAppReload(report=()=>{}){
+  if(globalThis.ModernoProjectStudio?.dirty()){globalThis.ModernoProjectStudio.navigate(()=>report('Notas resueltas. Pulsa Actualizar de nuevo.'));report('Resuelve los cambios de Notas antes de actualizar.');return false;}
+  if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.hasChanges?.()){report('Guarda o descarta las anotaciones antes de actualizar.');return false;}
   const stop=message=>{report(message);toast(message);return false;};
   const editorOpen=()=>!!document.querySelector('.overlay.open,dialog[open]')||(typeof SettingsUI!=='undefined'&&SettingsUI.dirty());
   if(editorOpen())return stop('Guarda o cancela la ventana abierta antes de actualizar.');
@@ -14104,7 +14108,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
 <script src="/team-settings.js?v=3531"></script>
-<script src="/settings-ui.js?v=203"></script>
+<script src="/settings-ui.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -14136,11 +14140,11 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/reui-app-shell.js?v=2033"></script>
 <script src="/desktop-shell.js?v=2026"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365144">
-<script src="/project-workspace.js?v=365146"></script>
+<script src="/project-workspace.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2037"></script>
+<script src="/profile-component.js?v=2038"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">
@@ -14169,6 +14173,8 @@ shoppingRoomAddEnhance();
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
-<script src="/secretario-corner.js?v=2022"></script>
+<script src="/secretario-corner.js?v=2038"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2038">
+<script src="/project-studio.js?v=2038"></script>
 </body>
 </html>

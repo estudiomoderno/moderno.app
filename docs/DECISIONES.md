@@ -354,3 +354,7 @@ El propietario pide conservar como recordatorio obligatorio la revisión de esca
 - Solo se presenta la pantalla actual y su icono; no aparecen Home, Workspace, niveles jerárquicos ni separadores.
 - Resumen, Presupuestos, Contabilidad y Previsión ofrecen el acceso directo **Nuevo presupuesto**. Facturas conserva **Nueva factura**.
 - Los accesos reutilizan los editores, comprobaciones de borrador, permisos y fuentes de datos existentes; no introducen persistencia ni permisos nuevos.
+
+## 2026-12-04 — Espacio de trabajo real del proyecto
+
+El propietario encarga al Taller Web Moderno.app implementar y publicar en app.moderno.app una experiencia centrada en el plano, con las pestañas de proyectos existentes, compras reales en lista o junto al plano, seis parejas en el menú inferior y Notas básicas protegidas. La autorización de publicación está dada tras las comprobaciones; no incluye cambios sensibles en datos, esquemas, permisos o servicios. Este encargo sustituye las decisiones de distribución anteriores que entren en conflicto, sin rescatar el prototipo retirado ni eliminar sus datos asociados. Alcance, límites de CAD, recursos ReUI, validación y reversión: [Espacio de proyecto](ESPACIO-PROYECTO-2026-12-04.md).
