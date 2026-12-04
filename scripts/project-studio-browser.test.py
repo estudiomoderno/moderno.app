@@ -92,6 +92,14 @@ try:
    assert secretary and (secretary['y']+secretary['height']<=dock['y'] or secretary['x']>=dock['x']+dock['width']), (width,secretary,dock)
    assert page.locator('.studio-layout').bounding_box()['width']>width*.85 if width<761 else True
 
+   corner=page.locator('#moderno-secretario-corner')
+   corner.get_by_role('button',name='Secretario',exact=True).click()
+   popup=corner.get_by_role('dialog',name='Secretario',exact=True)
+   expect(popup).to_be_visible()
+   popup_box=popup.bounding_box();sync=page.locator('#syncTag').bounding_box()
+   assert popup_box['y']>=0 and popup_box['y']+popup_box['height']<=min(sync['y'],dock['y']), (width,popup_box,sync,dock)
+   popup.get_by_role('button',name='Plegar chat',exact=True).click()
+   expect(popup).to_be_hidden()
    page.get_by_role('tab',name='Notas',exact=True).click()
    field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
    expect(field).to_have_value('Notas anteriores que deben conservarse')

@@ -6,6 +6,7 @@ body.project-studio-active #desktop-header [data-reui-project-actions]{min-width
 body.project-studio-active #project-window-bar{width:100%;min-width:0}
 body.project-studio-active #project-window-bar .pw-window-host{min-width:0;flex:1}
 body.project-studio-active #project-window-bar .pw-tools{flex:none}
+body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:148px}
 body.project-studio-active #view{min-width:0;max-width:none}
 body.project-studio-active #view>.project-detail,body.project-studio-active #view>.shopping-room-view{margin:0;max-width:none;min-width:0}
 body.project-studio-active .project-detail>.crumbs,
