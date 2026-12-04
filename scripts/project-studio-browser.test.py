@@ -48,7 +48,7 @@ try:
    expect(page.locator('.studio-project-dock')).to_be_visible()
    assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
    page.get_by_role('tab',name='Notas',exact=True).hover()
-   expect(page.locator('.studio-project-dock').get_by_role('tooltip')).to_contain_text('Notas')
+   expect(page.locator('.studio-project-dock [data-slot=tooltip-content]')).to_contain_text('Notas')
    page.mouse.move(0,0)
    assert not errors,errors
    page.screenshot(path=str(output/f'empty-{width}.png'))
