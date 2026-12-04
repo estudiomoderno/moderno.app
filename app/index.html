@@ -4557,7 +4557,7 @@ function render(){
 /* =================== VIEWS =================== */
 function projectTrialUrl(){
   const scope=encodeURIComponent(JSON.stringify([String(ESTUDIO_ID),String(state.sessionUser.id)]));
-  return "/brand/vista-proyecto/preview.html?v=5#"+scope;
+  return "/brand/vista-proyecto/preview.html?v=6#"+scope;
 }
 function vProjectTrials(){
   return '<iframe id="project-trial-preview" title="Vista proyecto" referrerpolicy="no-referrer" src="'+projectTrialUrl()+'"></iframe>';
@@ -11855,7 +11855,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.43";
+const MODERNO_VER="v2.0.44";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).

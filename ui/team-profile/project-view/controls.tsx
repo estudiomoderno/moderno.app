@@ -6,7 +6,8 @@ import { ToggleGroup, ToggleGroupItem } from '../vendor/reui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../vendor/reui/tooltip'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../vendor/reui/select'
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from '../vendor/reui/combobox'
-import { MaximizeIcon, MoonIcon, RotateCcwIcon, SunIcon, UploadIcon } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../vendor/reui/dropdown-menu'
+import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon, MaximizeIcon, MoonIcon, RotateCcwIcon, SunIcon, UploadIcon } from 'lucide-react'
 import type { Tool } from './canvas'
 
 export const planIcon = (name: string) => '/brand/icons/plan-viewer/' + encodeURIComponent(name) + '.svg'
@@ -128,12 +129,31 @@ export function RoomChoice({ rooms, value, onChange }: { rooms: string[]; value:
   )
 }
 
-export function UtilityButtons({ dark, onTheme, onUpload, onReset }: {
+export function ProjectActions({ dark, onTheme, onUpload, onReset, pages, nativeOpen }: {
   dark: boolean; onTheme: () => void; onUpload: () => void; onReset: () => void
+  pages?: { page: number; count: number; onPage: (page: number) => void }; nativeOpen: boolean
 }) {
-  return <div className="flex shrink-0 items-center gap-1">
-    <IconButton label="Cargar plano de prueba" onClick={onUpload}><UploadIcon /></IconButton>
-    <IconButton label={dark ? 'Modo claro' : 'Modo oscuro'} onClick={onTheme}>{dark ? <SunIcon /> : <MoonIcon />}</IconButton>
-    <IconButton label="Restablecer prueba" onClick={onReset}><RotateCcwIcon /></IconButton>
-  </div>
+  return <DropdownMenu>
+    <Tooltip>
+      <TooltipTrigger render={<DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-sm"
+        className="shrink-0" aria-label="Acciones del proyecto" />} />}>
+        <EllipsisIcon />
+      </TooltipTrigger>
+      <TooltipContent>Acciones del proyecto</TooltipContent>
+    </Tooltip>
+    <DropdownMenuContent align="end" className="w-52">
+      {pages && <>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Página {pages.page} de {pages.count}</DropdownMenuLabel>
+          <DropdownMenuItem disabled={pages.page <= 1} onClick={() => pages.onPage(pages.page - 1)}><ChevronLeftIcon /> Página anterior</DropdownMenuItem>
+          <DropdownMenuItem disabled={pages.page >= pages.count} onClick={() => pages.onPage(pages.page + 1)}><ChevronRightIcon /> Página siguiente</DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+      </>}
+      <DropdownMenuItem disabled={nativeOpen} onClick={onUpload}><UploadIcon /> Cargar plano de prueba</DropdownMenuItem>
+      <DropdownMenuItem onClick={onTheme}>{dark ? <SunIcon /> : <MoonIcon />}{dark ? 'Modo claro' : 'Modo oscuro'}</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={nativeOpen} onClick={onReset}><RotateCcwIcon /> Restablecer prueba</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
 }

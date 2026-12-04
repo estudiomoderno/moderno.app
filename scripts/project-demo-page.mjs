@@ -14,7 +14,7 @@ export function projectDemoPage(source, role = 'native') {
     [/const MAIL_FUNCTION_ANON_KEY = "[^"]*";/, 'const MAIL_FUNCTION_ANON_KEY = "";'],
     [/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/, 'window.MODERNO_SECRETARY_CONFIG=Object.freeze({"enabled":false});'],
     [/const LS_KEY="moderno_prod_v1";/, `const LS_KEY="moderno_lienzo_ficticio_${role}";`],
-    [/<\/body>(\s*<\/html>\s*)$/, '<script src="/brand/vista-proyecto/stage.js?v=5"></script></body>$1'],
+    [/<\/body>(\s*<\/html>\s*)$/, '<script src="/brand/vista-proyecto/stage.js?v=6"></script></body>$1'],
   ];
   if (role === 'native') {
     substitutions.push([/<head>/, `<head>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLineIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, MapPinIcon, PanelLeftIcon } from 'lucide-react'
+import { ArrowDownToLineIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, MapPinIcon } from 'lucide-react'
 import { Button } from '../vendor/reui/button'
 import { ButtonGroup } from '../vendor/reui/button-group'
 import { Badge } from '../vendor/reui/badge'
@@ -9,13 +10,14 @@ import { TooltipProvider } from '../vendor/reui/tooltip'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../vendor/reui/alert-dialog'
 import { FileUploadCompact } from '../file-upload-compact'
 import { PlanCanvas, fitCamera, type Marker, type Tool } from './canvas'
-import { Choice, choices, Dock, IconButton, planIcon, projectIcon, UtilityButtons, type DockKey } from './controls'
+import { Choice, choices, Dock, IconButton, planIcon, projectIcon, ProjectActions, type DockKey } from './controls'
 import { ContextPanel, Layers } from './context-panel'
 import { PurchaseDetails, ObservationForm, VisitTimeline } from './details'
-import { PurchaseList } from './purchase-list'
+import { initialPurchaseFilters, PurchaseList } from './purchase-list'
 import { NativePane } from './native-pane'
+import { ProjectTabs } from './project-tabs'
 import { mergeNative, nativeSnapshot } from './native-model'
-import { example, floors, formattedDate, recoverTrial, saveTrial, today, references, initialLocks, exampleArea, frameKey, tasks, type Area, type Anchor, type NativeSnapshot, type Observation, type Plan, type Purchase, type Trial } from './model'
+import { example, floors, formattedDate, recoverTrial, saveTrial, today, references, initialLocks, exampleArea, frameKey, tasks, projectScope, type DemoProject, type Area, type Anchor, type NativeSnapshot, type Observation, type Plan, type Purchase, type Trial } from './model'
 import { downloadBlob, validatePlan, type CadLayer } from './plan'
 
 type Panel = 'plans' | 'purchases' | 'purchase' | 'visits' | 'visit' | 'newVisit' | 'observation' | 'layers' | 'annotationList' | 'annotation' | 'upload' | 'task'
@@ -68,7 +70,9 @@ function VisitForm({ onSave }: { onSave: (name: string, date: string) => Promise
   </form>
 }
 
-function ProjectView({ scope }: { scope: string }) {
+function ProjectView({ scope, project, active, header, dark, onTheme }: {
+  scope: string; project: DemoProject; active: boolean; header: HTMLElement | null; dark: boolean; onTheme: () => void
+}) {
   const [data, setData] = useState<Trial>()
   const [panel, setPanel] = useState<Panel>()
   const [selected, setSelected] = useState<string>()
@@ -77,8 +81,8 @@ function ProjectView({ scope }: { scope: string }) {
   const [nativeTab, setNativeTab] = useState<{ key: DockKey; title: string; data: NativeSnapshot; roomId?: number }>()
   const [pendingSaves, setPendingSaves] = useState(0)
   const [hasSaved, setHasSaved] = useState(false)
-  const stageWindow = window.parent === window ? undefined : window.parent as Window & { ModernoTrialShell?: { toggleMenu(): void } }
-  const trialShell = stageWindow?.ModernoTrialShell
+  const [purchaseFilters, setPurchaseFilters] = useState(initialPurchaseFilters)
+  const [viewport, setViewport] = useState<HTMLElement | null>(null)
 
   const [visitId, setVisitId] = useState('visita-inicial')
   const [observation, setObservation] = useState<Observation>()
@@ -87,7 +91,6 @@ function ProjectView({ scope }: { scope: string }) {
   const [tool, setTool] = useState<Tool>('select')
   const [pages, setPages] = useState(0)
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 699px)').matches)
-  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const [resetting, setResetting] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
   const [feedback, setFeedback] = useState({ text: '', error: false })
@@ -95,13 +98,12 @@ function ProjectView({ scope }: { scope: string }) {
   const shell = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    recoverTrial(scope).then(setData).catch(() => setFeedback({ text: 'No se pudo leer el almacenamiento de la prueba. Comprueba los permisos de almacenamiento del navegador y vuelve a cargar.', error: true }))
+    recoverTrial(scope, project).then(setData).catch(() => setFeedback({ text: 'No se pudo leer el almacenamiento de la prueba. Comprueba los permisos de almacenamiento del navegador y vuelve a cargar.', error: true }))
     const media = matchMedia('(max-width: 699px)')
     const update = () => setMobile(media.matches)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
-  }, [scope])
-  useEffect(() => { document.documentElement.classList.toggle('dark', dark) }, [dark])
+  }, [scope, project])
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || mobile || resetting) return
@@ -123,7 +125,7 @@ function ProjectView({ scope }: { scope: string }) {
   async function persist(update: (value: Trial) => Trial, message = '') {
     setPendingSaves(value => value + 1)
     try {
-      setData(await saveTrial(scope, update))
+      setData(await saveTrial(scope, project, update))
       setFeedback({ text: message, error: false })
       setHasSaved(true)
       return true
@@ -148,7 +150,7 @@ function ProjectView({ scope }: { scope: string }) {
   const projectTasks = data.native?.project.tasks.map(item => ({ id: String(item.id), name: item.title, status: item.col }))
     ?? tasks.map(item => ({ ...item, status: 'pend' }))
   const task = projectTasks.find(item => 'task:' + item.id === selected)
-  const taskAnchors = data.taskAnchors ?? example().taskAnchors!
+  const taskAnchors = data.taskAnchors ?? example(project).taskAnchors!
   const markers: Marker[] = [
     ...(data.layers.purchases ? data.purchases.flatMap(item => references(item).map(ref => ({
       key: 'purchase:' + item.id + ':' + ref.id, group: 'purchase:' + item.id,
@@ -164,7 +166,7 @@ function ProjectView({ scope }: { scope: string }) {
 
   function openNative(key: DockKey, title: string, room?: Purchase) {
     if (nativeTab) return
-    const snapshot = nativeSnapshot(data!)
+    const snapshot = nativeSnapshot(data!, project)
     const roomId = room && snapshot.project.rooms.find(item => item.name === room.room)?.id
     setNativeTab({ key, title, roomId, data: snapshot })
   }
@@ -310,7 +312,7 @@ function ProjectView({ scope }: { scope: string }) {
             ...current, cadHidden: { ...current.cadHidden, [data!.documentId]: checked ? cadHidden.filter(value => value !== id) : [...cadHidden, id] },
           })) }} />
       case 'purchases':
-        return <PurchaseList purchases={data!.purchases} selected={purchase?.id} onSelect={item => selectPurchase(item)}
+        return <PurchaseList purchases={data!.purchases} selected={purchase?.id} filters={purchaseFilters} onFilters={setPurchaseFilters} onSelect={item => selectPurchase(item)}
           onOpen={item => { selectPurchase(item); setPanel('purchase') }}
           onLocate={locatePurchase} onFull={() => openNative('listas', 'Lista completa de compras', purchase)} />
       case 'purchase':
@@ -416,29 +418,40 @@ function ProjectView({ scope }: { scope: string }) {
     }
   }
 
-  const allDocuments = [{ value: '', label: 'Sin plano' }, ...data.documents.map(item => ({ value: item.id, label: item.name }))]
+  const documentsBySeries = new Map<string, Plan>()
+  for (const document of data.documents) {
+    const series = document.series ?? document.id
+    if (!documentsBySeries.has(series)) documentsBySeries.set(series, document)
+  }
+  const allDocuments = [{ value: '', label: 'Sin plano' }, ...[...documentsBySeries].map(([value, item]) => ({ value, label: item.name }))]
+  const revisions = plan?.series ? data.documents.filter(item => item.series === plan.series) : []
   const floorOptions = choices(plan?.floor ? [plan.floor] : floors)
+  const pagination = plan && pages > 1 ? {
+    page: data.page, count: pages, onPage: (page: number) => { void openDocument(plan.id, page) },
+  } : undefined
+  const saveStatus = pendingSaves ? 'Guardando…' : feedback.error ? 'Error al guardar' : hasSaved ? 'Guardado en este navegador' : 'Prueba local'
   return <div ref={shell} className="pv-shell">
     {/* ReUI Pro whiteboard-1 board-toolbar · compact header and grouped document actions. */}
-    <header className="bg-background @container/header z-20 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5">
-      <div className="pv-header-identity flex min-w-0 flex-1 items-center gap-2">
-        {trialShell && <IconButton label="Menú principal" onClick={trialShell.toggleMenu}><PanelLeftIcon /></IconButton>}
-        <h1 className="text-sm font-medium whitespace-nowrap">Casa Lirio</h1>
-      </div>
-      <span className="pv-save text-muted-foreground text-xs" role="status">{pendingSaves ? 'Guardando…' : feedback.error ? 'Error al guardar' : hasSaved ? 'Guardado en este navegador' : 'Prueba local'}</span>
-      <UtilityButtons dark={dark} onTheme={() => setDark(value => !value)} onUpload={() => show('upload')} onReset={() => setResetting(true)} />
-      <div className="pv-document-bar flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Documento y revisión">
-        {plan && <Choice label="Planta" value={floor} options={floorOptions} onChange={value => { if (!plan.floor) void openDocument(plan.id, floors.indexOf(value) + 1) }} />}
-        <Choice label="Documento" value={data.documentId} options={allDocuments} className="pv-document-picker" onChange={id => { void openDocument(id) }} />
-        {plan && <Badge variant="outline" aria-label={'Revisión ' + plan.revision}>{plan.revision}</Badge>}
-        {plan && pages > 1 && <ButtonGroup className="items-center" aria-label="Páginas del plano">
-          <IconButton label="Página anterior" onClick={() => { void openDocument(plan.id, data.page - 1) }} disabled={data.page <= 1}><ChevronLeftIcon /></IconButton>
+    {header && createPortal(<>
+      <div className="pv-document-bar" aria-label="Documento y revisión">
+        {plan && <Choice label="Planta" value={floor} options={floorOptions} className="pv-floor-picker"
+          onChange={value => { if (!plan.floor) void openDocument(plan.id, floors.indexOf(value) + 1) }} />}
+        <Choice label="Documento" value={plan?.series ?? data.documentId} options={allDocuments} className="pv-document-picker"
+          onChange={id => { void openDocument(documentsBySeries.get(id)?.id ?? '') }} />
+        {revisions.length > 1 ? <Choice label="Revisión" value={data.documentId} options={revisions.map(item => ({ value: item.id, label: item.revision }))}
+          className="pv-revision-picker" onChange={id => { void openDocument(id, data.page) }} />
+          : plan && <Badge variant="outline" aria-label={'Revisión ' + plan.revision}>{plan.revision}</Badge>}
+        {pagination && !mobile && <ButtonGroup className="items-center" aria-label="Páginas del plano">
+          <IconButton label="Página anterior" onClick={() => pagination.onPage(data.page - 1)} disabled={data.page <= 1}><ChevronLeftIcon /></IconButton>
           <span className="px-1 text-xs tabular-nums" aria-label={'Página ' + data.page + ' de ' + pages}>{data.page}/{pages}</span>
-          <IconButton label="Página siguiente" onClick={() => { void openDocument(plan.id, data.page + 1) }} disabled={data.page >= pages}><ChevronRightIcon /></IconButton>
+          <IconButton label="Página siguiente" onClick={() => pagination.onPage(data.page + 1)} disabled={data.page >= pages}><ChevronRightIcon /></IconButton>
         </ButtonGroup>}
       </div>
-    </header>
-    <main className="pv-viewport" aria-label="Área de trabajo">
+      <span className="pv-save text-muted-foreground text-xs" role="status" title={saveStatus}><span>{saveStatus}</span></span>
+      <ProjectActions dark={dark} onTheme={onTheme} onUpload={() => show('upload')} onReset={() => setResetting(true)}
+        pages={mobile ? pagination : undefined} nativeOpen={Boolean(nativeTab)} />
+    </>, header)}
+    <main ref={setViewport} className="pv-viewport" aria-label="Área de trabajo">
       {plan ? <PlanCanvas key={plan.id} plan={plan} page={data.page} camera={camera} tool={tool} markers={markers} selected={selected} mobile={mobile}
         area={area} grid={data.grid} baseVisible={data.layers.base !== false} baseLocked={locks.base} cadHidden={cadHidden} onCadLayers={setCadLayers}
         onCamera={setCamera} onPages={setPages} onMarker={openMarker} onPlace={anchor => { void placeAt(anchor) }} onCrop={setArea} />
@@ -450,7 +463,8 @@ function ProjectView({ scope }: { scope: string }) {
         <Button size="sm" variant="outline" onClick={() => changeTool('select')}>Cancelar</Button>
       </div>}
       {feedback.text && !(feedback.error && panel) && <div role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'pv-feedback bg-background rounded-lg border p-2 text-xs' : 'sr-only'}>{feedback.text}</div>}
-      {panel && (!nativeTab || !mobile) && <ContextPanel title={panelTitles[panel]} mobile={mobile} wide={panel === 'purchases'} onClose={() => setPanel(undefined)}
+      {panel && (!nativeTab || !mobile) && <ContextPanel title={panelTitles[panel]} mobile={mobile} active={active} container={viewport}
+        wide={panel === 'purchases'} onClose={() => setPanel(undefined)}
         onBack={parentPanel[panel] ? () => setPanel(parentPanel[panel]) : undefined}>
         {feedback.error && <p role="alert" className="text-destructive px-2 py-1 text-sm">{feedback.text}</p>}
         {currentPanel()}
@@ -474,16 +488,26 @@ function ProjectView({ scope }: { scope: string }) {
           <AlertDialogCancel disabled={resetBusy}>Cancelar</AlertDialogCancel>
           <Button disabled={resetBusy} onClick={async () => {
             setResetBusy(true)
-            const saved = await persist(example, 'Prueba restablecida.')
+            const saved = await persist(() => example(project), 'Prueba restablecida.')
             setResetBusy(false)
             if (!saved) return
             setPanel(undefined); setSelected(undefined); setPlacement(undefined); setObservation(undefined)
-            setVisitId('visita-inicial'); setCamera(fitCamera); setTool('select'); setResetting(false)
+            setVisitId('visita-inicial'); setCamera(fitCamera); setTool('select'); setPurchaseFilters(initialPurchaseFilters); setResetting(false)
           }}>Restablecer prueba</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>
+}
+
+function ProjectWorkspace({ scope }: { scope: string }) {
+  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => { document.documentElement.classList.toggle('dark', dark) }, [dark])
+  const parentWindow = window.parent === window ? undefined : window.parent as Window & { ModernoTrialShell?: { toggleMenu(): void } }
+  return <ProjectTabs onMenu={parentWindow?.ModernoTrialShell?.toggleMenu}>
+    {(project, active, header) => <ProjectView project={project} scope={projectScope(scope, project)}
+      active={active} header={header} dark={dark} onTheme={() => setDark(value => !value)} />}
+  </ProjectTabs>
 }
 
 function upsertObservation(current: Trial, entry: Observation): Trial {
@@ -508,7 +532,7 @@ function previewScope() {
 
 const scope = previewScope()
 if (scope) {
-  createRoot(document.getElementById('project-view')!).render(<TooltipProvider delay={300}><ProjectView scope={scope} /></TooltipProvider>)
+  createRoot(document.getElementById('project-view')!).render(<TooltipProvider delay={300}><ProjectWorkspace scope={scope} /></TooltipProvider>)
 } else {
   location.replace('/es/pruebas')
 }

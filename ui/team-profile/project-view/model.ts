@@ -3,7 +3,7 @@ export type Reference = Anchor & { id: string }
 export type Area = { x: number; y: number; width: number; height: number }
 export const fullArea: Area = { x: 0, y: 0, width: 1, height: 1 }
 export const exampleArea: Area = { x: .175, y: .205, width: .66, height: .61 }
-export type Plan = { id: string; name: string; floor: string; revision: string; format: 'PDF' | 'DXF'; file?: Blob }
+export type Plan = { id: string; name: string; floor: string; revision: string; series?: string; format: 'PDF' | 'DXF'; file?: Blob }
 export type Purchase = { id: string; name: string; room: string; quantity: number; unit: string; status: string; owner: string; date: string; anchor?: Anchor; references?: Reference[]; roomId?: number; sectionId?: string; item?: NativeItem }
 export type Visit = { id: string; name: string; date: string; documentId: string; page: number }
 export type Observation = { id: string; visitId: string; name: string; text: string; room: string; status: string; owner: string; date: string; purchaseId: string; taskId: string; anchor?: Anchor; photo?: { name: string; file: Blob } }
@@ -15,7 +15,6 @@ export type NativeRoom = { id: number; name: string; sections: NativeSection[]; 
 export type NativeTask = { id: string | number; title: string; col: string; [key: string]: unknown }
 export type NativeProject = { id: number; name: string; rooms: NativeRoom[]; tasks: NativeTask[]; [key: string]: unknown }
 export type NativeSnapshot = { project: NativeProject; entries: unknown[]; quotes: unknown[]; invoices: unknown[]; library: unknown[] }
-export const nativeProjectId = 9002
 export const references = (item: Purchase): Reference[] => item.references ?? (item.anchor ? [{ ...item.anchor, id: 'principal' }] : [])
 export const frameKey = (documentId: string, page: number) => documentId + ':' + page
 export const layerDefaults = { base: true, purchases: true, tasks: true, visits: true, annotations: true }
@@ -30,10 +29,43 @@ export const units = ['ud', 'm²', 'ml']
 export const tasks = [{ id: 'medir', name: 'Comprobar medidas en obra' }, { id: 'acabados', name: 'Revisar acabados' }]
 export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date())
 const exampleId = 'casa-lirio'
+export const demoProjects = [
+  { id: exampleId, nativeId: 9002, code: 'PR-0001', name: 'Casa Lirio', document: 'Plano de distribución.pdf', revision: 'R02', purchase: 'Sofá modular', price: 980, room: 'Salón' },
+  { id: 'estudio-alamo', nativeId: 9003, code: 'PR-0002', name: 'Estudio Álamo', document: 'Plano del estudio.pdf', revision: 'R01', purchase: 'Mesa de trabajo', price: 480, room: 'Estudio' },
+  { id: 'casa-mirador', nativeId: 9004, code: 'PR-0003', name: 'Reforma de la Casa del Mirador', document: 'Plano de accesos.pdf', revision: 'R03', purchase: 'Banco de entrada', price: 260, room: 'Vestíbulo' },
+  { id: 'vivienda-jacaranda', nativeId: 9005, code: 'PR-0004', name: 'Vivienda Jacaranda', document: 'Plano de mobiliario.pdf', revision: 'R02', purchase: 'Mesa de comedor', price: 620, room: 'Salón' },
+  { id: 'local-olivo', nativeId: 9006, code: 'PR-0005', name: 'Local comercial Plaza del Olivo', document: 'Plano del local.pdf', revision: 'R01', purchase: 'Estantería de exposición', price: 310, room: 'Salón' },
+  { id: 'apartamento-patio', nativeId: 9007, code: 'PR-0006', name: 'Apartamento Luz de Patio', document: 'Plano de iluminación.pdf', revision: 'R04', purchase: 'Lámpara de sobremesa', price: 95, room: 'Dormitorio' },
+]
+export type DemoProject = typeof demoProjects[number]
+
+export function projectScope(scope: string, project: DemoProject) {
+  // Keep the existing Casa Lirio trial available after upgrading.
+  return project.id === exampleId ? scope : JSON.stringify([scope, project.id])
+}
+
 function anchor(x: number, y: number, page = 1): Anchor {
   return { documentId: exampleId, page, x, y }
 }
-export function example(): Trial {
+export function example(project = demoProjects[0]): Trial {
+  if (project.id !== exampleId) {
+    const point = (x: number, y: number): Anchor => ({ documentId: project.id, page: 1, x, y })
+    const documents: Plan[] = [{ id: project.id, name: project.document, floor: '', revision: project.revision, format: 'PDF' }]
+    if (project.id === 'estudio-alamo') {
+      documents[0].series = project.id
+      documents.push({ ...documents[0], id: project.id + '-r00', revision: 'R00' })
+    }
+    return {
+      documents, documentId: project.id, page: 1, layers: layerDefaults, locked: initialLocks,
+      purchases: [{
+        id: project.id + '-compra', name: project.purchase, room: project.room, quantity: 2, unit: 'ud', status: 'Pendiente',
+        owner: 'Daniel Ruiz', date: '2026-12-02', anchor: point(.47, .44),
+        item: { id: project.id + '-compra', name: project.purchase, price: project.price },
+      }],
+      visits: [{ id: 'visita-inicial', name: 'Visita de replanteo', date: '2026-12-02', documentId: project.id, page: 1 }],
+      observations: [], annotations: [], taskAnchors: { medir: point(.54, .62) },
+    }
+  }
   return {
     documents: [{ id: exampleId, name: 'Plano de distribución.pdf', floor: '', revision: 'R02', format: 'PDF' }],
     documentId: exampleId,
@@ -69,17 +101,17 @@ function trialDatabase() {
   })
 }
 
-export async function recoverTrial(scope: string): Promise<Trial> {
+export async function recoverTrial(scope: string, project: DemoProject): Promise<Trial> {
   const db = await trialDatabase()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('trial')
     const request = transaction.objectStore('trial').get(scope)
-    request.onsuccess = () => resolve(request.result ?? example())
+    request.onsuccess = () => resolve(request.result ?? example(project))
     request.onerror = () => reject(request.error)
   })
 }
 
-export async function saveTrial(scope: string, update: (current: Trial) => Trial): Promise<Trial> {
+export async function saveTrial(scope: string, project: DemoProject, update: (current: Trial) => Trial): Promise<Trial> {
   const db = await trialDatabase()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('trial', 'readwrite')
@@ -88,7 +120,7 @@ export async function saveTrial(scope: string, update: (current: Trial) => Trial
     let next: Trial
     request.onsuccess = () => {
       try {
-        next = update(request.result ?? example())
+        next = update(request.result ?? example(project))
         store.put(next, scope)
       } catch (error) {
         reject(error)

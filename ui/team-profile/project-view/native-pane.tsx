@@ -7,9 +7,14 @@ import type { NativeSnapshot } from './model'
 type TrialBridge = {
   open(snapshot: NativeSnapshot, tab: string, roomId: number | undefined, change: (snapshot: NativeSnapshot) => void): void
   leave(): NativeSnapshot | { blocked: true } | null
+  hasPendingEdit(): boolean
 }
 
 type TrialWindow = Window & { ModernoTrialNative?: TrialBridge }
+
+export function nativeEditorIsOpen(frame: HTMLIFrameElement | null) {
+  return Boolean((frame?.contentWindow as TrialWindow | undefined)?.ModernoTrialNative?.hasPendingEdit?.())
+}
 
 export function NativePane({ title, tab, data, roomId, onEdit, onClose }: {
   title: string; tab: string; data: NativeSnapshot; roomId?: number
@@ -56,7 +61,7 @@ export function NativePane({ title, tab, data, roomId, onEdit, onClose }: {
     </header>
     {error && <p role="alert" className="text-destructive px-3 py-2">{error}</p>}
     {!ready && !error && <p role="status" className="flex items-center gap-2 p-3 text-sm"><Spinner /> Abriendo {title.toLocaleLowerCase('es')}…</p>}
-    <iframe ref={iframe} title={title} src="/brand/vista-proyecto/native.html?v=5" className="pv-native-frame" referrerPolicy="no-referrer"
+    <iframe ref={iframe} title={title} src="/brand/vista-proyecto/native.html?v=6" className="pv-native-frame" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-same-origin allow-modals allow-downloads"
       onLoad={() => {
         const api = bridge()

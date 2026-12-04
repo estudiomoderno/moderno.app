@@ -24,6 +24,17 @@ def choose(scope, label, value):
     scope.get_by_role('combobox', name=label, exact=True).click()
     scope.get_by_role('option', name=value, exact=True).click()
 
+def project_action(frame, name):
+    button(frame, 'Acciones del proyecto').click()
+    frame.get_by_role('menuitem', name=name, exact=True).click()
+
+def expect_page(frame, mobile, page):
+    if mobile:
+        button(frame, 'Acciones del proyecto').click()
+        expect(frame.get_by_text(page, exact=True)).to_be_visible()
+        frame.get_by_role('menu').press('Escape')
+    else:
+        expect(frame.locator('[aria-label="' + page + '"]')).to_be_visible()
 
 def paper(frame):
     expect(frame.locator('.pv-paper:not([hidden]) canvas')).to_be_visible(timeout=15000)
@@ -70,7 +81,7 @@ def exercise(browser, width, height):
     page.goto(URL)
     frame = page.frame_locator('#project-trial-preview')
     page.evaluate("localStorage.setItem('test-real-state','original'); sessionStorage.setItem('test-real-state','original')")
-    expect(frame.get_by_role('heading', name='Casa Lirio')).to_be_visible()
+    expect(frame.get_by_role('tab', name='Casa Lirio')).to_have_attribute('aria-selected', 'true')
     paper(frame)
     expect(page.locator('#desktop-header')).to_be_hidden()
     assert page.evaluate('sb===null && state.projects.length===0')
@@ -215,17 +226,20 @@ def exercise(browser, width, height):
     expect(panel.get_by_text('Salón · 4 ud', exact=True)).to_be_visible()
     button(panel, 'Cerrar panel').click()
 
-    button(frame, 'Cargar plano de prueba').click()
+    project_action(frame, 'Cargar plano de prueba')
     panel.locator('input[type=file]').set_input_files({'name': 'fixture-plano.pdf', 'mimeType': 'application/pdf', 'buffer': PDF})
     button(panel, 'Abrir plano').click()
     expect(panel).to_have_count(0)
     paper(frame)
-    button(frame, 'Página siguiente').click()
-    expect(frame.locator('[aria-label="Página 2 de 2"]')).to_be_visible()
+    if mobile:
+        project_action(frame, 'Página siguiente')
+    else:
+        button(frame, 'Página siguiente').click()
+    expect_page(frame, mobile, 'Página 2 de 2')
     page.reload()
     paper(frame)
     expect(frame.get_by_role('combobox', name='Documento', exact=True)).to_contain_text('fixture-plano.pdf')
-    expect(frame.locator('[aria-label="Página 2 de 2"]')).to_be_visible()
+    expect_page(frame, mobile, 'Página 2 de 2')
     expect(panel).to_have_count(0)
     button(frame, 'Planos').click()
     with page.expect_download() as download:
@@ -242,7 +256,7 @@ def exercise(browser, width, height):
     button(panel, 'Cerrar panel').click()
 
     if not mobile:
-        button(frame, 'Cargar plano de prueba').click()
+        project_action(frame, 'Cargar plano de prueba')
         panel.locator('input[type=file]').set_input_files({'name': 'fixture-plano.dxf', 'mimeType': 'application/dxf', 'buffer': DXF})
         button(panel, 'Abrir plano').click()
         expect(panel).to_have_count(0)
@@ -252,7 +266,7 @@ def exercise(browser, width, height):
         button(panel, 'Ocultar Muros').click()
         expect(button(panel, 'Mostrar Muros')).to_have_attribute('aria-pressed', 'false')
         button(panel, 'Cerrar panel').click()
-    button(frame, 'Restablecer prueba').click()
+    project_action(frame, 'Restablecer prueba')
     button(frame.get_by_role('alertdialog'), 'Restablecer prueba').click()
     expect(frame.get_by_role('alertdialog')).to_have_count(0)
     paper(frame)
@@ -264,6 +278,109 @@ def exercise(browser, width, height):
     assert not external, external
     ctx.close()
 
+def exercise_project_tabs(browser, width, height):
+    mobile = width < 700
+    with browser.new_context(viewport={'width': width, 'height': height}, has_touch=mobile) as context:
+        page = context.new_page()
+        page.set_default_timeout(12000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(URL)
+        frame = page.frame_locator('#project-trial-preview')
+        active = frame.locator('[role=tabpanel]:not([inert])')
+        house = frame.get_by_role('tab', name='Casa Lirio', exact=True)
+        studio = frame.get_by_role('tab', name='Estudio Álamo', exact=True)
+        expect(house).to_have_attribute('aria-selected', 'true')
+        expect(frame.get_by_role('heading', name='Casa Lirio')).to_have_count(0)
+        expect(page.locator('#desktop-header')).to_be_hidden()
+        assert frame.locator('.pv-workspace-header').bounding_box()['height'] < 105
+        paper(active)
+        button(active, 'Ampliar').click()
+        original_camera = paper(active).bounding_box()
+        button(active, 'Compras').click()
+        search = active.get_by_role('textbox', name='Buscar compras')
+        search.fill('Sofá')
+        choose(frame, 'Filtrar por ubicación', 'Ubicados')
+        sofa = button(active, 'Sofá modular')
+        # Select the product inside the list. The plan marker has the same accessible name.
+        active.locator('[data-slot=item-content]').get_by_role('button', name='Sofá modular', exact=True).click()
+        button(active, 'Abrir lista completa').click()
+        full = active.frame_locator('.pv-native-frame')
+        button(full, 'Editar Sofá modular').click()
+        full.locator('#itQty').fill('6')
+        studio.click()
+        expect(house).to_have_attribute('aria-selected', 'true')
+        expect(frame.get_by_role('alert')).to_contain_text('Guarda o cierra la ventana')
+        expect(full.locator('#itQty')).to_have_value('6')
+        button(full, 'Guardar').click()
+        expect(full.locator('#itQty')).to_be_hidden()
+        expect(full.get_by_text('5.880,00 €', exact=True).first).to_be_visible()
+        # Keyboard navigation uses the ReUI tablist's roving focus and manual activation.
+        house.focus()
+        house.press('ArrowRight')
+        expect(studio).to_be_focused()
+        expect(house).to_have_attribute('aria-selected', 'true')
+        studio.press('Enter')
+        expect(studio).to_have_attribute('aria-selected', 'true')
+        expect(frame.get_by_role('combobox', name='Documento', exact=True)).to_contain_text('Plano del estudio.pdf')
+        choose(frame, 'Revisión', 'R00')
+        choose(frame, 'Planta', 'Planta primera')
+        paper(active)
+        expect_page(frame, mobile, 'Página 2 de 2')
+        button(active, 'Compras').click()
+        expect(active.get_by_text('Estudio · 2 ud', exact=True)).to_be_visible()
+        expect(search).to_have_value('')
+        search.fill('Mesa')
+        house.click()
+        expect(full.get_by_text('5.880,00 €', exact=True).first).to_be_visible()
+        button(active, 'Volver al plano').click()
+        expect(active.get_by_text('Salón · 6 ud', exact=True)).to_be_visible()
+        expect(search).to_have_value('Sofá')
+        expect(active.get_by_role('combobox', name='Filtrar por ubicación')).to_contain_text('Ubicados')
+        assert paper(active).bounding_box() == original_camera
+        expect(sofa.first).to_have_attribute('aria-pressed', 'true')
+
+        button(frame, 'Cerrar pestaña de Estudio Álamo').click()
+        expect(studio).to_have_count(0)
+        expect(house).to_have_attribute('aria-selected', 'true')
+
+        def open_project(code, name):
+            frame.get_by_label('Abrir otro proyecto', exact=True).click()
+            picker = frame.get_by_role('combobox', name='Buscar proyecto de prueba')
+            expect(picker).to_be_focused()
+            picker.fill(code)
+            frame.get_by_role('option', name=name, exact=True).click()
+            expect(frame.get_by_role('tab', name=name, exact=True)).to_have_attribute('aria-selected', 'true')
+
+        open_project('PR-0002', 'Estudio Álamo')
+        expect(search).to_have_value('Mesa')
+        expect(frame.get_by_role('combobox', name='Revisión', exact=True)).to_contain_text('R00')
+        expect_page(frame, mobile, 'Página 2 de 2')
+        if mobile:
+            for code, name in [
+                ('PR-0003', 'Reforma de la Casa del Mirador'), ('PR-0004', 'Vivienda Jacaranda'),
+                ('PR-0005', 'Local comercial Plaza del Olivo'), ('PR-0006', 'Apartamento Luz de Patio'),
+            ]:
+                open_project(code, name)
+            viewport = frame.locator('.pv-tab-scroll [data-slot=scroll-area-viewport]')
+            assert viewport.evaluate('e=>e.scrollWidth>e.clientWidth && e.scrollLeft>0')
+            expect(frame.locator('.pv-tab-scroll [data-orientation=horizontal][data-slot=scroll-area-scrollbar]')).to_have_count(1)
+            assert frame.locator('html').evaluate('e=>e.scrollWidth<=e.clientWidth')
+            end = frame.get_by_role('tab', name='Apartamento Luz de Patio', exact=True)
+            end.press('Delete')
+            expect(end).to_have_count(0)
+            expect(frame.get_by_role('tab', name='Local comercial Plaza del Olivo')).to_have_attribute('aria-selected', 'true')
+            expect(active.locator('.pv-project-dock button')).to_have_count(16)
+        page.reload()
+        expect(house).to_have_attribute('aria-selected', 'true')
+        button(active, 'Compras').click()
+        expect(active.get_by_text('Salón · 6 ud', exact=True)).to_be_visible()
+        studio.click()
+        expect(frame.get_by_role('combobox', name='Revisión', exact=True)).to_contain_text('R00')
+        button(active, 'Compras').click()
+        expect(active.get_by_text('Estudio · 2 ud', exact=True)).to_be_visible()
+        assert not errors, errors
+
 
 if __name__ == '__main__':
     with sync_playwright() as playwright:
@@ -271,4 +388,6 @@ if __name__ == '__main__':
         for width, height in ((1440, 900), (390, 844), (320, 750)):
             exercise(browser, width, height)
             print(f'Vista proyecto integrada · {width}px OK', flush=True)
+            exercise_project_tabs(browser, width, height)
+            print(f'Pestañas de Vista proyecto · {width}px OK', flush=True)
         browser.close()

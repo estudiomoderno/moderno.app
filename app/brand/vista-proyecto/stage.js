@@ -58,7 +58,11 @@
  ModernoPageBreadcrumbs.setEnabled(false);
  ModernoProjectWorkspace.setEnabled(false);
  routeWrite=()=>{};
+ function hasPendingEdit(){
+  return Boolean(document.querySelector('.overlay.open,dialog[open]')||window.ModernoProjectEdit?.active()||window.ModernoUnsavedChanges?.active());
+ }
  window.ModernoTrialNative={
+  hasPendingEdit,
   open(data,tab,roomId,change){
    const value=structuredClone(data);
    state.projects=[value.project];
@@ -79,7 +83,7 @@
    onChange=change;
   },
   leave(){
-   if(document.querySelector('.overlay.open,dialog[open]')||window.ModernoProjectEdit?.active()||window.ModernoUnsavedChanges?.active())return {blocked:true};
+   if(hasPendingEdit())return {blocked:true};
    const focused=document.activeElement;
    if(focused instanceof HTMLElement)focused.blur();
    clearTimeout(timer);

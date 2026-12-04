@@ -1,4 +1,4 @@
-import { nativeProjectId, rooms, tasks, type NativeRoom, type NativeSnapshot, type Purchase, type Trial } from './model'
+import { rooms, tasks, type DemoProject, type NativeRoom, type NativeSnapshot, type Purchase, type Trial } from './model'
 
 const statuses: Record<string, string> = { Pedido: 'Comprado', Recibido: 'Instalado' }
 const prices: Record<string, number> = { sofa: 980, lampara: 120, mueble: 392, alfombra: 86 }
@@ -11,10 +11,10 @@ function baseRooms(): NativeRoom[] {
   }))
 }
 
-export function nativeSnapshot(trial: Trial): NativeSnapshot {
+export function nativeSnapshot(trial: Trial, project: DemoProject): NativeSnapshot {
   const clean: NativeSnapshot = trial.native ? structuredClone(trial.native) : {
     project: {
-      id: nativeProjectId, name: 'Casa Lirio', num: 'PR-0001', brand: 'cm', client: 'Cliente ficticio', status: 'En progreso',
+      id: project.nativeId, name: project.name, num: project.code, brand: 'cm', client: 'Cliente ficticio', status: 'En progreso',
       rooms: baseRooms(), files: [], pres: [], events: [], links: { drive: '', rayon: '' },
       tasks: tasks.map((task, index) => ({ id: task.id, title: task.name, col: index ? 'prog' : 'pend', type: 'Diseño', who: [people[index]], subs: [], comments: [], files: [] })),
     },
