@@ -16,7 +16,7 @@ function fixture({role='admin',loading=false,matches=true,allow=true,overlay=fal
  });vm.runInContext(source,context);mounted=true;return {context,calls,events};
 }
 test('project windows never grant access to excluded roles, denied views or a loading session',()=>{
- for(const options of [{role:'cliente'},{role:'contratista'},{role:'gestoria'},{role:null},{role:'unknown'},{allow:false},{loading:true},{matches:false}]){
+ for(const options of [{role:'cliente'},{role:'contratista'},{role:'gestoria'},{role:null},{role:'unknown'},{allow:false},{loading:true}]){
   const {context,calls}=fixture(options);assert.equal(context.ModernoProjectWorkspace.active(),false);assert.equal(context.ModernoProjectWorkspace.open(1),false);assert.equal(context.ModernoProjectWorkspace.close(1),false);assert.deepEqual(calls,[]);
  }
 });
@@ -35,3 +35,5 @@ test('rollback and presentation failure preserve the original render and navigat
  const {context,calls,events}=fixture();context.ModernoProjectWorkspace.setEnabled(false);assert.equal(context.render('draft',42),'original-result');assert.deepEqual(calls,[['render','draft',42]]);assert.equal(context.ModernoDesktopShell.setEnabled(false),'shell-result');
  context.state.view='proyecto';context.state.currentProject=1;context.ModernoProjectWorkspace.setEnabled(true);assert.equal(context.ModernoProjectWorkspace.active(),false);assert.equal(calls.at(-1)[0],'warning');events.change();assert.equal(context.render(),'original-result');assert.equal(calls.at(-1)[0],'render');
 });
+
+test('project tabs are available at narrow widths with the same access checks',()=>{const {context}=fixture({matches:false});assert.equal(context.ModernoProjectWorkspace.active(),true);});

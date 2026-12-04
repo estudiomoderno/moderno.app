@@ -37,7 +37,7 @@ test('publication checks every public entry/module with no credentials and a fix
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(seen.length,208+chunks.length);
+ assert.equal(seen.length,210+chunks.length);
  assert.ok(seen.includes('/retire-project-trial.js'));
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
  assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));

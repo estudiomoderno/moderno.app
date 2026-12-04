@@ -4,6 +4,13 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - app/project-studio.js
+      - app/brand/project-studio.css
+      - app/project-workspace.js
+      - app/project-documents.js
+      - app/plan-editor.js
+      - ui/team-profile/project-studio.tsx
+      - scripts/project-studio-browser.test.py
       - app/index.html
       - app/unsaved-changes.js
       - ui/team-profile/unsaved-changes-dialog.tsx
@@ -100,6 +107,14 @@ jobs:
 
       - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
         run: python scripts/studio-login-browser.test.py
+
+      - name: Validar espacio de proyecto, compras y notas con datos ficticios
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/brand/project-studio.css app/project-workspace.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx scripts/project-studio-browser.test.py; then
+            python scripts/project-studio-browser.test.py
+            python scripts/project-sections-browser.test.py
+            python scripts/plan-navigation-browser.test.py
+          fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios
         if: github.event_name == 'pull_request'

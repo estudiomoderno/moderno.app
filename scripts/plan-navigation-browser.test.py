@@ -64,10 +64,10 @@ with sync_playwright() as p:
     assert [box['height'] for box in boxes]==[32,32,32,32,28]
     assert all(button.evaluate("el=>getComputedStyle(el).borderRadius")=='8px' for button in header_buttons.all())
     assert header_buttons.evaluate_all("els=>els.map(el=>[el.dataset.variant,el.dataset.size])")==[['default','default'],['outline','icon'],['destructive','default'],['ghost','default'],['outline','icon-xs']]
-    assert page.get_by_role('button', name='Eliminar', exact=True).inner_text()=='Eliminar' and page.get_by_role('button', name='Editar', exact=True).inner_text()=='Editar'
-    assert page.get_by_role('button', name='Eliminar', exact=True).locator('svg').count()==1 and page.get_by_role('button', name='Editar', exact=True).locator('svg').count()==1
+    assert page.get_by_role('button', name='Eliminar plano', exact=True).inner_text()=='Eliminar' and page.get_by_role('button', name='Editar plano', exact=True).inner_text()=='Editar'
+    assert page.get_by_role('button', name='Eliminar plano', exact=True).locator('svg').count()==1 and page.get_by_role('button', name='Editar plano', exact=True).locator('svg').count()==1
     assert page.get_by_role('button', name='Guardar como copia', exact=True).inner_text()=='' and page.get_by_role('button', name='Cerrar', exact=True).inner_text()==''
-    page.get_by_role('button', name='Eliminar', exact=True).click();delete_alert=page.get_by_role('alertdialog', name='¿Eliminar plano?');assert delete_alert.is_visible()
+    page.get_by_role('button', name='Eliminar plano', exact=True).click();delete_alert=page.get_by_role('alertdialog', name='¿Eliminar plano?');assert delete_alert.is_visible()
     assert delete_alert.locator('[data-slot="alert-dialog-media"]').count()==1 and delete_alert.locator('[data-slot="alert-dialog-footer"]').count()==1
     delete_alert.get_by_role('button', name='Cancelar', exact=True).click()
 

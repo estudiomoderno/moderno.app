@@ -34,7 +34,7 @@ try:
    }""")
    expect(page.locator('.project-document-name')).to_have_text(['Contrato.pdf'])
    page.locator('.project-file-category').click();expect(page.locator('.project-document-name')).to_have_count(0)
-   page.evaluate("projTab('planos')")
+   page.evaluate("ModernoProjectStudio.context().library=true;projTab('planos')")
    expect(page.locator('.project-document-name')).to_have_text(['Contrato.pdf','Plano.pdf'])
    expect(page.locator('.plan-gallery').first).to_be_visible()
    page.locator('.project-file-category').first.click()

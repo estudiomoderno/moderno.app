@@ -9,6 +9,7 @@ files.push('mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','bran
 files.push('brand/finance-icons/folder-simple-star-light.svg','brand/finance-summary/charts.js','brand/finance-summary/style.css');
 files.push('unsaved-changes.js','agenda-grid.js','document-editor.js','document-pdf.js','brand/document-editor.css',
  'gestoria.js', ...['pdf.js','pdf.worker.js','writer.js','LiberationSans-Regular.ttf','LiberationSans-Bold.ttf','LiberationSerif-Regular.ttf','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm','cmaps/UniJIS-UCS2-H.bcmap'].map(name=>'brand/document-pdf/'+name));
+files.push('project-studio.js','brand/project-studio.css');
 files.push('catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css');
 files.push('router.js','retire-project-trial.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
