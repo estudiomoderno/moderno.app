@@ -7,7 +7,7 @@ import { ScrollArea } from './vendor/reui/scroll-area';
 import { Separator } from './vendor/reui/separator';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
 import { Checkbox } from './vendor/reui/checkbox';
-import { Tooltip, TooltipTrigger, TooltipContent } from './calendar-ui/tooltip';
+import { Tooltip, TooltipTrigger, TooltipContent } from './vendor/reui/tooltip';
 import { MapIcon, FilesIcon, ShoppingCartIcon, WalletIcon, ListChecksIcon, CalendarIcon, HardHatIcon, NotebookPenIcon, StickyNoteIcon, MessagesSquareIcon, PresentationIcon, UsersIcon, PanelLeftIcon, UploadIcon, XIcon, LayoutDashboardIcon, WrenchIcon, EyeIcon, DownloadIcon } from 'lucide-react';
 
 const icons:any = {planos:MapIcon,archivos:FilesIcon,listas:ShoppingCartIcon,fin:WalletIcon,tareas:ListChecksIcon,calobra:CalendarIcon,obra:HardHatIcon,diario:NotebookPenIcon,notas:StickyNoteIcon,conversaciones:MessagesSquareIcon,pres:PresentationIcon,cliente:UsersIcon};

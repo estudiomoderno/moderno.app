@@ -47,6 +47,9 @@ try:
    expect(page.get_by_role('button',name='Subir plano',exact=True).last).to_be_visible()
    expect(page.locator('.studio-project-dock')).to_be_visible()
    assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
+   page.get_by_role('tab',name='Notas',exact=True).hover()
+   expect(page.locator('.studio-project-dock').get_by_role('tooltip')).to_contain_text('Notas')
+   page.mouse.move(0,0)
    assert not errors,errors
    page.screenshot(path=str(output/f'empty-{width}.png'))
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
