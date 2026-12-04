@@ -77,7 +77,10 @@ def exercise(browser, width, height):
     assert frame.locator('.pv-paper').evaluate('e=>getComputedStyle(e).boxShadow') == 'none'
     assert frame.locator('.pv-stage').get_attribute('data-grid') in ('false', None)
     expect(frame.locator('.pv-project-dock button')).to_have_count(16)
-    assert frame.locator('.pv-project-dock').bounding_box()['y'] + frame.locator('.pv-project-dock').bounding_box()['height'] <= height + 1
+    dock = frame.locator('.pv-project-dock').bounding_box()
+    assert 0 <= dock['x'] and dock['x'] + dock['width'] <= width + 1, dock
+    assert dock['y'] + dock['height'] <= height + 1, dock
+    assert frame.locator('.pv-shell').evaluate('e=>e.scrollWidth<=e.clientWidth')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if not mobile:
         sidebar = page.locator('#moderno-reui-shell [data-slot=sidebar][data-state]').first
@@ -256,7 +259,7 @@ def exercise(browser, width, height):
 if __name__ == '__main__':
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN', '/usr/bin/chromium'), args=['--no-sandbox'])
-        for width, height in ((1440, 900), (390, 844)):
+        for width, height in ((1440, 900), (390, 844), (320, 750)):
             exercise(browser, width, height)
             print(f'Vista proyecto integrada · {width}px OK', flush=True)
         browser.close()
