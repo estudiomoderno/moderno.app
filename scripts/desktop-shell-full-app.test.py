@@ -64,6 +64,45 @@ def neutral_canvas(page):
  assert styles['canvas']=='rgb(255, 255, 255)',styles
  assert styles['grid']=='none' and all(v=='none' for v in styles['projects']),styles
  assert styles['surface']=='#fff' and styles['control']=='#eee',styles
+def check_trial_storage_cleanup(page):
+ page.evaluate("""async () => {
+  for (const storage of [localStorage, sessionStorage]) {
+   storage.setItem('moderno_lienzo_ficticio_shell', 'demo');
+   storage.setItem('moderno_lienzo_ficticio_shell_dirty', 'demo');
+   storage.setItem('moderno_lienzo_ficticio_native', 'demo');
+   storage.setItem('moderno_lienzo_ficticio_native_pendiente_1', 'demo');
+   storage.setItem('moderno_lienzo_ficticio_shellexterno', 'conservar');
+   storage.setItem('moderno_pruebas_proyecto_real_ficticio', 'conservar');
+  }
+  await Promise.all(['moderno-prueba-vista-proyecto', 'proyecto-que-se-conserva'].map(name =>
+   new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('proyectos').put('proyecto', 'registro');
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+   })
+  ));
+ }""")
+ page.reload(wait_until='networkidle')
+ page.wait_for_function("""async () => {
+  const names = (await indexedDB.databases()).map(item => item.name);
+  return !names.includes('moderno-prueba-vista-proyecto') && names.includes('proyecto-que-se-conserva');
+ }""")
+ assert page.evaluate("""() => [localStorage, sessionStorage].every(storage =>
+  ['moderno_lienzo_ficticio_shell', 'moderno_lienzo_ficticio_shell_dirty',
+   'moderno_lienzo_ficticio_native', 'moderno_lienzo_ficticio_native_pendiente_1'].every(key => storage.getItem(key) === null)
+  && storage.getItem('moderno_lienzo_ficticio_shellexterno') === 'conservar'
+  && storage.getItem('moderno_pruebas_proyecto_real_ficticio') === 'conservar')""")
+ assert page.evaluate("""() => new Promise((resolve, reject) => {
+  const request = indexedDB.open('proyecto-que-se-conserva');
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+   const db = request.result;
+   const record = db.transaction('proyectos').objectStore('proyectos').get('registro');
+   record.onsuccess = () => { db.close(); resolve(record.result === 'proyecto'); };
+   record.onerror = () => reject(record.error);
+  };
+ })""")
 def check_header_actions(page,width):
  assert page.locator('.ha-team-group,.ha-component-host,.ha-notification-host,[data-profile-trigger]').count()==0
  assert page.locator('.topbar button:has(#nBadge)').is_hidden()
@@ -209,6 +248,8 @@ try:
     r.continue_()
    page.route('**/*',route)
    page.goto(origin,wait_until='networkidle');page.wait_for_function('!!window.ModernoDesktopShell')
+   assert page.locator('[data-view=pruebas], [data-desktop-view=pruebas], #project-trial-preview').count()==0
+   if width==1440:check_trial_storage_cleanup(page)
    page.evaluate("""()=>{
     if(sb!==null)throw Error('Backend must be disabled');
     state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',prov:'email'};
@@ -249,12 +290,10 @@ try:
     reference=page.locator('#project-window-bar .pw-tab-select').first
     reference.wait_for(state='visible')
    # Warm real renderers once, so their existing normalizations are not attributed to the new shell.
-   routes=page.locator('aside.sidebar .nav-item[data-view]:not([data-view=utilidades]):not([data-view=conversaciones]):not([data-view=documentos]):not([data-view=pruebas])').evaluate_all('(bs)=>bs.map(b=>b.dataset.view)')
-   # Dedicated fixtures exercise the routes that require a verified user and studio.
+   routes=page.locator('aside.sidebar .nav-item[data-view]:not([data-view=utilidades]):not([data-view=conversaciones]):not([data-view=documentos])').evaluate_all('(bs)=>bs.map(b=>b.dataset.view)')
+   # The document library requires a studio. Its browser fixture supplies one and exercises the route.
    assert not page.evaluate("canView('documentos')")
    assert page.locator('aside.sidebar [data-view=documentos]').is_hidden()
-   assert not page.evaluate("canView('pruebas')")
-   assert page.locator('aside.sidebar [data-view=pruebas]').is_hidden()
    assert page.locator('aside.sidebar [data-view=utilidades]').is_hidden()
    assert page.locator('aside.sidebar [data-view=conversaciones]').is_hidden()
    for view in routes:
