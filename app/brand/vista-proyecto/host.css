@@ -1,0 +1,12 @@
+#project-trial-preview {
+  display:block;
+  width:100%;
+  height:max(440px,calc(100dvh - 106px));
+  border:1px solid var(--ui-line);
+  border-radius:var(--radius,10px);
+  background:var(--app-surface);
+}
+@media (max-width:699px) {
+  #project-trial-preview {height:max(380px,calc(100dvh - 116px))}
+}
+body:has(#project-trial-preview) #moderno-secretario-corner {visibility:hidden}

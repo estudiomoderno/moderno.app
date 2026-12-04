@@ -405,5 +405,5 @@ const scope = previewScope()
 if (scope) {
   createRoot(document.getElementById('project-view')!).render(<TooltipProvider delay={300}><ProjectView scope={scope} /></TooltipProvider>)
 } else {
-  location.replace('/es/finanzas/vista-proyecto')
+  location.replace('/es/pruebas')
 }

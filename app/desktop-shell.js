@@ -4,8 +4,8 @@ var ModernoDesktopShell=(()=>{
  let enabled=true, mounted=null, host=null, popups=null, content=null, position=null;
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
- const finance=['informes','facturas','presupuestos','contabilidad','prevision','vistaproyecto'];
- const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
+ const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
+ const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario'],['pruebas','Pruebas']];
  const officeRoutes=[
   ['agenda','Agenda'],['informes','Finanzas'],['documentos','Documentos'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
  ];
@@ -43,7 +43,7 @@ var ModernoDesktopShell=(()=>{
  }
  function title(){
   if(projectView())return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
-  const titles={home:'Secretario',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',vistaproyecto:'Vista proyecto',
+  const titles={home:'Secretario',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
    ajustes:'Ajustes',admin:'Administración',integraciones:'Integraciones',automatizaciones:'Automatizaciones',plugins:'Plugins'};
   return titles[state.view]||[...workspaceRoutes,...officeRoutes].find(([view])=>view===state.view)?.[1]||
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';

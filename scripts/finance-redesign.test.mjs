@@ -10,11 +10,11 @@ const component=await readFile(new URL('../ui/team-profile/finance-grid.tsx',imp
 const bridge=await readFile(new URL('../app/finance-grid.js',import.meta.url),'utf8');
 const iconPlaceholder=await readFile(new URL('../ui/team-profile/icon-placeholder.tsx',import.meta.url),'utf8');
 
-test('Finance retains the five sections in order and appends the project trial',()=>{
+test('Finance exposes exactly the five existing sections in the approved order',()=>{
  const match=navigation.match(/const finance=\[([\s\S]*?)\];/);
  assert.ok(match);
- assert.deepEqual([...match[1].matchAll(/view:'([^']+)'/g)].map(item=>item[1]),['informes','facturas','contabilidad','presupuestos','prevision','vistaproyecto']);
- assert.deepEqual([...match[1].matchAll(/label:'([^']+)'/g)].map(item=>item[1]),['Resumen','Ventas','Gastos','Presupuestos','Previsión','Vista proyecto']);
+ assert.deepEqual([...match[1].matchAll(/view:'([^']+)'/g)].map(item=>item[1]),['informes','facturas','contabilidad','presupuestos','prevision']);
+ assert.deepEqual([...match[1].matchAll(/label:'([^']+)'/g)].map(item=>item[1]),['Resumen','Ventas','Gastos','Presupuestos','Previsión']);
  assert.match(navigation,/if\(state\.view==='facturas'\)return 'Nueva factura'/);
  assert.match(navigation,/if\(state\.view==='contabilidad'\)return 'Nueva factura recibida'/);
  assert.match(navigation,/\['informes','presupuestos','prevision'\]\.includes\(state\.view\).*'Nuevo presupuesto'/s);

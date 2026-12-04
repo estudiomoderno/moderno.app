@@ -4,7 +4,7 @@ La prueba abre Casa Lirio, un proyecto ficticio con un PDF de dos páginas, cuat
 
 ## Abrir en la aplicación
 
-En `app.moderno.app`, abre **Finanzas → Vista proyecto** o sigue la ruta `/es/finanzas/vista-proyecto`. La pestaña utiliza los permisos de acceso a Presupuestos. El guardado del ejemplo se separa por estudio, usuario y navegador. Las compras y los planos de proyectos reales conservan su propio flujo.
+En `app.moderno.app`, abre **Pruebas** en el menú principal o sigue la ruta `/es/pruebas`. La página utiliza los permisos de acceso a Presupuestos. El guardado del ejemplo se separa por estudio, usuario y navegador. Las compras y los planos de proyectos reales conservan su propio flujo.
 
 La reversión consiste en revertir la entrega y publicar de nuevo. Los archivos de la prueba se pueden retirar del navegador con **Restablecer prueba**.
 
@@ -18,7 +18,7 @@ node ui/team-profile/project-view/build.mjs
 SUPABASE_URL=https://chsilowzrtumbcofspwv.supabase.co PORT=3000 node scripts/dev-server.mjs --preview --vista-proyecto
 ```
 
-La ruta directa de la prueba aislada es `/es/vista-proyecto`. El servidor admite esta ruta y sus recursos estáticos por defecto. Con `--con-app` y la clave pública de Moderno Prueba también se puede entrar por **Finanzas → Vista proyecto**. La política de red del visor limita las conexiones al mismo origen.
+La ruta directa de la prueba aislada es `/es/vista-proyecto`. El servidor admite esta ruta y sus recursos estáticos por defecto. Con `--con-app` y la clave pública de Moderno Prueba también se puede entrar por **Pruebas** en el menú principal. La política de red del visor limita las conexiones al mismo origen.
 
 En Codex Cloud, configura un HTTP Preview del puerto 3000 y usa la ruta directa en la URL proporcionada por el entorno.
 

@@ -1,4 +1,4 @@
-"""Exercise the published Finance entry against a fixture-only app."""
+"""Exercise the main menu entry against a fixture-only app."""
 import ast
 import os
 from pathlib import Path
@@ -20,7 +20,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 origin = f"http://127.0.0.1:{port}"
-route = origin + "/es/finanzas/vista-proyecto"
+route = origin + "/es/pruebas"
 server = subprocess.Popen(
     ["node", "scripts/dev-server.mjs"], cwd=repo,
     env=dict(os.environ, PORT=str(port),
@@ -53,19 +53,26 @@ try:
 
             page.route("**/*", filter_request)
             page.goto(route, wait_until="networkidle")
-            embed = page.locator("#finance-project-preview")
+            embed = page.locator("#project-trial-preview")
             expect(embed).to_have_count(0)
             page.evaluate(fixture_setup)
             page.evaluate("ESTUDIO_ID='fixture-studio';go('informes');window.previewBaseline=records();")
             finance = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
             expect(finance.get_by_role("tab")).to_have_text(
-                ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión", "Vista proyecto"]
+                ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión"]
             )
-            finance.get_by_role("tab", name="Vista proyecto", exact=True).click()
+            if width < 768:
+                page.get_by_role("button", name="Abrir menú", exact=True).click()
+            menu = page.get_by_role("navigation", name="Menú principal")
+            link = menu.get_by_role("button", name="Pruebas", exact=True)
+            expect(link).to_be_visible()
+            link.click()
             expect(page).to_have_url(route)
-            expect(finance.get_by_role("tab", selected=True)).to_have_text("Vista proyecto")
+            expect(finance).to_have_count(0)
+            if width >= 768:
+                expect(link).to_have_attribute("aria-current", "page")
             expect(page.get_by_role("searchbox", name="Buscar en Finanzas")).to_have_count(0)
-            frame = page.frame_locator("#finance-project-preview")
+            frame = page.frame_locator("#project-trial-preview")
             expect(frame.locator(".pv-paper:not([hidden]) canvas")).to_be_visible(timeout=15000)
             expect(frame.get_by_text("Casa Lirio", exact=True)).to_be_visible()
             expect(frame.get_by_text("Vista preliminar", exact=True)).to_be_visible()
@@ -95,12 +102,12 @@ try:
             sofa.click()
             expect(frame.get_by_text("12", exact=True)).to_have_count(0)
 
-            page.evaluate("_accessRole='colaborador';applyRoleNav();go('vistaproyecto')")
+            page.evaluate("_accessRole='colaborador';applyRoleNav();go('pruebas')")
             expect(embed).to_have_count(0)
-            expect(page.locator("#ngFin [data-view=vistaproyecto]")).to_be_hidden()
+            expect(page.locator("aside.sidebar [data-view=pruebas]")).to_be_hidden()
             assert not writes and not errors and not external_preview_requests, (writes, errors, external_preview_requests)
             page.close()
-            print(f"Finanzas → Vista proyecto a {width}px OK", flush=True)
+            print(f"Pruebas → Vista proyecto a {width}px OK", flush=True)
         browser.close()
 finally:
     server.terminate()
