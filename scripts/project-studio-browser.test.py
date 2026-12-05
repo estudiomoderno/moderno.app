@@ -89,9 +89,10 @@ try:
    settings_box=settings.bounding_box()
    bar_box=windows.bounding_box()
    tab_box=windows.get_by_role('tab',selected=True).bounding_box()
-   assert abs(tab_box['x']-bar_box['x'])<=1
    assert tab_box['x']<plus_box['x']<settings_box['x']
+   assert 0<=settings_box['x']-plus_box['x']-plus_box['width']<=8
    assert abs(bar_box['x']+bar_box['width']-settings_box['x']-settings_box['width'])<=1
+   if width>=768:assert tab_box['x']-bar_box['x']>80
    settings.hover()
    expect(windows.locator('[data-slot=tooltip-content]').filter(has_text='Ajustes del proyecto')).to_be_visible()
    settings.click()
@@ -115,15 +116,24 @@ try:
     return layout.children.length===1&&canvas.x===area.x&&canvas.width===area.width;
    }""")
    expect(page.locator('.studio-resources')).to_have_count(0)
-   for label in ['Abrir recursos','Cerrar recursos','Visibilidad del plano','Gestionar archivos','Subir plano','Documentos del proyecto']:
+   for label in ['Abrir recursos','Cerrar recursos','Visibilidad del plano','Gestionar archivos','Documentos del proyecto']:
     expect(page.locator('#project-tab-panel').get_by_role('button',name=label,exact=True)).to_have_count(0)
    fitted=page.locator('.plan-paper').bounding_box();viewport=page.locator('.plan-viewport').bounding_box()
    assert fitted['width']<=viewport['width'] and fitted['height']<=viewport['height'],(width,fitted,viewport)
+   expect(page.get_by_role('combobox',name='Seleccionar plano',exact=True)).to_have_value('Plano de prueba.png')
+   expect(page.locator('.studio-plan-navigation')).to_contain_text('100%')
    page.get_by_role('button',name='Acercar',exact=True).click()
+   expect(page.locator('.studio-plan-navigation')).to_contain_text('125%')
    before=page.evaluate('projectPlanDialog.context()')
-   page.evaluate('projectPlanDialog.visibility({base:false,annotations:true})')
+   page.get_by_role('button',name='Capas del plano',exact=True).click()
+   layers=page.get_by_role('dialog',name='Capas del plano',exact=True)
+   base_layer=layers.get_by_role('checkbox',name='Plano original',exact=True)
+   base_layer.click()
    assert page.locator('.plan-sheet canvas').first.evaluate("e=>getComputedStyle(e).visibility==='hidden'")
-   page.evaluate('projectPlanDialog.visibility({base:true,annotations:true})')
+   base_layer.click()
+   base_layer.press('Escape')
+   expect(layers).to_have_count(0)
+   expect(page.locator('.studio-plan-dialog')).to_be_visible()
    page.locator('.studio-plan-dialog').get_by_role('button',name='Cerrar',exact=True).click()
    expect(page.locator('.studio-library .project-plans-section')).to_be_visible()
    expect(page.locator('.studio-canvas .plan-editor')).to_have_count(0)
@@ -224,7 +234,9 @@ try:
    page.wait_for_function("state.projTab==='proyecto'")
    # More than one compatible file asks for a real selection.
    page.evaluate("()=>{const p=state.projects[0];p.files.push({...p.files[0],id:'plan-two',name:'Segundo plano.png'});ModernoProjectStudio.context().selected=null;ModernoProjectStudio.context().library=false;projTab('planos')}")
-   page.locator('.studio-library').get_by_role('button',name='Abrir Segundo plano.png',exact=True).click()
+   plan_input=page.get_by_role('combobox',name='Seleccionar plano',exact=True)
+   plan_input.fill('Segundo')
+   page.get_by_role('option',name='Segundo plano.png',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    page.get_by_role('button',name='Acercar',exact=True).click()
    for _ in range(10):page.get_by_role('button',name='Acercar',exact=True).click()
@@ -316,7 +328,7 @@ try:
     expect(page.locator('#projects-overview').get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
     expect(windows.get_by_role('tab')).to_have_count(open_tabs)
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: left-aligned tabs, full-width canvas, gallery, zoom, shared shopping, protected notes',flush=True)
+   print(width,'PASS: tabs, full-width canvas, plan picker, layers, zoom, gallery, shopping and notes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

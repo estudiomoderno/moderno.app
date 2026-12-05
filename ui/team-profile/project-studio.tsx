@@ -1,10 +1,16 @@
 import { Button } from './vendor/reui/button';
-import { ButtonGroup } from './vendor/reui/button-group';
+import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './vendor/reui/card';
+import { Checkbox } from './vendor/reui/checkbox';
+import { Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSeparator } from './vendor/reui/combobox';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
+import { Field } from './vendor/reui/field';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './vendor/reui/sheet';
 import { Textarea } from './vendor/reui/textarea';
 import { Separator } from './vendor/reui/separator';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
 import { Tooltip, TooltipTrigger, TooltipContent } from './vendor/reui/tooltip';
-import { MapIcon, FilesIcon, ShoppingCartIcon, WalletIcon, ListChecksIcon, CalendarIcon, HardHatIcon, NotebookPenIcon, StickyNoteIcon, MessagesSquareIcon, PresentationIcon, UsersIcon, UploadIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, LayersIcon, MapIcon, MaximizeIcon, MinusIcon, PlusIcon, FilesIcon, ShoppingCartIcon, WalletIcon, ListChecksIcon, CalendarIcon, HardHatIcon, NotebookPenIcon, StickyNoteIcon, MessagesSquareIcon, PresentationIcon, UsersIcon, UploadIcon } from 'lucide-react';
 
 const icons:any = {planos:MapIcon,archivos:FilesIcon,listas:ShoppingCartIcon,fin:WalletIcon,tareas:ListChecksIcon,calobra:CalendarIcon,obra:HardHatIcon,diario:NotebookPenIcon,notas:StickyNoteIcon,conversaciones:MessagesSquareIcon,pres:PresentationIcon,cliente:UsersIcon};
 
@@ -12,7 +18,71 @@ function Action({label,children,container,...props}:any){
  return <Tooltip><TooltipTrigger render={<Button type="button" size="icon-sm" variant="ghost" aria-label={label} {...props}/>}>{children}</TooltipTrigger><TooltipContent container={container}>{label}</TooltipContent></Tooltip>;
 }
 
+type Plan = {key:string;name:string;available:boolean};
+type PlanGroup = {label:string;items:Plan[]};
+type PlanLayers = {base:boolean;annotations:boolean;readOnly:boolean;layers:{name:string}[]};
+function PlanToolbar({groups,selection,layers,onSelect,onUpload,onVisibility,container}:{
+ groups:PlanGroup[];selection:Plan|null;layers:PlanLayers|null;
+ onSelect:(key:string)=>void;onUpload:()=>void;onVisibility:(layer:'base'|'annotations',value:boolean)=>void;container:HTMLElement;
+}){
+ return <div className="flex min-w-0 items-center gap-2">
+  <Field className="min-w-0 max-w-xs flex-1">
+   <Combobox items={groups} value={selection} itemToStringLabel={item=>item.name} isItemEqualToValue={(item,value)=>item.key===value.key}
+    onValueChange={item=>{if(item&&item.key!==selection?.key)onSelect(item.key);}}>
+    <ComboboxInput aria-label="Seleccionar plano" placeholder="Buscar o seleccionar un plano"/>
+    <ComboboxContent container={container}>
+     <ComboboxEmpty>No se encontraron planos.</ComboboxEmpty>
+     <ComboboxList>
+      {(group:PlanGroup)=><ComboboxGroup key={group.label} items={group.items}>
+       <ComboboxLabel>{group.label}</ComboboxLabel>
+       <ComboboxCollection>{(item:Plan)=><ComboboxItem key={item.key} value={item} disabled={!item.available}>{item.name}</ComboboxItem>}</ComboboxCollection>
+       <ComboboxSeparator className="group-last/combobox-group:hidden"/>
+      </ComboboxGroup>}
+     </ComboboxList>
+    </ComboboxContent>
+   </Combobox>
+  </Field>
+  <Button type="button" variant="outline" size="icon" aria-label="Subir plano" title="Subir plano" onClick={onUpload}><UploadIcon aria-hidden="true"/></Button>
+  {layers&&<Sheet>
+   <SheetTrigger render={<Button type="button" variant="outline" size="icon" aria-label="Capas del plano" title="Capas del plano"/>}><LayersIcon aria-hidden="true"/></SheetTrigger>
+   <SheetContent container={container}>
+    <SheetHeader>
+     <SheetTitle>Capas del plano</SheetTitle>
+     <SheetDescription>Controla lo que aparece en el visor.</SheetDescription>
+    </SheetHeader>
+    <div className="flex flex-col gap-4 overflow-auto p-4 text-sm">
+     <label className="flex items-center gap-2"><Checkbox checked={layers.base} onCheckedChange={value=>onVisibility('base',value)}/>Plano original</label>
+     {!layers.readOnly&&<label className="flex items-center gap-2"><Checkbox checked={layers.annotations} onCheckedChange={value=>onVisibility('annotations',value)}/>Anotaciones</label>}
+     {layers.layers.length>0&&<div className="flex flex-col gap-2"><h3 className="font-medium">Capas del DXF · solo consulta</h3>
+      <ul className="text-muted-foreground">{layers.layers.map(layer=><li key={layer.name}>{layer.name}</li>)}</ul>
+     </div>}
+    </div>
+   </SheetContent>
+  </Sheet>}
+ </div>;
+}
+
+function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit}:{
+ page:number;pages:number;zoom:number;onPage:(page:number)=>void;onZoom:(step:number)=>void;onFit:()=>void;
+}){
+ return <div className="flex flex-wrap items-center gap-2">
+  {pages>1&&<ButtonGroup aria-label="Páginas del plano">
+   <Button type="button" variant="outline" size="icon-sm" aria-label="Página anterior" title="Página anterior" disabled={page<=1} onClick={()=>onPage(page-1)}><ArrowLeftIcon aria-hidden="true"/></Button>
+   <ButtonGroupText className="whitespace-nowrap" aria-live="polite">{page} de {pages}</ButtonGroupText>
+   <Button type="button" variant="outline" size="icon-sm" aria-label="Página siguiente" title="Página siguiente" disabled={page>=pages} onClick={()=>onPage(page+1)}><ArrowRightIcon aria-hidden="true"/></Button>
+  </ButtonGroup>}
+  <ButtonGroup aria-label="Zoom del plano">
+   <Button type="button" variant="outline" size="icon" aria-label="Alejar" title="Alejar" disabled={zoom<=.25} onClick={()=>onZoom(-.25)}><MinusIcon aria-hidden="true"/></Button>
+   <ButtonGroupText className="w-16 justify-center" aria-live="polite">{Math.round(zoom*100)}%</ButtonGroupText>
+   <Button type="button" variant="outline" size="icon" aria-label="Acercar" title="Acercar" disabled={zoom>=4} onClick={()=>onZoom(.25)}><PlusIcon aria-hidden="true"/></Button>
+   <Button type="button" variant="outline" size="icon" aria-label="Ajustar" title="Ajustar" onClick={onFit}><MaximizeIcon aria-hidden="true"/></Button>
+  </ButtonGroup>
+ </div>;
+}
+
 export function ProjectStudioControls(p:any){
+ if(p.kind==='plan-toolbar')return <PlanToolbar {...p}/>;
+ if(p.kind==='plan-navigation')return <PlanNavigation {...p}/>;
  if(p.kind==='dock'){
   const items=p.groups.flatMap((g:any)=>g.items);
   const move=(event:any)=>{
@@ -33,7 +103,15 @@ export function ProjectStudioControls(p:any){
  }
  if(p.kind==='shopping-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de compras"><TabsTrigger value="list">Lista completa</TabsTrigger><TabsTrigger value="plan">Con plano</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
- if(p.kind==='empty')return <div className="flex min-h-64 flex-col items-center justify-center gap-4 text-foreground"><MapIcon className="size-8 text-muted-foreground"/><div className="text-center"><h2 className="text-sm font-semibold">Tu espacio de trabajo</h2><p className="text-sm text-muted-foreground">Sube el primer plano para empezar.</p></div><Button type="button" size="sm" onClick={p.onUpload}>Subir plano</Button></div>;
+ if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
+  <Card className="w-full max-w-md">
+   <CardHeader><CardTitle>Planos del proyecto</CardTitle><CardDescription>PDF, imágenes y planos CAD compatibles.</CardDescription></CardHeader>
+   <CardContent><Empty>
+    <EmptyHeader><EmptyMedia variant="icon"><MapIcon aria-hidden="true"/></EmptyMedia><EmptyTitle>Sin planos</EmptyTitle><EmptyDescription>Sube el primer plano para empezar.</EmptyDescription></EmptyHeader>
+    <EmptyContent><Button size="sm" onClick={p.onUpload}>Subir plano</Button></EmptyContent>
+   </Empty></CardContent>
+  </Card>
+ </div>;
  if(p.kind==='notes')return <section className="studio-notes flex flex-col gap-4 text-foreground" aria-label="Notas del proyecto"><div className="flex items-center justify-between gap-3"><div className="flex flex-col gap-1"><h2 className="text-sm font-semibold">Notas</h2><p className="text-xs text-muted-foreground">Notas internas del proyecto. No se comparten con el cliente.</p></div><Button type="button" size="sm" disabled={p.busy||!p.dirty||p.readOnly} onClick={p.onSave}>{p.busy?'Guardando…':'Guardar notas'}</Button></div><Textarea aria-label="Notas internas del proyecto" value={p.value} onChange={event=>p.onChange(event.target.value)} readOnly={p.busy||p.readOnly} placeholder="Escribe tus notas…" className="min-h-96 text-base leading-relaxed"/><p role={p.error?'alert':'status'} className="text-sm text-muted-foreground">{p.readOnly?'Se conserva el contenido original. Este formato todavía no se puede editar aquí.':p.error||p.status||(p.dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p></section>;
  return null;
 }
