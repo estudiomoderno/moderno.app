@@ -80,7 +80,6 @@ var ModernoProjectWorkspace=(()=>{
   }
   windows.delete(key(id));safeRefresh();focusCurrent();return true;
  }
- function listProjects(){if(guardEdit(listProjects)||blocked())return;closePicker();capture();go('proyectos');}
  function picker(){
   const popup=node('section','pw-picker');popup.id='project-window-picker';popup.hidden=true;popup.setAttribute('aria-label','Abrir proyecto');
   const label=node('label','pw-search-label','Abrir proyecto');label.htmlFor='project-window-search';popup.append(label);
@@ -111,9 +110,8 @@ var ModernoProjectWorkspace=(()=>{
   if(enhanced){
    if(!windowComponent){windowHost=node('span','pw-window-host');windowComponent=ModernoProfileComponent.mountProjectWindows(windowHost,componentFailed,ready);}
    bar.append(windowHost);
-   windowProps={tabs:[...windows.keys()].map(id=>{const p=pool.find(p=>key(p.id)===id),selected=Boolean(project&&key(project.id)===id);return {id,title:title(p),selected};}),projects:pool.map(p=>({id:key(p.id),value:title(p)+(p.status==='Archivado'?' · Archivado':''),search:title(p)+' '+(p.client||'')})),onList:listProjects,onOpen:open,onClose:close};paintWindows();
+   windowProps={tabs:[...windows.keys()].map(id=>{const p=pool.find(p=>key(p.id)===id),selected=Boolean(project&&key(project.id)===id);return {id,title:title(p),selected};}),projects:pool.map(p=>({id:key(p.id),value:title(p)+(p.status==='Archivado'?' · Archivado':''),search:title(p)+' '+(p.client||'')})),onOpen:open,onClose:close};paintWindows();
   }else{
-  const all=button('Ver todos los proyectos',listProjects,'pw-all');all.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v10H3V10Z"/><path d="M9 20v-8h6v8"/></svg>';bar.append(all);
   const tabs=node('div','pw-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Proyectos abiertos');bar.append(tabs);
   for(const id of windows.keys()){
    const p=pool.find(p=>key(p.id)===id),selected=project&&key(project.id)===id,wrap=node('div','pw-tab'+(selected?' is-active':''));wrap.setAttribute('role','presentation');

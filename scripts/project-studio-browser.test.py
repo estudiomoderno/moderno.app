@@ -76,6 +76,9 @@ try:
    page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
    expect(page.get_by_role('button',name='Subir plano',exact=True).last).to_be_visible()
+   windows=page.locator('#project-window-bar')
+   expect(windows.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_be_visible()
+   expect(windows.locator('.pw-all')).to_have_count(0)
    if width in [1440,390]:expect_project_tab_colors(page,1)
    expect(page.locator('.studio-project-dock')).to_be_visible()
    assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
@@ -227,7 +230,6 @@ try:
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
     if width in [1440,390] and id==9003:expect_project_tab_colors(page,3)
-   windows=page.locator('#project-window-bar')
    expect(windows.get_by_role('tab')).to_have_count(14)
    expect(windows.locator('[data-folder-raised]')).to_have_count(1)
    page.wait_for_function("""()=>{
@@ -276,6 +278,14 @@ try:
     }""")
     if output:page.screenshot(path=str(output/f'notes-dark-{width}.png'))
     assert page.get_by_role('textbox',name='Notas internas del proyecto',exact=True).evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e).backgroundColor')
+   if width==1440:
+    open_tabs=windows.get_by_role('tab').count()
+    sidebar=page.get_by_role('navigation',name='Menú principal')
+    group=sidebar.get_by_role('button',name='Proyectos',exact=True)
+    if group.get_attribute('aria-expanded')=='false':group.click()
+    sidebar.get_by_role('button',name='Ver todos los proyectos',exact=True).click()
+    expect(page.locator('#projects-overview').get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
+    expect(windows.get_by_role('tab')).to_have_count(open_tabs)
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: empty, fitted plan, zoom, panels, visibility, shared shopping, protected notes, responsive',flush=True)
    page.close()

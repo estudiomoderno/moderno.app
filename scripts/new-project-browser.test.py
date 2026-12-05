@@ -31,8 +31,9 @@ try:
    page.evaluate("go('proyectos')")
    if width>=1100:
     while page.locator('.pw-window-host .pw-close').count():page.locator('.pw-window-host .pw-close').first.click()
-    home=page.locator('.pw-window-host .pw-all').bounding_box();plus=page.locator('.pw-window-host .pw-add').bounding_box()
-    assert home and plus and 0<=plus['x']-home['x']-home['width']<=6,(home,plus)
+    bar=page.locator('#project-window-bar')
+    expect(bar.locator('.pw-all')).to_have_count(0)
+    expect(bar.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_be_visible()
    page.get_by_role('button',name='Nuevo proyecto',exact=True).click()
    dialog=page.locator('[data-slot=sheet-content]');expect(dialog).to_be_visible()
    expect(dialog.get_by_role('heading',name='Nuevo proyecto',exact=True)).to_be_visible()
