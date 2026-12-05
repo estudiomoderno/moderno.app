@@ -2,7 +2,8 @@
 html:has(body.project-studio-active),body.project-studio-active{scrollbar-gutter:auto}
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0 0 98px!important;scrollbar-gutter:auto}
-#desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0;flex:1}
+#desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0;margin-inline-start:auto}
+body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
 #project-window-bar{display:flex;align-items:center;justify-content:flex-end}
 #project-window-bar .pw-window-host{min-width:0;max-width:100%;margin-inline-start:auto}
 #project-window-bar .pw-tools{margin-inline-start:0}
