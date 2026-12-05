@@ -75,13 +75,23 @@ try:
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
-   expect(page.get_by_role('button',name='Subir plano',exact=True).last).to_be_visible()
+   with page.expect_file_chooser() as picker:
+    page.get_by_role('button',name='Subir plano',exact=True).click()
+   assert picker.value.is_multiple()
    windows=page.locator('#project-window-bar')
-   expect(windows.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_be_visible()
+   add=windows.get_by_role('button',name='Abrir otro proyecto',exact=True)
+   expect(add).to_be_visible()
    expect(windows.locator('.pw-all')).to_have_count(0)
    expect(page.locator('#project-tab-panel > .studio-toolbar-host')).to_have_count(0)
    settings=windows.get_by_role('button',name='Ajustes del proyecto',exact=True)
    expect(windows.locator('.pw-tools').get_by_role('button')).to_have_count(1)
+   plus_box=add.bounding_box()
+   settings_box=settings.bounding_box()
+   bar_box=windows.bounding_box()
+   assert 0<=settings_box['x']-plus_box['x']-plus_box['width']<=8
+   assert abs(bar_box['x']+bar_box['width']-settings_box['x']-settings_box['width'])<=1
+   if width>=768:
+    assert windows.get_by_role('tab',selected=True).bounding_box()['x']-bar_box['x']>80
    settings.hover()
    expect(windows.locator('[data-slot=tooltip-content]').filter(has_text='Ajustes del proyecto')).to_be_visible()
    settings.click()
@@ -100,36 +110,26 @@ try:
    expect(page.locator('.studio-canvas .plan-editor canvas').first).to_be_visible()
    page.wait_for_function("document.querySelector('.plan-paper')?.clientWidth>0")
    assert page.locator('.plan-paper').evaluate("e=>getComputedStyle(e).boxShadow==='none'")
+   assert page.locator('.studio-layout').evaluate("""layout=>{
+    const area=layout.getBoundingClientRect(), canvas=layout.querySelector('.studio-canvas').getBoundingClientRect();
+    return layout.children.length===1&&canvas.x===area.x&&canvas.width===area.width;
+   }""")
+   expect(page.locator('.studio-resources')).to_have_count(0)
+   for label in ['Abrir recursos','Cerrar recursos','Visibilidad del plano','Gestionar archivos','Subir plano','Documentos del proyecto']:
+    expect(page.locator('#project-tab-panel').get_by_role('button',name=label,exact=True)).to_have_count(0)
    fitted=page.locator('.plan-paper').bounding_box();viewport=page.locator('.plan-viewport').bounding_box()
    assert fitted['width']<=viewport['width'] and fitted['height']<=viewport['height'],(width,fitted,viewport)
    page.get_by_role('button',name='Acercar',exact=True).click()
    before=page.evaluate('projectPlanDialog.context()')
-   page.get_by_role('button',name='Cerrar recursos',exact=True).first.click()
-   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
-   reopen=page.get_by_role('button',name='Abrir recursos',exact=True)
-   expect(reopen).to_be_focused()
-   reopen.press('Enter')
-   resources=page.get_by_role('region',name='Recursos',exact=True)
-   expect(resources.get_by_role('button',name='Cerrar recursos',exact=True)).to_be_focused()
-   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
-   visibility=resources.get_by_role('button',name='Visibilidad del plano',exact=True)
-   visibility.click()
-   page.get_by_role('checkbox',name='Documento base',exact=True).click()
+   page.evaluate('projectPlanDialog.visibility({base:false,annotations:true})')
    assert page.locator('.plan-sheet canvas').first.evaluate("e=>getComputedStyle(e).visibility==='hidden'")
-   page.get_by_role('checkbox',name='Documento base',exact=True).click()
-   visibility.click()
-   expect(page.get_by_role('checkbox',name='Documento base',exact=True)).to_have_count(0)
-   with page.expect_file_chooser() as picker:
-    resources.get_by_role('button',name='Subir plano',exact=True).click()
-   assert picker.value.is_multiple()
-   resources.get_by_role('button',name='Gestionar archivos',exact=True).click()
+   page.evaluate('projectPlanDialog.visibility({base:true,annotations:true})')
+   page.locator('.studio-plan-dialog').get_by_role('button',name='Cerrar',exact=True).click()
    expect(page.locator('.studio-library .project-plans-section')).to_be_visible()
-   expect(page.locator('.studio-canvas')).to_have_count(0)
-   if width<=760:reopen.click()
-   resources.get_by_role('button',name='Volver al plano',exact=True).click()
+   expect(page.locator('.studio-canvas .plan-editor')).to_have_count(0)
+   page.locator('.studio-library').get_by_role('button',name='Abrir Plano de prueba.png',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
-   resources.get_by_role('button',name='Cerrar recursos',exact=True).click()
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    page.get_by_role('tab',name='Compras',exact=True).click()
    page.get_by_role('tab',name='Con plano',exact=True).click()
@@ -224,9 +224,7 @@ try:
    page.wait_for_function("state.projTab==='proyecto'")
    # More than one compatible file asks for a real selection.
    page.evaluate("()=>{const p=state.projects[0];p.files.push({...p.files[0],id:'plan-two',name:'Segundo plano.png'});ModernoProjectStudio.context().selected=null;ModernoProjectStudio.context().library=false;projTab('planos')}")
-   expect(page.get_by_role('button',name='Elegir plano',exact=True)).to_be_visible()
-   page.get_by_role('button',name='Elegir plano',exact=True).click()
-   page.get_by_role('button',name='Segundo plano.png',exact=True).click()
+   page.locator('.studio-library').get_by_role('button',name='Abrir Segundo plano.png',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    page.get_by_role('button',name='Acercar',exact=True).click()
    for _ in range(10):page.get_by_role('button',name='Acercar',exact=True).click()
@@ -318,7 +316,7 @@ try:
     expect(page.locator('#projects-overview').get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
     expect(windows.get_by_role('tab')).to_have_count(open_tabs)
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: empty, fitted plan, zoom, panels, visibility, shared shopping, protected notes, responsive',flush=True)
+   print(width,'PASS: right-aligned tabs, full-width canvas, gallery, zoom, shared shopping, protected notes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
