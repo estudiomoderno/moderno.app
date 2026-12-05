@@ -61,12 +61,12 @@ window.ModernoProjectStudio=(()=>{
   current.resources.shadowRoot?.querySelector('[data-resource-toggle]')?.focus({preventScroll:true});
  }
  function toggleVisibility(){context().visibility=!context().visibility;paint();}
- function setLibrary(open){
-  if(guard(()=>setLibrary(open)))return;
-  const ctx=context();ctx.library=open;
+ function showLibrary(ctx,open){
+  ctx.library=open;
   if(open&&innerWidth<=760)ctx.resources=false;
   render();
  }
+ function setLibrary(open){if(!guard(()=>setLibrary(open)))showLibrary(context(),open);}
  function paint(){
   if(!current||!inProject())return;
   const {p,context:ctx,toolbar,layout,resources,canvas}=current;
@@ -143,7 +143,7 @@ window.ModernoProjectStudio=(()=>{
   if(chosen&&chosen.available){
    const own=owner;
    queueMicrotask(()=>{if(!canvas.isConnected||identity()!==own||project()?.id!==p.id||projectPlanDialog)return;
-    projectPlanOpen(p.id,chosen.index,chosen.collection,{host:canvas,context:ctx.views.get(chosen.key),visibility:{base:ctx.base,annotations:ctx.annotations},onReady:paint,onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>{ctx.library=true;render();}});
+    projectPlanOpen(p.id,chosen.index,chosen.collection,{host:canvas,context:ctx.views.get(chosen.key),visibility:{base:ctx.base,annotations:ctx.annotations},onReady:paint,onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>showLibrary(ctx,true)});
    });
   }else mount(canvas,{kind:'empty',hasPlans:rows.length>0,onUpload:upload,onResources:()=>setResources(true)});
  }
