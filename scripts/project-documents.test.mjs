@@ -18,7 +18,8 @@ test('documents show one heading with annotation actions only for PDF and images
 test('bounded download rejects HTTP and size errors without returning partial content',async()=>{
  const saved=global.fetch;
  try{
-  global.fetch=async()=>new Response('denied',{status:403});await assert.rejects(docs.readBlob('https://fake.invalid','application/pdf'),/descargar/);
+  global.fetch=async()=>new Response('denied',{status:403});await assert.rejects(docs.readBlob('https://fake.invalid','application/pdf'),{status:403,message:/ha caducado o no está autorizado/});
+  global.fetch=async()=>new Response('missing',{status:404});await assert.rejects(docs.readBlob('https://fake.invalid','application/pdf'),{status:404,message:/archivo original/});
   global.fetch=async()=>new Response('x',{headers:{'content-length':String(51*1024*1024)}});await assert.rejects(docs.readBlob('https://fake.invalid','application/pdf'),/50 MB/);
   let cancelled=false;
   global.fetch=async()=>new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array(51*1024*1024));},cancel(){cancelled=true;}}));

@@ -2,6 +2,18 @@
 
 Implementación basada en la galería, el acceso privado, PDF.js, las anotaciones y la subida privada existentes. No añade tablas, migraciones, buckets, permisos ni servicios externos.
 
+## Actualización del visor de Proyectos en v2.0.60
+
+El lienzo de Planos utiliza ACad-TS 3.10.0 (MIT) para leer el DWG en un Web Worker y mostrar sus vectores SVG. PDF.js 6.5.438 (Apache 2.0) y sus recursos se sirven desde Moderno.app. Todo el cálculo de las vistas se realiza en el navegador. El coste adicional de licencia, conversión y procesamiento externo es de 0 €. La recuperación del archivo privado reutiliza el acceso existente y renueva una vez la firma si la descarga devuelve 401 o 403.
+
+El DWG abre en el espacio modelo cuando es representable. Las flechas de página también permiten consultar presentaciones de papel con geometría propia y ventanas rectangulares ortogonales. Las capas conservan sus nombres y estados iniciales. Ocultar capas mantiene el mismo encuadre. Las revisiones y sus anotaciones siguen asociadas a sus archivos. Las anotaciones antiguas de un DWG solo se sitúan en el modelo cuando se recupera su marco original.
+
+El visor representa geometría 2D y conserva capas, colores y grosores admitidos. Las fuentes SHX pueden usar una tipografía de sustitución. Referencias externas, objetos 3D, cotas sin bloque gráfico, inserciones múltiples y ventanas de presentación especiales pueden dar lugar a una vista parcial. Para esos casos puede usarse un PDF publicado desde el programa de origen. El visor informa si falta geometría compatible, si la vista queda oculta por sus capas o si se supera un límite.
+
+Se mantienen los límites de 50 MB, 100.000 entidades y 2.000 capas. Se admiten hasta 100 vistas. La lectura inicial dispone de 20 a 60 segundos según el tamaño y cada actualización de capas tiene un límite de 20 segundos. Los límites de profundidad de bloques, entidades expandidas y tamaño del SVG acotan el trabajo de archivos complejos. El SVG conserva sus vectores a cualquier tamaño de visualización.
+
+Los apartados siguientes describen la entrega original del issue #202.
+
 ## Comportamiento
 
 - Al pulsar una miniatura de Planos se abre el visor integrado a pantalla completa.

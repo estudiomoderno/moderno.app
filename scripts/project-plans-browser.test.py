@@ -7,6 +7,8 @@ repo=Path(__file__).resolve().parents[1]
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
 dwg=(repo/'scripts/fixtures/plano-ficticio-2018.dwg').read_bytes() # Generated two-layer model, without project or user data.
+older=(repo/'scripts/fixtures/plano-ficticio-2000.dwg').read_bytes()
+architecture=(repo/'scripts/fixtures/plano-arquitectura-ficticio.dwg').read_bytes()
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://plans-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -21,7 +23,8 @@ try:
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(768,1024),(390,844)]:
-   page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
+   page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[];requests=[]
+   page.on('request',lambda request:requests.append(request.url))
    page.on('pageerror',lambda error:errors.append(str(error)))
    def route(request):
     if request.request.url.startswith(('data:','blob:')):request.continue_();return
@@ -29,11 +32,8 @@ try:
     if request.request.method not in ['GET','HEAD']:writes.append(request.request.method);request.abort();return
     request.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
-   page.evaluate("""async()=>{
+   page.evaluate("""()=>{
     ESTUDIO_ID='fixture-study';state.projects[0].files=[];state.projects[0].obraPlanos=[];
-    // Actual same-origin PDF.js assets, without a network call to the production CDN.
-    window.pdfjsLib=await import('/brand/document-pdf/pdf.js');
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc='/brand/document-pdf/pdf.worker.js';
     go('proyectos');projectOpen(9001);
     if(state.projTab!=='planos'||sb!==null)throw Error('Required isolated plans view');
    }""")
@@ -56,6 +56,8 @@ try:
    picker.value.set_files({'name':'Plano de prueba.pdf','mimeType':'application/pdf','buffer':pdf_bytes})
    nav=page.locator('.studio-plan-navigation')
    expect(nav).to_contain_text('1 de 2')
+   assert any('/brand/document-pdf/pdf.worker.js' in url for url in requests),requests
+   assert not any('cdnjs.cloudflare.com' in url and 'pdf' in url for url in requests),requests
    nav.get_by_role('button',name='Página siguiente',exact=True).click()
    expect(nav).to_contain_text('2 de 2')
    expect(page.locator('.studio-plan-display>header')).to_be_hidden()
@@ -77,19 +79,22 @@ try:
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_be_visible()
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
    expect(sidebar.get_by_role('checkbox',name='Referencias ficticias')).to_be_checked()
-   canvas=page.locator('.studio-plan-display .plan-sheet canvas').first
-   expect(canvas).to_be_visible()
-   before=canvas.evaluate('e=>e.toDataURL()')
-   box=canvas.bounding_box()
+   vector=page.locator('.studio-plan-display .plan-vector')
+   expect(vector).to_be_visible()
+   expect(vector).to_have_attribute('alt','Modelo')
+   before=vector.get_attribute('src')
+   box=vector.bounding_box()
    sidebar.get_by_role('checkbox',name='Muros ficticios').click()
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).not_to_be_checked()
-   page.wait_for_function("(old)=>document.querySelector('.studio-plan-display .plan-sheet canvas')?.toDataURL()!==old",arg=before)
-   assert canvas.bounding_box()==box
+   expect(vector).not_to_have_attribute('src',before)
+   assert vector.bounding_box()==box
+   reduced=vector.get_attribute('src')
    sidebar.get_by_role('checkbox',name='Muros ficticios').click()
-   page.wait_for_function("(old)=>document.querySelector('.studio-plan-display .plan-sheet canvas')?.toDataURL()===old",arg=before)
+   expect(vector).not_to_have_attribute('src',reduced)
+   assert vector.bounding_box()==box
    toggle.click()
    expect(sidebar).to_be_hidden()
-   expect(canvas).to_be_visible()
+   expect(vector).to_be_visible()
    toggle.click()
    sidebar.get_by_role('button',name='Opciones de Plano de capas.dwg').click()
    with page.expect_file_chooser() as updater:
@@ -142,8 +147,84 @@ try:
     expect(page.get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
     assert page.evaluate('JSON.stringify(state.projects[0].files)')==previous_files
     page.evaluate('persistEditorCopy=fixtureSave')
+    with page.expect_file_chooser() as historic_picker:
+     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
+    historic_picker.value.set_files({'name':'AutoCAD 2000.dwg','mimeType':'application/acad','buffer':older})
+    sidebar.get_by_role('button',name='AutoCAD 2000.dwg',exact=True).click()
+    expect(vector).to_be_visible()
+    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
+    with page.expect_file_chooser() as architecture_picker:
+     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
+    architecture_picker.value.set_files({'name':'Arquitectura de prueba.dwg','mimeType':'application/octet-stream','buffer':architecture})
+    sidebar.get_by_role('button',name='Arquitectura de prueba.dwg',exact=True).click()
+    expect(nav).to_contain_text('1 de 2')
+    expect(vector).to_have_attribute('alt','Modelo')
+    pixels=vector.evaluate('''image=>{
+     const canvas=document.createElement('canvas');canvas.width=400;canvas.height=294;
+     const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,400,294);
+     return [103,191].map(y=>Array.from(ctx.getImageData(296,y,1,1).data));
+    }''')
+    assert pixels[0]==[205,41,62,255] and pixels[1][3]==0,pixels
+    vis=vector.get_attribute('src')
+    start_width=vector.bounding_box()['width']
+    for _ in range(12):nav.get_by_role('button',name='Acercar',exact=True).click()
+    expect(nav).to_contain_text('400%')
+    assert vector.bounding_box()['width']>=start_width*3.99
+    expect(vector).to_have_attribute('src',vis)
+    viewport=page.locator('.studio-plan-display .plan-viewport')
+    viewport_box=viewport.bounding_box()
+    x,y=viewport_box['x']+viewport_box['width']/2,viewport_box['y']+viewport_box['height']/2
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x-100,y-80,steps=6);page.mouse.up()
+    offset=viewport.evaluate('e=>[e.scrollLeft,e.scrollTop]')
+    assert offset[0]>0 and offset[1]>0,offset
+    sidebar.get_by_role('checkbox',name='Referencias ficticias').click()
+    expect(vector).not_to_have_attribute('src',vis)
+    expect(nav).to_contain_text('400%')
+    assert viewport.evaluate('e=>[e.scrollLeft,e.scrollTop]')==offset
+    vis=vector.get_attribute('src')
+    toggle.click();expect(sidebar).to_be_hidden();toggle.click();expect(sidebar).to_be_visible()
+    expect(vector).to_have_attribute('src',vis)
+    assert viewport.evaluate('e=>[e.scrollLeft,e.scrollTop]')==offset
+    nav.get_by_role('button',name='Página siguiente',exact=True).click()
+    expect(nav).to_contain_text('2 de 2')
+    expect(vector).to_have_attribute('alt','Planta de presentación')
+    nav.get_by_role('button',name='Página anterior',exact=True).click()
+    expect(nav).to_contain_text('1 de 2')
+    expect(vector).to_have_attribute('alt','Modelo')
+    for name in ['Muros ficticios','Rótulos ficticios']:
+     sidebar.get_by_role('checkbox',name=name).click()
+    expect(page.get_by_text('La geometría de esta vista está oculta por sus capas.')).to_be_visible()
+    with page.expect_file_chooser() as broken_picker:
+     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
+    broken_picker.value.set_files({'name':'Archivo inválido.dwg','mimeType':'application/vnd.dwg','buffer':b'AC9999'+bytes(120)})
+    sidebar.get_by_role('button',name='Archivo inválido.dwg',exact=True).click()
+    expect(page.locator('.studio-plan-display [role=alert]')).to_contain_text('AC9999 no es compatible')
+    expect(vector).to_have_count(0)
+    sidebar.get_by_role('button',name='Revisión de plano.dwg',exact=True).click()
+    expect(vector).to_be_visible()
+    page.route(origin+'/fixture-plan-expired',lambda route:route.fulfill(status=403,body='Vencido'))
+    page.route(origin+'/fixture-plan-renewed',lambda route:route.fulfill(content_type='application/vnd.dwg',body=older))
+    page.evaluate('''()=>{
+      const p=state.projects[0],file=p.files.find(item=>item.name==='AutoCAD 2000.dwg');
+      window.fixturePlanResolver=fileResolveForView;window.fixturePlanRenewals=[];
+      fileResolveForView=async (target,options)=>{
+        if(target!==file)return fixturePlanResolver(target,options);
+        fixturePlanRenewals.push(options?.refresh===true);
+        return options?.refresh?'/fixture-plan-renewed':'/fixture-plan-expired';
+      };
+    }''')
+    sidebar.get_by_role('button',name='AutoCAD 2000.dwg',exact=True).click()
+    expect(page.locator('.studio-plan-display h2')).to_have_text('AutoCAD 2000.dwg')
+    expect(vector).to_be_visible()
+    assert page.evaluate('fixturePlanRenewals')==[False,True]
+    page.evaluate('fileResolveForView=fixturePlanResolver')
+    sidebar.get_by_role('button',name='Revisión de plano.dwg',exact=True).click()
+    expect(vector).to_be_visible()
    page.evaluate("document.body.classList.add('dark')")
    expect(sidebar).to_have_class('studio-plan-sidebar dark')
+   sidebar.get_by_role('button',name='Revisión de plano.dwg',exact=True).click()
+   expect(page.locator('.studio-plan-display h2')).to_have_text('Revisión de plano.dwg')
+   expect(vector).to_be_visible()
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: PDF opens directly, CAD layers, panel, native drawing and versions.',flush=True)

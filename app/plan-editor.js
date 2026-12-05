@@ -31,14 +31,16 @@ var ModernoPlanEditor=(()=>{
   const density=quality==='display'?Math.max(1,Math.min(2,Number(globalThis.devicePixelRatio)||1)):1;
   return Math.max(1,Math.min(3*density,Math.sqrt(20e6/pixels)));
  }
- async function openFile(file,{pdfjs}={}){
+ async function openFile(file,{pdfjs,pdfAssets}={}){
   if(!file||file.size>50*1024*1024)throw Error('Límite de archivo: 50 MB');
   if(file.type==='application/pdf'){
    if(!pdfjs)throw Error('Lector PDF no disponible');
-   const task=pdfjs.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}),doc=await task.promise;
+   const task=pdfjs.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,...pdfAssets});
+   let doc;
+   try{doc=await task.promise;}catch(error){await task.destroy?.();throw error;}
    const close=()=>typeof task.destroy==='function'?task.destroy():doc.destroy();
    if(doc.numPages>100){await close();throw Error('Máximo 100 páginas');}
-   return {pages:doc.numPages,format:'PDF',async pageSize(page){const p=await doc.getPage(page),v=p.getViewport({scale:1});return {width:v.width,height:v.height};},async render(page,canvas,{quality='display'}={}){const p=await doc.getPage(page),original=p.getViewport({scale:1}),v=p.getViewport({scale:pdfRasterScale(original.width,original.height,quality)});canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';await p.render({canvasContext:ctx,viewport:v}).promise;p.cleanup();},close};
+   return {pages:doc.numPages,format:'PDF',async pageSize(page){const p=await doc.getPage(page),v=p.getViewport({scale:1});return {width:v.width,height:v.height};},async render(page,canvas,{quality='display'}={}){const p=await doc.getPage(page),original=p.getViewport({scale:1}),v=p.getViewport({scale:pdfRasterScale(original.width,original.height,quality)});canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';await p.render({canvas,canvasContext:ctx,viewport:v}).promise;p.cleanup();},close};
   }
   if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Usa PDF, PNG, JPEG o WebP');
   const img=await createImageBitmap(file);if(img.width*img.height>20e6){img.close();throw Error('Imagen demasiado grande');}
@@ -55,10 +57,13 @@ var ModernoPlanEditor=(()=>{
  }
  async function mount(root,{document:doc,model,onError=()=>{},onDetached=()=>{},readOnly=Boolean(doc.readOnly),products=[],author={},workspace=false,initialContext=null,initialVisibility={},mountNavigation}){
   model.check();let page=1,zoom=1,tool=null,draft=null,pointer=null,closed=false,sequence=0,busy=false,pendingTextPoint=null,pendingCommentPoint=null,pendingTagPoint=null,openCommentId=null,dragComment=null,commentsSignature='';const listeners=[],rotations=new Map(),touches=new Map(),images=new Map(),transientTimers=new Set();let fitScale=0;let gesture=null,photoBusy=false,photoSequence=0,thumbnailQueue=Promise.resolve();
-  let visibility=initialVisibility,cadSequence=0;
+  let visibility=initialVisibility;
+  const vector=typeof doc.renderVector==='function';
+  let vectorImage=null,vectorFrame=null,cadRedrawPending=false,cadRedrawRunning=false;
   const safeAuthor={id:String(author.id||'usuario').slice(0,160),name:String(author.name||'Equipo').trim().slice(0,100)||'Equipo',avatar:typeof author.avatar==='string'&&author.avatar.length<=300000&&(/^https:\/\/[^\s]+$/i.test(author.avatar)||/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(author.avatar))?author.avatar:''};
   root.classList.add('plan-editor');root.classList.toggle('is-readonly',readOnly);root.innerHTML=`<h2>Plano</h2><div class="plan-viewer-bar" aria-label="Herramientas del plano"><div class="plan-toolbox"><div class="plan-tool-group plan-palette" role="group" aria-label="Color y grosor"></div><span class="plan-tool-separator" role="separator" aria-orientation="vertical"></span><div class="plan-tool-group plan-tools-primary" role="group" aria-label="Selección y texto"></div><span class="plan-tool-separator" role="separator" aria-orientation="vertical"></span><div class="plan-tool-group plan-tools-comments" role="group" aria-label="Comentarios y etiquetas"></div><span class="plan-tool-separator" role="separator" aria-orientation="vertical"></span><div class="plan-tool-group plan-tools-history" role="group" aria-label="Historial y borrado"></div><span class="plan-tool-separator" role="separator" aria-orientation="vertical"></span><div class="plan-tool-group plan-navigation" role="group" aria-label="Páginas, zoom y descarga"></div></div></div><textarea class="plan-inline-text" aria-label="Texto en el plano" placeholder="Escribe aquí" maxlength="1000" hidden></textarea><div class="plan-viewport" tabindex="0" aria-label="Área del plano"><div class="plan-paper"><div class="plan-sheet"><canvas></canvas><canvas tabindex="0" aria-label="Lienzo de anotación"></canvas><svg class="plan-pointer-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="plan-comment-layer" aria-label="Comentarios del plano"></div></div></div><aside class="plan-info-panel" id="plan-info-panel" aria-label="Productos del proyecto" aria-hidden="true" inert><header><strong data-panel-title>Elegir producto</strong><button type="button" class="plan-info-close" aria-label="Cerrar panel">×</button></header><div class="plan-products-list" role="listbox" aria-label="Productos del proyecto"></div></aside><p class="plan-status" role="status" aria-live="polite"></p>`;
   const $=s=>root.querySelector(s),bar=$('.plan-viewer-bar'),toolbar=$('.plan-tools-primary'),commentTools=$('.plan-tools-comments'),historyTools=$('.plan-tools-history'),nav=$('.plan-navigation'),base=$('canvas'),overlay=$('canvas+canvas'),paper=$('.plan-paper'),sheet=$('.plan-sheet'),viewport=$('.plan-viewport'),status=$('.plan-status'),text=$('.plan-inline-text'),pointerLayer=$('.plan-pointer-layer'),commentLayer=$('.plan-comment-layer'),infoPanel=$('.plan-info-panel'),productsList=$('.plan-products-list'),panelTitle=$('[data-panel-title]');
+  if(vector)base.hidden=true;
   const listen=(el,event,fn,options)=>{el.addEventListener(event,fn,options);listeners.push(()=>el.removeEventListener(event,fn,options));};
   const report=e=>{status.textContent=e.message||String(e);onError(e);};
   const projectDock=window.document.querySelector('.project-dock'),originalDockLeft=projectDock?.style.left||'',originalDockTransition=projectDock?.style.transition||'',dockSurface=window.document.createElement('div');dockSurface.className='plan-dock-unified-surface';dockSurface.hidden=true;window.document.body.append(dockSurface);
@@ -154,13 +159,14 @@ var ModernoPlanEditor=(()=>{
   function moveTransient(mark,p){if(mark.points.length<10000)mark.points.push(p);mark.line.setAttribute('points',mark.points.map(q=>q.x*100+','+q.y*100).join(' '));mark.dot.setAttribute('cx',p.x*100);mark.dot.setAttribute('cy',p.y*100);}
   function fade(mark){mark.svg.style.transition='opacity 1.5s ease-out';requestAnimationFrame(()=>{mark.svg.style.opacity='0';});const timer=setTimeout(()=>{mark.svg.remove();transientTimers.delete(timer);},1500);transientTimers.add(timer);}
   function clearTransient(){transientTimers.forEach(clearTimeout);transientTimers.clear();pointerLayer.replaceChildren();}
-  function cleanup(){photoSequence++;disposeNavigation();clearTransient();touches.clear();gesture=null;colorPanel.remove();dockSurface.remove();window.document.body.classList.remove('plan-dock-joined');images.forEach(image=>image.close());images.clear();}
+  function cleanup(){releaseVectorImage();photoSequence++;disposeNavigation();clearTransient();touches.clear();gesture=null;colorPanel.remove();dockSurface.remove();window.document.body.classList.remove('plan-dock-joined');images.forEach(image=>image.close());images.clear();}
   function size(){
-   if(!base.width)return;
+   const width=vectorFrame?.width??base.width,height=vectorFrame?.height??base.height;
+   if(!width||!height)return;
    const css=window.getComputedStyle(viewport),w=Math.max(1,viewport.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)),h=Math.max(1,viewport.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom));
-   const t=rotations.get(page)||0,rotatedW=t%2?base.height:base.width,rotatedH=t%2?base.width:base.height,scale=(workspace?(fitScale||(fitScale=Math.min(w/rotatedW,h/rotatedH))):Math.max(w/rotatedW,h/rotatedH))*zoom,pw=rotatedW*scale,ph=rotatedH*scale;
+   const t=rotations.get(page)||0,rotatedW=t%2?height:width,rotatedH=t%2?width:height,scale=(workspace?(fitScale||(fitScale=Math.min(w/rotatedW,h/rotatedH))):Math.max(w/rotatedW,h/rotatedH))*zoom,pw=rotatedW*scale,ph=rotatedH*scale;
    paper.style.width=pw+'px';paper.style.height=ph+'px';paper.style.marginTop=Math.max(0,(h-ph)/2)+'px';
-   sheet.style.width=base.width*scale+'px';sheet.style.height=base.height*scale+'px';sheet.style.transform='translate('+(t===1||t===2?pw:0)+'px,'+(t===2||t===3?ph:0)+'px) rotate('+(t*90)+'deg)';
+   sheet.style.width=width*scale+'px';sheet.style.height=height*scale+'px';sheet.style.transform='translate('+(t===1||t===2?pw:0)+'px,'+(t===2||t===3?ph:0)+'px) rotate('+(t*90)+'deg)';
    syncNavigation();
    commentsSignature='';requestAnimationFrame(()=>{if(!closed)syncComments();});
   }
@@ -186,8 +192,72 @@ var ModernoPlanEditor=(()=>{
   function commitText(){const value=text.value.trim();if(value&&pendingTextPoint)model.add({id:crypto.randomUUID(),page,type:'text',color:currentColor(),width:Number(width.value),points:[pendingTextPoint],text:value,createdAt:new Date().toISOString()});pendingTextPoint=null;text.value='';text.hidden=true;tool=null;redraw();}
   listen(text,'keydown',event=>{if(event.key==='Escape'){event.preventDefault();pendingTextPoint=null;text.hidden=true;tool=null;redraw();}else if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();commitText();}});listen(text,'blur',()=>{if(pendingTextPoint)commitText();});
   function redraw(){if(closed)return;if(root.dataset.cursorPage!==String(page)||root.dataset.cursorRotation!==String(rotations.get(page)||0)){root.dataset.cursorPage=String(page);root.dataset.cursorRotation=String(rotations.get(page)||0);window.document.dispatchEvent(new Event('moderno:cursor-context'));}overlay.dataset.tool=tool||'';overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height);draw(overlay.getContext('2d'),model.items.filter(a=>a.page===page&&a.type!=='note'&&visibleAnnotation(a)).concat(draft&&!draft.pan&&!draft.selector?[draft]:[]),overlay.width,overlay.height,images);comments?.setAttribute('aria-pressed',tool==='note');tagButton?.setAttribute('aria-pressed',tool==='tag');Object.entries(toolButtons).forEach(([k,b])=>b.setAttribute('aria-pressed',k===tool));if(undo)undo.disabled=!model.undoStack.length;if(redo)redo.disabled=!model.redoStack.length;previous.disabled=page<=1;next.disabled=page>=doc.pages;syncComments();}
-  async function changePage(n){if(n<1||n>doc.pages||busy)return;if(pointer!==null||touches.size||photoBusy)throw Error('Termina el trazo antes de cambiar de página');model.check();busy=true;const token=++sequence;
-   try{const c=window.document.createElement('canvas');await doc.render(n,c,{quality:'display',cadLayers:visibility.cadLayers});model.check();if(closed||token!==sequence)return;if(page!==n)clearTransient();page=n;fitScale=0;base.width=c.width;base.height=c.height;const ctx=base.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(c,0,0);overlay.width=c.width;overlay.height=c.height;c.width=c.height=0;size();redraw();}finally{busy=false;}
+  function releaseVectorImage(){
+   if(!vectorImage)return;
+   URL.revokeObjectURL(vectorImage.src);
+   vectorImage.remove();
+   vectorImage=null;
+  }
+  async function renderVector(n,isCurrent){
+   const frame=await doc.renderVector(n,{cadLayers:visibility.cadLayers});
+   if(closed||!isCurrent())return false;
+   const image=new Image();
+   const url=URL.createObjectURL(new Blob([frame.svg],{type:'image/svg+xml'}));
+   let displayed=false;
+   try{
+    image.src=url;
+    await image.decode();
+    if(closed||!isCurrent())return false;
+    model.check();
+    image.className='plan-vector';
+    image.alt=doc.metadata.pages[n-1].name;
+    image.style.visibility=visibility.base===false?'hidden':'';
+    releaseVectorImage();
+    sheet.insertBefore(image,base);
+    vectorImage=image;
+    vectorFrame={width:frame.width,height:frame.height};
+    status.textContent=frame.notice;
+    displayed=true;
+    return true;
+   }finally{
+    if(!displayed)URL.revokeObjectURL(url);
+   }
+  }
+  async function changePage(n){
+   if(n<1||n>doc.pages||busy)return;
+   if(pointer!==null||touches.size||photoBusy)throw Error('Termina el trazo antes de cambiar de página');
+   model.check();
+   busy=true;
+   const token=++sequence;
+   try{
+    if(vector){
+     if(!await renderVector(n,()=>token===sequence))return;
+     const scale=2000/Math.max(vectorFrame.width,vectorFrame.height);
+     overlay.width=Math.max(1,Math.round(vectorFrame.width*scale));
+     overlay.height=Math.max(1,Math.round(vectorFrame.height*scale));
+    }else{
+     const canvas=window.document.createElement('canvas');
+     try{
+      await doc.render(n,canvas,{quality:'display',cadLayers:visibility.cadLayers});
+      model.check();
+      if(closed||token!==sequence)return;
+      base.width=overlay.width=canvas.width;
+      base.height=overlay.height=canvas.height;
+      const ctx=base.getContext('2d');
+      ctx.imageSmoothingEnabled=true;
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(canvas,0,0);
+     }finally{canvas.width=canvas.height=0;}
+    }
+    if(page!==n)clearTransient();
+    page=n;
+    fitScale=0;
+    size();
+    redraw();
+   }finally{
+    busy=false;
+    if(cadRedrawPending)void redrawCad();
+   }
   }
   listen(overlay,'pointerdown',e=>{try{
    if(busy||photoBusy)return;if(e.button!==0)return;model.check(tool!==null&&!['pan','selector'].includes(tool));
@@ -217,23 +287,27 @@ var ModernoPlanEditor=(()=>{
   const resize=new ResizeObserver(()=>{size();positionDock();});resize.observe(viewport);resize.observe($('.plan-toolbox'));resize.observe(text);
   try{await loadImages();await changePage(Math.max(1,Math.min(doc.pages,initialContext?.page||1)));if(initialContext){fitScale=Number(initialContext.fitScale)||0;zoom=Math.max(.25,Math.min(4,initialContext.zoom||1));size();viewport.scrollLeft=initialContext.left||0;viewport.scrollTop=initialContext.top||0;}}catch(error){closed=true;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();throw error;}
   async function redrawCad(){
-   const token=++cadSequence,canvas=window.document.createElement('canvas');
+   if(!cadRedrawPending||cadRedrawRunning||busy||closed)return;
+   cadRedrawRunning=true;
    try{
-    await doc.render(1,canvas,{quality:'display',cadLayers:visibility.cadLayers});
-    if(closed||token!==cadSequence)return;
-    const ctx=base.getContext('2d');ctx.clearRect(0,0,base.width,base.height);ctx.drawImage(canvas,0,0);
-   }catch(error){if(!closed&&token===cadSequence&&error.name!=='AbortError')report(error);}
-   finally{canvas.width=canvas.height=0;}
+    while(cadRedrawPending&&!busy&&!closed){
+     cadRedrawPending=false;
+     const token=sequence,layers=visibility.cadLayers;
+     const isCurrent=()=>token===sequence&&layers===visibility.cadLayers;
+     try{await renderVector(page,isCurrent);}
+     catch(error){if(!closed&&isCurrent()&&error.name!=='AbortError')report(error);}
+    }
+   }finally{cadRedrawRunning=false;}
   }
   function setVisibility(next={}){
-   const nativeChanged=doc.format==='DWG'&&next.cadLayers!==visibility.cadLayers;
+   const nativeChanged=vector&&next.cadLayers!==visibility.cadLayers;
    visibility=next;
    const {base:showBase=true,annotations=true}=next;
-   base.style.visibility=showBase?'':'hidden';overlay.style.opacity=annotations?'1':'0';commentLayer.hidden=!annotations;tool=null;
+   (vectorImage??base).style.visibility=showBase?'':'hidden';overlay.style.opacity=annotations?'1':'0';commentLayer.hidden=!annotations;tool=null;
    for(const [key,button] of Object.entries(toolButtons))if(!['pan','selector'].includes(key))button.disabled=!annotations;
    pointerLayer.style.visibility=annotations?'':'hidden';
    redraw();
-   if(nativeChanged)void redrawCad();
+   if(nativeChanged){cadRedrawPending=true;void redrawCad();}
   }
   enhanceNavigation();
   return {viewContext:()=>({page,zoom,fitScale,left:viewport.scrollLeft,top:viewport.scrollTop}),setVisibility,exportPdf:exportPdfBlob,snapshot(){const record=model.snapshot();return {...record,annotations:record.annotations.filter(item=>item.type==='note')};},hasChanges(){return Boolean(model.dirty||(draft&&!draft.pan&&!draft.selector));},markSaved(){model.dirty=false;model.undoStack=[];model.redoStack=[];redraw();},async close(){if(model.dirty||(draft&&!draft.pan&&!draft.selector))throw Error('Hay anotaciones pendientes: exporta o guarda antes de cerrar');closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();},discard:async()=>{closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();}};
