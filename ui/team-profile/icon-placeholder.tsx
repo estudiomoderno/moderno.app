@@ -15,6 +15,7 @@ import {
   ChevronsUpDownIcon,
   CircleAlertIcon,
   CirclePlusIcon,
+  CloudUploadIcon,
   CopyIcon,
   CornerDownRightIcon,
   EllipsisVerticalIcon,
@@ -57,6 +58,7 @@ const LUCIDE_ICONS = {
   ChevronsUpDownIcon,
   CircleAlertIcon,
   CirclePlusIcon,
+  CloudUploadIcon,
   CopyIcon,
   CornerDownRightIcon,
   EllipsisVerticalIcon,
@@ -87,6 +89,7 @@ const LUCIDE_ICONS = {
 export function IconPlaceholder({
   lucide,
   className,
+  "data-icon": dataIcon,
 }: {
   lucide: keyof typeof LUCIDE_ICONS
   className?: string
@@ -94,7 +97,8 @@ export function IconPlaceholder({
   hugeicons?: string
   phosphor?: string
   remixicon?: string
+  "data-icon"?: string
 }) {
   const Icon = LUCIDE_ICONS[lucide]
-  return <Icon aria-hidden="true" className={className} />
+  return <Icon aria-hidden="true" className={className} data-icon={dataIcon} />
 }

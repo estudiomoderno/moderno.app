@@ -129,10 +129,8 @@ var ModernoProjectWorkspace=(()=>{
   if(!enhanced){
   const plus=button('Abrir otro proyecto',()=>{const popup=bar.querySelector('.pw-picker'),opening=popup.hidden;closePicker();if(opening){popup.hidden=false;plus.setAttribute('aria-expanded','true');popup.draw();popup.querySelector('input').focus();}},'pw-add');plus.textContent='+';plus.setAttribute('aria-expanded','false');plus.setAttribute('aria-controls','project-window-picker');bar.append(plus,picker());
   }
-  const tools=node('div','pw-tools');bar.append(tools);
   const head=$('#view .project-detail-head');
   if(head&&project){
-   move(head.querySelector('.project-options-control')||head.querySelector('.project-options'),tools);
    const retained=node('div','pw-retained-head');retained.hidden=true;bar.append(retained);move(head,retained);
   }
   (document.querySelector('#desktop-header [data-reui-project-actions]')||document.querySelector('#view .project-detail, #view .shopping-room-view')||document.getElementById('view')).prepend(bar);

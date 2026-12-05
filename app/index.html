@@ -5906,10 +5906,8 @@ function vProject(){
     ${p.client?`<button class="project-client-link" onclick="projectClientCard(this.dataset.name)" data-name="${E(p.client)}">${E(p.client)}</button>`:""}
     ${(p.tags||[]).length?`<div class="project-detail-tags">${p.tags.map(t=>`<span>#${E(String(t).replace(/^#+/,''))}</span>`).join(' ')}</div>`:""}
     ${p.tpl?'<span class="chip tpl">Plantilla</span>':''}
-    ${projectSettingsHtml(p)}
   </div>
-  ${projectTabsHtml(tb)}
-  <section class="project-tab-panel" id="project-tab-panel" role="tabpanel" ${tb==='proyecto'?'aria-label="Inicio del proyecto"':`aria-labelledby="project-tab-${tb}"`} tabindex="0">
+  <section class="project-tab-panel" id="project-tab-panel" role="tabpanel" aria-label="${tb==='proyecto'?'Inicio del proyecto':'Espacio del proyecto'}" tabindex="0">
   ${tb==='proyecto'?projectOverview(p):''}
   ${tb==='ai'?'<h2 class="sec" style="margin-top:0">AI</h2>':''}
   ${tb==='conversaciones'&&canView('conversaciones')?vOfficeSoon('Conversaciones'):''}
@@ -7506,9 +7504,7 @@ function vRoom(){
   const inp=(si,ii,key,val,ph)=>`<input value="${esc(val)}" placeholder="${ph||"-"}" onchange="setItem(${si},${ii},'${key}',this.value)">`;
   return `
   <div class="shopping-room-view">
-  <div class="project-detail-head shopping-project-settings-head">${projectSettingsHtml(p)}</div>
-  ${projectTabsHtml('listas')}
-  <section class="dl" id="project-tab-panel" role="tabpanel" aria-labelledby="project-tab-listas" tabindex="0">
+  <section class="dl" id="project-tab-panel" role="tabpanel" aria-label="Compras" tabindex="0">
   <div class="dl-top shopping-room-header">
     <button type="button" class="shopping-tool-button shopping-room-back" title="Volver" aria-label="Volver a listas de compra" onclick="projTab('listas')">${shoppingRoomToolIcon('back')}</button>
     ${shoppingRoomPickerHtml(p,r)}
@@ -11845,7 +11841,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.57";
+const MODERNO_VER="v2.0.58";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14142,11 +14138,11 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/reui-app-shell.js?v=2033"></script>
 <script src="/desktop-shell.js?v=2026"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365146">
-<script src="/project-workspace.js?v=2042"></script>
+<script src="/project-workspace.js?v=2043"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2049"></script>
+<script src="/profile-component.js?v=2050"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14177,7 +14173,7 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2043">
-<script src="/project-studio.js?v=2045"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2044">
+<script src="/project-studio.js?v=2046"></script>
 </body>
 </html>

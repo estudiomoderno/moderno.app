@@ -204,8 +204,10 @@ window.ModernoProjectStudio=(()=>{
   cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p)return;
-  const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel||!dock)return;
-  dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
+  const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel)return;
+  if(dock){
+   dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
+  }
   const ctx=context(),sec=section();
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
@@ -233,10 +235,11 @@ window.ModernoProjectStudio=(()=>{
    if(supported.length===1)ctx.selected=supported[0].key;
   }
   const chosen=rows.find(item=>item.key===ctx.selected);
-  const gallery=ctx.library||!chosen&&rows.length>0;
+  const empty=!shopping&&!rows.length;
+  const gallery=!empty&&(ctx.library||!chosen&&rows.length>0);
   const toolbar=rows.length?host(panel,'studio-toolbar-host studio-plan-toolbar'):null;
   const layout=host(panel,'studio-layout'+(shopping?' is-combined':''));
-  const canvas=host(layout,'studio-canvas'+(gallery?' studio-library':''));
+  const canvas=host(layout,'studio-canvas'+(empty?' studio-plans-empty':gallery?' studio-library':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
   if(shopping){
    original.classList.add('studio-shopping');
@@ -260,9 +263,23 @@ window.ModernoProjectStudio=(()=>{
    queueMicrotask(()=>{if(!canvas.isConnected||identity()!==own||project()?.id!==p.id||projectPlanDialog)return;
     projectPlanOpen(p.id,chosen.index,chosen.collection,{host:canvas,context:ctx.views.get(chosen.key),visibility:ctx.visibility.get(chosen.key),onReady:paintPlanToolbar,onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>{ctx.library=true;render();}});
    });
+  }else if(empty){
+   mount(canvas,{kind:'plans-empty',onUpload:files=>uploadFirstPlans(p,canvas,files)});
   }else mount(canvas,{kind:'empty',onUpload:upload});
  }
- function sizeLayout(){const layout=current?.layout;if(layout?.isConnected){const bottom=innerWidth<=760?Math.min(innerHeight-98,document.querySelector('.main').getBoundingClientRect().bottom-16):innerHeight-98;layout.style.setProperty('--studio-height',Math.max(320,bottom-layout.getBoundingClientRect().top)+'px');}}
+ function uploadFirstPlans(p,canvas,files){
+  if(!canvas.isConnected||current?.p!==p||inProject()!==p||section()!=='planos'||!files.length)return;
+  const plans=files.filter(file=>/\.(pdf|dwg)$/i.test(file.name));
+  if(!plans.length){toast('Selecciona un archivo PDF o DWG.');return;}
+  return addFiles(p.id,plans,'planos');
+ }
+ function sizeLayout(){
+  const layout=current?.layout;
+  if(!layout?.isConnected)return;
+  const main=layout.closest('.main');
+  const bottom=Math.min(innerHeight,main?.getBoundingClientRect().bottom??innerHeight);
+  layout.style.setProperty('--studio-height',Math.max(0,bottom-layout.getBoundingClientRect().top+(main?.scrollTop||0))+'px');
+ }
  window.addEventListener('resize',sizeLayout);
  function beforeRender(){
   retained=null;remember();const p=inProject(),ctx=p&&context(),same=current?.p.id===p?.id&&owner===identity();
