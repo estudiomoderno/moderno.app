@@ -10,6 +10,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './vendor/r
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './vendor/reui/sheet';
 import { ProjectTaskList } from './project-task-list';
 import { ProjectDiary } from './project-diary';
+import { ProjectFiles } from './project-files';
 import { Textarea } from './vendor/reui/textarea';
 import { Separator } from './vendor/reui/separator';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
@@ -113,6 +114,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='shopping-split')return <ShoppingSplit {...p}/>;
  if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
+ if(p.kind==='files')return <ProjectFiles {...p}/>;
  if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='dock'){
   const items=p.groups.flatMap((g:any)=>g.items);
