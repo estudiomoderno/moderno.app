@@ -20,7 +20,7 @@ try:
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox'])
-  for width,height in [(1440,900),(390,844)]:
+  for width,height in [(1440,900),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
@@ -32,8 +32,37 @@ try:
     Object.assign(state.projects[0],{events:[{id:'other-event',cat:'other',txt:'Keep'}],notes:'Keep project notes',files:[{id:'doc',name:'Contrato.pdf',data:'data:application/pdf;base64,Zg=='},{id:'plan',cat:'plano',name:'Plano.pdf',data:'data:application/pdf;base64,Zg=='}],obraF:[{name:'Fase ficticia',color:'#333333',start:'2026-10-20',end:'2026-10-24',items:[{t:'Revisar',done:false}]}],obraPlanos:[{name:'Definitivo.pdf',type:'application/pdf',data:'data:application/pdf;base64,Zg=='}],obraAgenda:[]});
     projTab('archivos');window.before=JSON.stringify(state.projects[0]);
    }""")
-   expect(page.locator('.project-document-name')).to_have_text(['Contrato.pdf'])
-   page.locator('.project-file-category').click();expect(page.locator('.project-document-name')).to_have_count(0)
+   files=page.locator('.studio-files-host')
+   contract=files.get_by_role('button',name='Contrato.pdf',exact=True)
+   expect(contract).to_be_visible()
+   list_tab=files.get_by_role('tab',name='Lista',exact=True)
+   list_tab.click()
+   expect(files.locator('[data-slot=data-grid-table]')).to_be_visible()
+   expect(contract).to_be_visible()
+   search=files.get_by_role('searchbox',name='Buscar archivos del proyecto')
+   search.fill('archivo inexistente');expect(contract).to_have_count(0)
+   search.fill('contrato');expect(contract).to_be_visible()
+   format_filter=files.get_by_role('combobox',name='Formato de archivo')
+   format_filter.click();files.get_by_role('option',name='PDF',exact=True).click()
+   expect(format_filter).to_contain_text('PDF')
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   with page.expect_file_chooser() as picker:
+    files.get_by_role('button',name='Subir archivos',exact=True).click()
+   assert picker.value.is_multiple()
+   picker.value.set_files({'name':'Acta ficticia.txt','mimeType':'text/plain','buffer':b'Acta con datos ficticios'})
+   page.wait_for_function("state.projects[0].files.some(file=>file.name==='Acta ficticia.txt'&&file.cat==='documento'&&file.data.startsWith('data:text/plain'))")
+   search.fill('')
+   format_filter.click();files.get_by_role('option',name='TXT',exact=True).click()
+   expect(contract).to_have_count(0)
+   files.get_by_role('button',name='Acta ficticia.txt',exact=True).click()
+   expect(page.locator('#modalBox').get_by_role('link',name='Descargar',exact=True).first).to_be_visible()
+   page.evaluate('closeModal();projTab("obra");projTab("archivos")')
+   expect(list_tab).to_have_attribute('aria-selected','true')
+   expect(format_filter).to_contain_text('TXT')
+   format_filter.click();files.get_by_role('option',name='PDF',exact=True).click()
+   files.get_by_role('button',name='Acciones de Contrato.pdf',exact=True).click()
+   files.get_by_role('menuitem',name='Mover a Planos',exact=True).click()
+   expect(contract).to_have_count(0)
    page.get_by_role('tab',name='Planos',exact=True).click()
    expect(page.locator('.project-document-name')).to_have_text(['Contrato.pdf','Plano.pdf'])
    expect(page.locator('.plan-gallery').first).to_be_visible()
@@ -67,7 +96,7 @@ try:
    page.locator('#project-diary-form').get_by_role('button',name='Guardar visita',exact=True).click()
    expect(diary.locator('[data-slot=visit-notes]')).to_have_text('Notas actualizadas')
    page.evaluate("()=>{_accessRole='colaborador';state.myRole='colaborador';projTab('archivos');}")
-   expect(page.locator('.project-document-name')).to_have_text(['Contrato.pdf'])
+   expect(contract).to_be_visible()
    page.evaluate("projTab('diario')")
    expect(diary.locator('[data-slot=timeline-item]')).to_have_count(1)
    page.evaluate("""date=>{
@@ -111,7 +140,7 @@ try:
    page.wait_for_timeout(600)
    if output:page.screenshot(path=str(output/f'project-diary-{width}.png'))
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: document categories, project calendar and global calendar share records, filters, keyboard, diary create/edit/photo and collaborator access',flush=True)
+   print(width,'PASS: document grid/list, upload, open, search, filters, original indices and projects share calendar/diary records',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
