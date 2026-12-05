@@ -48,10 +48,12 @@ function projectHistory(id){const p=state.projects.find(x=>x.id===id);if(!p)retu
 }
 
 const projectNoticeCounts=new Map();
+function projectOverdueTasks(p,day=ModernoProjectInsights.today()){
+ return (p.tasks||[]).flatMap((task,index)=>task.col!=='listo'&&!task.done&&ModernoProjectInsights.validDate(task.due)&&task.due<day?[{task,index}]:[]);
+}
 function projectFolderNotifications(p){
- const E=ModernoProjectInsights.escape,m=ModernoProjectInsights.metrics(p),qs=projectPendingQuotes(p);
- const overdue=(p.tasks||[]).filter(t=>t.col!=='listo'&&!t.done&&ModernoProjectInsights.validDate(t.due)&&t.due<ModernoProjectInsights.today());
- const items=overdue.map(t=>'<li><button type="button" class="project-overdue-task" onclick="event.stopPropagation();openDailyTask('+Number(p.id)+','+(p.tasks||[]).indexOf(t)+')"><b>Tarea vencida</b><span>'+E(t.title||'Tarea')+' · '+E(t.due.split('-').reverse().join('/'))+'</span></button></li>');
+ const E=ModernoProjectInsights.escape;
+ const items=projectOverdueTasks(p).map(({task,index})=>'<li><button type="button" class="project-overdue-task" onclick="event.stopPropagation();openDailyTask('+Number(p.id)+','+index+')"><b>Tarea vencida</b><span>'+E(task.title||'Tarea')+' · '+E(task.due.split('-').reverse().join('/'))+'</span></button></li>');
  const count=items.length;
  const key=(typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID)+'/'+(state.sessionUser?.id||'')+'/'+p.id,previous=projectNoticeCounts.get(key)||0;projectNoticeCounts.set(key,count);
  if(!count)return '';

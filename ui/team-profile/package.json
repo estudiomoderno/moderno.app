@@ -6,6 +6,7 @@
     "build": "node build.mjs",
     "install:document-form": "node install-document-form.mjs",
     "install:project-tabs": "node install-project-tabs.mjs",
+    "install:project-card": "node install-project-card.mjs",
     "build:documents": "node documents/build.mjs"
   },
   "dependencies": {
