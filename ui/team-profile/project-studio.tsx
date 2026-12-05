@@ -1,3 +1,4 @@
+import { Pattern as ProjectPlansEmpty } from "./project-plans-empty";
 import { useSyncExternalStore } from 'react';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
@@ -139,6 +140,7 @@ export function ProjectStudioControls(p:any){
  }
  if(p.kind==='shopping-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de compras"><TabsTrigger value="list">Lista completa</TabsTrigger><TabsTrigger value="plan">Con plano</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
+ if(p.kind==='plans-empty')return <ProjectPlansEmpty onUpload={p.onUpload}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">
    <CardHeader><CardTitle>Planos del proyecto</CardTitle><CardDescription>PDF, imágenes y planos CAD compatibles.</CardDescription></CardHeader>

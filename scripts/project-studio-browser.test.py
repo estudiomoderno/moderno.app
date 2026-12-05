@@ -75,36 +75,45 @@ try:
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
+   empty=page.locator('.studio-plans-empty [data-slot=empty]')
+   expect(empty).to_be_visible()
+   expect(empty.locator('[data-slot=empty-title]')).to_have_text('No hay planos activos.')
+   expect(empty.locator('[data-slot=empty-description]')).to_have_text(['Sube aquí los planos del proyecto.','PDF, DWG'])
+   expect(empty.locator('.lucide-cloud-upload')).to_have_count(1)
+   upload=empty.get_by_role('button',name='Subir archivos',exact=True)
+   assert upload.evaluate("e=>e.classList.contains('cn-button-variant-outline')&&e.classList.contains('cn-button-size-sm')")
    with page.expect_file_chooser() as picker:
-    page.get_by_role('button',name='Subir plano',exact=True).click()
+    upload.press('Enter')
    assert picker.value.is_multiple()
+   expect(empty.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
+   picker.value.set_files({'name':'archivo.txt','mimeType':'text/plain','buffer':b'Formato ajeno'})
+   expect(page.get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
+   assert page.evaluate('state.projects[0].files.length')==0
+   for dark in [False,True]:
+    page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
+    assert empty.evaluate("""(element,dark)=>{
+      const host=element.getRootNode().host;
+      const card=element.getBoundingClientRect(), canvas=host.getBoundingClientRect();
+      const style=getComputedStyle(element);
+      return host.classList.contains('dark')===dark && style.borderTopStyle==='dashed'
+        && style.fontFamily.includes('Moderno ReUI Inter') && style.paddingBlock==='48px'
+        && card.width<=448 && Math.abs(card.x+card.width/2-canvas.x-canvas.width/2)<2
+        && Math.abs(card.y+card.height/2-canvas.y-canvas.height/2)<2
+        && Math.abs(canvas.bottom-innerHeight)<2;
+    }""",dark), (width,dark,empty.bounding_box(),page.locator('.studio-plans-empty').bounding_box())
+   page.evaluate("document.body.classList.remove('dark')")
    windows=page.locator('#project-window-bar')
    add=windows.get_by_role('button',name='Abrir otro proyecto',exact=True)
    expect(add).to_be_visible()
-   expect(windows.locator('.pw-all')).to_have_count(0)
+   expect(windows.locator('.pw-all, .pw-tools, .project-options-control')).to_have_count(0)
    expect(page.locator('#project-tab-panel > .studio-toolbar-host')).to_have_count(0)
-   settings=windows.get_by_role('button',name='Ajustes del proyecto',exact=True)
-   expect(windows.locator('.pw-tools').get_by_role('button')).to_have_count(1)
-   plus_box=add.bounding_box()
-   settings_box=settings.bounding_box()
-   bar_box=windows.bounding_box()
    tab_box=windows.get_by_role('tab',selected=True).bounding_box()
-   assert tab_box['x']<plus_box['x']<settings_box['x']
-   assert 0<=settings_box['x']-plus_box['x']-plus_box['width']<=8
-   assert abs(bar_box['x']+bar_box['width']-settings_box['x']-settings_box['width'])<=1
-   if width>=768:assert tab_box['x']-bar_box['x']>80
-   settings.hover()
-   expect(windows.locator('[data-slot=tooltip-content]').filter(has_text='Ajustes del proyecto')).to_be_visible()
-   settings.click()
-   expect(windows.get_by_role('menuitem',name='Editar datos')).to_be_visible()
-   page.keyboard.press('Escape')
-   expect(windows.get_by_role('menu')).to_have_count(0)
+   bar_box=windows.bounding_box()
+   assert abs(tab_box['x']-bar_box['x'])<=4 and tab_box['x']<add.bounding_box()['x']
+   assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
+   for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
+    expect(page.locator(selector)).to_have_count(0)
    if width in [1440,390]:expect_project_tab_colors(page,1)
-   expect(page.locator('.studio-project-dock')).to_be_visible()
-   assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
-   page.get_by_role('tab',name='Notas',exact=True).hover()
-   expect(page.locator('.studio-project-dock [data-slot=tooltip-content]')).to_contain_text('Notas')
-   page.mouse.move(0,0)
    assert not errors,errors
    if output:page.screenshot(path=str(output/f'empty-{width}.png'))
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
@@ -141,7 +150,7 @@ try:
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
-   page.get_by_role('tab',name='Compras',exact=True).click()
+   page.evaluate("projTab('listas')")
    page.get_by_role('tab',name='Con plano',exact=True).click()
    expect(page.locator('.studio-shopping')).to_be_visible()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
@@ -163,40 +172,33 @@ try:
    page.get_by_role('button',name='Ajustar',exact=True).click()
    if output:page.screenshot(path=str(output/f'combined-{width}.png'))
    assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
-   dock=page.locator('.studio-project-dock').bounding_box()
-   secretary=page.locator('#moderno-secretario-corner button.fixed').bounding_box()
-   if width<761:
-    main=page.locator('.main').bounding_box();sync=page.locator('#syncTag').bounding_box()
-    assert main['y']+main['height']<=min(sync['y'],secretary['y']), (width,main,sync,secretary)
-   assert secretary and (secretary['y']+secretary['height']<=dock['y'] or secretary['x']>=dock['x']+dock['width']), (width,secretary,dock)
+   expect(page.locator('.project-dock')).to_have_count(0)
    assert page.locator('.studio-layout').bounding_box()['width']>width*.85 if width<761 else True
-
    corner=page.locator('#moderno-secretario-corner')
    corner.get_by_role('button',name='Secretario',exact=True).click()
    popup=corner.get_by_role('dialog',name='Secretario',exact=True)
    expect(popup).to_be_visible()
-   popup_box=popup.bounding_box();sync=page.locator('#syncTag').bounding_box()
-   assert popup_box['y']>=0 and popup_box['y']+popup_box['height']<=min(sync['y'],dock['y']), (width,popup_box,sync,dock)
+   popup_box=popup.bounding_box()
+   assert popup_box['y']>=0 and popup_box['y']+popup_box['height']<=height
    popup.get_by_role('button',name='Plegar chat',exact=True).click()
    expect(popup).to_be_hidden()
-   minimized=corner.get_by_role('button',name='Restaurar chat',exact=True).bounding_box()
-   assert minimized['y']+minimized['height']<=min(sync['y'],dock['y']), (width,minimized,sync,dock)
-   page.get_by_role('tab',name='Notas',exact=True).click()
+   expect(corner.get_by_role('button',name='Restaurar chat',exact=True)).to_be_visible()
+   page.evaluate("projTab('notas')")
    field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
    expect(field).to_have_value('Notas anteriores que deben conservarse')
    page.evaluate("state.projects[0].notes='Nota remota ficticia';render()")
    expect(field).to_have_value('Nota remota ficticia')
    page.evaluate("state.projects[0].notes='Notas anteriores que deben conservarse';render()")
    field.fill('Nota de prueba sin guardar')
-   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.evaluate("projTab('tareas')")
    expect(page.get_by_role('alertdialog')).to_be_visible()
    page.get_by_role('button',name='Seguir editando',exact=True).click()
    expect(field).to_have_value('Nota de prueba sin guardar')
-   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.evaluate("projTab('tareas')")
    page.get_by_role('button',name='Salir sin guardar',exact=True).click()
    expect(page.locator('.kanban')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
-   page.get_by_role('tab',name='Notas',exact=True).click();field.fill('Nota de prueba guardada')
+   page.evaluate("projTab('notas')");field.fill('Nota de prueba guardada')
    page.get_by_role('button',name='Guardar notas',exact=True).click()
    expect(page.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
@@ -204,7 +206,7 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    # Every exit uses the existing confirmation; cancelling retains both text and context.
    field.fill('Borrador protegido')
-   page.get_by_role('tab',name='Notas',exact=True).click()
+   page.evaluate("projTab('notas')")
    page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
    expect(page.get_by_role('alertdialog')).to_have_count(0)
    expect(field).to_have_value('Borrador protegido')
@@ -220,24 +222,17 @@ try:
    expect(page.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    expect(field).to_have_value('Borrador protegido')
-   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.evaluate("projTab('tareas')")
    page.get_by_role('alertdialog').get_by_role('button',name='Guardar notas',exact=True).click()
    expect(page.get_by_role('alertdialog').get_by_role('alert')).to_contain_text('Fallo ficticio')
    page.evaluate('()=>{persistEditorCopy=window.realPersistEditorCopy;}')
    page.get_by_role('alertdialog').get_by_role('button',name='Guardar notas',exact=True).click()
    expect(page.locator('.kanban')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Borrador protegido'
-   # Keyboard and all real project sections, including existing diary and delivery.
-   for key,label in [('planos','Planos'),('archivos','Documentos'),('listas','Compras'),('fin','Finanzas'),('tareas','Tareas'),('calobra','Calendario'),('obra','Obra'),('diario','Diario de obra'),('notas','Notas'),('conversaciones','Conversaciones'),('pres','Presentaciones'),('cliente','Portal cliente')]:
-    page.get_by_role('tab',name=label,exact=True).click()
+   # Project tools remain available through their existing section handlers.
+   for key in ['planos','archivos','listas','fin','tareas','calobra','obra','diario','notas','conversaciones','pres','cliente','proyecto']:
+    page.evaluate('key=>projTab(key)',key)
     page.wait_for_function('key=>state.projTab===key',arg=key)
-   page.get_by_role('tab',name='Portal cliente',exact=True).press('Home')
-   expect(page.get_by_role('tab',name='Planos',exact=True)).to_be_focused()
-   page.get_by_role('tab',name='Planos',exact=True).press('ArrowRight')
-   expect(page.get_by_role('tab',name='Documentos',exact=True)).to_be_focused()
-   settings.click()
-   windows.get_by_role('menuitem',name='Inicio del proyecto',exact=True).click()
-   page.wait_for_function("state.projTab==='proyecto'")
    # More than one compatible file asks for a real selection.
    page.evaluate("()=>{const p=state.projects[0];p.files.push({...p.files[0],id:'plan-two',name:'Segundo plano.png'});ModernoProjectStudio.context().selected=null;ModernoProjectStudio.context().library=false;projTab('planos')}")
    plan_input=page.get_by_role('combobox',name='Seleccionar plano',exact=True)
@@ -260,7 +255,7 @@ try:
    assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
    assert page.evaluate('projectPlanDialog.context()')==position
    if width in [1440,320]:
-    page.get_by_role('tab',name='Notas',exact=True).click()
+    page.evaluate("projTab('notas')")
     notes=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
     notes.fill('Edición sin guardar al cambiar de pestaña')
     page.locator('#project-window-9002').click()
@@ -305,9 +300,8 @@ try:
    windows.locator('button.pw-close[data-project="9012"]').click()
    expect(windows.get_by_role('tab')).to_have_count(12)
    assert page.evaluate('[state.currentProject,state.projects.length]')==[9014,total]
-   expect(settings).to_be_visible()
    page.evaluate("state.projects.find(p=>p.id===state.currentProject).tasks=[{id:201,title:'Revisión ficticia',col:'rev',assignees:['Persona ficticia'],important:true,due:'2026-12-10'}]")
-   page.get_by_role('tab',name='Tareas',exact=True).click()
+   page.evaluate("projTab('tareas')")
    task_views=page.locator('.studio-tasks-toolbar')
    task_views.get_by_role('tab',name='Lista',exact=True).click()
    task_list=page.get_by_role('region',name='Lista de tareas del proyecto')

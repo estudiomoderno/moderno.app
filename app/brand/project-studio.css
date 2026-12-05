@@ -1,15 +1,14 @@
 /* Project canvas layout only. ReUI owns the controls inside the shadow roots. */
 html:has(body.project-studio-active),body.project-studio-active{scrollbar-gutter:auto}
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
-html body.project-studio-active #moderno-reui-shell .main{padding:0 0 98px!important;scrollbar-gutter:auto}
-#desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0;margin-inline-start:auto}
+html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
+#desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0}
 body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
-#project-window-bar{display:flex;align-items:center;justify-content:flex-end}
-#project-window-bar .pw-window-host{min-width:0;max-width:100%;margin-inline-start:auto}
+#project-window-bar{display:flex;align-items:center;justify-content:flex-start}
+#project-window-bar .pw-window-host{min-width:0;max-width:100%}
 #project-window-bar .pw-tools{margin-inline-start:0}
 body.project-studio-active #project-window-bar{width:100%;min-width:0}
 body.project-studio-active #project-window-bar .pw-tools{flex:none}
-body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:148px}
 body.project-studio-active #view{min-width:0;max-width:none}
 body.project-studio-active #view>.project-detail,body.project-studio-active #view>.shopping-room-view{margin:0;max-width:none;min-width:0}
 body.project-studio-active .project-detail>.crumbs,
@@ -21,9 +20,11 @@ body.project-studio-active #project-tab-panel.studio-panel-canvas{padding:0!impo
 .studio-toolbar-host{display:block;min-width:0;padding:6px 12px;border-bottom:1px solid var(--ui-line,#ddd);background:var(--app-surface,#fff)}
 .studio-tasks-toolbar,.studio-task-list{display:block;margin-block-end:12px}
 body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
-.studio-layout{position:relative;display:grid;grid-template-columns:minmax(0,1fr);height:var(--studio-height,calc(100dvh - 196px));min-height:320px;min-width:0;overflow:hidden;background:var(--app-surface,#fff)}
+.studio-layout{position:relative;display:grid;grid-template-columns:minmax(0,1fr);height:var(--studio-height,calc(100dvh - 45px));min-height:320px;min-width:0;overflow:hidden;background:var(--app-surface,#fff)}
 .studio-layout.is-combined{grid-template-columns:minmax(0,1fr) minmax(320px,44%)}
 .studio-canvas{position:relative;min-width:0;min-height:0;overflow:hidden;background:#fff}
+.studio-layout:has(>.studio-plans-empty){min-height:0}
+.studio-plans-empty{display:grid;align-content:safe center;overflow:auto;background:var(--app-surface,#fff)}
 .studio-original{min-width:0}
 .studio-library{overflow:auto;padding:16px}
 .studio-shopping{height:100%;overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--ui-line,#ddd);padding:16px;box-sizing:border-box;background:var(--app-surface,#fff)}
@@ -36,7 +37,6 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 .studio-shopping :is(.shopping-room-header,.shopping-room-tools,.shopping-list-header){flex-wrap:wrap}
 .studio-notes-host{display:block;max-width:1000px;margin:0 auto;padding:24px;min-width:0}
 html body.project-studio-active .project-tabs.project-dock.studio-project-dock{display:block;grid-template-columns:none;grid-template-rows:none;padding:4px;max-width:calc(100vw - 24px);width:max-content;background:var(--app-surface,#fff)!important;left:var(--shell-content-center,50%);border:1px solid var(--ui-line,#ddd);bottom:calc(12px + env(safe-area-inset-bottom,0px))}
-body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .studio-plan-dialog.project-plan-dialog{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;background:#fff}
 .studio-plan-dialog>header{min-height:44px;padding:6px 8px;gap:8px}
 .studio-plan-dialog>header>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
@@ -59,7 +59,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
  .studio-layout.is-combined{grid-template-columns:minmax(0,1fr) minmax(300px,48%)}
 }
 @media(max-width:760px){
- html body.project-studio-active #moderno-reui-shell .main{margin-bottom:148px!important;padding-bottom:16px!important}
+ html body.project-studio-active #moderno-reui-shell .main{margin-bottom:0!important}
  .studio-layout.is-combined{grid-template-columns:minmax(0,1fr);grid-template-rows:360px minmax(360px,auto);height:auto;overflow:visible}
  .studio-layout.is-combined.is-adjustable{height:calc(360px + min(60dvh, 420px));overflow:hidden}
  .studio-layout.is-combined .studio-canvas{grid-row:1}
@@ -69,7 +69,6 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
  body.project-studio-active #project-window-bar .pw-tools{display:flex;align-items:center;flex:none}
  body.project-studio-active #project-window-bar .pw-retained-head{display:none}
  .studio-plan-dialog>header>strong{flex:1}
- body.project-studio-active [data-secretary-corner],body.project-studio-active #secretario-corner{bottom:110px}
 }
 @media(min-width:761px) and (max-width:1099px){
  body.project-studio-active #project-window-bar{display:flex;align-items:center;min-width:0;max-width:100%;height:40px;gap:6px}
@@ -81,9 +80,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
 @media(max-width:760px){
  .studio-shopping .shopping-room-picker{flex:1 1 160px;min-width:120px}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
- body.project-studio-active #secretary-reopen[data-mode=finance-local]{bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}
- body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
- body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px);bottom:calc(94px + env(safe-area-inset-bottom,0px))!important}
+ body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px);bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
 }
 /* Preserve the six pairs if the original native dock is used as a fallback. */
 body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-separator:nth-of-type(1){grid-column:2}

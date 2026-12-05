@@ -115,6 +115,7 @@ lucide-react/dist/esm/icons/circle-alert.mjs:
 lucide-react/dist/esm/icons/circle-play.mjs:
 lucide-react/dist/esm/icons/circle-plus.mjs:
 lucide-react/dist/esm/icons/clipboard-list.mjs:
+lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/columns-2.mjs:
 lucide-react/dist/esm/icons/contact-round.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
