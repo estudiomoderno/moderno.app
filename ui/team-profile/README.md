@@ -55,6 +55,8 @@ La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegi
 
 `project-windows.tsx` emplea Tabs originales y extiende el carril del bloque para el número variable de proyectos del estudio. Los nombres largos se desplazan dentro del carril. El buscador, la casa y el cierre delegan en el controlador actual. Este conserva el apartado, el plano, el encuadre y la protección de los cambios pendientes. En móvil estrecho, el buscador ocupa temporalmente el espacio del carril.
 
+La pestaña activa usa la superficie elevada `--shell-sheet`. Las inactivas comparten el tinte neutro original de App Shell 31 en ambos temas, independientemente de su posición. La geometría SVG del bloque se aplica tanto a la superficie elevada como a las pestañas de fondo.
+
 `scripts/project-studio-browser.test.py` comprueba la geometría, los controles y la conservación del contexto con datos ficticios. La reversión consiste en revertir el cambio de interfaz y publicar la revisión anterior.
 
 ## Índice de Proyectos · Fase 1
