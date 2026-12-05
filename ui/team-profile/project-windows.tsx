@@ -20,7 +20,8 @@ type ProjectWindowsProps = {
 
 function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpen'|'onClose'>){
  const viewport=useRef<HTMLDivElement>(null);
- const selected=tabs.find(tab=>tab.selected)?.id;
+ const activeIndex=tabs.findIndex(tab=>tab.selected);
+ const selected=tabs[activeIndex]?.id;
  useEffect(()=>{
   const scrollport=viewport.current;
   const track=scrollport?.firstElementChild;
@@ -37,9 +38,8 @@ function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpe
   observer.observe(track);
   observer.observe(scrollport);
   return ()=>observer.disconnect();
- },[selected,tabs.length]);
+ },[activeIndex,selected,tabs.length]);
  if(!tabs.length)return null;
- const activeIndex=tabs.findIndex(tab=>tab.selected);
  const track=folderTrack(tabs.length,activeIndex);
  const trackStyle={
   '--folder-track-width':track.width+'px',

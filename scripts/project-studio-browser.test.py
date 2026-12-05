@@ -79,6 +79,15 @@ try:
    windows=page.locator('#project-window-bar')
    expect(windows.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_be_visible()
    expect(windows.locator('.pw-all')).to_have_count(0)
+   expect(page.locator('#project-tab-panel > .studio-toolbar-host')).to_have_count(0)
+   settings=windows.get_by_role('button',name='Ajustes del proyecto',exact=True)
+   expect(windows.locator('.pw-tools').get_by_role('button')).to_have_count(1)
+   settings.hover()
+   expect(windows.locator('[data-slot=tooltip-content]').filter(has_text='Ajustes del proyecto')).to_be_visible()
+   settings.click()
+   expect(windows.get_by_role('menuitem',name='Editar datos')).to_be_visible()
+   page.keyboard.press('Escape')
+   expect(windows.get_by_role('menu')).to_have_count(0)
    if width in [1440,390]:expect_project_tab_colors(page,1)
    expect(page.locator('.studio-project-dock')).to_be_visible()
    assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
@@ -97,11 +106,29 @@ try:
    before=page.evaluate('projectPlanDialog.context()')
    page.get_by_role('button',name='Cerrar recursos',exact=True).first.click()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
-   page.get_by_role('button',name='Visibilidad del plano',exact=True).click()
+   reopen=page.get_by_role('button',name='Abrir recursos',exact=True)
+   expect(reopen).to_be_focused()
+   reopen.press('Enter')
+   resources=page.get_by_role('region',name='Recursos',exact=True)
+   expect(resources.get_by_role('button',name='Cerrar recursos',exact=True)).to_be_focused()
+   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
+   visibility=resources.get_by_role('button',name='Visibilidad del plano',exact=True)
+   visibility.click()
    page.get_by_role('checkbox',name='Documento base',exact=True).click()
    assert page.locator('.plan-sheet canvas').first.evaluate("e=>getComputedStyle(e).visibility==='hidden'")
    page.get_by_role('checkbox',name='Documento base',exact=True).click()
-   page.get_by_role('button',name='Cerrar visibilidad',exact=True).click()
+   visibility.click()
+   expect(page.get_by_role('checkbox',name='Documento base',exact=True)).to_have_count(0)
+   with page.expect_file_chooser() as picker:
+    resources.get_by_role('button',name='Subir plano',exact=True).click()
+   assert picker.value.is_multiple()
+   resources.get_by_role('button',name='Gestionar archivos',exact=True).click()
+   expect(page.locator('.studio-library .project-plans-section')).to_be_visible()
+   expect(page.locator('.studio-canvas')).to_have_count(0)
+   if width<=760:reopen.click()
+   resources.get_by_role('button',name='Volver al plano',exact=True).click()
+   expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
+   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    page.get_by_role('tab',name='Compras',exact=True).click()
    page.get_by_role('tab',name='Con plano',exact=True).click()
@@ -164,7 +191,7 @@ try:
    page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
    expect(page.get_by_role('alertdialog')).to_have_count(0)
    expect(field).to_have_value('Borrador protegido')
-   page.evaluate("state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'Otro proyecto ficticio',notes:'Otra nota'})")
+   page.evaluate("state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'KOI',notes:'Otra nota'})")
    for action in ["projTab('tareas')","go('proyectos')","projectOpen(9002)","ModernoProjectWorkspace.close(9001)","projectChangeSpace('cm')","document.querySelector('#settings-switch [data-workspace=\"0\"]').click()","prepareAppReload(()=>{})","sbLogout()"]:
     page.evaluate(action);expect(page.get_by_role('alertdialog')).to_be_visible()
     page.get_by_role('button',name='Seguir editando',exact=True).click()
@@ -191,8 +218,9 @@ try:
    expect(page.get_by_role('tab',name='Planos',exact=True)).to_be_focused()
    page.get_by_role('tab',name='Planos',exact=True).press('ArrowRight')
    expect(page.get_by_role('tab',name='Documentos',exact=True)).to_be_focused()
-   page.get_by_role('button',name='Resumen del proyecto',exact=True).click()
-   assert page.evaluate('state.projTab')=='proyecto'
+   settings.click()
+   windows.get_by_role('menuitem',name='Inicio del proyecto',exact=True).click()
+   page.wait_for_function("state.projTab==='proyecto'")
    # More than one compatible file asks for a real selection.
    page.evaluate("()=>{const p=state.projects[0];p.files.push({...p.files[0],id:'plan-two',name:'Segundo plano.png'});ModernoProjectStudio.context().selected=null;ModernoProjectStudio.context().library=false;projTab('planos')}")
    expect(page.get_by_role('button',name='Elegir plano',exact=True)).to_be_visible()
@@ -232,6 +260,7 @@ try:
     if width in [1440,390] and id==9003:expect_project_tab_colors(page,3)
    expect(windows.get_by_role('tab')).to_have_count(14)
    expect(windows.locator('[data-folder-raised]')).to_have_count(1)
+   expect(windows.get_by_role('tab').last).to_have_attribute('data-project','9002')
    page.wait_for_function("""()=>{
     const tabs=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot?.querySelector('.pw-tabs');
     const active=tabs?.querySelector('[aria-selected=true]');
@@ -248,17 +277,18 @@ try:
    assert windows.locator('[data-folder-raised]').get_attribute('d')!=raised_path
    if width in [1440,390]:expect_project_tab_colors(page,14)
    active.press('End')
-   page.wait_for_function('state.currentProject===9014')
+   page.wait_for_function('state.currentProject===9002')
+   if width in [1440,390]:expect_project_tab_colors(page,14)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    total=page.evaluate('state.projects.length')
    active.press('Delete')
-   page.wait_for_function('state.currentProject===9013')
+   page.wait_for_function('state.currentProject===9014')
    expect(windows.get_by_role('tab')).to_have_count(13)
    assert page.evaluate('state.projects.length')==total
    windows.locator('button.pw-close[data-project="9012"]').click()
    expect(windows.get_by_role('tab')).to_have_count(12)
-   assert page.evaluate('[state.currentProject,state.projects.length]')==[9013,total]
-   expect(page.get_by_role('button',name='Resumen del proyecto',exact=True)).to_be_visible()
+   assert page.evaluate('[state.currentProject,state.projects.length]')==[9014,total]
+   expect(settings).to_be_visible()
    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
    assert page.get_by_role('tab',name='Finanzas',exact=True).count()==0
    assert page.get_by_role('button',name='Utilidades',exact=True).count()==0

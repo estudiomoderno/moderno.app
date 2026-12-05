@@ -16,22 +16,20 @@ body.project-studio-active .project-detail-head:has(.project-options-control){ma
 body.project-studio-active #project-tab-panel{min-width:0;border:0;border-radius:0;box-shadow:none;background:transparent}
 body.project-studio-active #project-tab-panel.studio-panel-canvas{padding:0!important;margin:0}
 .studio-toolbar-host{display:block;min-width:0;padding:6px 12px;border-bottom:1px solid var(--ui-line,#ddd);background:var(--app-surface,#fff)}
-.studio-layout{position:relative;display:grid;grid-template-columns:minmax(0,1fr);height:var(--studio-height,calc(100dvh - 196px));min-height:320px;min-width:0;overflow:hidden;background:var(--app-surface,#fff)}
-.studio-layout.is-combined{grid-template-columns:minmax(0,1fr) minmax(320px,44%)}
+.studio-layout{position:relative;display:grid;grid-template-columns:37px minmax(0,1fr);height:var(--studio-height,calc(100dvh - 196px));min-height:320px;min-width:0;overflow:hidden;background:var(--app-surface,#fff)}
+.studio-layout.is-combined{grid-template-columns:37px minmax(0,1fr) minmax(320px,44%)}
 .studio-layout.has-resources{grid-template-columns:220px minmax(0,1fr)}
 .studio-layout.has-resources.is-combined{grid-template-columns:200px minmax(0,1fr) minmax(320px,42%)}
-.studio-resources,.studio-visibility{box-sizing:border-box;min-width:0;min-height:0;padding:12px;background:var(--app-surface,#fff);color:var(--ink,#222);border-right:1px solid var(--ui-line,#ddd);overflow:auto}
-.studio-resources{grid-column:1;grid-row:1}
-.studio-resources[hidden],.studio-visibility[hidden]{display:none!important}
+.studio-resources{grid-column:1;grid-row:1;box-sizing:border-box;min-width:0;min-height:0;padding:12px;background:var(--app-surface,#fff);color:var(--ink,#222);border-right:1px solid var(--ui-line,#ddd);overflow:auto}
+.studio-layout:not(.has-resources) .studio-resources{padding:8px 4px;overflow:visible}
 .studio-canvas{position:relative;min-width:0;min-height:0;overflow:hidden;background:#fff}
-.studio-visibility{position:absolute;z-index:20;right:8px;top:8px;width:260px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);border:1px solid var(--ui-line,#ddd)}
 .studio-original{min-width:0}
+.studio-library{overflow:auto;padding:16px}
 .studio-shopping{height:100%;overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--ui-line,#ddd);padding:16px;box-sizing:border-box;background:var(--app-surface,#fff)}
 .studio-shopping .shopping-product-grid{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
 .studio-shopping .shopping-product-row{min-width:0}
 .studio-shopping :is(.shopping-room-header,.shopping-room-tools,.shopping-list-header){flex-wrap:wrap}
 .studio-notes-host{display:block;max-width:1000px;margin:0 auto;padding:24px;min-width:0}
-.studio-header-actions{display:block;flex:none}
 html body.project-studio-active .project-tabs.project-dock.studio-project-dock{display:block;grid-template-columns:none;grid-template-rows:none;padding:4px;max-width:calc(100vw - 24px);width:max-content;background:var(--app-surface,#fff)!important;left:var(--shell-content-center,50%);border:1px solid var(--ui-line,#ddd);bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 .studio-plan-dialog.project-plan-dialog{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;background:#fff}
@@ -53,15 +51,16 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
 .studio-plan-dialog .plan-status{top:48px;right:8px;max-width:60%;pointer-events:none}
 @media(max-width:1199px){
  .studio-layout.has-resources.is-combined{grid-template-columns:minmax(0,1fr) minmax(300px,48%)}
- .studio-layout.is-combined .studio-resources{position:absolute;left:0;top:0;bottom:0;z-index:25;width:240px;max-width:calc(100% - 40px)}
+ .studio-layout.has-resources.is-combined .studio-resources{position:absolute;left:0;top:0;bottom:0;z-index:25;width:240px;max-width:calc(100% - 40px)}
 }
 @media(max-width:760px){
  html body.project-studio-active #moderno-reui-shell .main{margin-bottom:148px!important;padding-bottom:16px!important}
  .studio-layout.has-resources{grid-template-columns:minmax(0,1fr)}
- .studio-layout .studio-resources{position:absolute;left:0;top:0;bottom:0;z-index:25;width:240px;max-width:calc(100% - 40px)}
- .studio-layout.is-combined,.studio-layout.has-resources.is-combined{grid-template-columns:minmax(0,1fr);grid-template-rows:360px minmax(360px,auto);height:auto;overflow:visible}
+ .studio-layout.has-resources .studio-resources{position:absolute;left:0;top:0;bottom:0;z-index:25;width:240px;max-width:calc(100% - 40px)}
+ .studio-layout.is-combined{grid-template-columns:37px minmax(0,1fr);grid-template-rows:360px minmax(360px,auto);height:auto;overflow:visible}
+ .studio-layout.has-resources.is-combined{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-combined .studio-canvas{grid-row:1}
- .studio-layout.is-combined .studio-shopping{grid-row:2;max-height:70dvh;border-left:0;border-top:1px solid var(--ui-line,#ddd)}
+ .studio-layout.is-combined .studio-shopping{grid-column:1/-1;grid-row:2;max-height:70dvh;border-left:0;border-top:1px solid var(--ui-line,#ddd)}
  .studio-notes-host{padding:16px}
  body.project-studio-active #project-window-bar{position:relative;display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:40px;z-index:50}
  body.project-studio-active #project-window-bar .pw-window-host{min-width:0;flex:1;max-width:100%}
@@ -75,7 +74,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
  body.project-studio-active #project-window-bar .pw-window-host{flex:1;min-width:0}
  body.project-studio-active #project-window-bar .pw-tools{display:flex;flex:none}
 }
-@media print{.studio-toolbar-host,.studio-project-dock,.studio-resources,.studio-visibility,.studio-header-actions{display:none!important}.studio-layout,.studio-shopping{display:block;height:auto;overflow:visible}}
+@media print{.studio-toolbar-host,.studio-project-dock,.studio-resources{display:none!important}.studio-layout,.studio-shopping{display:block;height:auto;overflow:visible}}
 
 
 @media(max-width:760px){
