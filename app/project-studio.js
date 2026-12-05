@@ -15,8 +15,8 @@ window.ModernoProjectStudio=(()=>{
   ['Información del equipo',[['notas','Notas'],['conversaciones','Conversaciones']]],
   ['Entrega al cliente',[['pres','Presentaciones'],['cliente','Portal cliente']]],
  ].map(([label,items])=>({label,items:items.filter(([key])=>(key!=='fin'||myAccessLevel()!=='colab')&&(key!=='conversaciones'||canView(key))).map(([key,label])=>({key,label}))}));
- function context(){const id=String(state.currentProject);if(!contexts.has(id))contexts.set(id,{selected:null,resources:true,visibility:false,mode:'list',library:false,views:new Map(),base:true,annotations:true});return contexts.get(id);}
- function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,name:String(file.name||'Plano'),type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
+ function context(){const id=String(state.currentProject);if(!contexts.has(id))contexts.set(id,{selected:null,mode:'list',library:false,views:new Map()});return contexts.get(id);}
+ function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
  function focusDock(host){
   if(!pendingDockFocus||host.dataset.reuiReady!=='true')return;
   const key=pendingDockFocus;
@@ -50,37 +50,17 @@ window.ModernoProjectStudio=(()=>{
  function upload(){if(!inProject())return;const p=project(),input=document.createElement('input');input.type='file';input.multiple=true;input.accept='.pdf,.dxf,.dwg,image/png,image/jpeg,image/webp';const own=identity();input.onchange=()=>{if(identity()===own&&project()?.id===p.id&&input.files.length)addFiles(p.id,input.files,'planos');};input.click();}
  function select(key){
   if(!inProject())return;const ctx=context();if(ctx.selected===key&&projectPlanDialog?.details?.())return;
-  if(guard(()=>select(key)))return;ctx.selected=key;ctx.library=false;if(innerWidth<700)ctx.resources=false;render();
+  if(guard(()=>select(key)))return;ctx.selected=key;ctx.library=false;render();
+ }
+ function openFromGallery(pid,index,collection){
+  if(!current?.gallery||!current.layout.isConnected||project()?.id!==pid)return false;
+  const item=plans(current.p).find(item=>item.collection===collection&&item.index===index);
+  if(!item?.available)return false;
+  select(item.key);
+  return true;
  }
  function mode(value){if(!inProject()||!['list','plan'].includes(value)||context().mode===value)return;if(guard(()=>mode(value)))return;context().mode=value;render();}
  function remember(){if(current&&projectPlanDialog?.workspace&&projectPlanDialog.context){current.context.views.set(current.context.selected,projectPlanDialog.context());}}
- function setResources(open){
-  if(!current?.resources)return;
-  current.context.resources=open;
-  paint();
-  current.resources.shadowRoot?.querySelector('[data-resource-toggle]')?.focus({preventScroll:true});
- }
- function toggleVisibility(){context().visibility=!context().visibility;paint();}
- function showLibrary(ctx,open){
-  ctx.library=open;
-  if(open&&innerWidth<=760)ctx.resources=false;
-  render();
- }
- function setLibrary(open){if(!guard(()=>setLibrary(open)))showLibrary(context(),open);}
- function paint(){
-  if(!current||!inProject())return;
-  const {p,context:ctx,toolbar,layout,resources,canvas}=current;
-  if(toolbar)mount(toolbar,{kind:'shopping-toolbar',mode:ctx.mode,onMode:mode});
-  if(!resources)return;
-  layout.classList.toggle('has-resources',ctx.resources);
-  const rows=plans(p);
-  const info=canvas&&projectPlanDialog?.details?.();
-  mount(resources,{kind:'resources',open:ctx.resources,plans:rows,selected:ctx.selected,onSelect:select,onResources:setResources,onUpload:upload,onSection:projTab,
-   library:section()==='planos'?ctx.library:undefined,onLibrary:setLibrary,
-   visibility:canvas?{open:ctx.visibility,available:!!info,base:ctx.base,annotations:ctx.annotations,annotationsAvailable:info&&!info.readOnly,layers:info?.layers,
-    toggle:toggleVisibility,onVisible:(name,value)=>{ctx[name]=value;projectPlanDialog?.visibility?.({base:ctx.base,annotations:ctx.annotations});paint();},
-    onDownload:()=>{const item=rows.find(item=>item.key===ctx.selected);if(item)descargaArchivo(fileSrc(item.file),item.file.name);}}:null});
- }
  function dirty(){return !!notes&&(notes.busy||notes.value!==notes.base);}
  function validNotes(entry=notes){return !!entry&&entry.owner===identity()&&eligible()&&byBrand(state.projects||[]).some(p=>p.id===entry.pid);}
  function notesProps(){return {kind:'notes',value:notes.value,busy:notes.busy,dirty:dirty(),error:notes.error,status:notes.status,readOnly:notes.readOnly,onChange:value=>{notes.value=value;notes.error='';notes.status='';paintNotes();},onSave:()=>saveNotes().catch(()=>{})};}
@@ -119,42 +99,47 @@ window.ModernoProjectStudio=(()=>{
   }
   if(sec!=='planos'&&sec!=='listas')return;
   const shopping=sec==='listas';
-  const hasCanvas=shopping?ctx.mode==='plan':!ctx.library;
-  panel.classList.toggle('studio-panel-canvas',hasCanvas||!shopping);
+  const hasCanvas=!shopping||ctx.mode==='plan';
+  panel.classList.toggle('studio-panel-canvas',hasCanvas);
   const original=document.createElement('div');original.className='studio-original';while(panel.firstChild)original.append(panel.firstChild);
-  const toolbar=shopping?host(panel,'studio-toolbar-host'):null;
-  if(shopping&&!hasCanvas){panel.append(original);current={p,context:ctx,toolbar};paint();return;}
-  const layout=host(panel,'studio-layout'+(shopping?' is-combined':hasCanvas?'':' is-library'));
-  const resources=host(layout,'studio-resources');
-  if(!hasCanvas){
-   original.classList.add('studio-library');layout.append(original);
-   current={p,context:ctx,layout,resources};paint();sizeLayout();return;
+  if(shopping)mount(host(panel,'studio-toolbar-host'),{kind:'shopping-toolbar',mode:ctx.mode,onMode:mode});
+  if(!hasCanvas){panel.append(original);return;}
+
+  const rows=plans(p);
+  if(ctx.selected&&!rows.some(item=>item.key===ctx.selected&&item.available))ctx.selected=null;
+  if(!ctx.selected&&!ctx.library){
+   const supported=rows.filter(item=>item.available&&item.type&&item.type!=='application/vnd.dwg');
+   if(supported.length===1)ctx.selected=supported[0].key;
   }
-  const canvas=host(layout,'studio-canvas');
+  const chosen=rows.find(item=>item.key===ctx.selected);
+  const gallery=ctx.library||!chosen&&rows.length>0;
+  const layout=host(panel,'studio-layout'+(shopping?' is-combined':''));
+  const canvas=host(layout,'studio-canvas'+(gallery?' studio-library':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
   if(shopping){original.classList.add('studio-shopping');layout.append(original);}
-  current={p,context:ctx,layout,resources,canvas,toolbar};paint();
+  current={p,context:ctx,layout,canvas,gallery};
   sizeLayout();
-  const rows=plans(p),supported=rows.filter(item=>item.available&&item.type&&item.type!=='application/vnd.dwg');
-  if(ctx.selected&&!rows.some(item=>item.key===ctx.selected))ctx.selected=null;
-  if(!ctx.selected&&supported.length===1)ctx.selected=supported[0].key;
-  const chosen=rows.find(item=>item.key===ctx.selected);
-  if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;paint();return;}
-  if(chosen&&chosen.available){
+  if(gallery){
+   if(shopping)canvas.innerHTML=ModernoPlanGallery.html(p);
+   else canvas.append(original);
+   return;
+  }
+  if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;return;}
+  if(chosen){
    const own=owner;
    queueMicrotask(()=>{if(!canvas.isConnected||identity()!==own||project()?.id!==p.id||projectPlanDialog)return;
-    projectPlanOpen(p.id,chosen.index,chosen.collection,{host:canvas,context:ctx.views.get(chosen.key),visibility:{base:ctx.base,annotations:ctx.annotations},onReady:paint,onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>showLibrary(ctx,true)});
+    projectPlanOpen(p.id,chosen.index,chosen.collection,{host:canvas,context:ctx.views.get(chosen.key),onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>{ctx.library=true;render();}});
    });
-  }else mount(canvas,{kind:'empty',hasPlans:rows.length>0,onUpload:upload,onResources:()=>setResources(true)});
+  }else mount(canvas,{kind:'empty',onUpload:upload});
  }
  function sizeLayout(){const layout=current?.layout;if(layout?.isConnected){const bottom=innerWidth<=760?Math.min(innerHeight-98,document.querySelector('.main').getBoundingClientRect().bottom-16):innerHeight-98;layout.style.setProperty('--studio-height',Math.max(320,bottom-layout.getBoundingClientRect().top)+'px');}}
  window.addEventListener('resize',sizeLayout);
  function beforeRender(){
   retained=null;remember();const p=inProject(),ctx=p&&context(),same=current?.p.id===p?.id&&owner===identity();
-  const hasCanvas=p&&(section()==='planos'&&!ctx.library||section()==='listas'&&ctx.mode==='plan');
+  const hasCanvas=p&&!ctx.library&&(section()==='planos'||section()==='listas'&&ctx.mode==='plan');
   if(same&&hasCanvas&&projectPlanDialog?.workspace){retained=current.canvas?.querySelector('.project-plan-dialog');retained?.remove();}
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,dirty,navigate,remember,saveNotes,groups,plans,context};
+ return {refresh,dirty,navigate,remember,saveNotes,groups,plans,context,openFromGallery};
 })();
