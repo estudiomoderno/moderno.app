@@ -8,6 +8,37 @@ output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
+
+def expect_project_tab_colors(page, count):
+ windows=page.locator('#project-window-bar')
+ expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
+ expect(windows.locator('[data-folder-raised]')).to_have_count(1)
+ stacked=windows.locator('.pw-folder-track > svg > path')
+ expect(stacked).to_have_count(count-1)
+ assert stacked.evaluate_all("paths=>paths.every(path=>path.classList.contains('fill-black/5')&&path.classList.contains('dark:fill-white/[0.04]'))")
+ for dark in [False,True]:
+  page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
+  page.wait_for_function("""({count,dark})=>{
+   const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
+   const track=root?.querySelector('.pw-folder-track');
+   const raised=track?.querySelector('[data-folder-raised]');
+   const stacked=track?.querySelectorAll(':scope > svg > path');
+   const tab=track?.querySelector('[aria-selected=true]');
+   if(!raised||!tab||stacked.length!==count-1||root.host.classList.contains('dark')!==dark)return false;
+   const reference=document.createElementNS(raised.namespaceURI,'path');
+   raised.parentElement.append(reference);
+   reference.style.fill='var(--shell-sheet)';
+   const activeFill=getComputedStyle(reference).fill;
+   reference.style.fill=dark?'color-mix(in oklab, white 4%, transparent)':'color-mix(in oklab, black 5%, transparent)';
+   const inactiveFill=getComputedStyle(reference).fill;
+   reference.remove();
+   if(getComputedStyle(raised).fill!==activeFill||(!dark&&activeFill!=='rgb(255, 255, 255)'))return false;
+   if(![...stacked].every(path=>getComputedStyle(path).fill===inactiveFill))return false;
+   const {x,y,width,height}=tab.getBoundingClientRect();
+   return raised.isPointInFill(new DOMPoint(x+width/2,y+height/2).matrixTransform(raised.getScreenCTM().inverse()));
+  }""",arg={'count':count,'dark':dark},timeout=5000)
+ page.evaluate("document.body.classList.remove('dark')")
+
 # Simple fictitious floor plan, generated without image libraries or external files.
 def chunk(kind,payload):return struct.pack('>I',len(payload))+kind+payload+struct.pack('>I',zlib.crc32(kind+payload)&0xffffffff)
 rows=[]
@@ -45,6 +76,7 @@ try:
    page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
    expect(page.get_by_role('button',name='Subir plano',exact=True).last).to_be_visible()
+   if width in [1440,390]:expect_project_tab_colors(page,1)
    expect(page.locator('.studio-project-dock')).to_be_visible()
    assert page.locator('.studio-project-dock').get_by_role('tab').count()==12
    page.get_by_role('tab',name='Notas',exact=True).hover()
@@ -174,7 +206,9 @@ try:
    page.wait_for_function('state.currentProject===9002')
    expect(page.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_have_attribute('aria-expanded','false')
    expect(page.locator('#project-window-9002')).to_be_visible()
+   if width in [1440,390]:expect_project_tab_colors(page,2)
    page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
+   if width in [1440,390]:expect_project_tab_colors(page,2)
    assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
    assert page.evaluate('projectPlanDialog.context()')==position
    if width in [1440,320]:
@@ -192,6 +226,7 @@ try:
    page.evaluate("()=>{for(let i=3;i<=14;i++)state.projects.push({...structuredClone(state.projects[0]),id:9000+i,num:'PR-'+(9000+i),name:'Proyecto ficticio con un nombre muy largo para revisar su pestaña '+i,files:[]})}")
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
+    if width in [1440,390] and id==9003:expect_project_tab_colors(page,3)
    windows=page.locator('#project-window-bar')
    expect(windows.get_by_role('tab')).to_have_count(14)
    expect(windows.locator('[data-folder-raised]')).to_have_count(1)
@@ -209,6 +244,7 @@ try:
    active.press('ArrowLeft')
    page.wait_for_function('state.currentProject===9013')
    assert windows.locator('[data-folder-raised]').get_attribute('d')!=raised_path
+   if width in [1440,390]:expect_project_tab_colors(page,14)
    active.press('End')
    page.wait_for_function('state.currentProject===9014')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width

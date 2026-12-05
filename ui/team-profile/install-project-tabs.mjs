@@ -47,8 +47,8 @@ const styles = {
   label: originalClass('rounded-full px-2 py-0.5 group-focus-visible/tab:'),
 };
 
-// Keep the original SVG curves, tints, typography and states. Only repeat
-// the last interval for additional projects and put widths on the scroll track.
+// Keep the original geometry and typography. On Moderno's header every
+// inactive folder uses the block's neutral tint, independent of position.
 const output = [
   '// ReUI Pro App Shell 31 · licensed Moderno.app end product.',
   tokens.slice(0, tokens.indexOf('// The glass leans lighter')),
@@ -57,7 +57,7 @@ const output = [
   geometry,
   'return { width: TRACK, widths: TAB_WIDTHS, raised: RAISED_TABS[activeIndex],',
   '  stacked: SEAMS.map((_, index) => index).filter(index => index !== activeIndex).reverse().map(index => ({',
-  '    index, path: tabCard(index, index === activeIndex - 1), tint: TAB_TINTS[Math.min(index, TAB_TINTS.length - 1)],',
+  '    index, path: tabCard(index, index === activeIndex - 1), tint: TAB_TINTS.at(-1),',
   '  })) }',
   '}',
 ].join('\n');
