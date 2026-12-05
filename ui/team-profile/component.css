@@ -19,6 +19,7 @@
 @source "./projects-overview.tsx";
 @source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-folder-track.ts";
+@source "./licensed/project-plan-sidebar.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";
@@ -338,3 +339,7 @@
   .pdf-thumbs { position: absolute; z-index: 1; inset: 0 auto 0 0; background: var(--background); box-shadow: 2px 0 8px #0002; }
   .pdf-workspace { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Keep the licensed sidebar's ScrollArea bounded inside the workspace. */
+:host(.studio-plan-sidebar) .style-nova,
+:host(.studio-plan-sidebar) .style-nova > div:first-child {height:100%;min-height:0}

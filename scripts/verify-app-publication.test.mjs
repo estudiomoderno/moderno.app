@@ -37,7 +37,9 @@ test('publication checks every public entry/module with no credentials and a fix
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(seen.length,213+chunks.length);
+ assert.equal(seen.length,217+chunks.length);
+ assert.ok(seen.includes('/brand/cad/dwg-preview-worker.js'));
+ assert.ok(seen.includes('/dwg-preview.js'));
  assert.ok(seen.includes('/project-work-gantt.js'));
  assert.ok(seen.includes('/projects-overview.js'));
  assert.ok(seen.includes('/project-insights.js'));

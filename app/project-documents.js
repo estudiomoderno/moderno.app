@@ -35,9 +35,20 @@ var ModernoProjectDocuments = (() => {
   function dragFiles(event){if(!Array.from(event.dataTransfer?.types||[]).includes('Files'))return;event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';event.currentTarget.classList.add('is-dragover');}
   function dropFiles(event,pid,section='archivos'){event.preventDefault();event.stopPropagation();event.currentTarget.classList.remove('is-dragover');const files=event.dataTransfer?.files;if(files?.length)addFiles(pid,files,section);}
   async function readBlob(source,type,signal) {
+    const max=50*1024*1024;
+    signal?.throwIfAborted();
+    if(source.startsWith('data:')){
+      const encoded=source.match(/^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,([a-z0-9+/=\r\n]*)$/i)?.[1];
+      if(encoded===undefined)throw Error('Archivo local no válido.');
+      if(encoded.length>Math.ceil(max/3)*4)throw Error('Límite de archivo: 50 MB');
+      const raw=atob(encoded);
+      if(raw.length>max)throw Error('Límite de archivo: 50 MB');
+      const bytes=new Uint8Array(raw.length);
+      for(let index=0;index<raw.length;index++)bytes[index]=raw.charCodeAt(index);
+      return new Blob([bytes],{type});
+    }
     const response=await fetch(source,{signal,credentials:'omit'});
     if(!response.ok) throw Error('No se pudo descargar el plano. Puedes abrir el original desde Documentos.');
-    const max=50*1024*1024;
     if(Number(response.headers.get('content-length'))>max)throw Error('Límite de archivo: 50 MB');
     const reader=response.body?.getReader();
     if(!reader)throw Error('No se pudo leer el archivo');
@@ -58,6 +69,7 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
   const project=state.projects.find(p=>p.id===pid),file=project?.[collection]?.[index],kind=ModernoProjectDocuments.type(file);
   if(!kind){toast('Este formato no se puede abrir en el visor');return;}
   const identity=projectPlanIdentity(),source=fileSrc(file);
+  const cad=kind==='application/dxf'||kind==='application/vnd.dwg',presentation=Boolean(workspace?.presentation);
   const allowed=()=>{
     const current=state.projects.find(p=>p.id===pid)?.[collection]?.[index];
     return !_accessLoading&&['admin','miembro','colaborador'].includes(_accessRole)&&!state.portalAnon&&Boolean(state.sessionUser?.mail||state.sessionUser?.id)&&identity===projectPlanIdentity()&&current&&fileSrc(current)===source&&String(current.id??index)===String(file.id??index)&&ModernoProjectDocuments.type(current)===kind;
@@ -74,6 +86,7 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
   close.type='button';close.className='project-plan-action project-plan-icon-button project-plan-close';close.dataset.slot='button';close.dataset.variant='outline';close.dataset.size='icon-xs';close.title='Cerrar';close.setAttribute('aria-label','Cerrar');close.innerHTML=uiIcon('cerrar');
   title.textContent=file.name;actions.append(save,saveCopy,remove,edit,close);header.append(title,actions);root.textContent='Abriendo plano…';dialog.append(header,root);const view=workspace?.host||document.getElementById('project-tab-panel')||document.getElementById('view');if(!view)throw Error('Vista del proyecto no disponible');view.replaceChildren(dialog);
   const fitDialog=()=>{const top=Math.max(0,Math.round(dialog.getBoundingClientRect().top));dialog.style.height=`calc(100dvh - ${top}px)`;dialog.style.minHeight='0';};if(!workspace){fitDialog();window.addEventListener('resize',fitDialog,{signal:controller.signal});close.focus();}else dialog.classList.add('studio-plan-dialog');
+  if(presentation){dialog.classList.add('studio-plan-display');header.hidden=true;}
   let editor=null,doc=null,closed=false,closing=false,saving=false;
   async function dismiss(force=false,renderView=true){
     if(closed||closing||saving&&!force)return;closing=true;
@@ -89,7 +102,7 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
   // Opaque file scope: URLs, names and document bytes never enter a broadcast.
   crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([pid,String(file.id??index),source]))).then(hash=>{if(!closed){dialog.dataset.cursorFile=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');document.dispatchEvent(new Event('moderno:cursor-context'));}}).catch(()=>{});
   async function store(copy,confirmExit=false){
-    if(closed||saving||!editor||kind==='application/dxf'||kind==='application/vnd.dwg')return false;saving=true;save.disabled=true;saveCopy.disabled=true;
+    if(closed||saving||!editor||cad||presentation)return false;saving=true;save.disabled=true;saveCopy.disabled=true;
     try{
       const blob=await editor.exportPdf(),annotationRecord=editor.snapshot();if(closed||!allowed())throw Error('El plano ha cambiado mientras se preparaba');
       const base=String(file.name||'Plano').replace(/\.[a-zA-Z0-9]{1,10}$/,'')||'Plano',siblings=project[collection]||[];let name=base+(copy?' - copia':'')+'.pdf';
@@ -141,23 +154,24 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
     warning.querySelector('[data-confirm]').onclick=async()=>{const currentProject=state.projects.find(p=>p.id===pid),currentIndex=(currentProject?.[collection]||[]).findIndex(item=>item===file||(fileSrc(item)===source&&String(item.id??index)===String(file.id??index)));if(currentIndex<0){warning.close();return;}warning.close();await dismiss(true);if(collection==='files'){trashFile(pid,currentIndex);persistSoon();}else{obraSnap(pid);currentProject.obraPlanos.splice(currentIndex,1);persistSoon();render();toast('Plano eliminado');}};
     document.body.append(warning);warning.showModal();warning.querySelector('[data-cancel]').focus();
   }
-  const escape=event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!event.composedPath().some(element=>element.classList?.contains('studio-plan-toolbar'))&&!globalThis.ModernoUnsavedChanges?.active()&&!document.querySelector('dialog[open]')){event.preventDefault();dismiss();}};window.addEventListener('keydown',escape,{signal:controller.signal});
-  const handle={dismiss,navigate,workspace:!!workspace,context:()=>editor?.viewContext(),hasChanges:()=>editor?.hasChanges(),details:()=>editor?{readOnly:kind==='application/dxf',layers:doc?.metadata?.layers||[]}:null,visibility:value=>editor?.setVisibility(value)};projectPlanDialog=handle;save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
+  const escape=event=>{if(!presentation&&event.key==='Escape'&&!event.defaultPrevented&&!event.composedPath().some(element=>element.classList?.contains('studio-plan-toolbar'))&&!globalThis.ModernoUnsavedChanges?.active()&&!document.querySelector('dialog[open]')){event.preventDefault();dismiss();}};window.addEventListener('keydown',escape,{signal:controller.signal});
+  const handle={dismiss,navigate,workspace:!!workspace,context:()=>editor?.viewContext(),hasChanges:()=>editor?.hasChanges(),details:()=>editor?{readOnly:cad||presentation,nativeDwg:kind==='application/vnd.dwg',layers:doc?.metadata?.layers||[]}:null,visibility:value=>editor?.setVisibility(value)};projectPlanDialog=handle;save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
   try{
     const resolved=await fileResolveForView(file);
     if(!resolved)throw Error('Archivo no disponible; comprueba tu acceso o vuelve a subirlo desde Archivos.');
     if(closed||!allowed())return;
-    if(kind==='application/vnd.dwg')throw Error('DWG requiere conversión antes de previsualizarlo.');
     const blob=await ModernoProjectDocuments.readBlob(resolved,kind,controller.signal);
     const pdfjs=kind==='application/pdf'?await loadPdfJs():undefined;
     if(closed||!allowed())return;
-    doc=kind==='application/dxf'?await ModernoCadViewer.open(blob):await ModernoPlanEditor.openFile(blob,{pdfjs});
+    if(kind==='application/vnd.dwg')doc=await ModernoDwgPreview.open(blob,{signal:controller.signal});
+    else if(cad)doc=await ModernoCadViewer.open(blob);
+    else doc=await ModernoPlanEditor.openFile(blob,{pdfjs});
     if(closed||!allowed()){await doc.close?.();return;}
-    const model=new ModernoPlanAnnotations.Model({reference:{studyId:ESTUDIO_ID,projectId:String(pid),fileId:String(file.id??index),revisionId:'original'},pages:doc.pages,authorize:()=>!closed&&allowed()});
+    const model=new ModernoPlanAnnotations.Model({reference:{studyId:ESTUDIO_ID,projectId:String(pid),fileId:String(file.id??index),revisionId:'original'},pages:doc.pages,authorize:edit=>!closed&&allowed()&&(!edit||!cad&&!presentation)});
     if(file.planAnnotations?.record)model.load(file.planAnnotations.record,String(file.planAnnotations.revision||'stored-comments'));
     const products=(project.rooms||[]).flatMap((room,ri)=>(room.sections||[]).flatMap((section,si)=>(section.items||[]).map((item,ii)=>({id:String(item.instanceId||item.id||`${ri}:${si}:${ii}`),name:String(item.name||'Producto'),room:String(room.name||''),reference:String(item.sku||item.ref||'')}))));
     const author={id:String(state.sessionUser?.id||state.sessionUser?.mail||'usuario'),name:String(state.sessionUser?.name||'Equipo'),avatar:String(state.sessionUser?.avatar||'')};
-    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:kind==='application/dxf',products,author,workspace:!!workspace,initialContext:workspace?.context,mountNavigation:workspace?globalThis.ModernoProfileComponent?.mountProjectStudio:undefined,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=kind==='application/dxf';saveCopy.disabled=kind==='application/dxf';
+    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:cad||presentation,products,author,workspace:!!workspace,initialContext:workspace?.context,initialVisibility:workspace?.visibility,mountNavigation:workspace?globalThis.ModernoProfileComponent?.mountProjectStudio:undefined,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=cad||presentation;saveCopy.disabled=cad||presentation;
     if(closed){await editor.discard();return;}
     root.querySelector('h2').textContent=file.name;if(workspace){editor.setVisibility(workspace.visibility);workspace.onReady?.();}
   }catch(error){if(!closed){root.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent=error.name==='AbortError'?'Lectura cancelada':error.message;root.append(message);workspace?.onError?.(root,error);}}

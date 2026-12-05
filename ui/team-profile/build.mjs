@@ -13,7 +13,7 @@ for(const name of ['dropdown-menu','popover','select','tooltip'])aliases['@/regi
 aliases['@/registry-reui/bases/base/reui']=path.join(dir,'vendor/reui');
 aliases['@/app/(create)/components/icon-placeholder']=path.join(dir,'icon-placeholder.tsx');
 const calendarResult=await build({entryPoints:[path.join(dir,'calendar-index.tsx')],outfile:path.join(repo,'app/calendar-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoCalendarComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',alias:aliases,banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */'}});
-const result=await build({entryPoints:[path.join(dir,'index.tsx')],outfile:path.join(repo,'app/profile-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoProfileComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */\n/*! Moderno.app · ReUI Pro App Shell 31 and Card 21, licensed end product. https://reui.io/legal/license */'},alias:aliases});
+const result=await build({entryPoints:[path.join(dir,'index.tsx')],outfile:path.join(repo,'app/profile-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoProfileComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */\n/*! Moderno.app · ReUI Pro App Shell 16, App Shell 31 and Card 21, licensed end product. https://reui.io/legal/license */'},alias:aliases});
 const ganttResult=await build({entryPoints:[path.join(dir,'project-work-gantt.tsx')],outfile:path.join(repo,'app/project-work-gantt.js'),bundle:true,minify:true,metafile:true,format:'esm',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */'},alias:aliases});
 const pdfOut=path.join(repo,"app/brand/document-pdf");
 await mkdir(pdfOut,{recursive:true});
@@ -26,8 +26,21 @@ for(const folder of ["cmaps","iccs","standard_fonts","wasm"]){
   });
 }
 const writer=await build({entryPoints:[path.join(dir,"document-pdf-writer.js")],outfile:path.join(pdfOut,"writer.js"),bundle:true,minify:true,metafile:true,format:"esm",target:["es2022"],legalComments:"linked"});
-const packages=new Set(Object.keys({...result.metafile.inputs,...calendarResult.metafile.inputs,...ganttResult.metafile.inputs,...writer.metafile.inputs}).map(name=>name.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]).filter(Boolean));
-const licenses=[];for(const name of [...packages].sort()){const folder=path.join(dir,'node_modules',name),meta=JSON.parse(await readFile(path.join(folder,'package.json'),'utf8'));const names=(await readdir(folder)).filter(file=>/^licen[cs]e(?:\.|$)/i.test(file));if(!names.length&&name==='@pdf-lib/fontkit')continue;if(!names.length)throw Error('Falta licencia de '+name);for(const file of names)licenses.push(name+' '+meta.version+'\n'+await readFile(path.join(folder,file),'utf8'));}
+const cadOutput=path.join(repo,"app/brand/cad/dwg-preview-worker.js");
+const cad=await build({entryPoints:[path.join(dir,"dwg-preview-worker.js")],outfile:cadOutput,bundle:true,minify:true,metafile:true,format:"iife",target:["es2022"],legalComments:"linked",banner:{js:"/*! DWG reader MIT: /brand/reui/THIRD-PARTY-LICENSES.txt */"}});
+const packages=new Set(Object.keys({...result.metafile.inputs,...calendarResult.metafile.inputs,...ganttResult.metafile.inputs,...writer.metafile.inputs,...cad.metafile.inputs}).map(name=>name.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]).filter(Boolean));
+const licenses=[];
+for(const name of [...packages].sort()){
+ const folder=path.join(dir,'node_modules',name),meta=JSON.parse(await readFile(path.join(folder,'package.json'),'utf8'));
+ const files=(await readdir(folder)).filter(file=>/^licen[cs]e(?:\.|$)/i.test(file)).map(file=>path.join(folder,file));
+ // npm omits the repository's MIT licence from these two locked packages.
+ if(!files.length&&['@headless-tree/core','@headless-tree/react'].includes(name)&&meta.version==='1.8.1'){
+  files.push(path.join(dir,'vendor/reui/LICENSE-Headless-Tree.txt'));
+ }
+ if(!files.length&&name==='@pdf-lib/fontkit')continue;
+ if(!files.length)throw Error('Falta licencia de '+name);
+ for(const file of files)licenses.push(name+' '+meta.version+'\n'+await readFile(file,'utf8'));
+}
 await writeFile(path.join(out,'THIRD-PARTY-LICENSES.txt'),licenses.join('\n\n--------------------\n\n'));
 const css=spawnSync(process.execPath,[path.join(dir,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',path.join(dir,'component.css'),'-o',path.join(out,'team-profile.css'),'--minify'],{cwd:dir,encoding:'utf8'});if(css.status!==0)throw Error(css.stderr||css.stdout);
 await copyFile(path.join(dir,'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),path.join(out,'inter-latin-wght-normal.woff2'));
@@ -38,7 +51,7 @@ const properties=(await readFile(path.join(out,'team-profile.css'),'utf8')).matc
 await writeFile(path.join(out,'font.css'),'@font-face{font-family:"Moderno ReUI Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("/brand/reui/inter-latin-wght-normal.woff2") format("woff2")}\n'+properties.join('\n')+'\n');
 const sources=[];async function walk(folder){for(const item of await readdir(folder,{withFileTypes:true})){if(item.name==='node_modules'||item.name==='licensed'||item.name==='documents'||item.name==='build-manifest.json')continue;const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else sources.push(path.relative(repo,file));}}await walk(dir);
 const outputs=['app/calendar-component.js','app/calendar-component.js.LEGAL.txt','app/profile-component.js','app/profile-component.js.LEGAL.txt','app/brand/reui/team-profile.css','app/brand/reui/inter-latin-wght-normal.woff2','app/brand/reui/font.css','app/brand/reui/LICENSE-ReUI.txt','app/brand/reui/LICENSE-Inter.txt','app/brand/reui/THIRD-PARTY-LICENSES.txt'];
-outputs.push('app/project-work-gantt.js','app/project-work-gantt.js.LEGAL.txt');
+outputs.push('app/project-work-gantt.js','app/project-work-gantt.js.LEGAL.txt',path.relative(repo,cadOutput),'app/dwg-preview.js','app/brand/planos/stack-light.svg','app/brand/planos/cards-three-light.svg','app/brand/planos/LICENSE-Phosphor.txt');
 for(const file of await readdir(pdfOut,{recursive:true,withFileTypes:true})){
   if(file.isFile())outputs.push(path.relative(repo,path.join(file.parentPath,file.name)));
 }

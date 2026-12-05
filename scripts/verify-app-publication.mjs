@@ -24,6 +24,7 @@ for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+files.push('dwg-preview.js','brand/cad/dwg-preview-worker.js','brand/planos/stack-light.svg','brand/planos/cards-three-light.svg');
 const retiredProjectAssets=['example.pdf','host.css','host.js','index.js','native-storage.js','native.html','preview.html','stage.css','stage.js','style.css'];
 export async function verifyDirectSignupEndpoint({fetchResource=fetch}={}){
   const origin='https://app.moderno.app';

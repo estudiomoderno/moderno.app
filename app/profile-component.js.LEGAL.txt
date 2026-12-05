@@ -135,6 +135,7 @@ lucide-react/dist/esm/icons/grip-horizontal.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
+lucide-react/dist/esm/icons/history.mjs:
 lucide-react/dist/esm/icons/italic.mjs:
 lucide-react/dist/esm/icons/landmark.mjs:
 lucide-react/dist/esm/icons/layers.mjs:
