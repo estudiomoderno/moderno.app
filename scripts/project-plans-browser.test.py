@@ -9,6 +9,27 @@ setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.As
 dwg=(repo/'scripts/fixtures/plano-ficticio-2018.dwg').read_bytes() # Generated two-layer model, without project or user data.
 older=(repo/'scripts/fixtures/plano-ficticio-2000.dwg').read_bytes()
 architecture=(repo/'scripts/fixtures/plano-arquitectura-ficticio.dwg').read_bytes()
+def check_wheel_zoom(page,nav):
+ for _ in range(4):
+  nav.get_by_role('button',name='Acercar',exact=True).click()
+ expect(nav).to_contain_text('200%')
+ viewport=page.locator('.studio-plan-display .plan-viewport').bounding_box()
+ x=round(viewport['x']+viewport['width']*.60)
+ y=round(viewport['y']+viewport['height']*.51)
+ def anchor():
+  bounds=page.locator('.studio-plan-display .plan-paper').bounding_box()
+  return [(x-bounds['x'])/bounds['width'],(y-bounds['y'])/bounds['height']]
+ before=anchor()
+ page.mouse.move(x,y)
+ page.mouse.wheel(0,-120)
+ expect(nav).to_contain_text('215%')
+ assert all(abs(a-b)<.002 for a,b in zip(before,anchor()))
+ page.mouse.wheel(0,120)
+ expect(nav).to_contain_text('200%')
+ assert all(abs(a-b)<.002 for a,b in zip(before,anchor()))
+ nav.get_by_role('button',name='Ajustar',exact=True).click()
+ expect(nav).to_contain_text('100%')
+
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://plans-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -60,6 +81,7 @@ try:
    assert not any('cdnjs.cloudflare.com' in url and 'pdf' in url for url in requests),requests
    nav.get_by_role('button',name='Página siguiente',exact=True).click()
    expect(nav).to_contain_text('2 de 2')
+   if width==1440:check_wheel_zoom(page,nav)
    expect(page.locator('.studio-plan-display>header')).to_be_hidden()
    expect(page.locator('.studio-plan-display .plan-viewer-bar')).to_be_hidden()
    expect(page.locator('.plan-gallery,.studio-plan-toolbar')).to_have_count(0)
@@ -95,6 +117,7 @@ try:
    toggle.click()
    expect(sidebar).to_be_hidden()
    expect(vector).to_be_visible()
+   if width==1440:check_wheel_zoom(page,nav)
    toggle.click()
    sidebar.get_by_role('button',name='Opciones de Plano de capas.dwg').click()
    with page.expect_file_chooser() as updater:
