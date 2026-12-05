@@ -280,7 +280,7 @@ try:
    }""")
    active=windows.get_by_role('tab',selected=True)
    assert active.evaluate('e=>getComputedStyle(e).fontFamily.includes("Moderno ReUI Inter")')
-   assert active.evaluate('e=>getComputedStyle(e).fontWeight')=='500'
+   expect(active).to_have_css('font-weight','500')
    assert round(active.bounding_box()['height'])==(44 if width>=1024 else 36)
    raised_path=windows.locator('[data-folder-raised]').get_attribute('d')
    active.press('ArrowLeft')
