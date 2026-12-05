@@ -129,6 +129,7 @@ try:
    resources.get_by_role('button',name='Volver al plano',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
+   resources.get_by_role('button',name='Cerrar recursos',exact=True).click()
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    page.get_by_role('tab',name='Compras',exact=True).click()
    page.get_by_role('tab',name='Con plano',exact=True).click()
