@@ -1272,7 +1272,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-annotations.js?v=202.10"></script>
 <script src="/plan-editor.js?v=2039"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
-<script src="/project-documents.js?v=2040"></script>
+<script src="/project-documents.js?v=2041"></script>
 <script src="/plan-options.js?v=202.6"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -6192,21 +6192,23 @@ ${tb!=="obra"?"":(function(){ ensureObra(p);
   ${tb!=="fin"?"":`
   <div>
       <h2 class="sec" id="pj-fin" style="margin-top:0">Finanzas</h2>
+      <div data-project-finance-summary>
       ${(()=>{ const V=projValor(p); const cobrBase=fin.filter(e=>e.status==="cobr"&&e.kind==="in").reduce((s,e)=>s+entryBase(e),0); if(!V.total&&!p.total) return ""; const tot=V.total||p.total;
-      return `<div class="fin-card" style="background:var(--ink);color:#fff;margin-bottom:8px">
+      return `<div class="fin-card" data-finance-metric="total" style="background:var(--ink);color:#fff;margin-bottom:8px">
         <span class="lab" style="background:rgba(255,255,255,.15)">Valor del proyecto</span>
         <div class="val">${fmt(tot)}</div>
         <div class="progressbar" style="background:rgba(255,255,255,.2);margin-top:8px"><div style="width:${Math.min(100,tot?cobrBase/tot*100:0)}%"></div></div>
-        <div style="font-size:11px;opacity:.75;margin-top:3px">Facturado ${fmt(V.facturado)} + previsto ${fmt(V.previsto)} · cobrado ${fmt(cobrBase)} (base sin IVA) · ${tot?Math.round(cobrBase/tot*100):0}%${p.total&&Math.abs(p.total-tot)>0.5?` · contrato ${fmt(p.total)}`:""}</div>
+        <div data-finance-note style="font-size:11px;opacity:.75;margin-top:3px">Facturado ${fmt(V.facturado)} + previsto ${fmt(V.previsto)} · cobrado ${fmt(cobrBase)} (base sin IVA) · ${tot?Math.round(cobrBase/tot*100):0}%${p.total&&Math.abs(p.total-tot)>0.5?` · contrato ${fmt(p.total)}`:""}</div>
       </div>`; })()}
-      ${planMigrateBanner()}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:14px;align-items:stretch">
-        <div class="fin-card" style="background:${pc.front};margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Cobrado</span><div class="val" style="font-size:21px">${fmt(cobrado)}</div></div>
-        <div class="fin-card" style="background:var(--card);margin:0"><span class="lab" style="background:var(--pend);color:var(--pend-ink)">Facturado pendiente</span><div class="val" style="font-size:21px">${fmt(pend)}</div></div>
-        <div class="fin-card" style="background:var(--gold-soft);margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Previsto sin facturar</span><div class="val" style="font-size:21px">${fmt(planPrevisto(p))}</div></div>
-        ${gastosProj?`<div class="fin-card" style="background:#F6DBD7;margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Gastos del proyecto — interno</span><div class="val" style="font-size:21px">−${fmt(gastosProj)}</div>
-        ${p.total?`<div style="font-size:11px;color:var(--red-ink);margin-top:3px">Margen del proyecto: ${fmt(projectFinanceMargin(p,gastosProj))}</div>`:""}</div>`:""}
+        <div class="fin-card" data-finance-metric="received" style="background:${pc.front};margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Cobrado</span><div class="val" style="font-size:21px">${fmt(cobrado)}</div></div>
+        <div class="fin-card" data-finance-metric="due" style="background:var(--card);margin:0"><span class="lab" style="background:var(--pend);color:var(--pend-ink)">Facturado pendiente</span><div class="val" style="font-size:21px">${fmt(pend)}</div></div>
+        <div class="fin-card" data-finance-metric="forecast" style="background:var(--gold-soft);margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Previsto sin facturar</span><div class="val" style="font-size:21px">${fmt(planPrevisto(p))}</div></div>
+        ${gastosProj?`<div class="fin-card" data-finance-metric="spend" style="background:#F6DBD7;margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Gastos del proyecto — interno</span><div class="val" style="font-size:21px">−${fmt(gastosProj)}</div>
+        ${p.total?`<div data-finance-note style="font-size:11px;color:var(--red-ink);margin-top:3px">Margen del proyecto: ${fmt(projectFinanceMargin(p,gastosProj))}</div>`:""}</div>`:""}
       </div>
+      </div>
+      ${planMigrateBanner()}
       <h2 class="sec" style="margin-top:6px">Plan de pagos <span class="sec-note">Previsión de cobros del contrato. No pasa a Contabilidad hasta que emites la factura de cada hito.</span></h2>
       <div class="entry-col" style="margin-bottom:14px">
         ${planHitos(p).length? planHitos(p).map(h=>{ const st=hitoStatus(h); const hoy=new Date().toISOString().slice(0,10); const late=st==="previsto"&&h.due&&h.due<hoy;
@@ -9718,7 +9720,7 @@ async function addFiles(pid,files,section='archivos'){
       if(identity!==fileViewIdentity()||!state.projects.includes(project))return;
       if(!data)continue;
       project.files=project.files||[];
-      project.files.push({id:crypto.randomUUID(),name:f.name,type:f.type||'',size:Number(f.size)||0,data,when:hoyEs(),cat:category});done++;persistSoon();
+      project.files.push({id:crypto.randomUUID(),name:f.name,type:f.type||'',size:Number(f.size)||0,data,when:hoyEs(),cat:category,cli:false});done++;persistSoon();
     }catch{toast('No se pudo subir «'+f.name+'»');}
   }
   if(identity===fileViewIdentity()){render();toast(done+' de '+arr.length+' archivos preparados; consulta el estado de guardado.');}
@@ -11843,7 +11845,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.56";
+const MODERNO_VER="v2.0.57";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14144,7 +14146,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2048"></script>
+<script src="/profile-component.js?v=2049"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14176,6 +14178,6 @@ shoppingRoomAddEnhance();
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/project-studio.css?v=2043">
-<script src="/project-studio.js?v=2044"></script>
+<script src="/project-studio.js?v=2045"></script>
 </body>
 </html>

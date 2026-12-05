@@ -71,6 +71,11 @@ with sync_playwright() as p:
     assert delete_alert.locator('[data-slot="alert-dialog-media"]').count()==1 and delete_alert.locator('[data-slot="alert-dialog-footer"]').count()==1
     delete_alert.get_by_role('button', name='Cancelar', exact=True).click()
 
+    page.evaluate('state.projects[0].files[0].cli=true;window.originalFile=JSON.stringify(state.projects[0].files[0])')
+    page.get_by_role('button', name='Guardar como copia', exact=True).click()
+    page.wait_for_function("state.projects[0].files.length===2")
+    assert page.evaluate('state.projects[0].files[1].cli===false&&JSON.stringify(state.projects[0].files[0])===window.originalFile')
+    page.evaluate('window.persisted=false')
     add_text('Guardar antes de salir')
     page.evaluate("projectPlanDialog.navigate(()=>window.navigated=true)")
     page.evaluate('window.fixtureSaveError=true')

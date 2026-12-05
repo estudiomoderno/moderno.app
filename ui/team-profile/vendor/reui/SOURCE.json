@@ -291,6 +291,11 @@
       "path": "registry/bases/base/ui/context-menu.tsx",
       "git_blob": "3fc2b82c358ed8f592a6a13539bb051c9d978d19",
       "adaptation": "Unchanged source."
+    },
+    "progress.tsx": {
+      "path": "registry/bases/base/ui/progress.tsx",
+      "git_blob": "43df6eb11e1c55ad939e24dc408042efa6fe8f93",
+      "adaptation": "Unchanged source."
     }
   },
   "css": "Original Avatar, Button, Button Group Dropdown Menu Scroll Area, Breadcrumb and Card sections of registry/styles/style-nova.css, in layer(base). Theme from styles/globals.css. Original Calendar, Popover, Tooltip, Select, Switch, Tabs and Label sections from the same Nova source. Original Field, Input and Sheet sections from the same Nova source. File Type utility classes are compiled directly from the original ReUI component source.",

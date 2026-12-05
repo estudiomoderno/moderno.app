@@ -63,3 +63,10 @@ Una transacción con dos estudios y tres usuarios ficticios verificó `app_guard
 - Cada fase se representa a partir de sus fechas previstas y sus puntos completados. Las fases sin fechas conservan su fila. Al pulsar una fase se abre el editor existente, que guarda en el mismo registro utilizado por el Calendario. Se conservan el período y la escala por proyecto durante la sesión.
 - La vista de seguimiento conserva la planificación, contactos y exportaciones existentes. Las dependencias de obra, los vínculos con planos y la comparación entre fechas previstas y reales siguen pendientes. Revertir el PR retira la nueva vista y conserva las fases guardadas.
 - En Chromium con un proyecto ficticio se verificaron 450 documentos con paginación, la búsqueda entre 600 tareas y las 150 filas de un cronograma. En una ejecución local, las operaciones tardaron respectivamente 0,66 s, 1,03 s y 1,75 s. Las medidas corresponden a ese entorno aislado.
+
+## Quinta entrega
+
+- **Finanzas del proyecto.** El resumen usa Card y Progress originales de Base Nova. Representa las mismas cifras de valor, cobros, facturación pendiente, previsión y gastos calculadas por la aplicación. La presentación conserva el plan de pagos, los documentos vinculados y sus acciones.
+- Las pruebas aíslan los movimientos ficticios por proyecto y comparan los importes mostrados con el cálculo actual. Se conservan las reglas fiscales y los indicadores de origen. Siguen pendientes la conciliación de compras, pedidos y pagos y los nuevos desgloses de coste de obra.
+- Las nuevas subidas a Documentos y Planos y las copias de planos de la colección de documentos empiezan como ocultas al cliente. La acción de compartir del Portal conserva su funcionamiento. La comprobación de metadatos de producción confirmó que la RPC del portal delega en el filtro que excluye `cli:false` y que el bucket de archivos es privado. Queda pendiente comprobar la descarga con tokens de cliente ficticios en un entorno con ambos recursos.
+- Se recorrieron los doce accesos del menú inferior a 390 y 1440 px, verificando el destino y el estado activo con un proyecto ficticio.
