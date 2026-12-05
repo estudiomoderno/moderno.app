@@ -88,10 +88,10 @@ try:
    plus_box=add.bounding_box()
    settings_box=settings.bounding_box()
    bar_box=windows.bounding_box()
-   assert 0<=settings_box['x']-plus_box['x']-plus_box['width']<=8
+   tab_box=windows.get_by_role('tab',selected=True).bounding_box()
+   assert abs(tab_box['x']-bar_box['x'])<=1
+   assert tab_box['x']<plus_box['x']<settings_box['x']
    assert abs(bar_box['x']+bar_box['width']-settings_box['x']-settings_box['width'])<=1
-   if width>=768:
-    assert windows.get_by_role('tab',selected=True).bounding_box()['x']-bar_box['x']>80
    settings.hover()
    expect(windows.locator('[data-slot=tooltip-content]').filter(has_text='Ajustes del proyecto')).to_be_visible()
    settings.click()
@@ -316,7 +316,7 @@ try:
     expect(page.locator('#projects-overview').get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
     expect(windows.get_by_role('tab')).to_have_count(open_tabs)
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: right-aligned tabs, full-width canvas, gallery, zoom, shared shopping, protected notes',flush=True)
+   print(width,'PASS: left-aligned tabs, full-width canvas, gallery, zoom, shared shopping, protected notes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

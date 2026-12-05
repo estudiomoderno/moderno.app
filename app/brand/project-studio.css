@@ -2,12 +2,9 @@
 html:has(body.project-studio-active),body.project-studio-active{scrollbar-gutter:auto}
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0 0 98px!important;scrollbar-gutter:auto}
-#desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0;margin-inline-start:auto}
-body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
-#project-window-bar{display:flex;align-items:center;justify-content:flex-end}
-#project-window-bar .pw-window-host{min-width:0;max-width:100%;margin-inline-start:auto}
-#project-window-bar .pw-tools{margin-inline-start:0}
+body.project-studio-active #desktop-header [data-reui-project-actions]{min-width:0;flex:1}
 body.project-studio-active #project-window-bar{width:100%;min-width:0}
+body.project-studio-active #project-window-bar .pw-window-host{min-width:0;flex:1}
 body.project-studio-active #project-window-bar .pw-tools{flex:none}
 body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:148px}
 body.project-studio-active #view{min-width:0;max-width:none}
@@ -58,6 +55,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
  .studio-layout.is-combined .studio-shopping{grid-column:1/-1;grid-row:2;max-height:70dvh;border-left:0;border-top:1px solid var(--ui-line,#ddd)}
  .studio-notes-host{padding:16px}
  body.project-studio-active #project-window-bar{position:relative;display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:40px;z-index:50}
+ body.project-studio-active #project-window-bar .pw-window-host{min-width:0;flex:1;max-width:100%}
  body.project-studio-active #project-window-bar .pw-tools{display:flex;align-items:center;flex:none}
  body.project-studio-active #project-window-bar .pw-retained-head{display:none}
  .studio-plan-dialog>header>strong{flex:1}
@@ -65,6 +63,7 @@ body.project-studio-active #syncTag{bottom:calc(100px + env(safe-area-inset-bott
 }
 @media(min-width:761px) and (max-width:1099px){
  body.project-studio-active #project-window-bar{display:flex;align-items:center;min-width:0;max-width:100%;height:40px;gap:6px}
+ body.project-studio-active #project-window-bar .pw-window-host{flex:1;min-width:0}
  body.project-studio-active #project-window-bar .pw-tools{display:flex;flex:none}
 }
 @media print{.studio-toolbar-host,.studio-project-dock{display:none!important}.studio-layout,.studio-shopping{display:block;height:auto;overflow:visible}}
