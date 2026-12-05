@@ -1,6 +1,6 @@
 """Project sections and diary in the full app, with fictitious records and no external writes."""
 from pathlib import Path
-import ast,os,socket,subprocess,time,urllib.request,sys
+import ast,os,re,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
@@ -71,9 +71,31 @@ try:
    expect(page.locator('.plan-gallery')).to_have_count(0)
    expect(page.locator('#project-tab-panel').get_by_role('button',name='Calendario',exact=True)).to_have_count(0)
    dates=page.evaluate('JSON.stringify(state.projects[0].obraF)')
+   page.get_by_role('tab',name='Cronograma',exact=True).click()
+   gantt=page.locator('.studio-work-gantt')
+   expect(gantt.locator('[data-slot=gantt-tree-pane]')).to_be_visible()
+   expect(gantt.locator('[data-slot=gantt-timeline-pane]')).to_be_visible()
+   phase=gantt.locator('[data-slot=gantt-tree-pane]').get_by_role('button',name='Fase ficticia',exact=True)
+   expect(phase).to_be_visible()
+   phase.press('Enter')
+   expect(page.locator('#planIni')).to_have_value('2026-10-20')
+   expect(page.locator('#planFin')).to_have_value('2026-10-24')
+   page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+   gantt_period=gantt.locator('[data-slot=gantt-title]')
+   initial_period=gantt_period.inner_text()
+   gantt.get_by_role('button',name='Periodo siguiente',exact=True).click()
+   expect(gantt_period).not_to_have_text(initial_period)
+   next_gantt_period=gantt_period.inner_text()
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   page.evaluate("document.body.classList.add('dark')")
+   expect(gantt).to_have_class(re.compile(r'\bdark\b'))
+   page.evaluate("document.body.classList.remove('dark')")
    page.evaluate("projTab('calobra')")
    expect(page.get_by_role('heading',name='Calendario de obra',exact=True)).to_be_visible()
    assert page.evaluate('JSON.stringify(state.projects[0].obraF)')==dates
+   page.evaluate("projTab('obra')")
+   expect(page.get_by_role('tab',name='Cronograma',exact=True)).to_have_attribute('aria-selected','true')
+   expect(gantt_period).to_have_text(next_gantt_period)
    page.locator('#project-tab-obra').focus();page.keyboard.press('ArrowRight')
    expect(page.locator('#project-tab-diario')).to_be_focused()
    page.keyboard.press('Enter')
@@ -140,7 +162,7 @@ try:
    page.wait_for_timeout(600)
    if output:page.screenshot(path=str(output/f'project-diary-{width}.png'))
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: document grid/list, upload, open, search, filters, original indices and projects share calendar/diary records',flush=True)
+   print(width,'PASS: project documents, Gantt navigation and original phase editor, shared calendar/diary records',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

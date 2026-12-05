@@ -1,7 +1,7 @@
 /* Project workspace composition. Records, uploads, editors and save contracts stay owned by the app. */
 window.ModernoProjectStudio=(()=>{
  'use strict';
- const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,pendingDockFocus=null;
+ const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,pendingDockFocus=null,ganttModule;
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
@@ -21,6 +21,7 @@ window.ModernoProjectStudio=(()=>{
    selected:null,mode:'list',library:false,views:new Map(),visibility:new Map(),shoppingSizes:{horizontal:44,vertical:48},
    taskView:'board',taskFilters:{query:'',state:'',page:0},
    fileFilters:{query:'',format:'',view:'grid',page:0},
+   workView:'phases',workTimeline:{scale:'month',date:''},
   });
   return contexts.get(id);
  }
@@ -36,17 +37,17 @@ window.ModernoProjectStudio=(()=>{
   };
   requestAnimationFrame(()=>focus(0));
  }
- function mount(host,props){
+ function mount(host,props,factory=ModernoProfileComponent.mountProjectStudio){
   let c=components.get(host);
   if(!c){
-   c=ModernoProfileComponent.mountProjectStudio(host,()=>{
+   c=factory(host,()=>{
     if(props.kind==='dock'){const replacement=document.createElement('div');replacement.innerHTML=projectTabsHtml(section());host.replaceWith(replacement.firstElementChild);return;}
     if(props.kind==='shopping-split'){
      const layout=host.parentElement;
      if(layout){layout.classList.remove('is-adjustable');host.replaceWith(props.canvas,props.list);}
      return;
     }
-    if(['diary','files'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(['diary','files','work-gantt'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
    },()=>{if(props.kind==='dock')focusDock(host);if(['diary','files'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
@@ -165,6 +166,30 @@ window.ModernoProjectStudio=(()=>{
    onLibrary:canView('documentos')?()=>{if(valid()&&canView('documentos'))ModernoOfficeDocuments.project(String(p.id));}:undefined,
   });
  }
+ function showWork(panel,p,ctx){
+  const banner=document.createElement('div');banner.className='studio-tasks-toolbar';panel.prepend(banner);
+  mount(banner,{kind:'work-toolbar',mode:ctx.workView,onMode:value=>{if(['phases','gantt'].includes(value)&&value!==ctx.workView){ctx.workView=value;render();}}});
+  if(ctx.workView!=='gantt')return;
+  const native=document.createElement('div');native.hidden=true;
+  while(banner.nextSibling)native.append(banner.nextSibling);
+  panel.append(native);
+  const target=host(panel,'studio-work-gantt');
+  const own=identity(),records=(p.obraF||[]).slice();
+  const phases=records.map((phase,index)=>({key:String(index),title:phase.name||'Fase de obra',start:String(phase.start||''),end:String(phase.end||''),
+   color:/^#[0-9a-f]{6}$/i.test(phase.color||'')?phase.color:undefined,done:(phase.items||[]).filter(point=>point.done).length,total:(phase.items||[]).length,
+  }));
+  const valid=()=>target.isConnected&&inProject()===p&&section()==='obra'&&identity()===own;
+  target.setAttribute('role','status');target.textContent='Cargando cronograma…';
+  ganttModule||=import('/project-work-gantt.js?v=1').catch(error=>{ganttModule=undefined;throw error;});
+  ganttModule.then(module=>{
+   if(!valid())return;target.removeAttribute('role');target.replaceChildren();
+   const draw=()=>mount(target,{kind:'work-gantt',native,phases,context:ctx.workTimeline,
+    onContext:value=>{if(valid()){ctx.workTimeline=value;draw();}},
+    onOpen:key=>{if(!valid())return;const phase=records[Number(key)],index=phase?p.obraF?.indexOf(phase):-1;if(index>=0)obraPlanModal(p.id,index);},
+   },module.mount);
+   draw();
+  }).catch(()=>{if(valid()){native.hidden=false;target.textContent='No se pudo cargar el cronograma.';}});
+ }
  function refresh(){
   cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
@@ -176,6 +201,7 @@ window.ModernoProjectStudio=(()=>{
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
   if(sec==='diario'){showDiary(panel,p);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
+  if(sec==='obra'){showWork(panel,p,ctx);return;}
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};

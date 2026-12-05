@@ -26,7 +26,7 @@ test('the published profile artifacts match the checked-in sources and local fon
   assert.ok(!name.includes('..')&&!name.includes('node_modules'));
   assert.equal(createHash('sha256').update(await readFile(new URL(name,root))).digest('hex'),expected,name+' needs rebuilding');
  }
- for(const name of ['app/calendar-component.js','app/profile-component.js','app/brand/reui/team-profile.css','app/brand/reui/font.css','app/brand/reui/inter-latin-wght-normal.woff2','ui/team-profile/package-lock.json'])assert.ok(manifest[name]);
+ for(const name of ['app/calendar-component.js','app/profile-component.js','app/project-work-gantt.js','app/brand/reui/team-profile.css','app/brand/reui/font.css','app/brand/reui/inter-latin-wght-normal.woff2','ui/team-profile/package-lock.json'])assert.ok(manifest[name]);
  for(const name of ['app/profile-component.js','app/calendar-component.js'])new vm.Script(await readFile(new URL(name,root),'utf8'));
  const html=await readFile(new URL('app/index.html',root),'utf8');
  const profile=html.indexOf('/profile-component.js?');assert.ok(profile>=0&&profile<html.indexOf('/header-actions.js?'));
@@ -40,5 +40,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2047/);assert.match(html,/finance-grid\.js\?v=2030/);
+ assert.match(html,/profile-component\.js\?v=2048/);assert.match(html,/finance-grid\.js\?v=2030/);
 });
