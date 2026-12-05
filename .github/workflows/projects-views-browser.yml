@@ -10,10 +10,15 @@ on:
       - app/projects-overview.js
       - app/project-insights.js
       - app/project-documents.js
+      - app/dwg-preview.js
+      - app/brand/cad/**
       - app/plan-editor.js
       - ui/team-profile/project-studio.tsx
+      - ui/team-profile/project-plan-sidebar.tsx
       - ui/team-profile/projects-overview.tsx
       - scripts/project-studio-browser.test.py
+      - scripts/project-plans-browser.test.py
+      - scripts/fixtures/plano-ficticio-2018.dwg
       - app/index.html
       - app/unsaved-changes.js
       - ui/team-profile/unsaved-changes-dialog.tsx
@@ -113,7 +118,8 @@ jobs:
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/brand/project-studio.css app/project-workspace.js app/projects-overview.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx scripts/project-studio-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/brand/project-studio.css app/project-workspace.js app/projects-overview.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx ui/team-profile/project-plan-sidebar.tsx app/dwg-preview.js app/brand/cad scripts/project-studio-browser.test.py scripts/project-plans-browser.test.py scripts/fixtures/plano-ficticio-2018.dwg; then
+            python scripts/project-plans-browser.test.py
             python scripts/project-studio-browser.test.py
             python scripts/project-sections-browser.test.py
             python scripts/plan-navigation-browser.test.py

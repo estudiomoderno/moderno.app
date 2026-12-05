@@ -1,0 +1,210 @@
+import { useMemo, useRef } from "react"
+import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
+import { useTree } from "@headless-tree/react"
+import { EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
+import { Button } from "./vendor/reui/button"
+import { ButtonGroup } from "./vendor/reui/button-group"
+import { Checkbox } from "./vendor/reui/checkbox"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub,
+  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "./vendor/reui/dropdown-menu"
+import { ScrollArea } from "./vendor/reui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "./vendor/reui/tooltip"
+import { Tree, TreeItem, TreeItemLabel } from "./vendor/reui/tree"
+
+type Version = { key: string; name: string; version: number; available: boolean }
+type Plan = Version & { active: boolean; history: Version[] }
+type Layer = { name: string; visible: boolean }
+type SidebarProps = {
+  plans: Plan[];
+  cadLayers: Layer[];
+  projectLayers: Layer[];
+  busy: boolean;
+  onSelect: (key: string) => void;
+  onAdd: (files: File[]) => void;
+  onUpdate: (key: string, file: File) => void;
+  onEdit: (key: string) => void;
+  onCadLayer: (name: string, visible: boolean) => void;
+  onProjectLayer: (name: string, visible: boolean) => void;
+  container: HTMLElement;
+}
+
+function PlanIcon() {
+  return <MapIcon aria-hidden="true" />
+}
+
+// ReUI c-tree-7 (base-nova). The catalogue's sample permissions become plan layers.
+function LayerTree({ title, layers, onChange }: { title: string; layers: Layer[]; onChange: (name: string, enabled: boolean) => void }) {
+  const items = useMemo(() => new Map(layers.map((layer, index) => ["layer-" + index, layer])), [layers])
+  const indent = 24
+  const tree = useTree({
+    indent,
+    rootItemId: "layers",
+    getItemName: item => item.getItemData()?.name ?? title,
+    isItemFolder: item => item.getId() === "layers",
+    dataLoader: {
+      getItem: id => items.get(id),
+      getChildren: id => id === "layers" ? [...items.keys()] : [],
+    },
+    features: [syncDataLoaderFeature, hotkeysCoreFeature],
+  })
+
+  return (
+    <div className="mx-auto w-full grow place-self-start lg:w-xs lg:max-w-full">
+      <Tree indent={indent} tree={tree} toggleIconType="plus-minus" aria-label={title}>
+        {tree.getItems().map(item => {
+          const layer = items.get(item.getId())
+          if (!layer) return null
+          return (
+            <TreeItem key={item.getId()} item={item} render={<div />}>
+              <TreeItemLabel className="not-in-data-[folder=true]:ps-5">
+                <span className="flex items-center gap-2">
+                  <Checkbox
+                    aria-label={layer.name}
+                    checked={layer.visible}
+                    onCheckedChange={enabled => onChange(layer.name, enabled)}
+                    className="size-3.5"
+                    onClick={event => event.stopPropagation()}
+                  />
+                  <span className="min-w-0 break-words">{layer.name}</span>
+                </span>
+              </TreeItemLabel>
+            </TreeItem>
+          )
+        })}
+      </Tree>
+    </div>
+  )
+}
+
+// ReUI c-dropdown-menu-12 (base-nova), with the original trigger and grouped actions.
+function PlanActions({ plan, busy, onUpdate, onEdit, onSelect, container }: Pick<SidebarProps, "busy" | "onUpdate" | "onEdit" | "onSelect" | "container"> & { plan: Plan }) {
+  const updateInput = useRef<HTMLInputElement>(null)
+  return (
+    <div className="flex flex-none items-center justify-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label={"Opciones de " + plan.name} disabled={busy} />}>
+          <EllipsisVerticalIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-48" align="end" container={container}>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Acciones del plano</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => updateInput.current?.click()}><UploadIcon />Actualizar plano</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onEdit(plan.key)}><PencilIcon />Editar datos</DropdownMenuItem>
+          </DropdownMenuGroup>
+          {plan.history.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><HistoryIcon />Versiones anteriores</DropdownMenuSubTrigger>
+                  <DropdownMenuPortal container={container}>
+                    <DropdownMenuSubContent className="max-w-60">
+                      {plan.history.map(version => (
+                        <DropdownMenuItem key={version.key} disabled={!version.available} onClick={() => onSelect(version.key)}>
+                          <span className="truncate" title={version.name}>{version.version} · {version.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+              </DropdownMenuGroup>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <input ref={updateInput} type="file" accept=".pdf,.dwg" aria-label={"Actualizar " + plan.name} hidden onChange={event => {
+        const file = event.currentTarget.files?.[0]
+        event.currentTarget.value = ""
+        if (file) onUpdate(plan.key, file)
+      }} />
+    </div>
+  )
+}
+
+export function ProjectPlanSidebar(props: SidebarProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const content = (
+    <div className="max-h-full min-h-0 grow">
+      <ScrollArea className="h-full grow">
+        <nav className="flex flex-col gap-2.5 px-2 pt-4 pb-3" aria-label="Planos y capas">
+          <div className="flex flex-col gap-1">
+            <div className="text-muted-foreground flex h-6 items-center px-2 text-xs">
+              <span>Planos</span>
+              <span className="ml-auto flex items-center">
+                <Tooltip>
+                  <TooltipTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Añadir plano" className="text-muted-foreground hover:text-foreground" disabled={props.busy} onClick={() => input.current?.click()} />}>
+                    <PlusIcon aria-hidden="true" />
+                  </TooltipTrigger>
+                  <TooltipContent container={props.container}>Añadir plano</TooltipContent>
+                </Tooltip>
+                <input ref={input} type="file" accept=".pdf,.dwg" aria-label="Añadir archivos de planos" multiple hidden onChange={event => {
+                  const files = Array.from(event.currentTarget.files ?? [])
+                  event.currentTarget.value = ""
+                  props.onAdd(files)
+                }} />
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {props.plans.map(plan => (
+                <div key={plan.key} className="flex items-center gap-1">
+                  <div className="min-w-0 flex-1" title={plan.name} aria-current={plan.active ? "true" : undefined}>
+                    <InnerNavButton
+                      item={{ label: plan.name, icon: <PlanIcon /> }}
+                      isActive={plan.active}
+                      onClick={() => props.onSelect(plan.key)}
+                    />
+                  </div>
+                  <PlanActions {...props} plan={plan} />
+                </div>
+              ))}
+            </div>
+          </div>
+          {props.cadLayers.length > 0 && (
+            <LayerSection title="Capas DWG" icon="stack-light" layers={props.cadLayers} onChange={props.onCadLayer} />
+          )}
+          <LayerSection title="Capas del proyecto" icon="cards-three-light" layers={props.projectLayers} onChange={props.onProjectLayer} />
+        </nav>
+      </ScrollArea>
+    </div>
+  )
+  return (
+    <div className="flex h-full overflow-hidden">
+      <InnerSidebar label="Planos">{content}</InnerSidebar>
+      <div className="bg-muted dark:bg-background border-border/60 flex flex-1 grow flex-col overflow-hidden border-l md:hidden">{content}</div>
+    </div>
+  )
+}
+
+function LayerSection({ title, icon, layers, onChange }: { title: string; icon: string; layers: Layer[]; onChange: (name: string, visible: boolean) => void }) {
+  return (
+    <section className="flex flex-col gap-1" aria-label={title}>
+      <div className="text-muted-foreground flex h-6 items-center gap-2 px-2 text-xs">
+        <img src={"/brand/planos/" + icon + ".svg"} alt="" className="size-4 dark:invert" />
+        <span>{title}</span>
+      </div>
+      <LayerTree title={title} layers={layers} onChange={onChange} />
+    </section>
+  )
+}
+
+export function ProjectPlanDock({ open, onToggle, container }: { open: boolean; onToggle: () => void; container: HTMLElement }) {
+  return (
+    <div className="studio-dock bg-background text-foreground flex items-center gap-1">
+      <ButtonGroup aria-label="Herramientas del proyecto">
+        <Tooltip>
+          <TooltipTrigger render={
+            <Button type="button" variant={open ? "secondary" : "ghost"} size="icon-sm" aria-label="Planos" aria-expanded={open}
+              aria-controls="studio-plan-sidebar" onClick={onToggle} />
+          }>
+            <PlanIcon />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Planos</TooltipContent>
+        </Tooltip>
+      </ButtonGroup>
+    </div>
+  )
+}
