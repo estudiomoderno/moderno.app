@@ -16,6 +16,8 @@
 @source "./shopping-add.tsx";
 @source "./new-project.tsx";
 @source "./project-windows.tsx";
+@source "./projects-overview.tsx";
+@source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-folder-track.ts";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";

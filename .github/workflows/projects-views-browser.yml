@@ -7,9 +7,12 @@ on:
       - app/project-studio.js
       - app/brand/project-studio.css
       - app/project-workspace.js
+      - app/projects-overview.js
+      - app/project-insights.js
       - app/project-documents.js
       - app/plan-editor.js
       - ui/team-profile/project-studio.tsx
+      - ui/team-profile/projects-overview.tsx
       - scripts/project-studio-browser.test.py
       - app/index.html
       - app/unsaved-changes.js
@@ -110,7 +113,7 @@ jobs:
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/brand/project-studio.css app/project-workspace.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx scripts/project-studio-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/brand/project-studio.css app/project-workspace.js app/projects-overview.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx scripts/project-studio-browser.test.py; then
             python scripts/project-studio-browser.test.py
             python scripts/project-sections-browser.test.py
             python scripts/plan-navigation-browser.test.py

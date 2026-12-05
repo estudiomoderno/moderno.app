@@ -1,11 +1,9 @@
-"""Issue 187: isolated fictitious projects; all external traffic and writes blocked."""
+"""Project index in Base Nova, using fictional records and a disabled backend."""
 from pathlib import Path
-import ast,os,socket,subprocess,time,urllib.request,sys
+import ast,os,re,socket,subprocess,time,urllib.request
 from playwright.sync_api import sync_playwright,expect
 from browser_failure_capture import capture_browser_failure
 repo=Path(__file__).resolve().parents[1]
-output=Path(sys.argv[1]) if len(sys.argv)>1 else None
-if output:output.mkdir(parents=True,exist_ok=True)
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -30,57 +28,188 @@ try:
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("""()=>{
-    window.makeProjects=n=>{const base=state.projects[0]||window.baseProject;window.baseProject=structuredClone(base);state.projects=Array.from({length:n},(_,i)=>({...structuredClone(base),id:9100+i,num:'PR-'+(9100+i),name:i===0?'Casa con nombre muy largo '+ 'arquitectura '.repeat(60):'Casa ficticia '+(i+1),client:i%2?'':'Cliente ficticio',files:[],tasks:i%3===0?[{id:'a',col:'listo'},{id:'b',col:'pend',due:'2000-01-01'}]:[]}));state.projQ='';state.showArchived=false;go('proyectos')};makeProjects(27);window.before=JSON.stringify(state.projects);
+    window.makeProjects=n=>{
+     const base=window.baseProject||structuredClone(state.projects[0]);window.baseProject=base;
+     window.fixtureCover='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
+     ESTUDIO_ID='00000000-0000-4000-8000-000000000001';window.coverReads=[];
+     fileResolveForView=async file=>{coverReads.push(file.data);return fixtureCover;};
+     state.projects=Array.from({length:n},(_,i)=>({...structuredClone(base),id:9100+i,num:'PR-'+(9100+i),
+      name:i===0?'Casa con nombre muy largo '+ 'arquitectura '.repeat(60):'Casa ficticia '+(i+1),
+      client:i%2?'':'Cliente Fictício',status:i%3===0?'En progreso':'Entregado',files:i===0
+       ?[{docKind:'portal-cover',type:'image/png',data:'storage://archivos/'+ESTUDIO_ID+'/plano/portada.png',
+        body:'{"coverPosition":{"x":35,"y":70}}'}]
+       :i===1?[{docKind:'portal-cover',type:'image/png',data:'https://otro-estudio.invalid/portada.png'}]
+       :i===2?[{docKind:'portal-cover',type:'image/png',data:'storage://archivos/00000000-0000-4000-8000-000000000002/portada.png'}]
+       :[],
+      tasks:i%3===0?[{title:'Tarea ya terminada',id:'a',col:'listo'},
+       {title:'Tarea pendiente ficticia',id:'b',col:'pend',due:'2000-01-01'}]:[]}));
+     state.projQ='';state.showArchived=false;go('proyectos');
+    };
+    makeProjects(27);window.before=JSON.stringify(state.projects);
    }""")
-   cards=page.locator('.projects-identity .project-overview-card');expect(cards).to_have_count(27)
-   # The approved card is the only project view.
-   expect(page.get_by_role('group',name='Vista de proyectos')).to_have_count(0)
-   expect(page.get_by_role('button',name='Compacta')).to_have_count(0)
-   expect(page.get_by_role('button',name='Visual')).to_have_count(0)
-   expect(page.get_by_role('button',name='Lista',exact=True)).to_have_count(0)
-   assert cards.first.evaluate('e=>e.getBoundingClientRect().height>=220')
-   expect(cards.first.locator('.project-card-reference-head')).to_be_visible()
-   expect(cards.first.locator('.project-card-folder-symbol')).to_be_visible()
-   expect(cards.first.locator('.project-card-reference-meta')).to_contain_text('PR-9100')
-   expect(cards.first.locator('.project-card-reference-progress')).to_contain_text('1/2 tareas')
-   expect(cards.nth(1).locator('.project-card-reference-progress')).to_have_count(0)
-   expect(cards.first.locator('.project-card-cover')).to_have_count(0)
-   assert page.evaluate('JSON.stringify(state.projects)===before')
-   cw=page.locator('.projects-identity').evaluate('e=>e.clientWidth');columns=4 if cw>=700 else 3 if cw>=560 else 2 if cw>=420 else 1
-   actual=page.locator('.project-cards-grid').first.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")
-   assert actual==columns,(width,cw,actual,columns)
-   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
-   assert cards.first.locator('h2').evaluate('e=>e.clientHeight<=parseFloat(getComputedStyle(e).lineHeight)*2+1')
-   assert cards.first.locator('h2').evaluate("e=>getComputedStyle(e).fontFamily.startsWith('Acorn')")
-   expect(cards.nth(1).locator('.project-card-client')).to_have_count(0)
-   expect(cards.nth(1).locator('.project-card-progress')).to_have_count(0)
-   assert 'Sin tareas' not in page.locator('.projects-identity').inner_text()
-   link=cards.first.locator('.project-card-open');page.keyboard.press('Tab');link.focus();assert link.evaluate("e=>e.matches(':focus-visible')&&getComputedStyle(e).outlineStyle==='solid'")
-   link.press('Space');assert page.evaluate('state.currentProject===9100')
-   page.evaluate("go('proyectos')")
-   # A modified click retains the original href and is not intercepted by the opener.
-   assert cards.first.locator('a').evaluate("e=>{const click=new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true});e.dispatchEvent(click);return !click.defaultPrevented}")
-   page.evaluate("go('proyectos')")
-   assert page.evaluate('JSON.stringify(state.projects)===before')
-   if output:
-    page.evaluate('scrollTo(0,0)');page.screenshot(path=str(output/f'minimal-projects-{width}.png'))
-   for count in [0,1,80]:
-    page.evaluate('(n)=>makeProjects(n)',count);expect(cards).to_have_count(count)
-    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-   # At 125–200% zoom the same container sizing reflows rather than overflows.
-   for scale in [1.25,2]:
-    page.evaluate('(scale)=>{document.body.style.zoom=scale}',scale)
-    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,scale)
-   page.evaluate("document.body.style.zoom='';makeProjects(27);window.before=JSON.stringify(state.projects);_accessRole='col';render()")
+   overview=page.locator('#projects-overview')
+   cards=overview.locator('[data-project-id]')
+   search=overview.get_by_role('searchbox',name='Buscar por proyecto o cliente')
+   modes=overview.locator('[data-slot=toggle-group]')
+   links=overview.get_by_role('link',name=re.compile('^Abrir proyecto PR-'))
    expect(cards).to_have_count(27)
+   expect(overview.get_by_role('heading',name='Proyectos',exact=True)).to_have_count(1)
+   expect(page.get_by_role('button',name='Nuevo proyecto',exact=True)).to_have_count(1)
+   expect(modes.get_by_role('button',name='Compacta')).to_have_attribute('aria-pressed','true')
+   expect(cards.first.locator('[data-slot=item]')).to_be_visible()
+   expect(cards.first.locator('[data-slot=badge]').first).to_have_text('En progreso')
+   expect(cards.first).to_contain_text('1/2 tareas')
+   expect(cards.nth(1)).not_to_contain_text('Sin tareas')
+   assert cards.first.evaluate("e=>getComputedStyle(e).fontFamily.includes('Moderno ReUI Inter')")
+   assert search.evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
+   assert modes.get_by_role('button',name='Compacta').evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+
+   ids=links.evaluate_all("items=>items.map(a=>a.getAttribute('href'))")
+   modes.get_by_role('button',name='Visual').click()
+   expect(cards).to_have_count(27)
+   assert links.evaluate_all("items=>items.map(a=>a.getAttribute('href'))")==ids
+   photo=cards.first.locator('img')
+   expect(photo).to_have_css('object-position','35% 70%')
+   assert photo.evaluate('e=>Math.round(e.parentElement.getBoundingClientRect().height)')==192
+   assert cards.first.locator('[data-slot=card-content]').evaluate('e=>getComputedStyle(e).gap')=='16px'
+   assert page.evaluate("coverReads.length>0&&coverReads.every(path=>path.includes(ESTUDIO_ID))")
+   expect(cards.nth(1).locator('img')).to_have_count(0)
+   expect(cards.nth(2).locator('img')).to_have_count(0)
+   modes.get_by_role('button',name='Lista').click()
+   expect(overview.locator('[data-slot=data-grid-table]')).to_be_visible()
+   expect(links).to_have_count(27)
+   assert links.evaluate_all("items=>items.map(a=>a.getAttribute('href'))")==ids
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+
+   order=overview.get_by_role('button',name=re.compile('^Ordenar proyectos:'))
+   order.click()
+   overview.get_by_role('menuitemradio',name='Referencia descendente').click()
+   expect(links.first).to_have_attribute('href',ids[-1])
+   search.fill('CLIENTE FICTICIO')
+   expect(links).to_have_count(14)
+   for label in ['Compacta','Visual','Lista']:
+    modes.get_by_role('button',name=label).click()
+    expect(links).to_have_count(14)
+    expect(search).to_have_value('CLIENTE FICTICIO')
+   overview.get_by_role('button',name='Limpiar búsqueda',exact=True).click()
+   expect(links).to_have_count(27)
+
+   filters=overview.get_by_role('button',name=re.compile('^Filtros'))
+   filters.click()
+   overview.get_by_role('menuitemcheckbox',name='Con tareas vencidas').click()
+   expect(links).to_have_count(9)
+   overview.get_by_role('menuitem',name='Quitar filtros').click()
+   expect(links).to_have_count(27)
+   filters.click()
+   overview.get_by_role('menuitemcheckbox',name='Entregado').click()
+   expect(links).to_have_count(18)
+   overview.get_by_role('menuitem',name='Quitar filtros').click()
+   expect(links).to_have_count(27)
+   modes.get_by_role('button',name='Compacta').click()
    assert page.evaluate('JSON.stringify(state.projects)===before')
-   page.evaluate("state.projects[1].status='Archivado';state.projQ='PR-9101';state.showArchived=false;render()")
-   expect(cards).to_have_count(1);expect(page.locator('.projects-identity .empty')).to_contain_text('Hay coincidencias archivadas')
-   page.evaluate("state.showArchived=true;state.projQ='';render()");expect(cards).to_have_count(1)
-   page.evaluate("state.projQ='ninguna coincidencia';render()");expect(cards).to_have_count(0)
-   expect(page.locator('.projects-identity .empty')).to_contain_text('No hay proyectos que coincidan')
+   assert links.first.evaluate("e=>{const click=new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true});e.dispatchEvent(click);return !click.defaultPrevented}")
+   links.first.focus()
+   links.first.press('Space')
+   page.wait_for_function('state.currentProject===9126')
+   page.evaluate("go('proyectos')")
+   expect(modes.get_by_role('button',name='Compacta')).to_have_attribute('aria-pressed','true')
+   page.locator('#project-window-bar .pw-close[data-project="9126"]').click()
+   expect(page.locator('#project-window-9126')).to_have_count(0)
+   assert page.evaluate('JSON.stringify(state.projects)===before')
+
+   if width in [1440,390]:
+    for scale in [1.25,2]:
+     page.evaluate('(scale)=>{document.body.style.zoom=scale}',scale)
+     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,scale)
+    page.evaluate("document.body.style.zoom='';document.body.classList.add('dark')")
+    expect(overview.locator('.style-nova')).to_have_class(re.compile(r'\bdark\b'))
+    assert cards.first.evaluate('e=>getComputedStyle(e).backgroundColor!==getComputedStyle(e).color')
+    modes.get_by_role('button',name='Visual').click()
+    assert cards.first.evaluate('e=>getComputedStyle(e).backgroundColor!==getComputedStyle(e).color')
+    modes.get_by_role('button',name='Lista').click()
+    expect(overview.locator('[data-slot=data-grid-table]')).to_be_visible()
+    modes.get_by_role('button',name='Compacta').click()
+    page.evaluate("document.body.classList.remove('dark')")
+
+   page.evaluate("makeProjects(360)")
+   expect(links).to_have_count(30)
+   overview.get_by_role('button',name='Página siguiente').click()
+   expect(links.first).to_have_attribute('href','/es/proyecto/9130')
+   modes.get_by_role('button',name='Lista').click()
+   expect(links.first).to_have_attribute('href','/es/proyecto/9130')
+   search.fill('PR-9459')
+   expect(links).to_have_count(1)
+   expect(links.first).to_have_attribute('href','/es/proyecto/9459')
+   search.fill('sin coincidencia')
+   expect(overview.get_by_role('status')).to_contain_text('No hay proyectos que coincidan')
+   for count in [0,1]:
+    page.evaluate('(n)=>makeProjects(n)',count);expect(links).to_have_count(count)
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   modes.get_by_role('button',name='Compacta').click()
+
+   if width in [1440,390]:
+    page.evaluate("makeProjects(3);window.before=JSON.stringify(state.projects)")
+    overview.get_by_role('button',name=re.compile('^Avisos de PR-9100')).click()
+    expect(overview.get_by_role('menuitem',name=re.compile('Tarea pendiente ficticia'))).to_be_visible()
+    page.keyboard.press('Escape')
+    row=cards.first
+    action=row.get_by_role('button',name=re.compile('^Acciones de'))
+    action.click()
+    overview.get_by_role('menuitem',name='Archivar proyecto',exact=True).click()
+    expect(cards).to_have_count(2)
+    search.fill('PR-9100')
+    expect(links).to_have_count(1)
+    expect(overview.get_by_role('status')).to_contain_text('Hay coincidencias en proyectos archivados')
+    overview.get_by_role('button',name='Archivados',exact=True).click()
+    expect(overview.get_by_role('heading',name='Proyectos archivados')).to_be_visible()
+    expect(cards).to_have_count(1)
+    action.click()
+    overview.get_by_role('menuitem',name='Desarchivar proyecto',exact=True).click()
+    expect(cards).to_have_count(0)
+    overview.get_by_role('button',name='Proyectos activos',exact=True).click()
+    expect(cards).to_have_count(1)
+    overview.get_by_role('button',name='Limpiar búsqueda').click()
+    expect(cards).to_have_count(3)
+
+    page.evaluate("""()=>{
+     state.projects.push({...structuredClone(state.projects[0]),id:9900,num:'PR-9900',brand:'em',name:'Otro espacio'});
+     state.projects.push({...structuredClone(state.projects[0]),id:9901,num:'PR-9901',tpl:true,name:'Plantilla ficticia'});
+     projectChangeSpace('cm');
+    }""")
+    expect(cards).to_have_count(3)
+    expect(overview.get_by_text('Plantilla ficticia')).to_have_count(0)
+    expect(overview.get_by_text('Otro espacio')).to_have_count(0)
+
+    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
+    cards.first.get_by_role('button',name=re.compile('^Acciones de')).click()
+    expect(overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True)).to_have_count(0)
+    expect(overview.get_by_role('menuitem',name='Archivar proyecto',exact=True)).to_have_count(0)
+    overview.get_by_role('menuitem',name='Editar datos',exact=True).click()
+    editor=page.get_by_role('dialog',name='Editar proyecto')
+    expect(editor).to_be_visible()
+    editor.get_by_role('button',name='Cancelar',exact=True).click()
+    expect(editor).to_have_count(0)
+    page.evaluate("_accessRole='admin';state.myRole='admin';render()")
+    if width==1440:
+     cards.nth(1).get_by_role('button',name=re.compile('^Acciones de')).click()
+     overview.get_by_role('menuitem',name='Duplicar proyecto',exact=True).click()
+     expect(page.locator('#dpName')).to_have_value('Casa ficticia 2 (copia)')
+     page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+     cards.nth(1).get_by_role('button',name=re.compile('^Acciones de')).click()
+     overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True).click()
+     expect(page.locator('#modalBox')).to_contain_text('Papelera')
+     page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+     assert page.evaluate('state.projects.some(project=>project.id===9101)')
+    overview.get_by_role('button',name='Nuevo proyecto',exact=True).click()
+    creator=page.get_by_role('dialog',name='Nuevo proyecto')
+    expect(creator).to_be_visible()
+    creator.get_by_role('button',name='Cancelar',exact=True).click()
+    expect(creator).to_have_count(0)
+
    assert not writes,writes;assert not errors,errors
-   print(width,'PASS: responsive',columns,'columns; single view, empty/1/27/80, status/progress/tasks, long names, keyboard, roles, zoom and unchanged records',flush=True)
+   assert not any('otro-estudio.invalid' in url for url in external),external
+   print(width,'PASS: Nova, compacta/visual/lista, portada, búsqueda, filtros, orden, paginación y permisos',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

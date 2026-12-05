@@ -24,10 +24,11 @@ import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
+import {ProjectsOverview} from './projects-overview';
 
 export function mountComponent(host:HTMLElement,Component:React.ComponentType<any>,onError?:()=>void,onReady?:()=>void){
  const shadow=host.attachShadow({mode:'open'});
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2039';
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='/brand/reui/team-profile.css?v=2040';
  const frame=document.createElement('div');frame.className='style-nova';
  const content=document.createElement('div'),portals=document.createElement('div');portals.className='reui-portals';frame.append(content,portals);
  host.style.visibility='hidden';let revealed=false;const reveal=()=>{if(revealed)return;revealed=true;host.style.visibility='';host.dataset.reuiReady='true';onReady?.();};
@@ -68,3 +69,5 @@ export function mountDocumentPdfViewer(host:HTMLElement,onError?:()=>void){retur
 export function mountUnsavedChanges(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,UnsavedChangesDialog,onError,onReady);}
 
 export function mountProjectStudio(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectStudioControls,onError,onReady);}
+
+export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectsOverview,onError);}

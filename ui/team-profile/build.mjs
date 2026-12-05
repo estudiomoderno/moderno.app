@@ -8,11 +8,12 @@ const dir=fileURLToPath(new URL('.',import.meta.url)),repo=path.resolve(dir,'../
 await mkdir(out,{recursive:true});
 const aliases={};
 for(const name of ['button','button-group','calendar','checkbox','input','label','skeleton','spinner','switch','tabs','scroll-area','separator','textarea'])aliases['@/registry/bases/base/ui/'+name]=path.join(dir,'vendor/reui/'+name+'.tsx');
+aliases['@/registry/bases/base/ui/toggle']=path.join(dir,'vendor/reui/toggle-nova.tsx');
 for(const name of ['dropdown-menu','popover','select','tooltip'])aliases['@/registry/bases/base/ui/'+name]=path.join(dir,'calendar-ui/'+name+'.tsx');
 aliases['@/registry-reui/bases/base/reui']=path.join(dir,'vendor/reui');
 aliases['@/app/(create)/components/icon-placeholder']=path.join(dir,'icon-placeholder.tsx');
 const calendarResult=await build({entryPoints:[path.join(dir,'calendar-index.tsx')],outfile:path.join(repo,'app/calendar-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoCalendarComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',alias:aliases,banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */'}});
-const result=await build({entryPoints:[path.join(dir,'index.tsx')],outfile:path.join(repo,'app/profile-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoProfileComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */\n/*! Moderno.app · ReUI Pro App Shell 31, licensed end product. https://reui.io/legal/license */'},alias:aliases});
+const result=await build({entryPoints:[path.join(dir,'index.tsx')],outfile:path.join(repo,'app/profile-component.js'),bundle:true,minify:true,metafile:true,format:'iife',globalName:'ModernoProfileComponent',jsx:'automatic',target:['es2022'],define:{'process.env.NODE_ENV':'"production"'},legalComments:'linked',banner:{js:'/*! ReUI MIT: /brand/reui/LICENSE-ReUI.txt. Dependency licenses: /brand/reui/THIRD-PARTY-LICENSES.txt. */\n/*! Moderno.app · ReUI Pro App Shell 31 and Card 21, licensed end product. https://reui.io/legal/license */'},alias:aliases});
 const pdfOut=path.join(repo,"app/brand/document-pdf");
 await mkdir(pdfOut,{recursive:true});
 const pdfjs=path.join(dir,"node_modules/pdfjs-dist");

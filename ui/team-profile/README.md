@@ -22,6 +22,7 @@ Construcción reproducible, desde la raíz del repositorio:
 npm ci --prefix ui/team-profile --ignore-scripts --no-audit --no-fund
 npm run install:document-form --prefix ui/team-profile
 npm run install:project-tabs --prefix ui/team-profile
+npm run install:project-card --prefix ui/team-profile
 npm run build --prefix ui/team-profile
 node --test scripts/reui-profile-build.test.mjs
 ```
@@ -55,3 +56,11 @@ La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegi
 `project-windows.tsx` emplea Tabs originales y extiende el carril del bloque para el número variable de proyectos del estudio. Los nombres largos se desplazan dentro del carril. El buscador, la casa y el cierre delegan en el controlador actual. Este conserva el apartado, el plano, el encuadre y la protección de los cambios pendientes. En móvil estrecho, el buscador ocupa temporalmente el espacio del carril.
 
 `scripts/project-studio-browser.test.py` comprueba la geometría, los controles y la conservación del contexto con datos ficticios. La reversión consiste en revertir el cambio de interfaz y publicar la revisión anterior.
+
+## Índice de Proyectos · Fase 1
+
+`projects-overview.tsx` comparte búsqueda, filtros, orden y paginación entre Compacta, Visual y Lista. Compacta combina Card e Item de Base Nova con el icono y la tipografía recuperados con licencia de [Application Card 21](https://reui.io/blocks/application/card/card-21). Visual adapta la imagen interior y la composición de [Card 7](https://reui.io/components/card/c-card-7). Lista utiliza Data Grid y su paginación. Los controles se basan en [Toggle Group 8](https://reui.io/components/toggle-group/c-toggle-group-8) y [Button Group 16](https://reui.io/components/button-group/c-button-group-16), con Badge, Tooltip y Dropdown Menu.
+
+`app/projects-overview.js` usa las filas del espacio autorizado, la portada elegida en el proyecto y sus acciones existentes. La vista inicial es Compacta y la paginación muestra 30 proyectos cada vez. La barra Folder Tab Workspace sigue perteneciendo al espacio de trabajo. Los estilos añadidos a `vendor/reui/style-nova.css` son secciones originales de Nova.
+
+Las pruebas de navegador del índice usan registros ficticios y comprueban las tres vistas, imágenes, filtros, orden, permisos y navegación. Para revertir la fase se revierte su PR y se publica la revisión anterior.

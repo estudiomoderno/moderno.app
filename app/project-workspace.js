@@ -43,7 +43,7 @@ var ModernoProjectWorkspace=(()=>{
   if(windowComponent){if(searchOpen){searchOpen=false;paintWindows();}if(focus)windowHost?.shadowRoot?.querySelector('.pw-add')?.focus();return;}
   const picker=bar?.querySelector('.pw-picker');if(!picker)return;picker.hidden=true;const plus=bar.querySelector('.pw-add');plus.setAttribute('aria-expanded','false');if(focus)plus.focus();
  }
- function focusCurrent(){if(windowHost&&windowHost.dataset.reuiReady!=='true'){pendingFocus=true;return;}pendingFocus=false;(tabButtons().find(b=>b.getAttribute('aria-selected')==='true')||tabButtons()[0]||$('#projQBox'))?.focus({preventScroll:true});}
+ function focusCurrent(){if(windowHost&&windowHost.dataset.reuiReady!=='true'){pendingFocus=true;return;}pendingFocus=false;(tabButtons().find(b=>b.getAttribute('aria-selected')==='true')||tabButtons()[0]||$('#projQBox')||windowHost?.shadowRoot?.querySelector('.pw-add'))?.focus({preventScroll:true});}
  function guardEdit(action){
   if(globalThis.ModernoUnsavedChanges?.active())return true;
   if(globalThis.ModernoProjectStudio?.navigate(action))return true;

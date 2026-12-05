@@ -1263,7 +1263,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
-<script src="/project-insights.js?v=36511"></script>
+<script src="/project-insights.js?v=36512"></script>
 <script src="/project-ui.js?v=2038"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
@@ -4539,9 +4539,8 @@ function render(){
   }
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
   const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
-  const projectsEntering=state.view==='proyectos'&&!V.querySelector('.projects-identity');
   window.ModernoOfficeDocuments?.prepare();
-  V.innerHTML = r();
+  if(state.view!=='proyectos'||!window.ModernoProjectsOverview?.available()||!V.querySelector(':scope > #projects-overview'))V.innerHTML=r();
   window.ModernoOfficeDocuments?.refresh();
   window.ModernoDocumentEditor?.refresh();
   wire();
@@ -5835,6 +5834,7 @@ function projectsViewSet(view){
  Promise.allSettled(animations.map(a=>a.finished)).then(()=>page?.classList.remove('projects-switching'));
 }
 function vProjects(){
+  if(window.ModernoProjectsOverview?.available())return '<div id="projects-overview" aria-label="Proyectos"></div>';
   const PQ=(state.projQ||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const pSearch = p => !PQ || (p.num+" "+p.name+" "+(p.client||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(PQ);
   const pMatch=pSearch;
@@ -11843,7 +11843,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.46";
+const MODERNO_VER="v2.0.47";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14140,11 +14140,12 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/reui-app-shell.js?v=2033"></script>
 <script src="/desktop-shell.js?v=2026"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365145">
-<script src="/project-workspace.js?v=2039"></script>
+<script src="/project-workspace.js?v=2040"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2024">
-<script src="/profile-component.js?v=2039"></script>
+<script src="/profile-component.js?v=2040"></script>
+<script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">

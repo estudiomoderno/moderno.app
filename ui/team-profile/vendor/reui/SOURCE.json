@@ -209,6 +209,26 @@
       "path": "registry/bases/base/ui/sheet.tsx",
       "git_blob": "72669ad9cb812dcbf389f8be6e8157eaa8023479",
       "adaptation": "Portal container adaptation for Shadow DOM; all component behavior retained."
+    },
+    "item.tsx": {
+      "path": "registry/bases/base/ui/item.tsx",
+      "git_blob": "ebdb220dcada0975388fbf2b095b1db61c5d8413",
+      "adaptation": "Unchanged source."
+    },
+    "toggle-group.tsx": {
+      "path": "registry/bases/base/ui/toggle-group.tsx",
+      "git_blob": "f2d9475eaaa1132ea00efd113a415dac46cd2bb3",
+      "adaptation": "Unchanged source."
+    },
+    "toggle-nova.tsx": {
+      "path": "registry/bases/base/ui/toggle.tsx",
+      "git_blob": "b058b4d0e74ccc7de2258b63a77f0136bb391b11",
+      "adaptation": "Unchanged source."
+    },
+    "empty-nova.tsx": {
+      "path": "registry/bases/base/ui/empty.tsx",
+      "git_blob": "6a49a9813c02e2ce2548402e1a63b05de550bace",
+      "adaptation": "Unchanged source."
     }
   },
   "css": "Original Avatar, Button, Button Group Dropdown Menu Scroll Area, Breadcrumb and Card sections of registry/styles/style-nova.css, in layer(base). Theme from styles/globals.css. Original Calendar, Popover, Tooltip, Select, Switch, Tabs and Label sections from the same Nova source. Original Field, Input and Sheet sections from the same Nova source. File Type utility classes are compiled directly from the original ReUI component source.",

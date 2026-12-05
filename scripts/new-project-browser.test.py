@@ -33,7 +33,7 @@ try:
     while page.locator('.pw-window-host .pw-close').count():page.locator('.pw-window-host .pw-close').first.click()
     home=page.locator('.pw-window-host .pw-all').bounding_box();plus=page.locator('.pw-window-host .pw-add').bounding_box()
     assert home and plus and 0<=plus['x']-home['x']-home['width']<=6,(home,plus)
-   page.locator('.projects-new:visible').click()
+   page.get_by_role('button',name='Nuevo proyecto',exact=True).click()
    dialog=page.locator('[data-slot=sheet-content]');expect(dialog).to_be_visible()
    expect(dialog.get_by_role('heading',name='Nuevo proyecto',exact=True)).to_be_visible()
    code=dialog.get_by_label('PR',exact=True);assert code.get_attribute('readonly') is not None
@@ -55,7 +55,7 @@ try:
    expect(dialog.get_by_label('Buscar dirección',exact=True)).to_have_count(0)
    page.evaluate("""window.ModernoPlaces={available:async()=>true,enabled:()=>true,canPersistLocation:()=>false,session:async()=>({close(){},search:async(q)=>{window.fixturePlaceSearches=(window.fixturePlaceSearches||0)+1;return q.includes('fallo')?Promise.reject(Error('fixture')):[{label:'Calle sugerida, Ciudad de prueba',prediction:{}}]},select:async()=>({street:'Calle sugerida',number:'27',city:'Ciudad de prueba',province:'Provincia de prueba',cp:'28014',country:'España',placeId:'fixture-place-only'})})}""")
    dialog.get_by_role('button',name='Cancelar',exact=True).click()
-   page.locator('.projects-new:visible').click();expect(dialog).to_be_visible()
+   page.get_by_role('button',name='Nuevo proyecto',exact=True).click();expect(dialog).to_be_visible()
    search=dialog.get_by_label('Buscar dirección',exact=True);expect(search).to_be_visible()
    dialog.get_by_label('Dirección 2',exact=True).fill('Portal B, 2.º A')
    assert dialog.get_by_label('Dirección 2',exact=True).get_attribute('autocomplete')=='off'
@@ -102,7 +102,7 @@ try:
    assert project['type']=='Reforma integral' and project['city']=='Ciudad ficticia' and project['country']=='España'
    assert page.evaluate('state.projects.length')==before+1
    assert page.evaluate('JSON.stringify(state.projects.slice(0,-1))')==old
-   page.evaluate("go('proyectos')");page.locator('.projects-new:visible').click();expect(dialog).to_be_visible()
+   page.evaluate("go('proyectos')");page.get_by_role('button',name='Nuevo proyecto',exact=True).click();expect(dialog).to_be_visible()
    dialog.get_by_label('Nombre del proyecto',exact=True).fill('Borrador para cliente')
    dialog.get_by_label('Calle',exact=True).fill('Calle conservada')
    dialog.get_by_label('Dirección 2',exact=True).fill('Portal conservado')
@@ -131,7 +131,7 @@ try:
    page.evaluate("go('proyectos')")
    # A collaborator uses the same safe fields; a new missing stylesheet is recoverable.
    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';go('proyectos')")
-   page.locator('.projects-new:visible').click();expect(dialog).to_be_visible()
+   page.get_by_role('button',name='Nuevo proyecto',exact=True).click();expect(dialog).to_be_visible()
    page.evaluate("document.querySelector('.new-project-sheet-host').shadowRoot.querySelector('link').dispatchEvent(new Event('error'))")
    expect(page.locator('#npName')).to_be_visible();page.locator('#npName').fill('Proyecto colaborador ficticio')
    page.locator('#npStreet').fill('Calle colaboradora');page.locator('#npNumber').fill('5');page.locator('#npCity').fill('Ciudad ficticia');page.locator('#npProvince').fill('Provincia ficticia');page.locator('#npCp').fill('00123');page.locator('#npCountry').fill('España');page.locator('#npType').select_option('Decoración')
