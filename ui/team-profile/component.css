@@ -49,6 +49,8 @@
 :host {display:inline-block;font-family:"Moderno ReUI Inter",sans-serif;font-size:16px;line-height:1.5;color:var(--foreground);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .style-nova {font:inherit;color:inherit}
 .reui-portals {position:relative;z-index:100}
+:host(.studio-split-host) .style-nova,
+:host(.studio-split-host) .style-nova > :first-child {height:100%}
 .finance-grid-pattern{width:100%}
 .service-catalog-frame {width:100%;min-width:0;font-family:"Moderno ReUI Inter",Inter,sans-serif}
 .catalog-grid-panel {min-height:0;min-width:0}

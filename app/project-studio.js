@@ -15,7 +15,14 @@ window.ModernoProjectStudio=(()=>{
   ['Información del equipo',[['notas','Notas'],['conversaciones','Conversaciones']]],
   ['Entrega al cliente',[['pres','Presentaciones'],['cliente','Portal cliente']]],
  ].map(([label,items])=>({label,items:items.filter(([key])=>(key!=='fin'||myAccessLevel()!=='colab')&&(key!=='conversaciones'||canView(key))).map(([key,label])=>({key,label}))}));
- function context(){const id=String(state.currentProject);if(!contexts.has(id))contexts.set(id,{selected:null,mode:'list',library:false,views:new Map(),visibility:new Map()});return contexts.get(id);}
+ function context(){
+  const id=String(state.currentProject);
+  if(!contexts.has(id))contexts.set(id,{
+   selected:null,mode:'list',library:false,views:new Map(),visibility:new Map(),shoppingSizes:{horizontal:44,vertical:48},
+   taskView:'board',taskFilters:{query:'',state:'',page:0},
+  });
+  return contexts.get(id);
+ }
  function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
  function focusDock(host){
   if(!pendingDockFocus||host.dataset.reuiReady!=='true')return;
@@ -33,8 +40,14 @@ window.ModernoProjectStudio=(()=>{
   if(!c){
    c=ModernoProfileComponent.mountProjectStudio(host,()=>{
     if(props.kind==='dock'){const replacement=document.createElement('div');replacement.innerHTML=projectTabsHtml(section());host.replaceWith(replacement.firstElementChild);return;}
+    if(props.kind==='shopping-split'){
+     const layout=host.parentElement;
+     if(layout){layout.classList.remove('is-adjustable');host.replaceWith(props.canvas,props.list);}
+     return;
+    }
+    if(props.kind==='diary'){props.native.hidden=false;host.remove();return;}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='dock')focusDock(host);});
+   },()=>{if(props.kind==='dock')focusDock(host);if(props.kind==='diary'&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
   }
   c.update(props);if(props.kind==='dock')focusDock(host);return c;
@@ -101,6 +114,33 @@ window.ModernoProjectStudio=(()=>{
   const entry=notes;
   return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},leave:()=>{notes=null;action?.();}});
  }
+ function showTasks(panel,p,ctx){
+  const toolbar=document.createElement('div');toolbar.className='studio-tasks-toolbar';panel.prepend(toolbar);
+  mount(toolbar,{kind:'tasks-toolbar',mode:ctx.taskView,onMode:value=>{if(value!==ctx.taskView){ctx.taskView=value;render();}}});
+  if(ctx.taskView!=='list')return;
+  for(const child of panel.children)if(child!==toolbar)child.hidden=true;
+  const edit=id=>{
+   const active=inProject();if(active?.id!==p.id||section()!=='tareas')return;
+   const index=id===undefined?-1:(active.tasks||[]).findIndex(task=>String(task.id)===id);
+   if(index>=0||id===undefined)taskModal(active.id,index);
+  };
+  mount(host(panel,'studio-task-list'),{kind:'task-list',statuses:KCOLS.map(([id,label])=>({id,label})),
+   tasks:(p.tasks||[]).map(task=>({id:String(task.id),title:task.title||'Tarea',assignees:taskAssignees(task),due:task.due||'',state:task.col,important:!!task.important})),
+   initialFilters:ctx.taskFilters,onFilters:value=>{ctx.taskFilters=value;},onOpen:edit,onNew:()=>edit()});
+ }
+ function showDiary(panel,p){
+  const native=panel.querySelector('.project-diary');if(!native||!projectDiaryAccess())return;
+  const own=identity(),entries=native.querySelectorAll('.project-diary-entry');
+  const valid=()=>inProject()===p&&section()==='diario'&&identity()===own&&projectDiaryAccess();
+  const visits=projectDiaryEntries(p).map((visit,index)=>({id:visit.id,date:String(visit.date||''),author:visit.createdBy||'Equipo',notes:visit.txt||'',
+   photos:[...entries[index].querySelectorAll('img')].map(img=>({name:img.alt,src:img.getAttribute('src')||undefined,privateSrc:img.dataset.privateFile})),
+  }));
+  mount(host(panel,'studio-diary-host'),{kind:'diary',native,visits,
+   onEdit:id=>{if(valid())projectDiaryOpen(p.id,id);},
+   onPhoto:(id,index)=>{if(valid())projectDiaryPhoto(p.id,id,index);},
+   loadPhoto:image=>{if(valid())fileLoadImage(image).catch(()=>{image.alt='Imagen no disponible';});},
+  });
+ }
  function refresh(){
   cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
@@ -109,6 +149,8 @@ window.ModernoProjectStudio=(()=>{
   dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
   const ctx=context(),sec=section();
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
+  if(sec==='tareas'){showTasks(panel,p,ctx);return;}
+  if(sec==='diario'){showDiary(panel,p);return;}
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};
@@ -134,7 +176,14 @@ window.ModernoProjectStudio=(()=>{
   const layout=host(panel,'studio-layout'+(shopping?' is-combined':''));
   const canvas=host(layout,'studio-canvas'+(gallery?' studio-library':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
-  if(shopping){original.classList.add('studio-shopping');layout.append(original);}
+  if(shopping){
+   original.classList.add('studio-shopping');
+   layout.classList.add('is-adjustable');
+   const split=host(layout,'studio-split-host');
+   canvas.slot='plan';original.slot='list';split.append(canvas,original);
+   mount(split,{kind:'shopping-split',canvas,list:original,sizes:ctx.shoppingSizes,
+    onResize:(orientation,size)=>{ctx.shoppingSizes[orientation]=size;}});
+  }
   current={p,context:ctx,layout,canvas,gallery,toolbar};
   paintPlanToolbar();
   sizeLayout();

@@ -26,16 +26,23 @@ export function CalendarPattern(props:any){
  const patch=(key:string,value:any)=>setSettings(s=>({...s,[key]:value}));
  const toggle=(key:keyof typeof defaults,label:string)=><Toggle key={key} id={'ec-'+key} label={label} checked={settings[key]} onChange={(v:boolean)=>patch(key,v)}/>;
  return <CalendarPortal.Provider value={props.container}><div className="calendar-pattern" dir="ltr">
-  {!props.work&&<div className="mb-3 flex flex-wrap items-center gap-2">
+  <div className="mb-3 flex flex-wrap items-center gap-2">
+   {!props.work&&<>
    <Label htmlFor="calendar-project-filter" className="sr-only">Filtrar por proyecto</Label>
    <input id="calendar-project-filter" className="h-8 w-full max-w-xs rounded-lg border bg-background px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50" list="calendar-project-options" placeholder="Filtrar por proyecto" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')props.onFilter(query);if(e.key==='Escape'){setQuery('');props.onFilter('');}}}/>
    <datalist id="calendar-project-options">{props.projects.map((p:any)=><option key={p.id} value={p.label}/>)}</datalist>
    <Button size="sm" variant="outline" onClick={()=>props.onFilter(query)}>Filtrar</Button>
    {props.projectLabel&&<Button size="icon-sm" variant="ghost" aria-label="Abrir proyecto seleccionado" title="Abrir proyecto seleccionado" onClick={props.onProject}><FolderOpenIcon aria-hidden="true"/></Button>}
    {props.projectLabel&&<Button size="icon-sm" variant="ghost" aria-label="Quitar filtro de proyecto" onClick={()=>{setQuery('');props.onFilter('');}}><XIcon aria-hidden="true"/></Button>}
+   </>}
    <Button size="sm" variant={props.showTasks?'secondary':'outline'} aria-pressed={props.showTasks} onClick={()=>props.onToggle('showTasks')}>Tareas</Button>
    <Button size="sm" variant={props.showObra?'secondary':'outline'} aria-pressed={props.showObra} onClick={()=>props.onToggle('showObra')}>Obra</Button>
-  </div>}
+   <Button size="sm" variant={props.showDiary?'secondary':'outline'} aria-pressed={props.showDiary} onClick={()=>props.onToggle('showDiary')}>Visitas de obra</Button>
+   {props.work&&props.showTasks&&props.assignees.length>0&&<Select value={props.assignee?'person:'+props.assignee:'all'} onValueChange={value=>props.onAssignee(value==='all'?'':value?.slice(7)||'')}>
+    <SelectTrigger aria-label="Responsable de tarea" size="sm"><SelectValue>{props.assignee||'Todos los responsables'}</SelectValue></SelectTrigger>
+    <SelectContent><SelectItem value="all">Todos los responsables</SelectItem>{props.assignees.map((name:string)=><SelectItem key={name} value={'person:'+name}>{name}</SelectItem>)}</SelectContent>
+   </Select>}
+  </div>
   <Card className="w-full py-0"><CardContent className="p-0">
    <EventCalendar events={props.events} view={props.view} date={props.date} views={props.work?['month','week','day','days','agenda']:['month','week','day','agenda']} onViewChange={props.onView} onDateChange={props.onDate} locale={es} i18n={i18n} weekStartsOn={1} weekendDays={props.weekendDays} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} viewSettings={{weekends,weekNumbers:settings.weekNumbers,nowIndicator:settings.nowIndicator,offDays:settings.offDays}} interactions={{drag:settings.drag,resize:settings.resize,selectSlot:settings.selectSlot}} dayStartHour={settings.dayStartHour} dayEndHour={settings.dayEndHour} interval={settings.interval} snapDuration={settings.snapDuration} eventTooltip={settings.eventTooltip} showDayAddButton={settings.showDayAddButton} offDays={{weekendDays:props.weekendDays}} onEventClick={props.onEventClick} onEventUpdate={props.onEventUpdate} canDropEvent={props.canDropEvent} onSlotClick={props.onSlotClick} onSelectSlot={props.onSelectSlot} className="w-full">
     <div className="calendar-nav-row flex flex-wrap items-center gap-2 pe-2">

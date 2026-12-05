@@ -145,6 +145,12 @@ try:
    page.get_by_role('tab',name='Con plano',exact=True).click()
    expect(page.locator('.studio-shopping')).to_be_visible()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
+   split=page.get_by_role('separator',name='Cambiar tamaño de plano y lista de compras',exact=True)
+   expect(split).to_be_visible()
+   size_axis='width' if width>760 else 'height'
+   split_before=page.locator('.studio-canvas').bounding_box()[size_axis]
+   split.press('ArrowRight' if width>760 else 'ArrowDown')
+   assert page.locator('.studio-canvas').bounding_box()[size_axis]>split_before
    purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
    page.evaluate('openRoom(9001,8001)')
    expect(page.locator('.studio-shopping .shopping-product-card').first).to_be_visible()
@@ -300,6 +306,25 @@ try:
    expect(windows.get_by_role('tab')).to_have_count(12)
    assert page.evaluate('[state.currentProject,state.projects.length]')==[9014,total]
    expect(settings).to_be_visible()
+   page.evaluate("state.projects.find(p=>p.id===state.currentProject).tasks=[{id:201,title:'Revisión ficticia',col:'rev',assignees:['Persona ficticia'],important:true,due:'2026-12-10'}]")
+   page.get_by_role('tab',name='Tareas',exact=True).click()
+   task_views=page.locator('.studio-tasks-toolbar')
+   task_views.get_by_role('tab',name='Lista',exact=True).click()
+   task_list=page.get_by_role('region',name='Lista de tareas del proyecto')
+   expect(task_list.get_by_role('table')).to_be_visible()
+   expect(page.locator('.kanban')).to_be_hidden()
+   search_tasks=task_list.get_by_role('searchbox',name='Buscar tareas del proyecto')
+   search_tasks.fill('revision')
+   row=task_list.get_by_role('button',name='Revisión ficticia')
+   expect(row).to_be_visible()
+   row.click()
+   expect(page.get_by_role('heading',name='Editar tarea',exact=True)).to_be_visible()
+   expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
+   page.evaluate('closeModal()')
+   task_views.get_by_role('tab',name='Tablero',exact=True).click()
+   expect(page.locator('.kanban')).to_contain_text('Revisión ficticia')
+   task_views.get_by_role('tab',name='Lista',exact=True).click()
+   expect(search_tasks).to_have_value('revision')
    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
    assert page.get_by_role('tab',name='Finanzas',exact=True).count()==0
    assert page.get_by_role('button',name='Utilidades',exact=True).count()==0

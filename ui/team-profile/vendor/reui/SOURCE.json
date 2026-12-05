@@ -5,6 +5,11 @@
   "default_font": "Inter",
   "style": "base-nova",
   "files": {
+    "timeline.tsx": {
+      "path": "registry-reui/bases/base/reui/timeline.tsx",
+      "git_blob": "bf90f3ed7055ced21b696015f4bb7b00d9c8aad1",
+      "adaptation": "Unchanged source."
+    },
     "button.tsx": {
       "path": "registry/bases/base/ui/button.tsx",
       "git_blob": "2007374034d564bb926915baa057e500cab631a4",
@@ -229,6 +234,13 @@
       "path": "registry/bases/base/ui/empty.tsx",
       "git_blob": "6a49a9813c02e2ce2548402e1a63b05de550bace",
       "adaptation": "Unchanged source."
+    },
+    "resizable.tsx": {
+      "path": "registry/base-nova/ui/resizable.tsx",
+      "registry": "https://ui.shadcn.com/r/styles/base-nova/resizable.json",
+      "sha256": "c45c4e1a32aefb83d60406366e2368b9d8a6e772406f8b964154e7202d6304f7",
+      "adaptation": "Unchanged Base Nova registry source. ReUI uses the same Base UI variant.",
+      "git_blob": "786dd9c489b28bf1505026b89a992f72691137ac"
     }
   },
   "css": "Original Avatar, Button, Button Group Dropdown Menu Scroll Area, Breadcrumb and Card sections of registry/styles/style-nova.css, in layer(base). Theme from styles/globals.css. Original Calendar, Popover, Tooltip, Select, Switch, Tabs and Label sections from the same Nova source. Original Field, Input and Sheet sections from the same Nova source. File Type utility classes are compiled directly from the original ReUI component source.",
