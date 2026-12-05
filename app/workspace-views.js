@@ -7,6 +7,7 @@ var ModernoWorkspaceViews=(()=>{
   {id:'agenda',name:'Agenda',color:'#525252'},
   {id:'tareas',name:'Tareas',color:'#2563eb'},
   {id:'obra',name:'Obra',color:'#c2410c'},
+  {id:'diario',name:'Visitas de obra',color:'#0f766e'},
  ];
  const weekdays=[0,6], fridaySaturday=[5,6];
  const screens=new Map();
@@ -140,6 +141,10 @@ var ModernoWorkspaceViews=(()=>{
      {project,index,ref:phase,kind:'phase',start:phase.start,end:phase.end},
      {readOnly:false,draggable:true,resizable:true,color:/^#[0-9a-f]{3,8}$/i.test(phase.color||'')?phase.color:calendars[2].color});
    }
+   if(projectDiaryAccess())for(const visit of projectDiaryEntries(project)){
+    const start=parseDate(visit.date);
+    if(start&&visit.id)add('diary:'+project.id+':'+visit.id,'Visita de obra · '+project.name,start,shift(start,1),'diario',{project,ref:visit,kind:'diary'});
+   }
   }
   for(const [index,event] of (config.events||[]).entries()){
    const inferred=/\b([01]\d|2[0-3]):[0-5]\d\b/.exec(String(event.title||''))?.[0];
@@ -159,6 +164,7 @@ var ModernoWorkspaceViews=(()=>{
    if(!record)return null;
    if(record.kind==='event')return state.cal.events?.[record.index]===record.ref?record:null;
    if(!scopedProjects().includes(record.project))return null;
+   if(record.kind==='diary')return projectDiaryEntries(record.project).includes(record.ref)?record:null;
    return (record.kind==='phase'?record.project.obraF:record.project.tasks)?.[record.index]===record.ref?record:null;
   }
   function change(previous,next){
@@ -203,6 +209,7 @@ var ModernoWorkspaceViews=(()=>{
     const record=resolve(event.id);
     if(!record||record.kind==='event')return false;
     if(record.kind==='task')taskModal(record.project.id,record.index);
+    else if(record.kind==='diary')projectDiaryOpen(record.project.id,record.ref.id);
     else obraPlanModal(record.project.id,record.index);
     return true;
    }),

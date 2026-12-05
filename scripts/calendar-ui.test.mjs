@@ -17,6 +17,8 @@ function fixture({work=false}={}){
  const ctx=vm.createContext({crypto:webcrypto,ModernoDaily:{escape:s=>String(s)},modal:s=>calls.push(['modal',s]),closeModal:()=>calls.push(['close']),state,ESTUDIO_ID:'fictional',_accessRole:'admin',_accessLoading:false,_calDrag:null,Date,console,queueMicrotask,
   window:{ModernoCalendarComponent:{mount}},ModernoCalendarComponent:{mount},document:{getElementById:()=>target,querySelector:s=>s==='.calendar-native'?native:null,createElement:host,head:{append(){assert.fail('No network needed');}}},
   canView:()=>true,byBrand:items=>items.filter(p=>p.brand===state.brandFilter),WorkflowPolish:{iso,eventInfo:d=>calls.push(['event',d])},
+  taskAssignees:t=>t.assignees||[],projectDiaryAccess:()=>ctx._accessRole==='admin',
+  projectDiaryEntries:p=>(p.events||[]).filter(e=>e.cat==='diario-obra'),projectDiaryOpen:(...a)=>calls.push(['diary',...a]),
   vCalendar:()=>'<calendar-original>',render(){calls.push(['render']);},calProjMatch:q=>state.projects.find(p=>p.id===1&&q==='PR-1'),
   taskModal:(...a)=>calls.push(['task',...a]),obraPlanModal:(...a)=>calls.push(['phase',...a]),calDayMenu:d=>calls.push(['day',d]),calNew:()=>calls.push(['new']),toast:m=>calls.push(['toast',m]),persistSoon:()=>calls.push(['persist']),obraSnap:id=>calls.push(['snap',id])
  });vm.runInContext(nativeDrop,ctx);vm.runInContext(source,ctx);return {ctx,state,calls,props:()=>props,hidden:()=>hidden};
@@ -56,16 +58,27 @@ test('calendar callbacks cannot act through a loading session, external role, ch
 });
 
 
-test('work calendar only exposes current project phases and keeps global calendar settings unchanged',()=>{
+test('work calendar exposes current project tasks and phases and keeps global calendar settings unchanged',()=>{
  const f=fixture({work:true}),before=JSON.stringify(f.state),p=f.props();
- assert.equal(p.work,true);assert.deepEqual(Array.from(p.events,e=>e.title),['Fase']);assert.equal(p.projects.length,1);
+ assert.equal(p.work,true);assert.deepEqual(Array.from(p.events,e=>e.title),['Entrega','Fase']);assert.equal(p.projects.length,1);
  p.onView('days');p.onDate(new Date('2027-01-03T00:00:00'));p.onFilter('');p.onToggle('showTasks');
  assert.equal(f.props().view,'days');assert.equal(JSON.stringify(f.state),before);assert.equal(f.calls.length,0);
  f.ctx.ModernoCalendarUI.setEnabled(false);assert.equal(f.hidden(),false);
 });
+test('the diary projection uses the same visit record without exposing its contents or enabling rescheduling',()=>{
+ const f=fixture({work:true});
+ const record={id:'visit-example',cat:'diario-obra',date:'2026-10-22',txt:'Notas privadas'};
+ f.state.projects[0].events=[record];f.ctx.render();const p=f.props();
+ const event=p.events.find(e=>e.data.kind==='diary');
+ assert.equal(event.title,'Visita de obra · Ficticio');assert.equal(event.draggable,false);
+ assert.equal(p.canDropEvent({event,source:'drag',allDay:true,start:event.start,end:event.end}),false);
+ p.onEventClick({event});assert.deepEqual(f.calls.at(-1),['diary',1,record.id]);
+ p.onToggle('showDiary');assert.equal(f.props().events.some(e=>e.data.kind==='diary'),false);
+ assert.equal(f.state.projects[0].events[0],record);
+});
 test('old work calendar callbacks cannot edit another project, another section or another session',async()=>{
  for(const mode of ['project','section','session','loading']){
-  const f=fixture({work:true}),p=f.props(),event=p.events[0],before=JSON.stringify(f.state.projects);
+  const f=fixture({work:true}),p=f.props(),event=p.events.find(e=>e.data.kind==='phase'),before=JSON.stringify(f.state.projects);
   if(mode==='project')f.state.currentProject=2;else if(mode==='section')f.state.projTab='obra';else if(mode==='session')f.state.sessionUser.id='other';else f.ctx._accessLoading=true;
   p.onNew();p.onEventClick({event});p.onEventUpdate({event,source:'drag',allDay:true,start:new Date('2026-10-24T00:00:00'),end:new Date('2026-10-29T00:00:00')});await Promise.resolve();
   assert.equal(JSON.stringify(f.state.projects),before);assert.equal(f.calls.filter(c=>['modal','phase','persist'].includes(c[0])).length,0);
@@ -81,6 +94,6 @@ test('work phase creation validates inclusive dates and delegates persistence wi
  assert.equal(JSON.stringify(f.state.projects.slice(1)),other);assert.equal(JSON.stringify(f.state.cal.events),events);assert.equal(f.ctx.ModernoCalendarUI.savePhase(form),false);
 });
 test('leaving the work calendar between a drag callback and its deferred write prevents mutation',async()=>{
- const f=fixture({work:true}),p=f.props(),event=p.events[0],before=JSON.stringify(f.state.projects);
+ const f=fixture({work:true}),p=f.props(),event=p.events.find(e=>e.data.kind==='phase'),before=JSON.stringify(f.state.projects);
  p.onEventUpdate({event,source:'drag',allDay:true,start:new Date('2026-10-24T00:00:00'),end:new Date('2026-10-29T00:00:00')});f.state.projTab='listas';await Promise.resolve();assert.equal(JSON.stringify(f.state.projects),before);
 });

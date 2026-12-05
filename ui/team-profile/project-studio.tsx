@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './vendor/reui/card';
@@ -5,7 +6,10 @@ import { Checkbox } from './vendor/reui/checkbox';
 import { Combobox, ComboboxCollection, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSeparator } from './vendor/reui/combobox';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
 import { Field } from './vendor/reui/field';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './vendor/reui/resizable';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './vendor/reui/sheet';
+import { ProjectTaskList } from './project-task-list';
+import { ProjectDiary } from './project-diary';
 import { Textarea } from './vendor/reui/textarea';
 import { Separator } from './vendor/reui/separator';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
@@ -80,9 +84,36 @@ function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit}:{
  </div>;
 }
 
+const narrowSplit=window.matchMedia('(max-width:760px)');
+const getSplitOrientation=()=>narrowSplit.matches;
+function observeSplitWidth(update:()=>void){
+ narrowSplit.addEventListener('change',update);
+ return ()=>narrowSplit.removeEventListener('change',update);
+}
+function ShoppingSplit({sizes,onResize}:{
+ sizes:{horizontal:number;vertical:number};onResize:(orientation:'horizontal'|'vertical',value:number)=>void;
+}){
+ const narrow=useSyncExternalStore(observeSplitWidth,getSplitOrientation);
+ const orientation=narrow?'vertical':'horizontal';
+ return <ResizablePanelGroup orientation={orientation}
+  onLayoutChanged={(layout,details)=>{if(details.isUserInteraction)onResize(orientation,(details.requestedLayout??layout).list);}}>
+  <ResizablePanel id="plan" defaultSize={(100-sizes[orientation])+'%'} minSize="25%">
+   <slot name="plan"/>
+  </ResizablePanel>
+  <ResizableHandle withHandle aria-label="Cambiar tamaño de plano y lista de compras"/>
+  <ResizablePanel id="list" defaultSize={sizes[orientation]+'%'} minSize="30%">
+   <slot name="list"/>
+  </ResizablePanel>
+ </ResizablePanelGroup>;
+}
+
 export function ProjectStudioControls(p:any){
  if(p.kind==='plan-toolbar')return <PlanToolbar {...p}/>;
  if(p.kind==='plan-navigation')return <PlanNavigation {...p}/>;
+ if(p.kind==='shopping-split')return <ShoppingSplit {...p}/>;
+ if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
+ if(p.kind==='diary')return <ProjectDiary {...p}/>;
+ if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='dock'){
   const items=p.groups.flatMap((g:any)=>g.items);
   const move=(event:any)=>{
