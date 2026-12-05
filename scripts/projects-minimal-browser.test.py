@@ -186,10 +186,10 @@ try:
     expect(overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True)).to_have_count(0)
     expect(overview.get_by_role('menuitem',name='Archivar proyecto',exact=True)).to_have_count(0)
     overview.get_by_role('menuitem',name='Editar datos',exact=True).click()
-    editor=page.get_by_role('dialog',name='Editar proyecto')
-    expect(editor).to_be_visible()
-    editor.get_by_role('button',name='Cancelar',exact=True).click()
-    expect(editor).to_have_count(0)
+    drawer=page.locator('.new-project-sheet-host [data-slot=sheet-content]')
+    expect(drawer).to_have_accessible_name('Editar proyecto')
+    drawer.get_by_role('button',name='Cancelar',exact=True).click()
+    expect(drawer).to_have_count(0)
     page.evaluate("_accessRole='admin';state.myRole='admin';render()")
     if width==1440:
      cards.nth(1).get_by_role('button',name=re.compile('^Acciones de')).click()
@@ -202,11 +202,9 @@ try:
      page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
      assert page.evaluate('state.projects.some(project=>project.id===9101)')
     overview.get_by_role('button',name='Nuevo proyecto',exact=True).click()
-    creator=page.locator('.new-project-sheet-host [data-slot=sheet-content]')
-    expect(creator).to_be_visible()
-    expect(creator.get_by_role('heading',name='Nuevo proyecto',exact=True)).to_be_visible()
-    creator.get_by_role('button',name='Cancelar',exact=True).click()
-    expect(creator).to_have_count(0)
+    expect(drawer).to_have_accessible_name('Nuevo proyecto')
+    drawer.get_by_role('button',name='Cancelar',exact=True).click()
+    expect(drawer).to_have_count(0)
 
    assert not writes,writes;assert not errors,errors
    assert not any('otro-estudio.invalid' in url for url in external),external
