@@ -1,7 +1,7 @@
 import {Button} from './vendor/reui/button';
 import {Autocomplete,AutocompleteContent,AutocompleteEmpty,AutocompleteInput,AutocompleteItem,AutocompleteList} from './vendor/reui/autocomplete';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
-import {HouseIcon,PlusIcon,XIcon} from 'lucide-react';
+import {PlusIcon,XIcon} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {folderTrack,folderTabStyles,SHELL_TOKENS} from './licensed/project-folder-track';
 
@@ -13,7 +13,6 @@ type ProjectWindowsProps = {
  searchOpen:boolean;
  onSearchToggle:()=>void;
  onSearchClose:(focus?:boolean)=>void;
- onList:()=>void;
  onOpen:(id:string)=>boolean;
  onClose:(id:string)=>boolean;
  container:HTMLElement;
@@ -77,15 +76,12 @@ function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpe
  </Tabs>;
 }
 
-export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearchClose,onList,onOpen,onClose,container}:ProjectWindowsProps){
+export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearchClose,onOpen,onClose,container}:ProjectWindowsProps){
  const [query,setQuery]=useState(''),input=useRef<HTMLInputElement>(null);
  const norm=(value:string)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const matches=useMemo(()=>projects.filter(item=>norm(item.search).includes(norm(query))).slice(0,50),[projects,query]);
  useEffect(()=>{setQuery('');if(searchOpen)input.current?.focus();},[searchOpen]);
  return <div className="pw-window-controls flex items-center gap-1" data-search-open={searchOpen}>
-  <Button size="icon" variant="outline" className="relative pw-all" aria-label="Ver todos los proyectos" title="Ver todos los proyectos" onClick={onList}>
-   <HouseIcon aria-hidden="true"/>
-  </Button>
   <FolderTabs tabs={tabs} onOpen={onOpen} onClose={onClose}/>
   <div className="pw-search-group">
    <Button variant="ghost" size="icon" className="pw-add" aria-label="Abrir otro proyecto" title="Abrir otro proyecto" aria-expanded={searchOpen} aria-controls="project-inline-search" onClick={onSearchToggle}>
