@@ -202,8 +202,9 @@ try:
      page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
      assert page.evaluate('state.projects.some(project=>project.id===9101)')
     overview.get_by_role('button',name='Nuevo proyecto',exact=True).click()
-    creator=page.get_by_role('dialog',name='Nuevo proyecto')
+    creator=page.locator('.new-project-sheet-host [data-slot=sheet-content]')
     expect(creator).to_be_visible()
+    expect(creator.get_by_role('heading',name='Nuevo proyecto',exact=True)).to_be_visible()
     creator.get_by_role('button',name='Cancelar',exact=True).click()
     expect(creator).to_have_count(0)
 
