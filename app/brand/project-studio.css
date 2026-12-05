@@ -108,5 +108,6 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
  .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
+ .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
 }
