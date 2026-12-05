@@ -8,6 +8,7 @@ import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./vendor/reui/card"
 import { IconTile } from "./vendor/reui/icon-tile"
+import { Progress } from "./vendor/reui/progress"
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from "./vendor/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "./vendor/reui/data-grid/data-grid-column-header"
 import { DataGridPagination } from "./vendor/reui/data-grid/data-grid-pagination"
@@ -69,6 +70,22 @@ const projectTones = [
   {card: "border-blue-500/20 bg-blue-500/5", tile: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400", icon: CalendarDaysIcon},
   {card: "border-red-500/20 bg-red-500/5", tile: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400", icon: FileTextIcon},
 ]
+
+type ProjectMetric = { key: string; label: string; amount: string; note: string; progress: number | null }
+
+export function ProjectFinanceSummary({ metrics }: { metrics: ProjectMetric[] }) {
+  return <section aria-label="Resumen económico del proyecto" className="mb-4 grid min-w-0 grid-cols-2 gap-2 2xl:grid-cols-4">
+    {metrics.map(metric => <Card key={metric.key} size="sm" data-finance-metric={metric.key}
+      className={cn("min-w-0", metric.key === "total" && "col-span-full")}>
+      <CardHeader><CardTitle className="text-sm font-medium wrap-anywhere">{metric.label}</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        <p data-finance-amount className="text-lg font-semibold tabular-nums wrap-anywhere">{metric.amount}</p>
+        {metric.progress !== null && <Progress aria-label="Cobrado del valor del proyecto" value={metric.progress} />}
+        {metric.note && <CardDescription>{metric.note}</CardDescription>}
+      </CardContent>
+    </Card>)}
+  </section>
+}
 
 // ReUI Pro Project Budget: tinted tiles, responsive swipe row and project grid.
 // Currency values and differences come from the existing Moderno project functions.

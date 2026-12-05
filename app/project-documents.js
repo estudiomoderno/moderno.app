@@ -97,7 +97,7 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
       const data=await fileUp(new File([blob],name,{type:'application/pdf'}));if(!data)throw Error('No se pudo subir el plano');if(closed||!allowed())throw Error('El plano ha cambiado durante la subida');
       const nextId=copy?crypto.randomUUID():(file.id||crypto.randomUUID()),revision='plan-comments-'+Date.now()+'-'+crypto.randomUUID();
       const next={...file,id:nextId,name,type:'application/pdf',data,when:hoyEs(),planAnnotations:{record:{...annotationRecord,reference:{...annotationRecord.reference,fileId:String(nextId)}},revision}};delete next.url;delete next.subiendo;delete next.signed;
-      if(copy)siblings.push(next);else{
+      if(copy){if(collection==='files')next.cli=false;siblings.push(next);}else{
         const previous=confirmExit?{...file}:null;
         delete file.url;delete file.subiendo;delete file.signed;Object.assign(file,next);
         if(confirmExit){

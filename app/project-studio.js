@@ -47,9 +47,9 @@ window.ModernoProjectStudio=(()=>{
      if(layout){layout.classList.remove('is-adjustable');host.replaceWith(props.canvas,props.list);}
      return;
     }
-    if(['diary','files','work-gantt'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(['diary','files','work-gantt','finance-summary'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='dock')focusDock(host);if(['diary','files'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
+   },()=>{if(props.kind==='dock')focusDock(host);if(['diary','files','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
   }
   c.update(props);if(props.kind==='dock')focusDock(host);return c;
@@ -180,7 +180,7 @@ window.ModernoProjectStudio=(()=>{
   }));
   const valid=()=>target.isConnected&&inProject()===p&&section()==='obra'&&identity()===own;
   target.setAttribute('role','status');target.textContent='Cargando cronograma…';
-  ganttModule||=import('/project-work-gantt.js?v=1').catch(error=>{ganttModule=undefined;throw error;});
+  ganttModule||=import('/project-work-gantt.js?v=2').catch(error=>{ganttModule=undefined;throw error;});
   ganttModule.then(module=>{
    if(!valid())return;target.removeAttribute('role');target.replaceChildren();
    const draw=()=>mount(target,{kind:'work-gantt',native,phases,context:ctx.workTimeline,
@@ -189,6 +189,16 @@ window.ModernoProjectStudio=(()=>{
    },module.mount);
    draw();
   }).catch(()=>{if(valid()){native.hidden=false;target.textContent='No se pudo cargar el cronograma.';}});
+ }
+ function showFinance(panel){
+  const native=panel.querySelector('[data-project-finance-summary]');if(!native||myAccessLevel()==='colab')return;
+  const metrics=[...native.querySelectorAll('[data-finance-metric]')].map(card=>{
+   const progress=parseFloat(card.querySelector('.progressbar > div')?.style.width);
+   return {key:card.dataset.financeMetric,label:card.querySelector('.lab').textContent,amount:card.querySelector('.val').textContent,
+    note:card.querySelector('[data-finance-note]')?.textContent||'',progress:Number.isFinite(progress)?Math.max(0,Math.min(100,progress)):null};
+  });
+  const target=document.createElement('div');target.className='studio-project-finance';native.after(target);
+  mount(target,{kind:'finance-summary',native,metrics});
  }
  function refresh(){
   cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
@@ -202,6 +212,7 @@ window.ModernoProjectStudio=(()=>{
   if(sec==='diario'){showDiary(panel,p);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
   if(sec==='obra'){showWork(panel,p,ctx);return;}
+  if(sec==='fin'){showFinance(panel);return;}
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};

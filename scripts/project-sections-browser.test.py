@@ -50,11 +50,13 @@ try:
     files.get_by_role('button',name='Subir archivos',exact=True).click()
    assert picker.value.is_multiple()
    picker.value.set_files({'name':'Acta ficticia.txt','mimeType':'text/plain','buffer':b'Acta con datos ficticios'})
-   page.wait_for_function("state.projects[0].files.some(file=>file.name==='Acta ficticia.txt'&&file.cat==='documento'&&file.data.startsWith('data:text/plain'))")
+   page.wait_for_function("state.projects[0].files.some(file=>file.name==='Acta ficticia.txt'&&file.cat==='documento'&&file.cli===false&&file.data.startsWith('data:text/plain'))")
    search.fill('')
    format_filter.click();files.get_by_role('option',name='TXT',exact=True).click()
    expect(contract).to_have_count(0)
-   files.get_by_role('button',name='Acta ficticia.txt',exact=True).click()
+   acta=files.get_by_role('button',name='Acta ficticia.txt',exact=True)
+   expect(files.get_by_role('row').filter(has_text='Acta ficticia.txt')).to_contain_text('Oculto al cliente')
+   acta.click()
    expect(page.locator('#modalBox').get_by_role('link',name='Descargar',exact=True).first).to_be_visible()
    page.evaluate('closeModal();projTab("obra");projTab("archivos")')
    expect(list_tab).to_have_attribute('aria-selected','true')
@@ -96,6 +98,23 @@ try:
    page.evaluate("projTab('obra')")
    expect(page.get_by_role('tab',name='Cronograma',exact=True)).to_have_attribute('aria-selected','true')
    expect(gantt_period).to_have_text(next_gantt_period)
+   page.evaluate("""()=>{
+    const project=state.projects[0];project.total=1000;project.payPlan=[{id:9105,concept:'Hito ficticio',amount:50,due:'2026-12-10'}];
+    state.entries=[{id:9101,pid:project.id,concept:'Cobro ficticio',amount:250,kind:'in',status:'cobr'},
+      {id:9102,pid:project.id,concept:'Factura ficticia pendiente',amount:100,base:100,kind:'in',status:'pend'},
+      {id:9103,pid:project.id,concept:'Gasto ficticio',amount:175,kind:'out',status:'cobr'},
+      {id:9104,pid:9999,concept:'Otro proyecto ficticio',amount:9999,kind:'out',status:'cobr'}];
+    window.fixtureMovements=JSON.stringify(state.entries);projTab('fin');
+   }""")
+   finance=page.locator('.studio-project-finance')
+   expect(finance.get_by_role('region',name='Resumen económico del proyecto')).to_be_visible()
+   for metric,value in [('total',400),('received',250),('due',100),('forecast',50),('spend',175)]:
+    expected=page.evaluate('value=>fmt(value)',value)
+    if metric=='spend':expected='−'+expected
+    expect(finance.locator('[data-finance-metric="'+metric+'"] [data-finance-amount]')).to_have_text(expected)
+   expect(finance.get_by_role('progressbar',name='Cobrado del valor del proyecto')).to_be_visible()
+   expect(page.get_by_role('heading',name='Plan de pagos',exact=False)).to_be_visible()
+   assert page.evaluate('JSON.stringify(state.entries)===fixtureMovements')
    page.locator('#project-tab-obra').focus();page.keyboard.press('ArrowRight')
    expect(page.locator('#project-tab-diario')).to_be_focused()
    page.keyboard.press('Enter')
@@ -119,6 +138,7 @@ try:
    expect(diary.locator('[data-slot=visit-notes]')).to_have_text('Notas actualizadas')
    page.evaluate("()=>{_accessRole='colaborador';state.myRole='colaborador';projTab('archivos');}")
    expect(contract).to_be_visible()
+   expect(page.get_by_role('tab',name='Finanzas',exact=True)).to_have_count(0)
    page.evaluate("projTab('diario')")
    expect(diary.locator('[data-slot=timeline-item]')).to_have_count(1)
    page.evaluate("""date=>{
@@ -162,7 +182,7 @@ try:
    page.wait_for_timeout(600)
    if output:page.screenshot(path=str(output/f'project-diary-{width}.png'))
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: project documents, Gantt navigation and original phase editor, shared calendar/diary records',flush=True)
+   print(width,'PASS: project documents, private uploads, Gantt, shared calendar and accurate project finance',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
