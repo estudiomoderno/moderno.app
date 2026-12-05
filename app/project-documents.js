@@ -2,10 +2,14 @@
 var ModernoProjectDocuments = (() => {
   const E = value => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const types = {pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',dxf:'application/dxf',dwg:'application/vnd.dwg'};
+  const dwgTypes=new Set(['application/acad','application/x-autocad','application/x-dwg','image/vnd.dwg','image/x-dwg']);
   function type(file) {
     if(!file || typeof file !== 'object' || file.docRef || file.body) return '';
-    if(Object.values(types).includes(file.type)) return file.type;
-    return types[String(file.name || '').split('.').pop().toLowerCase()] || '';
+    const extension=String(file.name || '').match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+    const mime=String(file.type||'').split(';')[0].trim().toLowerCase();
+    if(types[extension]===types.dwg||dwgTypes.has(mime))return types.dwg;
+    if(Object.values(types).includes(mime))return mime;
+    return Object.hasOwn(types,extension)?types[extension]:'';
   }
   function category(file){return file&&typeof file==='object'&&!file.docRef&&!file.docKind&&file.cat==='plano'?'planos':'archivos';}
   function plans(project) {
@@ -48,8 +52,16 @@ var ModernoProjectDocuments = (() => {
       return new Blob([bytes],{type});
     }
     const response=await fetch(source,{signal,credentials:'omit'});
-    if(!response.ok) throw Error('No se pudo descargar el plano. Puedes abrir el original desde Documentos.');
-    if(Number(response.headers.get('content-length'))>max)throw Error('Límite de archivo: 50 MB');
+    if(!response.ok){
+      await response.body?.cancel().catch(()=>{});
+      const message=response.status===401||response.status===403?'El acceso al archivo del plano ha caducado o no está autorizado.':
+        response.status===404?'El archivo original del plano no está disponible.':'No se pudo descargar el plano (HTTP '+response.status+').';
+      throw Object.assign(Error(message),{status:response.status});
+    }
+    if(Number(response.headers.get('content-length'))>max){
+      await response.body?.cancel().catch(()=>{});
+      throw Error('Límite de archivo: 50 MB');
+    }
     const reader=response.body?.getReader();
     if(!reader)throw Error('No se pudo leer el archivo');
     let size=0;const chunks=[];
@@ -60,6 +72,19 @@ var ModernoProjectDocuments = (() => {
   }
   return {category,uploadCard,dragFiles,dropFiles,type,plans,heading,action,card,readBlob};
 })();
+
+const projectPlanPdfPath='/brand/document-pdf/';
+let projectPlanPdfLibrary;
+function loadProjectPlanPdf(){
+  projectPlanPdfLibrary??=import('/brand/document-pdf/pdf.js').then(pdfjs=>{
+    pdfjs.GlobalWorkerOptions.workerSrc=projectPlanPdfPath+'pdf.worker.js';
+    return pdfjs;
+  }).catch(error=>{
+    projectPlanPdfLibrary=null;
+    throw Error('No se pudo cargar el lector PDF del navegador.',{cause:error});
+  });
+  return projectPlanPdfLibrary;
+}
 
 let projectPlanDialog=null;
 function projectPlanIdentity(){return fileViewIdentity()+'|'+(state.sessionUser?.mail||state.sessionUser?.id||'');}
@@ -160,21 +185,49 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
     const resolved=await fileResolveForView(file);
     if(!resolved)throw Error('Archivo no disponible; comprueba tu acceso o vuelve a subirlo desde Archivos.');
     if(closed||!allowed())return;
-    const blob=await ModernoProjectDocuments.readBlob(resolved,kind,controller.signal);
-    const pdfjs=kind==='application/pdf'?await loadPdfJs():undefined;
+    let blob;
+    try{blob=await ModernoProjectDocuments.readBlob(resolved,kind,controller.signal);}
+    catch(error){
+      if(resolved===source||![401,403].includes(error.status)||closed||!allowed())throw error;
+      const renewed=await fileResolveForView(file,{refresh:true});
+      if(!renewed||closed||!allowed())throw error;
+      blob=await ModernoProjectDocuments.readBlob(renewed,kind,controller.signal);
+    }
+    const pdfjs=kind==='application/pdf'?await loadProjectPlanPdf():undefined;
     if(closed||!allowed())return;
-    if(kind==='application/vnd.dwg')doc=await ModernoDwgPreview.open(blob,{signal:controller.signal});
+    const storedAnnotations=file.planAnnotations?.record;
+    if(kind==='application/vnd.dwg')doc=await ModernoDwgPreview.open(blob,{signal:controller.signal,legacyFrame:storedAnnotations?.pages===1});
     else if(cad)doc=await ModernoCadViewer.open(blob);
-    else doc=await ModernoPlanEditor.openFile(blob,{pdfjs});
+    else doc=await ModernoPlanEditor.openFile(blob,{pdfjs,pdfAssets:pdfjs?{
+      cMapUrl:projectPlanPdfPath+'cmaps/',cMapPacked:true,
+      standardFontDataUrl:projectPlanPdfPath+'standard_fonts/',
+      wasmUrl:projectPlanPdfPath+'wasm/',iccUrl:projectPlanPdfPath+'iccs/',
+    }:undefined});
     if(closed||!allowed()){await doc.close?.();return;}
     const model=new ModernoPlanAnnotations.Model({reference:{studyId:ESTUDIO_ID,projectId:String(pid),fileId:String(file.id??index),revisionId:'original'},pages:doc.pages,authorize:edit=>!closed&&allowed()&&(!edit||!cad&&!presentation)});
-    if(file.planAnnotations?.record)model.load(file.planAnnotations.record,String(file.planAnnotations.revision||'stored-comments'));
+    if(storedAnnotations){
+      if(kind!=='application/vnd.dwg')model.load(file.planAnnotations.record,String(file.planAnnotations.revision||'stored-comments'));
+      // A saved DWG note may only be pinned to the original model-space frame.
+      else if(doc.metadata.legacyFrame)model.load({...storedAnnotations,pages:doc.pages},String(file.planAnnotations.revision||'stored-comments'));
+    }
     const products=(project.rooms||[]).flatMap((room,ri)=>(room.sections||[]).flatMap((section,si)=>(section.items||[]).map((item,ii)=>({id:String(item.instanceId||item.id||`${ri}:${si}:${ii}`),name:String(item.name||'Producto'),room:String(room.name||''),reference:String(item.sku||item.ref||'')}))));
     const author={id:String(state.sessionUser?.id||state.sessionUser?.mail||'usuario'),name:String(state.sessionUser?.name||'Equipo'),avatar:String(state.sessionUser?.avatar||'')};
     editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:cad||presentation,products,author,workspace:!!workspace,initialContext:workspace?.context,initialVisibility:workspace?.visibility,mountNavigation:workspace?globalThis.ModernoProfileComponent?.mountProjectStudio:undefined,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=cad||presentation;saveCopy.disabled=cad||presentation;
     if(closed){await editor.discard();return;}
     root.querySelector('h2').textContent=file.name;if(workspace){editor.setVisibility(workspace.visibility);workspace.onReady?.();}
-  }catch(error){if(!closed){root.replaceChildren();const message=document.createElement('p');message.setAttribute('role','alert');message.textContent=error.name==='AbortError'?'Lectura cancelada':error.message;root.append(message);workspace?.onError?.(root,error);}}
+  }catch(error){
+    if(closed)return;
+    try{await doc?.close?.();}catch{}
+    if(closed)return;
+    root.replaceChildren();
+    if(workspace?.onError)workspace.onError(root,error);
+    else{
+      const message=document.createElement('p');
+      message.setAttribute('role','alert');
+      message.textContent=error.name==='AbortError'?'Lectura cancelada':error.message;
+      root.append(message);
+    }
+  }
 }
 if(typeof module!=='undefined')module.exports=ModernoProjectDocuments;
 

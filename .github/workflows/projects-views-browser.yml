@@ -18,7 +18,7 @@ on:
       - ui/team-profile/projects-overview.tsx
       - scripts/project-studio-browser.test.py
       - scripts/project-plans-browser.test.py
-      - scripts/fixtures/plano-ficticio-2018.dwg
+      - scripts/fixtures/*.dwg
       - app/index.html
       - app/unsaved-changes.js
       - ui/team-profile/unsaved-changes-dialog.tsx
