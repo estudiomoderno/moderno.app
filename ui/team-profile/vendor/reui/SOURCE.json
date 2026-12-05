@@ -241,6 +241,56 @@
       "sha256": "c45c4e1a32aefb83d60406366e2368b9d8a6e772406f8b964154e7202d6304f7",
       "adaptation": "Unchanged Base Nova registry source. ReUI uses the same Base UI variant.",
       "git_blob": "786dd9c489b28bf1505026b89a992f72691137ac"
+    },
+    "gantt/gantt-bar.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-bar.tsx",
+      "git_blob": "b4b17813d3936b0d940672a751ea4d6cbc035033",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-dnd.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-dnd.tsx",
+      "git_blob": "80b0b7711bbad47e6c12f6d28912a6c08f4d339f",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-i18n.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-i18n.tsx",
+      "git_blob": "8cd9c08ea9924cf9c6c92a93d34b3c0e9a33c577",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-lib.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-lib.tsx",
+      "git_blob": "4ec0a572071c10bb950d018331f96849641def32",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-nav.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-nav.tsx",
+      "git_blob": "e23a3bd78f4f4c4d0c5f8c5a1d682e13ebc3929a",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-recurrence.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-recurrence.tsx",
+      "git_blob": "80003e2fac53165740c0b4ff2089c35f8fe07785",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-types.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-types.tsx",
+      "git_blob": "aaffd60da2416aec837abd44319f9a1640482393",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt-view.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt-view.tsx",
+      "git_blob": "53d2581e7f832b45c5c17899f8bbdcd6923ff55f",
+      "adaptation": "Unchanged source."
+    },
+    "gantt/gantt.tsx": {
+      "path": "registry-reui/bases/base/reui/gantt/gantt.tsx",
+      "git_blob": "24e250c1f1fdd8d9ecdcc2c206c8855f9c36775e",
+      "adaptation": "Unchanged source."
+    },
+    "context-menu.tsx": {
+      "path": "registry/bases/base/ui/context-menu.tsx",
+      "git_blob": "3fc2b82c358ed8f592a6a13539bb051c9d978d19",
+      "adaptation": "Unchanged source."
     }
   },
   "css": "Original Avatar, Button, Button Group Dropdown Menu Scroll Area, Breadcrumb and Card sections of registry/styles/style-nova.css, in layer(base). Theme from styles/globals.css. Original Calendar, Popover, Tooltip, Select, Switch, Tabs and Label sections from the same Nova source. Original Field, Input and Sheet sections from the same Nova source. File Type utility classes are compiled directly from the original ReUI component source.",
