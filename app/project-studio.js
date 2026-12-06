@@ -34,7 +34,7 @@ window.ModernoProjectStudio=(()=>{
  }
  function closePlanTab(id){
   const ctx=contexts.get(String(id));
-  if(ctx)ctx.planPanel=null;
+  if(ctx){ctx.planPanel=null;ctx.taskPlacement=null;ctx.taskFocus=null;}
  }
  function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
  const layerLabels={obra:'Obra',productos:'Productos',tareas:'Tareas'};
@@ -258,9 +258,9 @@ window.ModernoProjectStudio=(()=>{
  }
  function openTaskDetail(p,id,pin=null){
   const own=identity();
-  const visible=()=>inProject()===p&&own===identity();
+  const getProject=()=>{const project=inProject();return project?.id===p.id&&own===identity()?project:null;};
   const navigate=({id,value,row,place,expected})=>{
-   if(!visible())return;
+   if(!getProject())return;
    const ctx=context(),fromPlan=section()==='planos';
    if(place){
     ctx.taskPlacement={id,expected,busy:false};
@@ -282,7 +282,7 @@ window.ModernoProjectStudio=(()=>{
     finishTaskFocus(ctx);
    }
   };
-  void ModernoProjectTaskDetail.open(p,id,{visible,pin,section,findPlan:value=>findTaskPlan(p,value),navigate,
+  void ModernoProjectTaskDetail.open(p,id,{getProject,pin,section,findPlan:value=>{const project=getProject();return project?findTaskPlan(project,value):null;},navigate,
    canLocate:ModernoProjectTaskDetail.canPlace()&&plans(p).some(row=>row.available&&Boolean(row.type))}).catch(error=>toast(error.message));
  }
  function taskPlan(p,ctx,chosen,ref){
@@ -296,7 +296,10 @@ window.ModernoProjectStudio=(()=>{
     return value?.page===page&&ModernoProjectTaskDetail.matches(value,ref)?[{id:String(task.id),title:task.title||'Tarea',x:value.x,y:value.y}]:[];
    }),
    onOpen:id=>{if(valid())openTaskDetail(p,id);},
-   onCreate:value=>{if(valid()&&ModernoProjectTaskDetail.canPlace())openTaskDetail(p,null,{value,name:chosen.file.name||'Plano',valid});},
+   onCreate:value=>{if(valid()&&ModernoProjectTaskDetail.canPlace())openTaskDetail(p,null,{value,name:chosen.file.name||'Plano',valid:async()=>{
+    const project=inProject();
+    return project?.id===p.id&&identity()===own&&section()==='planos'&&Boolean((await findTaskPlan(project,value))?.available);
+   }});},
    onCancel:()=>{if(valid()&&!ctx.taskPlacement?.busy)ctx.taskPlacement=null;},
    async onPlace(value){
     const pending=ctx.taskPlacement;

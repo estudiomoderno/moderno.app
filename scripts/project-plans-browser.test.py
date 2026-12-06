@@ -150,6 +150,8 @@ def check_task_location(page,pdf):
  expect(detail.get_by_role('button',name='Acta de prueba.pdf',exact=True)).to_be_disabled()
  detail.get_by_role('button',name='Editar Descripción',exact=True).click()
  detail.get_by_role('textbox',name='Descripción',exact=True).fill('Descripción actualizada')
+ page.evaluate("state.projects[0]=structuredClone(state.projects[0]);render()")
+ expect(detail.get_by_role('textbox',name='Descripción',exact=True)).to_have_value('Descripción actualizada')
  detail.get_by_role('button',name='Guardar Descripción',exact=True).click()
  expect(description).to_have_text('Descripción actualizada')
  detail.get_by_role('textbox',name='Nuevo comentario',exact=True).fill('Comentario desde Sheet 9')

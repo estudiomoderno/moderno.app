@@ -67,19 +67,19 @@ const ModernoProjectTaskDetail=(()=>{
   active=null;entry.component?.unmount();entry.host.remove();
  }
  function validate(){if(active&&!active.allowed())close(active);}
- async function open(p,id,{visible,pin=null,section,findPlan,navigate,canLocate}){
-  if(active||!visible())return;
+ async function open(p,id,{getProject,pin=null,section,findPlan,navigate,canLocate}){
+  if(active||!getProject())return;
   const creating=id==null,task=taskByKey(p,id);
   if(!creating&&!task)return;
   const focus=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
   const stored=location(task?.planLocation);
   const plan=stored?await findPlan(stored):null;
-  if(active||!visible()||(!creating&&taskByKey(p,id)!==task))return;
-  const host=document.createElement('div');host.className='studio-task-detail-host';document.body.append(host);
+  if(active||!getProject()||(!creating&&taskByKey(getProject(),id)!==task))return;
+  const host=document.createElement('div');host.className='studio-task-detail-host';host.dataset.projectTaskDetail='';document.body.append(host);
   const session=fileViewIdentity(),openedIn=section();
-  const allowed=()=>visible()&&fileViewIdentity()===session&&section()===openedIn;
+  const allowed=()=>Boolean(getProject())&&fileViewIdentity()===session&&section()===openedIn;
   const entry={host,allowed,busy:false};active=entry;
-  const current=()=>taskByKey(p,id);
+  const current=()=>taskByKey(getProject(),id);
   const valid=()=>active===entry&&allowed();
   const get=()=>{
    if(!valid()||entry.busy)throw Error('La tarea o el proyecto ha cambiado.');
@@ -87,9 +87,9 @@ const ModernoProjectTaskDetail=(()=>{
    if(!creating&&!latest)throw Error('La tarea ya no está disponible.');
    return latest;
   };
-  const change=async (previous,next)=>{
+  const change=async (project,previous,next)=>{
    entry.busy=true;
-   try{return await store(p,previous,next,valid);}
+   try{return await store(project,previous,next,()=>valid()&&getProject()===project);}
    finally{entry.busy=false;}
   };
   const placementView=pin?{name:pin.name,page:pin.value.page,available:true}:
@@ -99,6 +99,7 @@ const ModernoProjectTaskDetail=(()=>{
    if(active!==entry)return;
    const next=entry.afterClose;
    close(entry);
+   _rtFlushRerender();
    if(entry.allowed())next?.();
   });
   entry.component=ModernoProfileComponent.mountProjectStudio(host,()=>{onClose();toast('No se pudo abrir el detalle de la tarea.');});
@@ -107,30 +108,31 @@ const ModernoProjectTaskDetail=(()=>{
    files:(task?.files||[]).map(raw=>{const file=tkFileObj(raw);return {name:file.name||'Archivo adjunto',available:Boolean(!file.subiendo&&fileSrc(file))};}),
    finalFocus:()=>focus?.isConnected?focus:null,onClose,
    onSave:async (patch,confirmed)=>{
-    const previous=get(),latest=values(previous);
+    const previous=get(),project=getProject(),latest=values(previous);
     if(Object.keys(patch).some(key=>!same(latest[key],baseline[key])))throw Error('Otra edición cambió estos datos. Vuelve a abrir el detalle.');
     const fields={...latest,...patch};
     if(!fields.title.trim())throw Error('Escribe el nombre de la tarea.');
-    const next={...previous,id:previous?.id??nextId(p),type:previous?.type||'Diseño',title:fields.title.trim(),
+    const next={...previous,id:previous?.id??nextId(project),type:previous?.type||'Diseño',title:fields.title.trim(),
      description:fields.description,col:fields.status,due:fields.dueDate,important:fields.priority==='important'};
     if(previous&&Object.hasOwn(previous,'done')&&Object.hasOwn(patch,'status'))next.done=fields.status==='listo';
     taskSetAssignees(next,fields.collaboratorIds);
     if(creating&&pin){if(!canPlace()||!await pin.valid())throw Error('El plano ha cambiado. Selecciona de nuevo el punto.');next.planLocation=pin.value;}
-    if(!confirmed&&next.col!=='pend'&&(!previous||previous.col==='pend')&&taskBlocked(p,next)){
+    if(!confirmed&&next.col!=='pend'&&(!previous||previous.col==='pend')&&taskBlocked(project,next)){
      const error=Error('Hay tareas previas sin terminar. Confirma para cambiar el estado igualmente.');
      error.code='task-dependencies';throw error;
     }
-    baseline=values(await change(previous,next));
+    baseline=values(await change(project,previous,next));
     return baseline;
    },
    onComment:async text=>{
     const previous=get(),comment=taskComment(text);
-    const next=await change(previous,{...previous,comments:tkMergeComments(previous.comments,[comment])});
+    const next=await change(getProject(),previous,{...previous,comments:tkMergeComments(previous.comments,[comment])});
     return next.comments;
    },
    onFile:index=>{
-    const latest=get(),file=latest.files?.[index];
-    if(file)wsOpenAttachment(p.id,p.tasks.indexOf(latest),index,()=>valid()&&current()?.files?.[index]===file);
+    if(!valid()||entry.busy)return;
+    const project=getProject(),latest=current(),file=latest?.files?.[index];
+    if(file)wsOpenAttachment(project.id,project.tasks.indexOf(latest),index,()=>valid()&&current()?.files?.[index]===file);
    },
    onLocation:async action=>{
     const latest=get();
@@ -138,7 +140,8 @@ const ModernoProjectTaskDetail=(()=>{
     if(!same(latest.planLocation,locationBaseline))throw Error('La ubicación ha cambiado. Vuelve a abrir la tarea.');
     if(action==='remove'){
      entry.busy=true;
-     try{await saveLocation(p,latest,null,locationBaseline,valid);locationBaseline=undefined;return null;}
+     const project=getProject();
+     try{await saveLocation(project,latest,null,locationBaseline,()=>valid()&&getProject()===project);locationBaseline=undefined;return null;}
      finally{entry.busy=false;}
     }
     const value=location(latest.planLocation),row=value&&await findPlan(value);
@@ -149,9 +152,11 @@ const ModernoProjectTaskDetail=(()=>{
     return null;
    },
    onMore:()=>queueMicrotask(()=>{
-    const latest=get();
+    if(!valid()||entry.busy)return;
+    const project=getProject(),latest=current();
+    if(!latest)return;
     close(entry);
-    taskModal(p.id,p.tasks.indexOf(latest));
+    taskModal(project.id,project.tasks.indexOf(latest));
    }),
   });
  }
