@@ -9,6 +9,12 @@ test('independent records and fields survive',()=>{
  assert.equal(b[0].name,'A');
 });
 test('conflicting values never silently win',()=>assert.throws(()=>merge({a:1},{a:2},{a:3}),/Conflicto/));
+test('collaborative moves keep each task position together',()=>{
+ const base={id:1,title:'Tarea',planLocation:{page:1,x:.4,y:.4}};
+ const left={...base,planLocation:{...base.planLocation,x:.5}},right={...base,planLocation:{...base.planLocation,y:.6}};
+ assert.throws(()=>merge(base,left,right),/ubicación de la tarea/);
+ assert.deepEqual(merge(base,left,{...base,title:'Título nuevo'}),{...left,title:'Título nuevo'});
+});
 test('delete versus edit conflicts',()=>assert.throws(()=>merge([{id:1,a:1}],[],[{id:1,a:2}]),/Conflicto/));
 test('independent additions and deletion survive',()=>assert.deepEqual(merge([{id:1}],[{id:2}],[{id:1},{id:3}]),[{id:3},{id:2}]));
 test('matching edits are idempotent',()=>assert.deepEqual(merge({a:1},{a:2},{a:2}),{a:2}));

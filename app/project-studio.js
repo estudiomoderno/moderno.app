@@ -22,7 +22,7 @@ window.ModernoProjectStudio=(()=>{
    contexts.set(id,{
     selected:saved?.selected??null,mode:'list',library:false,views:new Map(),visibility:new Map(),
     planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingSizes:{horizontal:44,vertical:48},
-    taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},
+    taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
     fileFilters:{query:'',format:'',view:'grid',page:0},
     workView:'phases',workTimeline:{scale:'month',date:''},
    });
@@ -238,6 +238,79 @@ window.ModernoProjectStudio=(()=>{
   const entry=notes;
   return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},leave:()=>{notes=null;action?.();}});
  }
+ async function findTaskPlan(p,value){
+  if(String(p.id)!==value.projectId)return null;
+  for(const row of plans(p)){
+   if(row.collection!==value.collection)continue;
+   if(row.file.id!=null&&row.file.id!==''&&value.fileId!=='id:'+row.file.id)continue;
+   const ref=await ModernoProjectTaskDetail.reference(p.id,row.collection,row.file);
+   if(ModernoProjectTaskDetail.matches(value,ref))return row;
+  }
+  return null;
+ }
+ function finishTaskFocus(ctx){
+  const handle=projectPlanDialog,focus=ctx.taskFocus;
+  if(!handle||!focus||focus.key!==ctx.selected)return;
+  ctx.taskFocus=null;
+  Promise.resolve(handle.showTaskPoint(focus.value,focus.id)).then(found=>{
+   if(found===false&&projectPlanDialog===handle)toast('La página de la tarea no está disponible en este plano.');
+  }).catch(error=>toast(error.message));
+ }
+ function openTaskDetail(p,id,pin=null){
+  const own=identity();
+  const visible=()=>inProject()===p&&own===identity();
+  const navigate=({id,value,row,place,expected})=>{
+   if(!visible())return;
+   const ctx=context(),fromPlan=section()==='planos';
+   if(place){
+    ctx.taskPlacement={id,expected,busy:false};
+    ctx.planPanel=true;
+   }else{
+    ctx.taskPlacement=null;
+    ctx.taskFocus={id,value,key:row.key};
+    ctx.projectLayers={...ctx.projectLayers,tareas:true};
+    if(innerWidth<768)ctx.planPanel=false;
+   }
+   if(!fromPlan){
+    if(row?.available)ctx.selected=row.key;
+    projTab('planos');
+   }else if(row?.available&&row.key!==ctx.selected)select(row.key);
+   else{
+    paintPlanSidebar();
+    projectPlanDialog?.visibility(planVisibility(ctx,ctx.selected));
+    projectPlanDialog?.refreshTasks();
+    finishTaskFocus(ctx);
+   }
+  };
+  void ModernoProjectTaskDetail.open(p,id,{visible,pin,section,findPlan:value=>findTaskPlan(p,value),navigate,
+   canLocate:ModernoProjectTaskDetail.canPlace()&&plans(p).some(row=>row.available&&Boolean(row.type))}).catch(error=>toast(error.message));
+ }
+ function taskPlan(p,ctx,chosen,ref){
+  const own=identity(),fileSource=fileSrc(chosen.file),version=String(chosen.file.planVersion||1)+':'+String(chosen.file.planAnnotations?.revision||'original');
+  const valid=()=>inProject()===p&&identity()===own&&section()==='planos'&&ctx.selected===chosen.key&&
+   p[chosen.collection]?.includes(chosen.file)&&fileSrc(chosen.file)===fileSource&&
+   String(chosen.file.planVersion||1)+':'+String(chosen.file.planAnnotations?.revision||'original')===version;
+  return {ref,valid,canPlace:ModernoProjectTaskDetail.canPlace,placement:()=>valid()&&ModernoProjectTaskDetail.canPlace()&&ctx.taskPlacement,
+   markers:page=>(p.tasks||[]).flatMap(task=>{
+    const value=ModernoProjectTaskDetail.location(task.planLocation);
+    return value?.page===page&&ModernoProjectTaskDetail.matches(value,ref)?[{id:String(task.id),title:task.title||'Tarea',x:value.x,y:value.y}]:[];
+   }),
+   onOpen:id=>{if(valid())openTaskDetail(p,id);},
+   onCreate:value=>{if(valid()&&ModernoProjectTaskDetail.canPlace())openTaskDetail(p,null,{value,name:chosen.file.name||'Plano',valid});},
+   onCancel:()=>{if(valid()&&!ctx.taskPlacement?.busy)ctx.taskPlacement=null;},
+   async onPlace(value){
+    const pending=ctx.taskPlacement;
+    if(!valid()||!pending||pending.busy)return;
+    const task=(p.tasks||[]).find(task=>String(task.id)===pending.id);
+    pending.busy=true;
+    try{
+     await ModernoProjectTaskDetail.saveLocation(p,task,value,pending.expected,()=>valid()&&ctx.taskPlacement===pending);
+     ctx.taskPlacement=null;
+     toast('Ubicación guardada en este navegador');
+    }finally{pending.busy=false;}
+   },
+  };
+ }
  function showTasks(panel,p,ctx){
   const native=[...panel.children],own=identity();
   const valid=()=>panel.isConnected&&inProject()===p&&section()==='tareas'&&identity()===own;
@@ -266,7 +339,7 @@ window.ModernoProjectStudio=(()=>{
    });
    mount(host(panel,'studio-task-board'),{kind:'task-board',native,tickets,initialFilter:ctx.taskBoardFilter,
     onFilter:value=>{if(valid())ctx.taskBoardFilter=value;},
-    onOpen:edit,onNew:column=>edit(undefined,column),
+    onOpen:id=>{if(valid())openTaskDetail(p,id);},onNew:column=>edit(undefined,column),
     onMove:(id,column)=>queueMicrotask(()=>{
      if(!valid())return;
      const task=(p.tasks||[]).find(task=>String(task.id)===id);
@@ -356,6 +429,7 @@ window.ModernoProjectStudio=(()=>{
  }
  function refresh(){
   cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
+  ModernoProjectTaskDetail.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p)return;
   const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel)return;
@@ -363,6 +437,7 @@ window.ModernoProjectStudio=(()=>{
    dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
   }
   const ctx=context(),sec=section();
+  if(sec!=='planos'&&sec!=='tareas'){ctx.taskPlacement=null;ctx.taskFocus=null;}
   if(sec!=='planos')paintPlanDock(host(panel.parentElement,'studio-plan-dock is-fixed'),p,ctx);
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
@@ -423,14 +498,15 @@ window.ModernoProjectStudio=(()=>{
    canvas.innerHTML=ModernoPlanGallery.html(p);
    return;
   }
-  if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;return;}
+  if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;projectPlanDialog.refreshTasks();finishTaskFocus(ctx);return;}
   if(chosen){
    const own=owner;
    queueMicrotask(()=>{if(!canvas.isConnected||identity()!==own||project()?.id!==p.id||projectPlanDialog)return;
     if(!chosen.type){canvas.textContent='El formato de este plano no es compatible con el visor.';return;}
     projectPlanOpen(p.id,chosen.index,chosen.collection,{
      host:canvas,presentation,context:ctx.views.get(chosen.key),visibility:presentation?planVisibility(ctx,chosen.key):ctx.visibility.get(chosen.key),
-     onReady:presentation?paintPlanSidebar:paintPlanToolbar,
+     onReady:presentation?()=>{paintPlanSidebar();finishTaskFocus(ctx);}:paintPlanToolbar,
+     taskPlan:presentation?ref=>taskPlan(p,ctx,chosen,ref):null,
      onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),
      onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>{if(shopping)ctx.library=true;render();},
     });

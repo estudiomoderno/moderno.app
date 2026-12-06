@@ -13,6 +13,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './vendor/r
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './vendor/reui/sheet';
 import { ProjectTaskList } from './project-task-list';
 import { Page as ProjectTaskBoard } from './licensed/project-task-board/page';
+import { ProjectTaskDetail } from './project-task-detail';
+import { ProjectTaskPlanLayer, ProjectTaskPlacement } from './project-task-plan-layer';
 import { ProjectDiary } from './project-diary';
 import { ProjectFiles } from './project-files';
 import { ProjectFinanceSummary } from './finance-insights';
@@ -122,6 +124,9 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='shopping-split')return <ShoppingSplit {...p}/>;
  if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
  if(p.kind==='task-board')return <ProjectTaskBoard {...p}/>;
+ if(p.kind==='task-detail')return <ProjectTaskDetail {...p}/>;
+ if(p.kind==='task-plan-layer')return <ProjectTaskPlanLayer {...p}/>;
+ if(p.kind==='task-placement')return <ProjectTaskPlacement {...p}/>;
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
  if(p.kind==='files')return <ProjectFiles {...p}/>;
  if(p.kind==='finance-summary')return <ProjectFinanceSummary {...p}/>;

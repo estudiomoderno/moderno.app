@@ -140,6 +140,7 @@ lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
 lucide-react/dist/esm/icons/history.mjs:
+lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/italic.mjs:
 lucide-react/dist/esm/icons/landmark.mjs:
 lucide-react/dist/esm/icons/layers.mjs:
@@ -155,6 +156,7 @@ lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/log-out.mjs:
 lucide-react/dist/esm/icons/mail.mjs:
+lucide-react/dist/esm/icons/map-pin.mjs:
 lucide-react/dist/esm/icons/map.mjs:
 lucide-react/dist/esm/icons/maximize.mjs:
 lucide-react/dist/esm/icons/message-square.mjs:
@@ -165,6 +167,7 @@ lucide-react/dist/esm/icons/notebook-pen.mjs:
 lucide-react/dist/esm/icons/package.mjs:
 lucide-react/dist/esm/icons/palette.mjs:
 lucide-react/dist/esm/icons/panel-left.mjs:
+lucide-react/dist/esm/icons/paperclip.mjs:
 lucide-react/dist/esm/icons/pencil-line.mjs:
 lucide-react/dist/esm/icons/pencil.mjs:
 lucide-react/dist/esm/icons/pin.mjs:

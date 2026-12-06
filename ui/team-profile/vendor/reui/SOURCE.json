@@ -300,7 +300,7 @@
     "context-menu.tsx": {
       "path": "registry/bases/base/ui/context-menu.tsx",
       "git_blob": "3fc2b82c358ed8f592a6a13539bb051c9d978d19",
-      "adaptation": "Unchanged source."
+      "adaptation": "Add optional portal container for CSS isolation."
     },
     "progress.tsx": {
       "path": "registry/bases/base/ui/progress.tsx",

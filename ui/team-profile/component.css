@@ -21,6 +21,7 @@
 @source "./licensed/project-folder-track.ts";
 @source "./licensed/project-plan-sidebar.tsx";
 @source "./licensed/project-task-board/*.tsx";
+@source "./licensed/project-task-detail/*.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";
