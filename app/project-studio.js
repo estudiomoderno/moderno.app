@@ -1,7 +1,7 @@
 /* Project workspace composition. Records, uploads, editors and save contracts stay owned by the app. */
 window.ModernoProjectStudio=(()=>{
  'use strict';
- const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,pendingDockFocus=null,ganttModule;
+ const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,pendingDockFocus=null,ganttModule,notesTimer;
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
@@ -85,6 +85,7 @@ window.ModernoProjectStudio=(()=>{
    },
    onWork:()=>{if(valid()&&activeSection!=='obra')projTab('obra');},
    onDiary:projectDiaryAccess()?()=>{if(valid()&&activeSection!=='diario')projTab('diario');}:undefined,
+   onNotes:()=>{if(valid()&&activeSection!=='notas')projTab('notas');},
   });
  }
  function paintPlanSidebar(){
@@ -202,10 +203,16 @@ window.ModernoProjectStudio=(()=>{
  function remember(){if(current&&projectPlanDialog?.workspace&&projectPlanDialog.context){current.context.views.set(current.context.selected,projectPlanDialog.context());}}
  function dirty(){return !!notes&&(notes.busy||notes.value!==notes.base);}
  function validNotes(entry=notes){return !!entry&&entry.owner===identity()&&eligible()&&byBrand(state.projects||[]).some(p=>p.id===entry.pid);}
- function notesProps(){return {kind:'notes',value:notes.value,busy:notes.busy,dirty:dirty(),error:notes.error,status:notes.status,readOnly:notes.readOnly,onChange:value=>{notes.value=value;notes.error='';notes.status='';paintNotes();},onSave:()=>saveNotes().catch(()=>{})};}
- function paintNotes(){const target=document.querySelector('.studio-notes-host');if(target&&notes)mount(target,notesProps());}
+ function editNotes(value){
+  if(!validNotes()||notes.busy||notes.readOnly)return;
+  const entry=notes;entry.value=value;entry.error='';entry.status='';paintNotes();
+  clearTimeout(notesTimer);notesTimer=setTimeout(()=>{if(notes===entry&&dirty())saveNotes().catch(()=>{});},1200);
+ }
+ function notesProps(){return {kind:'notes',value:notes.value,busy:notes.busy,dirty:dirty(),error:notes.error,status:notes.status,readOnly:notes.readOnly,onChange:editNotes,onSave:()=>saveNotes().catch(()=>{})};}
+ function paintNotes(){const target=document.querySelector('.studio-notes-fallback');if(target&&notes)mount(target,notesProps());ModernoProjectNotes.updateLegacy();}
  async function saveNotes(){
   const entry=notes;if(!validNotes(entry)||entry.busy||entry.readOnly)return false;
+  clearTimeout(notesTimer);
   const p=state.projects.find(p=>p.id===entry.pid),previous=p.notes;
   if(String(previous??'')!==entry.base){entry.error='Las notas han cambiado desde otro lugar. Conserva tu texto y vuelve a abrirlas antes de guardar.';paintNotes();throw Error(entry.error);}
   entry.busy=true;entry.error='';paintNotes();p.notes=entry.value;
@@ -217,9 +224,11 @@ window.ModernoProjectStudio=(()=>{
   finally{entry.busy=false;paintNotes();}
  }
  function navigate(action){
+  if(ModernoProjectNotes.navigate(action))return true;
   if(!dirty())return false;
   if(!validNotes())return false;
   if(notes.busy){toast('Espera a que termine el guardado de las notas.');return true;}
+  clearTimeout(notesTimer);
   const entry=notes;
   return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},leave:()=>{notes=null;action?.();}});
  }
@@ -469,9 +478,10 @@ window.ModernoProjectStudio=(()=>{
   mount(target,{kind:'finance-summary',native,metrics});
  }
  function refresh(){
-  cleanup();const next=identity();if(next!==owner){contexts.clear();notes=null;owner=next;}
+  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();contexts.clear();notes=null;owner=next;}
   ModernoProjectTaskDetail.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
+  if(!p||section()!=='notas')ModernoProjectNotes.stop();
   if(!p)return;
   const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel)return;
   if(dock){
@@ -489,7 +499,13 @@ window.ModernoProjectStudio=(()=>{
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};
-   panel.replaceChildren();const target=host(panel,'studio-notes-host');mount(target,notesProps());return;
+   const entry=notes,key=JSON.stringify([owner,p.id]);
+   panel.classList.add('studio-panel-notes');panel.replaceChildren();
+   const target=host(panel,'studio-notes-host');
+   const selectedProject=()=>inProject()?.id===p.id&&section()==='notas'&&identity()===entry.owner?inProject():null;
+   ModernoProjectNotes.show(target,{key,project:selectedProject,valid:()=>Boolean(selectedProject()),selection:ctx.notePage,
+    select:id=>{ctx.notePage=id;},legacy:()=>({value:entry.value,busy:entry.busy,dirty:dirty(),readOnly:entry.readOnly,error:entry.error,status:entry.status}),
+    editLegacy:editNotes,saveLegacy:saveNotes,onFailure:()=>{target.classList.add('studio-notes-fallback');mount(target,notesProps());}});return;
   }
   if(sec==='listas'){
    if(state.view==='estancia'&&window.ModernoProjectShopping&&!panel.firstChild){
@@ -568,6 +584,6 @@ window.ModernoProjectStudio=(()=>{
   if(unchanged&&hasCanvas&&current.presentation===(section()==='planos')&&projectPlanDialog?.workspace){retained=current.canvas?.querySelector('.project-plan-dialog');retained?.remove();}
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
- window.addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,dirty,navigate,remember,saveNotes,groups,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
+ window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()){event.preventDefault();event.returnValue='';}});
+ return {refresh,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,groups,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
 })();

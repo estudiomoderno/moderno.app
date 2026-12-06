@@ -10,6 +10,7 @@ files.push('brand/finance-icons/folder-simple-star-light.svg','brand/finance-sum
 files.push('unsaved-changes.js','agenda-grid.js','document-editor.js','document-pdf.js','brand/document-editor.css',
  'gestoria.js', ...['pdf.js','pdf.worker.js','writer.js','LiberationSans-Regular.ttf','LiberationSans-Bold.ttf','LiberationSerif-Regular.ttf','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm','cmaps/UniJIS-UCS2-H.bcmap'].map(name=>'brand/document-pdf/'+name));
 files.push('project-shopping.js','project-studio.js','brand/project-studio.css','project-work-gantt.js','project-task-detail.js','brand/planos/check-square-offset-light.svg');
+files.push('project-notes.js','brand/project-notes/frame.html','brand/project-notes/index.js','brand/project-notes/index.css','brand/project-notes/style.css');
 files.push('projects-overview.js','project-insights.js');
 files.push('catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css');
 files.push('router.js','retire-project-trial.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css');
@@ -47,7 +48,9 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   // Fixed public origin and resources, no authentication or arbitrary target URLs.
   const documentChunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url)))
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/office-documents/chunks/'+name);
-  const entries=[...files,...documentChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
+  const noteChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url)))
+    .filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas)-[0-9A-Z]+\.js$/.test(name)).sort().map(name=>'brand/project-notes/chunks/'+name);
+  const entries=[...files,...documentChunks,...noteChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
   entries.push(['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;

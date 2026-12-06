@@ -9315,7 +9315,7 @@ function saveAsTemplateDo(pid){
   if(!name.trim()){ toast("Escribe un nombre para la plantilla"); return; }
   const c=JSON.parse(JSON.stringify(p));
   c.id=Date.now(); c.tpl=true; c.num="PLANTILLA"; c.name=name.trim(); c.client=null; c.comments=[]; c.chat=[]; c.files=[]; c.cliShare=null; c.cliChat=[];
-  if(vaciar){ c.tasks=[]; c.rooms=[]; c.phases=null; c.total=0; c.payPlan=[]; c.notes=""; c.docs=[]; c.obraPlanos=[]; c.obraAgenda=[]; }
+  if(vaciar){ c.tasks=[]; c.rooms=[]; c.phases=null; c.total=0; c.payPlan=[]; c.notes=""; if(ModernoProjectNotes.isWorkspace(c.note))delete c.note; c.docs=[]; c.obraPlanos=[]; c.obraAgenda=[]; }
   closeModal();
   c.tasks=cloneTasksWithDeps(c.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; });
   (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; delete x.file; }));
@@ -11875,7 +11875,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.68";
+const MODERNO_VER="v2.0.69";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14177,7 +14177,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2068"></script>
+<script src="/profile-component.js?v=2069"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14208,9 +14208,10 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2068">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2069">
 <script src="/project-task-detail.js?v=2"></script>
 <script src="/project-shopping.js?v=2066"></script>
-<script src="/project-studio.js?v=2068"></script>
+<script src="/project-notes.js?v=1"></script>
+<script src="/project-studio.js?v=2069"></script>
 </body>
 </html>

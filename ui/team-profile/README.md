@@ -75,4 +75,8 @@ Compras usa `@reui/wishlist-5`, `@reui/wishlist-1`, `@reui/product-grid-3` y `@r
 
 El Diario usa la composición original de [Timeline 4 en Base Nova](https://reui.io/blocks/application/timeline/timeline-4). `npm run install:project-diary` verifica los tres archivos del bloque y adapta el código de la cronología, los avatares, el menú y los adjuntos a visitas reales. Las tareas abren Sheet 9 y guardan una referencia a la foto de la visita mediante `files[].src`. Las fotos antiguas sin identificador se vinculan por su posición en la visita, cuyo formulario añade las nuevas fotos al final.
 
+Notas combina Sidebar 3, Rich Text Editor 1 y Whiteboard 1 en Base Nova. Ejecuta `npm run install:project-notes` con la licencia ReUI del entorno y `npm run build:project-notes` desde este directorio. El instalador comprueba los archivos de los tres bloques y usa los motores locales Tiptap 3.35.1 y Excalidraw 0.18.1 con licencia MIT. El lienzo carga sus fuentes desde la aplicación.
+
+`app/project-notes.js` usa la copia local y la sincronización del proyecto vigentes. Los cuadernos se serializan en `project.note` con el prefijo `moderno-notas/1`; `project.notes` sigue siendo el texto histórico. Las imágenes se guardan mediante el Storage privado existente. La reversión de la interfaz conserva ambos campos y las imágenes de las notas.
+
 Obra compila la composición principal de `@reui/gantt-1` (Project Timeline, Base Nova) en su módulo de carga diferida. Ejecuta `npm run install:project-work-gantt` con la licencia del entorno antes de compilar. El instalador comprueba el recurso completo y conecta su cronograma con los capítulos y trabajos de Moderno.app.

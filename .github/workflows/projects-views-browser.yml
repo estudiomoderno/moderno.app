@@ -13,6 +13,10 @@ on:
       - ui/team-profile/project-diary.tsx
       - ui/team-profile/install-project-diary.mjs
       - ui/team-profile/project-task-detail.tsx
+      - app/project-notes.js
+      - app/brand/project-notes/**
+      - ui/team-profile/project-notes/**
+      - scripts/project-notes-browser.test.py
       - scripts/project-sections-browser.test.py
       - app/project-shopping.js
       - ui/team-profile/project-shopping.tsx
@@ -141,6 +145,12 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/install-project-shopping.mjs scripts/project-shopping-browser.test.py; then
             python scripts/project-shopping-browser.test.py
+          fi
+
+      - name: Validar cuadernos, edición, exportación y recuperación de notas ficticias
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-notes.js app/brand/project-notes app/project-studio.js ui/team-profile/project-notes scripts/project-notes-browser.test.py; then
+            python scripts/project-notes-browser.test.py
           fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios

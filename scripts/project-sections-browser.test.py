@@ -75,7 +75,7 @@ try:
    assert page.evaluate("ModernoProjectDocuments.category(state.projects[0].files[0])==='planos'")
    page.evaluate("projectFileMove(9001,0);projTab('planos')")
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(5)
+   expect(dock.get_by_role('button')).to_have_count(6)
    dock.get_by_role('button',name='Obra',exact=True).press('Enter')
    expect(dock.get_by_role('button',name='Obra',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.plan-gallery,.studio-plan-sidebar,.studio-tasks-toolbar')).to_have_count(0)
