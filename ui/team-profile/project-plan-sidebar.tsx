@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, ShoppingCartIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
@@ -213,8 +213,8 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
   )
 }
 
-export function ProjectPlanDock({ section, open, onPlans, onTasks, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; container: HTMLElement;
+export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; container: HTMLElement;
 }) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
@@ -235,6 +235,13 @@ export function ProjectPlanDock({ section, open, onPlans, onTasks, container }: 
             <ListChecksIcon aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent container={container}>Tareas</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "listas" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Compras" aria-pressed={section === "listas"} onClick={onShopping} />}>
+            <ShoppingCartIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Compras</TooltipContent>
         </Tooltip>
       </ButtonGroup>
     </div>

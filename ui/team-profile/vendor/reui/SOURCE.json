@@ -307,6 +307,11 @@
       "git_blob": "43df6eb11e1c55ad939e24dc408042efa6fe8f93",
       "adaptation": "Unchanged source."
     },
+    "accordion.tsx": {
+      "path": "https://ui.shadcn.com/r/styles/base-nova/accordion.json",
+      "git_blob": "63000e535868dc6a2570033f3da811d902382e4a",
+      "adaptation": "Original Base Nova dependency of the ReUI pattern c-accordion-6."
+    },
     "tree.tsx": {
       "path": "registry-reui/bases/base/reui/tree.tsx",
       "git_blob": "2c942835fbfc07c6106c900b394aa603a42e5524",

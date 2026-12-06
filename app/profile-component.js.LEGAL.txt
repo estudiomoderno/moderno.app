@@ -126,8 +126,10 @@ lucide-react/dist/esm/icons/corner-down-right.mjs:
 lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
+lucide-react/dist/esm/icons/external-link.mjs:
 lucide-react/dist/esm/icons/eye-off.mjs:
 lucide-react/dist/esm/icons/eye.mjs:
+lucide-react/dist/esm/icons/file-down.mjs:
 lucide-react/dist/esm/icons/file-text.mjs:
 lucide-react/dist/esm/icons/file.mjs:
 lucide-react/dist/esm/icons/files.mjs:
@@ -135,11 +137,13 @@ lucide-react/dist/esm/icons/folder-kanban.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
 lucide-react/dist/esm/icons/funnel.mjs:
+lucide-react/dist/esm/icons/grid-2x2.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
 lucide-react/dist/esm/icons/history.mjs:
+lucide-react/dist/esm/icons/image.mjs:
 lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/italic.mjs:
 lucide-react/dist/esm/icons/landmark.mjs:
@@ -147,8 +151,10 @@ lucide-react/dist/esm/icons/layers.mjs:
 lucide-react/dist/esm/icons/layout-dashboard.mjs:
 lucide-react/dist/esm/icons/layout-grid.mjs:
 lucide-react/dist/esm/icons/layout-template.mjs:
+lucide-react/dist/esm/icons/library.mjs:
 lucide-react/dist/esm/icons/life-buoy.mjs:
 lucide-react/dist/esm/icons/list-checks.mjs:
+lucide-react/dist/esm/icons/link.mjs:
 lucide-react/dist/esm/icons/list-filter-plus.mjs:
 lucide-react/dist/esm/icons/list-filter.mjs:
 lucide-react/dist/esm/icons/list-todo.mjs:
@@ -159,6 +165,7 @@ lucide-react/dist/esm/icons/mail.mjs:
 lucide-react/dist/esm/icons/map-pin.mjs:
 lucide-react/dist/esm/icons/map.mjs:
 lucide-react/dist/esm/icons/maximize.mjs:
+lucide-react/dist/esm/icons/message-circle.mjs:
 lucide-react/dist/esm/icons/message-square.mjs:
 lucide-react/dist/esm/icons/messages-square.mjs:
 lucide-react/dist/esm/icons/minus.mjs:

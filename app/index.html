@@ -1264,7 +1264,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36512"></script>
-<script src="/project-ui.js?v=2038"></script>
+<script src="/project-ui.js?v=2066"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365133"></script>
@@ -1273,7 +1273,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-editor.js?v=2044"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
-<script src="/project-documents.js?v=2045"></script>
+<script src="/project-documents.js?v=2066"></script>
 <script src="/plan-options.js?v=202.6"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -7478,9 +7478,13 @@ function toggleShoppingSection(si,button){
  const content=document.getElementById('shopping-section-'+si);
  if(content)content.hidden=!!section._c;else render();
 }
-function vRoom(){
+function vRoom(legacy=false){
   const {p,r} = getRoom();
   if(!p||!r) return vProjects();
+  if(!legacy&&window.ModernoProjectShopping&&window.ModernoProfileComponent&&!_accessLoading&&!state.portalAnon&&
+   ['admin','miembro','colaborador'].includes(_accessRole)&&state.sessionUser&&canView('proyecto')){
+   return '<div class="shopping-room-view"><section id="project-tab-panel" role="tabpanel" aria-label="Compras" tabindex="0"></section></div>';
+  }
   const b = BRAND[p.brand];
   const tot=roomTotal(r), cost=roomCost(r), ben=cost===null?null:tot-cost;
   const q = _capNorm(state.roomSearch||"");
@@ -9007,10 +9011,11 @@ function shoppingMoveStart(ev,si,ii){
  let destination=null;const offsetX=ev.clientX-rect.left,offsetY=ev.clientY-rect.top;
  const move=e=>{
   ghost.style.left=(e.clientX-offsetX)+'px';ghost.style.top=(e.clientY-offsetY)+'px';
-  const hit=document.elementFromPoint(e.clientX,e.clientY);if(hit===gap)return;
+  const hit=button.getRootNode().elementFromPoint?.(e.clientX,e.clientY)||document.elementFromPoint(e.clientX,e.clientY);if(hit===gap)return;
   if(ii==null){const target=hit?.closest('[data-shopping-section]');if(target){const header=document.getElementById('sec-'+target.dataset.shoppingSection);if(header&&header!==source){const after=e.clientY>header.getBoundingClientRect().top+header.offsetHeight/2;const anchor=after?(document.getElementById('shopping-section-'+target.dataset.shoppingSection)||header):header;anchor[after?'after':'before'](gap);destination={si:Number(target.dataset.shoppingSection)+(after?1:0)};}}}
-  else{const card=hit?.closest('.shopping-product-card'),grid=hit?.closest('.shopping-product-grid');if(card&&card!==source){const box=card.getBoundingClientRect(),after=card.classList.contains('shopping-product-row')?e.clientY>box.top+box.height/2:e.clientX>box.left+box.width/2;card[after?'after':'before'](gap);destination={si:Number(card.dataset.shoppingSection),ii:Number(card.dataset.shoppingItem)+(after?1:0)};}else if(grid&&!card){grid.insertBefore(gap,grid.querySelector('.shopping-add-wrap'));if(grid.classList.contains('shopping-flat-products'))destination={si,ii:owner.sections[si].items.length};const section=grid.closest('[id^="shopping-section-"]');if(section){const targetSi=Number(section.id.replace('shopping-section-',''));destination={si:targetSi,ii:owner.sections[targetSi].items.length};}}}
-  if(e.clientY<70)window.scrollBy(0,-18);else if(e.clientY>innerHeight-70)window.scrollBy(0,18);
+  else{const card=hit?.closest('.shopping-product-card'),grid=hit?.closest('.shopping-product-grid');if(card&&card!==source){const box=card.getBoundingClientRect(),after=card.classList.contains('shopping-product-row')?e.clientY>box.top+box.height/2:e.clientX>box.left+box.width/2;(card.closest('li')||card)[after?'after':'before'](gap);destination={si:Number(card.dataset.shoppingSection),ii:Number(card.dataset.shoppingItem)+(after?1:0)};}else if(grid&&!card){grid.insertBefore(gap,grid.querySelector('.shopping-add-wrap'));if(grid.classList.contains('shopping-flat-products'))destination={si,ii:owner.sections[si].items.length};const section=grid.closest('[id^="shopping-section-"]');if(section){const targetSi=Number(section.id.replace('shopping-section-',''));destination={si:targetSi,ii:owner.sections[targetSi].items.length};}}}
+  const scroll=button.closest('.shopping-room-view')?.closest('.main')||button.getRootNode().host?.closest('.main')||window;
+  if(e.clientY<70)scroll.scrollBy(0,-18);else if(e.clientY>innerHeight-70)scroll.scrollBy(0,18);
  };
  const stop=e=>{button.removeEventListener('pointermove',move);button.removeEventListener('pointerup',stop);button.removeEventListener('pointercancel',stop);document.removeEventListener('keydown',cancel);ghost.remove();gap.remove();source.classList.remove('shopping-drag-source');if(e.type==='pointercancel'||e.key==='Escape'||getRoom().r!==owner||!destination)return;
   if(ii==null)shoppingReorder(si,null,Math.min(owner.sections.length-1,destination.si-(si<destination.si?1:0)));
@@ -9094,7 +9099,7 @@ function delItem(si,ii){
 }
 
 let itFiles=[], itImg="", itemUploadDraft=null;
-function itemModal(si,ii,fromUrl){
+function itemModal(si,ii,fromUrl,sectionTarget){
   const {r} = getRoom();
   const it = ii>=0 ? r.sections[si].items[ii] : {name:"",url:"",sku:"",supplier:"",price:null,cost:null,qty:1,unit:r.kind==="pav"?"m2":"ud",status:"Revisión Cliente",img:"",files:[]};
   itFiles=[...(it.files||[])]; itImg=it.img||""; itLibId=it.libId;
@@ -9115,7 +9120,7 @@ function itemModal(si,ii,fromUrl){
     <div><label for="itSup">Proveedor</label><input id="itSup" list="dlProvs" value="${ModernoDaily.escape(it.supplier||"")}" placeholder="De tu agenda o libre">${dlProvs()}</div>
     <div><label for="itSku">Referencia / variante</label><input id="itSku" value="${ModernoDaily.escape(it.sku||"")}"></div>
   </div>
-  ${shoppingRoomLabelEditor(si,ii)}
+  ${shoppingRoomLabelEditor(si,ii,sectionTarget)}
   </section>
 
   </div><div class="product-editor-column">
@@ -9159,7 +9164,7 @@ function itemModal(si,ii,fromUrl){
   itDrawThumb(); delete _mgLast.it; unitSum("itQty","itPrice","itUnit","itSum","itCost");
   itemUploadDraft={form:document.getElementById("itName"),files:itFiles,pending:0};
   itDrawFiles();
-  itemUploadDraft.source={p:getRoom().p,r,section:r.sections[si],item:ii>=0?it:null,owner:shoppingProductIdentity()};
+  itemUploadDraft.source={p:getRoom().p,r,section:r.sections[si],item:ii>=0?it:null,owner:shoppingProductIdentity(),sectionTarget,sectionLabel:sectionTarget?shoppingRoomLabel(sectionTarget):null};
   itemUploadDraft.signature=shoppingProductDraftSignature();
   if(fromUrl&&ii<0){ ProductClipper.open('lista',si); }
 }
@@ -9217,7 +9222,13 @@ function saveItem(si,ii){
   const {p,r} = getRoom();
   if(ii>=0&&itemUploadDraft?.source&&!shoppingProductEditorTarget(si,ii,true))return;
   const label=String(document.getElementById('itLabel')?.value||'').trim();
+  const source=itemUploadDraft?.source;
+  if(ii<0&&source?.sectionTarget&&(!itemDraftActive(itemUploadDraft)||source.p!==p||source.r!==r||
+   shoppingProductIdentity()!==source.owner||!r.sections.includes(source.sectionTarget))){
+   toast('La sección ya no está disponible. Vuelve a abrir la ficha.');return;
+  }
   let target=shoppingRoomLabelTarget(r,label);
+  if(ii<0&&source?.sectionTarget&&shoppingLabelKey(source.sectionLabel)===shoppingLabelKey(label))target=r.sections.indexOf(source.sectionTarget);
   if(ii>=0&&shoppingLabelKey(shoppingRoomLabel(r.sections[si]))===shoppingLabelKey(label))target=si;
   if(ii>=0&&target!==si&&_accessRole==='colaborador'){toast('Un administrador debe cambiar la etiqueta de este producto');return;}
   const it = { ...(ii>=0?r.sections[si].items[ii]:{}), libId:itLibId, name:document.getElementById("itName").value||"Producto",
@@ -11849,7 +11860,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.65";
+const MODERNO_VER="v2.0.66";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12363,7 +12374,8 @@ function projectCursorContext(){
   return {root:plan,key:JSON.stringify([ESTUDIO_ID,project.id,'plan',plan.dataset.cursorFile,editor.dataset.cursorPage,editor.dataset.cursorRotation])};
  }
  if(!['proyecto','estancia'].includes(state.view))return null;
- return {root:document.getElementById('view'),key:JSON.stringify([ESTUDIO_ID,project.id,state.view==='estancia'?'listas':state.projTab||'tareas',state.view==='estancia'?state.currentRoom:null,state.view==='estancia'?shoppingRoomViewMode:null,state.view==='proyecto'&&state.projTab==='calobra'?'cal':null])};
+ const shopping=state.view==='estancia'?document.querySelector('.studio-project-shopping')?.shadowRoot?.querySelector('[data-shopping-peer-root]'):null;
+ return {root:shopping||document.getElementById('view'),key:JSON.stringify([ESTUDIO_ID,project.id,state.view==='estancia'?'listas':state.projTab||'tareas',state.view==='estancia'?state.currentRoom:null,state.view==='estancia'?shoppingRoomViewMode:null,state.view==='proyecto'&&state.projTab==='calobra'?'cal':null])};
 }
 function presenceTrack(){
  // Presence and ephemeral cursors share one private channel, independent of document synchronization.
@@ -14142,7 +14154,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
-<script src="/project-cursors.js?v=365100"></script>
+<script src="/project-cursors.js?v=2066"></script>
 <script src="/reui-app-shell.js?v=2033"></script>
 <script src="/desktop-shell.js?v=2026"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365146">
@@ -14150,7 +14162,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2055"></script>
+<script src="/profile-component.js?v=2066"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14181,8 +14193,9 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2048">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2066">
 <script src="/project-task-detail.js?v=1"></script>
-<script src="/project-studio.js?v=2051"></script>
+<script src="/project-shopping.js?v=2066"></script>
+<script src="/project-studio.js?v=2066"></script>
 </body>
 </html>
