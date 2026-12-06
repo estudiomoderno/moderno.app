@@ -24,34 +24,40 @@ def expect_project_bar_separator(page):
     && getComputedStyle(separator).backgroundColor===tone && tone!=='rgba(0, 0, 0, 0)';
   }""")
 
-def expect_project_tab_colors(page, count):
+def expect_independent_project_tabs(page, count):
  windows=page.locator('#project-window-bar')
  expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
- expect(windows.locator('[data-folder-raised]')).to_have_count(1)
- stacked=windows.locator('.pw-folder-track > svg > path')
- expect(stacked).to_have_count(count-1)
- assert stacked.evaluate_all("paths=>paths.every(path=>path.classList.contains('fill-black/5')&&path.classList.contains('dark:fill-white/[0.04]'))")
+ expect(windows.get_by_role('tab')).to_have_count(count)
+ expect(windows.locator('.pw-folder-track, [data-folder-raised]')).to_have_count(0)
  for dark in [False,True]:
   page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
   expect_project_bar_separator(page)
   page.wait_for_function("""({count,dark})=>{
-   const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
-   const track=root?.querySelector('.pw-folder-track');
-   const raised=track?.querySelector('[data-folder-raised]');
-   const stacked=track?.querySelectorAll(':scope > svg > path');
-   const tab=track?.querySelector('[aria-selected=true]');
-   if(!raised||!tab||stacked.length!==count-1||root.host.classList.contains('dark')!==dark)return false;
-   const reference=document.createElementNS(raised.namespaceURI,'path');
-   raised.parentElement.append(reference);
-   reference.style.fill='var(--shell-sheet)';
-   const activeFill=getComputedStyle(reference).fill;
-   reference.style.fill=dark?'color-mix(in oklab, white 4%, transparent)':'color-mix(in oklab, black 5%, transparent)';
-   const inactiveFill=getComputedStyle(reference).fill;
+   const host=document.querySelector('#project-window-bar .pw-window-host');
+   const root=host?.shadowRoot;
+   const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger]')||[]];
+   const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
+   if(tabs.length!==count||!active||host.classList.contains('dark')!==dark)return false;
+   const reference=active.appendChild(document.createElement('span'));
+   reference.style.backgroundColor='var(--muted)';
+   const inactiveColor=getComputedStyle(reference).backgroundColor;
+   reference.style.backgroundColor=dark?'color-mix(in oklab, var(--input) 30%, transparent)':'var(--background)';
+   const activeColor=getComputedStyle(reference).backgroundColor;
    reference.remove();
-   if(getComputedStyle(raised).fill!==activeFill||(!dark&&activeFill!=='rgb(255, 255, 255)'))return false;
-   if(![...stacked].every(path=>getComputedStyle(path).fill===inactiveFill))return false;
-   const {x,y,width,height}=tab.getBoundingClientRect();
-   return raised.isPointInFill(new DOMPoint(x+width/2,y+height/2).matrixTransform(raised.getScreenCTM().inverse()));
+   if(activeColor===inactiveColor||getComputedStyle(active).backgroundColor!==activeColor)return false;
+   const header=document.querySelector('#desktop-header');
+   const separator=header.querySelector('.pw-bar-separator').getBoundingClientRect();
+   return tabs.every((tab,index)=>{
+    const style=getComputedStyle(tab),rect=tab.getBoundingClientRect();
+    const previous=tabs[index-1]?.getBoundingClientRect();
+    const title=tab.firstElementChild.getBoundingClientRect();
+    const close=tab.nextElementSibling.getBoundingClientRect();
+    return style.backgroundColor===(tab===active?activeColor:inactiveColor)
+     && parseFloat(style.borderTopLeftRadius)>0 && rect.height===32
+     && rect.top>=header.getBoundingClientRect().top+3 && rect.bottom<=separator.top-3
+     && (!previous||rect.left-previous.right>=3)
+     && title.left<close.left && close.right<=rect.right;
+   });
   }""",arg={'count':count,'dark':dark},timeout=5000)
  page.evaluate("document.body.classList.remove('dark')")
 
@@ -155,7 +161,7 @@ try:
    assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
    for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
     expect(page.locator(selector)).to_have_count(0)
-   if width in [1440,390]:expect_project_tab_colors(page,1)
+   if width in [1440,390]:expect_independent_project_tabs(page,1)
    assert not errors,errors
    if output:page.screenshot(path=str(output/f'empty-{width}.png'))
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
@@ -297,9 +303,9 @@ try:
    page.wait_for_function('state.currentProject===9002')
    expect(page.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_have_attribute('aria-expanded','false')
    expect(page.locator('#project-window-9002')).to_be_visible()
-   if width in [1440,390]:expect_project_tab_colors(page,2)
+   if width in [1440,390]:expect_independent_project_tabs(page,2)
    page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
-   if width in [1440,390]:expect_project_tab_colors(page,2)
+   if width in [1440,390]:expect_independent_project_tabs(page,2)
    assert page.evaluate('ModernoProjectStudio.context().selected')=='files:plan-two'
    assert page.evaluate('projectPlanDialog.context()')==position
    if width in [1440,320]:
@@ -317,9 +323,9 @@ try:
    page.evaluate("()=>{for(let i=3;i<=14;i++)state.projects.push({...structuredClone(state.projects[0]),id:9000+i,num:'PR-'+(9000+i),name:'Proyecto ficticio con un nombre muy largo para revisar su pestaña '+i,files:[]})}")
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
-    if width in [1440,390] and id==9003:expect_project_tab_colors(page,3)
+    if width in [1440,390] and id==9003:expect_independent_project_tabs(page,3)
    expect(windows.get_by_role('tab')).to_have_count(14)
-   expect(windows.locator('[data-folder-raised]')).to_have_count(1)
+   expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
    expect(windows.get_by_role('tab').last).to_have_attribute('data-project','9002')
    page.wait_for_function("""()=>{
     const tabs=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot?.querySelector('.pw-tabs');
@@ -330,15 +336,14 @@ try:
    active=windows.get_by_role('tab',selected=True)
    assert active.evaluate('e=>getComputedStyle(e).fontFamily.includes("Moderno ReUI Inter")')
    expect(active).to_have_css('font-weight','500')
-   assert round(active.bounding_box()['height'])==(44 if width>=1024 else 36)
-   raised_path=windows.locator('[data-folder-raised]').get_attribute('d')
+   assert round(active.bounding_box()['height'])==32
    active.press('ArrowLeft')
    page.wait_for_function('state.currentProject===9013')
-   assert windows.locator('[data-folder-raised]').get_attribute('d')!=raised_path
-   if width in [1440,390]:expect_project_tab_colors(page,14)
+   expect(active).to_have_attribute('data-project','9013')
+   if width in [1440,390]:expect_independent_project_tabs(page,14)
    active.press('End')
    page.wait_for_function('state.currentProject===9002')
-   if width in [1440,390]:expect_project_tab_colors(page,14)
+   if width in [1440,390]:expect_independent_project_tabs(page,14)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    total=page.evaluate('state.projects.length')
    active.press('Delete')
@@ -430,7 +435,7 @@ try:
      const element=root?.querySelector('.style-nova.dark .pw-tabs [aria-selected=true]');
      if(!element)return false;
      const reference=document.createElement('span');
-     reference.style.color='var(--shell-ink)';
+     reference.style.color='var(--foreground)';
      element.append(reference);
      const matches=getComputedStyle(element).color===getComputedStyle(reference).color;
      reference.remove();
