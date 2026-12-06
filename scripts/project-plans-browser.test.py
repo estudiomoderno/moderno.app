@@ -128,6 +128,112 @@ def check_project_reload(page,pdf):
  expect(current_plan).to_have_text('Plano 9101-2.pdf')
  print('PASS: recarga real, orden, proyecto activo, selección, panel y separación por usuario y estudio.',flush=True)
 
+def check_task_location(page,pdf):
+ page.evaluate("""file=>{
+  document.body.classList.remove('dark');
+  const project=state.projects[0];
+  project.files=[{id:'tasks-plan-1',name:'Plano de tareas.pdf',cat:'plano',data:file,type:'application/pdf',planGroupId:'task-plans',planVersion:1}];
+  project.obraPlanos=[];
+  project.tasks=[{id:9501,title:'Tarea para ubicar',col:'pend',description:'Descripción original',assignees:[],
+   comments:[{cid:'sample',who:'Equipo ficticio',txt:'Comentario previo',when:'Hoy'}],files:['Acta de prueba.pdf']}];
+  render();
+ }""",pdf)
+ dock=page.locator('.studio-plan-dock')
+ dock.get_by_role('button',name='Tareas',exact=True).click()
+ board=page.locator('.studio-task-board')
+ card=board.get_by_role('button',name='Tarea para ubicar',exact=True)
+ card.click()
+ detail=page.get_by_role('dialog',name='Detalle de tarea',exact=True)
+ description=detail.get_by_role('button',name='Editar Descripción',exact=True)
+ expect(description).to_have_text('Descripción original')
+ expect(detail.get_by_text('Comentario previo',exact=True)).to_be_visible()
+ expect(detail.get_by_role('button',name='Acta de prueba.pdf',exact=True)).to_be_disabled()
+ detail.get_by_role('button',name='Editar Descripción',exact=True).click()
+ detail.get_by_role('textbox',name='Descripción',exact=True).fill('Descripción actualizada')
+ page.evaluate("state.projects[0]=structuredClone(state.projects[0]);render()")
+ expect(detail.get_by_role('textbox',name='Descripción',exact=True)).to_have_value('Descripción actualizada')
+ detail.get_by_role('button',name='Guardar Descripción',exact=True).click()
+ expect(description).to_have_text('Descripción actualizada')
+ detail.get_by_role('textbox',name='Nuevo comentario',exact=True).fill('Comentario desde Sheet 9')
+ detail.get_by_role('button',name='Comentar',exact=True).click()
+ expect(detail.get_by_text('Comentario desde Sheet 9',exact=True)).to_be_visible()
+ detail.get_by_role('button',name='Ubicar en plano',exact=True).click()
+ expect(detail).to_have_count(0)
+ sidebar=page.locator('.studio-plan-sidebar')
+ if page.locator('.studio-plan-display h2').inner_text()!='Plano de tareas.pdf':
+  sidebar.get_by_role('button',name='Plano de tareas.pdf',exact=True).click()
+ expect(page.locator('.studio-plan-display h2')).to_have_text('Plano de tareas.pdf')
+ nav=page.locator('.studio-plan-navigation')
+ nav.get_by_role('button',name='Página siguiente',exact=True).click()
+ expect(nav).to_contain_text('2 de 2')
+ viewer=page.locator('.studio-plan-display')
+ expect(viewer.locator('.plan-editor')).to_have_attribute('data-task-placement','')
+ canvas=viewer.locator('.plan-sheet canvas+canvas')
+ def point(x,y,right=False):
+  box=canvas.bounding_box()
+  page.mouse.click(box['x']+box['width']*x,box['y']+box['height']*y,button='right' if right else 'left')
+ point(.45,.45)
+ marker=viewer.get_by_role('button',name='Abrir tarea: Tarea para ubicar',exact=True)
+ expect(marker).to_be_visible()
+ icon=marker.locator('img')
+ expect(icon).to_have_attribute('src','/brand/planos/check-square-offset-light.svg')
+ first=page.evaluate("state.projects[0].tasks[0].planLocation")
+ assert first['page']==2 and first['fileId']=='id:tasks-plan-1' and first['revision'].startswith('sha256:'),first
+ assert abs(first['x']-.45)<.01 and abs(first['y']-.45)<.01,first
+ dims=icon.bounding_box()
+ zoom=sidebar.get_by_role('group',name='Zoom del plano')
+ zoom.get_by_role('button',name='Acercar',exact=True).click()
+ zoom.get_by_role('button',name='Acercar',exact=True).click()
+ assert icon.bounding_box()['width']==dims['width'] and icon.bounding_box()['height']==dims['height']
+ assert abs(float(marker.evaluate("e=>parseFloat(e.style.left)"))/100-first['x'])<.0001
+ zoom.get_by_role('button',name='Ajustar',exact=True).click()
+ sidebar.get_by_role('checkbox',name='Tareas',exact=True).click()
+ expect(marker).to_have_count(0)
+ assert page.evaluate('state.projects[0].tasks[0].planLocation')==first
+ sidebar.get_by_role('checkbox',name='Tareas',exact=True).click()
+ marker.click()
+ expect(description).to_have_text('Descripción actualizada')
+ detail.get_by_role('button',name='Cambiar ubicación',exact=True).click()
+ expect(detail).to_have_count(0)
+ expect(viewer.locator('.plan-editor')).to_have_attribute('data-task-placement','')
+ point(.6,.58)
+ page.wait_for_function("Math.abs(state.projects[0].tasks[0].planLocation.x-.6)<.01")
+ point(.3,.35,True)
+ page.get_by_role('menuitem',name='Crear tarea aquí',exact=True).click()
+ creation=page.get_by_role('dialog',name='Crear tarea aquí',exact=True)
+ creation.get_by_role('textbox',name='Nombre de la tarea',exact=True).fill('Creada en el plano')
+ creation.get_by_role('button',name='Crear tarea',exact=True).click()
+ expect(creation).to_have_count(0)
+ created=viewer.get_by_role('button',name='Abrir tarea: Creada en el plano',exact=True)
+ expect(created).to_be_visible()
+ assert page.evaluate("state.projects[0].tasks.length===2&&state.projects[0].tasks[1].planLocation.page===2")
+ nav.get_by_role('button',name='Página anterior',exact=True).click()
+ expect(nav).to_contain_text('1 de 2')
+ expect(created).to_have_count(0)
+ dock.get_by_role('button',name='Tareas',exact=True).click()
+ board.get_by_role('button',name='Creada en el plano',exact=True).click()
+ detail.get_by_role('button',name='Ver en plano',exact=True).click()
+ expect(created).to_be_visible()
+ expect(nav).to_contain_text('2 de 2')
+ created.click()
+ detail.get_by_role('button',name='Quitar ubicación',exact=True).click()
+ expect(detail.get_by_role('button',name='Ubicar en plano',exact=True)).to_be_visible()
+ expect(created).to_have_count(0)
+ assert page.evaluate("state.projects[0].tasks.length===2&&!state.projects[0].tasks[1].planLocation")
+ detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
+ expect(detail).to_have_count(0)
+ page.evaluate("state.projects[0].files.push({...state.projects[0].files[0],id:'tasks-plan-2',name:'Revisión de tareas.pdf',planVersion:2});render()")
+ sidebar.get_by_role('button',name='Revisión de tareas.pdf',exact=True).click()
+ expect(viewer.locator('h2')).to_have_text('Revisión de tareas.pdf')
+ nav.get_by_role('button',name='Página siguiente',exact=True).click()
+ expect(nav).to_contain_text('2 de 2')
+ expect(marker).to_have_count(0)
+ sidebar.get_by_role('button',name='Opciones de Revisión de tareas.pdf',exact=True).click()
+ sidebar.get_by_role('menuitem',name='Versiones anteriores',exact=True).press('ArrowRight')
+ sidebar.get_by_role('menuitem',name='1 · Plano de tareas.pdf',exact=True).click()
+ expect(marker).to_be_visible()
+ print('PASS: Sheet 9, anclaje por revisión y página, movimientos, capa y creación sin duplicados.',flush=True)
+
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://plans-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -423,6 +529,7 @@ try:
     fixed=sidebar_zoom.bounding_box()
     assert scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;return element.scrollTop;}')>0
     assert sidebar_zoom.bounding_box()==fixed
+    check_task_location(page,pdf)
     check_project_reload(page,pdf)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    assert not errors,errors;assert not writes,writes

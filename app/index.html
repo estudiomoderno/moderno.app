@@ -1249,7 +1249,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <div id="printZone" style="display:none"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/sync-merge.js?v=3590"></script>
+<script src="/sync-merge.js?v=3591"></script>
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
 <script src="/gestoria.js?v=20261201"></script>
@@ -1270,10 +1270,10 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/new-project.js?v=365133"></script>
 <script src="/shopping-export.js?v=365113"></script>
 <script src="/plan-annotations.js?v=202.10"></script>
-<script src="/plan-editor.js?v=2043"></script>
+<script src="/plan-editor.js?v=2044"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
-<script src="/project-documents.js?v=2044"></script>
+<script src="/project-documents.js?v=2045"></script>
 <script src="/plan-options.js?v=202.6"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -5417,9 +5417,9 @@ function wsTypeBadge(type){const entry=wsTypeIcons[type];return '<span class="ws
 function wsTimeline(cards){return wsBoard(cards);}
 function wsParticipants(t){const names=taskAssignees(t),E=ModernoDaily.escape;return '<div class="ws-participants"><span>Participantes</span><div class="ws-participant-list">'+(names.length?names.map(name=>'<span class="ws-participant" title="'+E(name)+'" aria-label="'+E(name)+'">'+E(name.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase())+'</span>').join(''):'<span class="ws-unassigned">Sin asignar</span>')+'</div></div>';}
 function wsAttachments(p,t,i){return (t.files||[]).map((raw,n)=>{const f=tkFileObj(raw),E=ModernoDaily.escape;return '<button type="button" class="ws-attachment" onclick="wsOpenAttachment('+p.id+','+i+','+n+')" '+(!(f.url||f.data)?'disabled':'')+'>'+E(f.name||'Archivo adjunto')+(!(f.url||f.data)?' · Solo nombre':'')+'</button>';}).join('');}
-async function wsOpenAttachment(pid,index,n){
+async function wsOpenAttachment(pid,index,n,allowed=()=>true){
  const task=state.projects.find(p=>p.id===pid)?.tasks?.[index];if(!task?.files?.[n])return;
- const f=tkFileObj(task.files[n]),src=await fileResolveForView(f);if(!src)return;
+ const f=tkFileObj(task.files[n]),src=await fileResolveForView(f);if(!src||!allowed())return;
  if(/^https?:/.test(src)){window.open(src,'_blank','noopener');return;}
  try{const blob=_dataUrlBlob(src);if(blob){const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}}catch{}
  const a=document.createElement('a');a.href=src;a.download=f.name||'archivo';a.click();
@@ -9823,7 +9823,7 @@ function taskDepChips(p,t,cls){ const bl=taskBlockers(p,t); const deps=taskDeps(
 /* Copia de tareas (duplicar / plantilla): ids nuevos, dependencias remapeadas entre sí */
 function cloneTasksWithDeps(tasks, mut){
   const map=new Map(); const out=(tasks||[]).map((x,i)=>{ const nid=Date.now()+i*11+Math.floor(Math.random()*1000); if(x.id) map.set(x.id,nid); return {...JSON.parse(JSON.stringify(x)), id:nid}; });
-  out.forEach(t=>{ t.deps=(t.deps||[]).map(d=>map.get(d)).filter(Boolean); if(mut) mut(t); });
+  out.forEach(t=>{ delete t.planLocation;t.deps=(t.deps||[]).map(d=>map.get(d)).filter(Boolean); if(mut) mut(t); });
   return out;
 }
 /* Salir de Pendientes con dependencias sin terminar: se queda donde está salvo confirmación expresa */
@@ -10012,10 +10012,13 @@ function tkMergeComments(a,b){
   out.sort((x,y)=>(x.ts||0)-(y.ts||0));
   return out;
 }
+function taskComment(value){
+  const now=new Date();
+  return {cid:now.getTime()+"-"+Math.random().toString(36).slice(2,7), who:meName(), txt:value.trim(), when:hoyEs()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"), ts:now.getTime()};
+}
 function tkAddCom(){
   const i=document.getElementById("tkNewCom"); if(!i.value.trim())return;
-  const now=new Date();
-  const c={cid:now.getTime()+"-"+Math.random().toString(36).slice(2,7), who:meName(), txt:i.value.trim(), when:hoyEs()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"), ts:now.getTime()};
+  const c=taskComment(i.value);
   tk.comments.push(c); i.value="";
   const t=tkTask();
   if(t){ t.comments=tkMergeComments(t.comments,[c]); tk.comments=tkMergeComments(tk.comments,t.comments); persistSoon(); try{ cloudDirty(); }catch(e){} }   // se guarda al instante: los compañeros lo ven aunque no pulses Guardar
@@ -10048,6 +10051,7 @@ function saveTask(pid,idx){
     amount:+(document.getElementById("tkAmt")?.value)||null, acc:!!document.getElementById("tkAcc")?.classList.contains("on"),
     due:document.getElementById("tkDue").value, assignee:(taskAssignees(tk)[0]||""), assignees:taskAssignees(tk), subs:tk.subs, files:tk.files, comments:tkMergeComments(idx>=0&&p.tasks[idx]?p.tasks[idx].comments:[], tk.comments),
     id: tk.id || (idx>=0&&p.tasks[idx]&&p.tasks[idx].id) || Date.now(), deps:(tk.deps||[]).filter(d=>d!==tk.id && p.tasks.some(t=>t.id===d)) };
+  if(idx>=0)for(const key of ['description','planLocation'])if(Object.hasOwn(p.tasks[idx],key))nt[key]=p.tasks[idx][key];
   if(_accessRole==='colaborador'){delete nt.amount;delete nt.acc;}
   nt.deps = nt.deps.filter(d=>!depWouldCycle(p,nt.id,d) || (idx>=0&&(p.tasks[idx].deps||[]).includes(d)));
   nt.important=Boolean(document.getElementById("tkImportant")?.checked);
@@ -11845,7 +11849,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.64";
+const MODERNO_VER="v2.0.65";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12272,7 +12276,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -14146,7 +14150,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2054"></script>
+<script src="/profile-component.js?v=2055"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14177,7 +14181,8 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2047">
-<script src="/project-studio.js?v=2050"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2048">
+<script src="/project-task-detail.js?v=1"></script>
+<script src="/project-studio.js?v=2051"></script>
 </body>
 </html>

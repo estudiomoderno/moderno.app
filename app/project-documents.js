@@ -180,7 +180,9 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
     document.body.append(warning);warning.showModal();warning.querySelector('[data-cancel]').focus();
   }
   const escape=event=>{if(!presentation&&event.key==='Escape'&&!event.defaultPrevented&&!event.composedPath().some(element=>element.classList?.contains('studio-plan-toolbar'))&&!globalThis.ModernoUnsavedChanges?.active()&&!document.querySelector('dialog[open]')){event.preventDefault();dismiss();}};window.addEventListener('keydown',escape,{signal:controller.signal});
-  const handle={dismiss,navigate,workspace:!!workspace,context:()=>editor?.viewContext(),hasChanges:()=>editor?.hasChanges(),details:()=>editor?{readOnly:cad||presentation,nativeDwg:kind==='application/vnd.dwg',layers:doc?.metadata?.layers||[]}:null,visibility:value=>editor?.setVisibility(value),setZoomTarget:target=>editor?.setZoomTarget(target)};projectPlanDialog=handle;save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
+  const handle={dismiss,navigate,workspace:!!workspace,context:()=>editor?.viewContext(),hasChanges:()=>editor?.hasChanges(),details:()=>editor?{readOnly:cad||presentation,nativeDwg:kind==='application/vnd.dwg',layers:doc?.metadata?.layers||[]}:null,visibility:value=>editor?.setVisibility(value),setZoomTarget:target=>editor?.setZoomTarget(target),
+   refreshTasks:()=>editor?.refreshTasks(),showTaskPoint:(point,id)=>editor?.showTaskPoint(point,id)};
+  projectPlanDialog=handle;save.onclick=()=>store(false);saveCopy.onclick=()=>store(true);remove.onclick=confirmDelete;edit.onclick=()=>ModernoPlanOptions.open(pid,index,collection,name=>{file.name=name;title.textContent=name;});close.onclick=()=>dismiss();
   try{
     const resolved=await fileResolveForView(file);
     if(!resolved)throw Error('Archivo no disponible; comprueba tu acceso o vuelve a subirlo desde Archivos.');
@@ -212,7 +214,10 @@ async function projectPlanOpen(pid,index,collection='files',workspace=null){
     }
     const products=(project.rooms||[]).flatMap((room,ri)=>(room.sections||[]).flatMap((section,si)=>(section.items||[]).map((item,ii)=>({id:String(item.instanceId||item.id||`${ri}:${si}:${ii}`),name:String(item.name||'Producto'),room:String(room.name||''),reference:String(item.sku||item.ref||'')}))));
     const author={id:String(state.sessionUser?.id||state.sessionUser?.mail||'usuario'),name:String(state.sessionUser?.name||'Equipo'),avatar:String(state.sessionUser?.avatar||'')};
-    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:cad||presentation,products,author,workspace:!!workspace,initialContext:workspace?.context,initialVisibility:workspace?.visibility,mountNavigation:workspace?globalThis.ModernoProfileComponent?.mountProjectStudio:undefined,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=cad||presentation;saveCopy.disabled=cad||presentation;
+    const taskRef=workspace?.taskPlan?await ModernoProjectTaskDetail.reference(pid,collection,file):null;
+    if(closed||!allowed()){await doc.close?.();return;}
+    const taskPlan=taskRef?workspace.taskPlan(taskRef):null;
+    editor=await ModernoPlanEditor.mount(root,{document:doc,model,filename:file.name,readOnly:cad||presentation,products,author,workspace:!!workspace,initialContext:workspace?.context,initialVisibility:workspace?.visibility,taskPlan,mountNavigation:workspace?globalThis.ModernoProfileComponent?.mountProjectStudio:undefined,onDetached:()=>{if(closed)return;closed=true;controller.abort();clearInterval(timer);globalThis.ModernoUnsavedChanges?.validate();if(projectPlanDialog===handle)projectPlanDialog=null;}});save.disabled=cad||presentation;saveCopy.disabled=cad||presentation;
     if(closed){await editor.discard();return;}
     root.querySelector('h2').textContent=file.name;if(workspace){editor.setVisibility(workspace.visibility);workspace.onReady?.();}
   }catch(error){

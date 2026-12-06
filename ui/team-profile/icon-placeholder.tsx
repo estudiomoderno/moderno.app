@@ -26,6 +26,7 @@ import {
   FolderPlusIcon,
   GripHorizontalIcon,
   GripVerticalIcon,
+  InfoIcon,
   LayersIcon,
   ListFilterIcon,
   ListFilterPlusIcon,
@@ -34,6 +35,7 @@ import {
   MessageSquareIcon,
   MinusIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   PinOffIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -45,6 +47,7 @@ import {
   UngroupIcon,
   WrenchIcon,
   XIcon,
+  ZapIcon,
 } from "lucide-react"
 
 const LUCIDE_ICONS = {
@@ -75,6 +78,7 @@ const LUCIDE_ICONS = {
   FolderPlusIcon,
   GripHorizontalIcon,
   GripVerticalIcon,
+  InfoIcon,
   LayersIcon,
   ListFilterIcon,
   ListFilterPlusIcon,
@@ -83,6 +87,7 @@ const LUCIDE_ICONS = {
   MessageSquareIcon,
   MinusIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   PinOffIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -94,6 +99,7 @@ const LUCIDE_ICONS = {
   UngroupIcon,
   WrenchIcon,
   XIcon,
+  ZapIcon,
 }
 
 // ReUI's registry supports several icon libraries. This bundle selects Lucide

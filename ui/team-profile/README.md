@@ -49,6 +49,8 @@ La presentación se monta después de cargar su CSS para que Cancelar reciba el 
 
 El tablero de tareas del proyecto compila `@reui/kanban-board-6` en Base Nova. Ejecuta `npm run install:project-task-board` con la licencia del entorno antes de compilar. El instalador verifica la fuente original y conecta el tablero a los estados y las acciones de tareas de Moderno.app. Los archivos con licencia permanecen en `licensed/`.
 
+El detalle de tareas compila los controles y la composición original de `@reui/sheet-9` en Base Nova. Ejecuta `npm run install:project-task-detail` con la licencia del entorno antes de recompilar. El marcador del plano usa el SVG `check-square-offset-light.svg` de `@phosphor-icons/core@2.1.1`, con su licencia MIT en `app/brand/planos/`.
+
 La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegido en la sesión es una preferencia de presentación y queda fuera del registro financiero y de la revisión de Compras. Las pruebas de navegador usan documentos ficticios y bloquean las escrituras de red.
 
 ## Pestañas de proyectos · App Shell 31

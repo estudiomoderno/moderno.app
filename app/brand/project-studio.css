@@ -98,6 +98,10 @@ body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
 .studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:env(safe-area-inset-bottom,0px);background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
+.plan-task-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
+.plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
+.studio-task-detail-host{position:relative;width:0;height:0;z-index:10000}
+.plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
 .studio-plan-dock{position:absolute;z-index:71;inset:auto auto calc(12px + env(safe-area-inset-bottom,0px)) 50%;transform:translateX(-50%);padding:4px;width:max-content;background:var(--app-surface);border:1px solid var(--ui-line,#ddd);border-radius:12px;box-shadow:0 2px 10px #0000000f}
 .studio-plan-dock.is-fixed{position:fixed;left:var(--shell-content-center,50%)}
 body:has(dialog[open],.overlay.open) .studio-plan-dock{visibility:hidden}

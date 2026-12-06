@@ -18,6 +18,7 @@ function mergeSavedData(base, local, remote, depth = 0, review = null, path = []
   if (equal(local,remote)) return local;
   if (equal(base,local)) return remote;
   if (equal(base,remote)) return local;
+  if(path.at(-1)==='planLocation')return conflict('Conflicto: dos personas cambiaron la ubicación de la tarea');
   // A new project journal may be created on two devices at once. Entries have
   // unique immutable IDs; merge additions while retaining conflicts on edits.
   const journal = path.at(-1)==='comments' && [local,remote].every(a=>Array.isArray(a)&&a.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-'))) && (base===missing||Array.isArray(base)&&base.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-')));

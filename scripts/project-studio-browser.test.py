@@ -319,8 +319,11 @@ try:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    task=board.get_by_role('button',name='Revisión ficticia',exact=True)
    task.press('Enter')
-   expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
-   page.evaluate('closeModal()')
+   detail=page.get_by_role('dialog',name='Detalle de tarea',exact=True)
+   expect(detail.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
+   assert detail.evaluate("element=>getComputedStyle(element).borderRadius")!='0px'
+   detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
+   expect(detail).to_have_count(0)
    board.get_by_role('button',name='Nueva tarea',exact=True).click()
    expect(page.get_by_role('heading',name='Nueva tarea',exact=True)).to_be_visible()
    page.evaluate('closeModal()')
