@@ -352,7 +352,8 @@ try:
     check_tab_alignment(page,sidebar)
    else:
     expect(page.get_by_role('button',name='Abrir menú',exact=True)).to_be_visible()
-    assert bar['y']+bar['height']<=toggle.bounding_box()['y'],bar
+    tools=page.locator('.studio-project-tools').bounding_box()
+    assert tools['y']+tools['height']<=panel['y']<=bar['y'],(tools,panel,bar)
    sidebar_zoom.get_by_role('button',name='Acercar',exact=True).click()
    expect(sidebar_zoom).to_contain_text('125%')
    toggle.click()
