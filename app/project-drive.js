@@ -219,13 +219,28 @@ var ModernoProjectDrive = (() => {
     entry.theme.disconnect();
     entry.frame.remove();
   }
+  function suspend() {
+    if (!active) return;
+    active.frame.hidden = true;
+    active.anchor = null;
+  }
+  function connect(entry) {
+    if (!entry.loaded || !valid(entry) || entry.api) return;
+    const mount = entry.frame.contentWindow?.ModernoDriveFrame?.connect;
+    if (!mount) { stop(); entry.config.error(); return; }
+    entry.api = mount(session(entry));
+    entry.api.theme(document.body.classList.contains('dark'));
+  }
   function show(anchor, config) {
     if (active && active.config.key !== config.key) stop();
     if (active) {
       active.anchor = anchor;
       active.config = config;
-      position(active);
-      publish(active);
+      active.frame.hidden = false;
+      const entry = active;
+      position(entry);
+      connect(entry);
+      publish(entry);
       return;
     }
     const frame = document.createElement('iframe');
@@ -243,20 +258,17 @@ var ModernoProjectDrive = (() => {
     window.addEventListener('resize', () => position(entry), options);
     window.addEventListener('scroll', () => position(entry), { ...options, capture: true });
     frame.addEventListener('load', () => {
-      if (!valid(entry)) return;
-      const connect = frame.contentWindow?.ModernoDriveFrame?.connect;
-      if (!connect) { stop(); config.error(); return; }
-      entry.api = connect(session(entry));
-      theme();
+      entry.loaded = true;
+      connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=1';
+    frame.src = '/brand/project-drive/frame.html?v=2';
     document.body.append(frame);
     position(entry);
   }
 
   function position(entry) {
-    if (!entry.anchor.isConnected) return;
+    if (!entry.anchor?.isConnected) return;
     const box = entry.anchor.getBoundingClientRect();
     const area = entry.anchor.closest('.main')?.getBoundingClientRect();
     const top = Math.max(box.top, area?.top || 0);
@@ -265,7 +277,7 @@ var ModernoProjectDrive = (() => {
     Object.assign(entry.frame.style, { top: top + 'px', left: box.left + 'px', width: box.width + 'px', height: height + 'px' });
     entry.anchor.style.minHeight = height + 'px';
   }
-  const valid = entry => active === entry && entry.config.valid() && !entry.abort.signal.aborted;
+  const valid = entry => active === entry && entry.anchor?.isConnected === true && entry.config.valid() && !entry.abort.signal.aborted;
   function current(entry) {
     const project = valid(entry) && entry.config.project();
     if (!project || !roles.has(_accessRole)) throw Error('El proyecto o la sesión han cambiado.');
@@ -464,6 +476,6 @@ var ModernoProjectDrive = (() => {
     };
   }
 
-  return { catalogue, tree, readFolders, projectSources, show, stop };
+  return { catalogue, tree, readFolders, projectSources, show, suspend, stop };
 })();
 if (typeof module !== 'undefined') module.exports = ModernoProjectDrive;

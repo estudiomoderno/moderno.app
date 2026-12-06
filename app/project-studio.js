@@ -509,11 +509,11 @@ window.ModernoProjectStudio=(()=>{
   ModernoProjectTaskDetail.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p||section()!=='notas')ModernoProjectNotes.stop();
-  if(!p||toolView?.pid!==p.id||section()!=='archivos')ModernoProjectDrive.stop();
-  if(!p||toolView?.pid!==p.id)ModernoProjectFinanceChat.stop();
+  if(!p||toolView?.pid!==p.id){ModernoProjectDrive.stop();ModernoProjectFinanceChat.stop();}
   if(!p){removeTools();toolView=null;return;}
   const panel=document.getElementById('project-tab-panel');if(!panel)return;
   const ctx=context(),sec=section();
+  if(sec!=='archivos')ModernoProjectDrive.suspend();
   if(!['fin','conversaciones'].includes(sec))ModernoProjectFinanceChat.suspend();
   if(toolView?.ctx!==ctx||toolView?.section!==sec){
    const view={pid:p.id,ctx,section:sec};toolView=view;
