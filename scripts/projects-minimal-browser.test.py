@@ -121,6 +121,7 @@ try:
    if width in [1440,390]:
     for scale in [1.25,2]:
      page.evaluate('(scale)=>{document.body.style.zoom=scale}',scale)
+     page.wait_for_function('document.documentElement.scrollWidth<=innerWidth+1',timeout=3000)
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,scale)
     page.evaluate("document.body.style.zoom='';document.body.classList.add('dark')")
     expect(overview.locator('.style-nova')).to_have_class(re.compile(r'\bdark\b'))

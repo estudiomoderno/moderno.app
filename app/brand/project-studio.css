@@ -94,7 +94,7 @@ body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-
 body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-separator:nth-of-type(5){grid-column:10}
 
 /* The Planos workspace uses the secondary column of App Shell 16. */
-.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr)}
+.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
 .studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:env(safe-area-inset-bottom,0px);background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
@@ -124,8 +124,8 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
 }
 
-/* Keep the Planos dock clear of the zoom controls on narrow screens. */
-@media(max-width:520px){
+/* Leave room for the four-button dock when it can overlap the 240px panel. */
+@container plan-workspace (max-width:620px){
  .studio-plan-sidebar{--studio-plan-zoom-clearance:calc(50px + env(safe-area-inset-bottom,0px))}
 }
 
