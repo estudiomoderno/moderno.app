@@ -10,6 +10,7 @@ const parent=path.resolve(dir,'..'),repo=path.resolve(parent,'../..');
 const output=path.join(repo,'app/brand/project-notes');
 const licensed=path.join(parent,'licensed/project-notes');
 const vendor=path.join(parent,'vendor/reui');
+const notices=path.join(dir,'vendor');
 const library=path.join(parent,'node_modules/@excalidraw/excalidraw');
 await mkdir(output,{recursive:true});
 const aliases={
@@ -39,8 +40,10 @@ const compiled=await build({entryPoints:{index:path.join(dir,'index.tsx')},outdi
  banner:{js:'/*! Moderno.app. Original ReUI Sidebar 3, Rich Text Editor 1 and Whiteboard 1. Licensed end product. https://reui.io/legal/license */'},});
 for(const folder of ['chunks','assets'])await rm(path.join(output,folder),{recursive:true,force:true});
 for(const file of compiled.outputFiles){await mkdir(path.dirname(file.path),{recursive:true});await writeFile(file.path,file.contents);}
-// Use the original package assets locally. The first board receives this base URL.
-await cp(path.join(library,'dist/prod/fonts'),path.join(output,'assets/fonts'),{recursive:true});
+// Reuse Moderno's OFL-licensed Liberation Sans 2.1.5 for Excalidraw's fallback.
+await cp(path.join(library,'dist/prod/fonts'),path.join(output,'assets/fonts'),{recursive:true,
+ filter:source=>path.basename(source)!=='LiberationSans-Regular.woff2'});
+await cp(path.join(notices,'LiberationSans-Regular.woff2'),path.join(output,'assets/fonts/Liberation/LiberationSans-Regular.woff2'));
 const modules=Object.keys(compiled.metafile.inputs).flatMap(name=>{
  const index=name.lastIndexOf('node_modules/');if(index<0)return [];
  const base=name.slice(0,index+'node_modules/'.length),rest=name.slice(base.length).split('/');
@@ -49,11 +52,23 @@ const modules=Object.keys(compiled.metafile.inputs).flatMap(name=>{
 const licenses=[];
 for(const folder of [...new Set(modules)].sort()){
  const meta=JSON.parse(await readFile(path.join(folder,'package.json'),'utf8'));
- const files=(await readdir(folder)).filter(name=>/^licen[cs]e(?:\.|$)/i.test(name));
+ const files=(await readdir(folder)).filter(name=>/^licen[cs]e(?:[.-]|$)/i.test(name));
  const label=meta.name+' '+meta.version+' · '+(meta.license||'Ver licencia del paquete');
- licenses.push(label+'\n'+(await Promise.all(files.map(name=>readFile(path.join(folder,name),'utf8')))).join('\n'));
+ const terms=await Promise.all(files.map(name=>readFile(path.join(folder,name),'utf8')));
+ if(!terms.length){
+  if(meta.name==='@excalidraw/excalidraw')terms.push('Ver el aviso Excalidraw y Excalifont.');
+  else if(meta.name.startsWith('@radix-ui/'))terms.push('Ver el aviso Radix UI.');
+  else if(meta.name==='react-remove-scroll-bar')terms.push('Ver el aviso React Remove Scroll Bar.');
+  else if(meta.name==='fastdom')terms.push((await readFile(path.join(folder,'README.md'),'utf8')).split('## License').at(-1).trim());
+  else throw Error('Falta el aviso de licencia de '+meta.name);
+ }
+ licenses.push(label+'\n'+terms.join('\n'));
 }
-await writeFile(path.join(output,'LICENSES.txt'),licenses.join('\n\n--------------------\n\n'));
+const fontNotices={Assistant:'Assistant',Cascadia:'Cascadia Code', 'Comic-Shanns':'Comic Shanns',Excalidraw:'Excalidraw y Excalifont',
+ Lilita:'Lilita One',Nunito:'Nunito',Radix:'Radix UI','React-Remove-Scroll-Bar':'React Remove Scroll Bar',Virgil:'Virgil',Xiaolai:'Xiaolai'};
+for(const [file,title] of Object.entries(fontNotices))licenses.push(title+'\n'+await readFile(path.join(notices,'LICENSE-'+file+'.txt'),'utf8'));
+licenses.push('Liberation Sans 2.1.5\n'+await readFile(path.join(repo,'app/brand/document-pdf/LICENSE-Liberation.txt'),'utf8'));
+await writeFile(path.join(output,'LICENSES.txt'),licenses.map(notice=>notice.split(/\r?\n/).map(line=>line.trimEnd()).join('\n').trimEnd()).join('\n\n--------------------\n\n')+'\n');
 const css=spawnSync(process.execPath,[path.join(parent,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',path.join(dir,'style.css'),'-o',path.join(output,'style.css'),'--minify'],{cwd:parent,encoding:'utf8'});
 if(css.status!==0)throw Error(css.stderr||css.stdout);
 const style=path.join(output,'style.css');
