@@ -843,9 +843,6 @@ input[type=color]::-moz-color-swatch{border:none;border-radius:12px}
 .item-row .fields input,.item-row .fields textarea{border:none;background:transparent;font-size:12.5px;color:var(--ink);width:100%;outline:none;padding:2px 4px;border-radius:6px;font-family:inherit;resize:vertical}
 .item-row .fields input:hover,.item-row .fields textarea:hover{background:var(--card)}
 .item-row .fields input:focus,.item-row .fields textarea:focus{background:var(--card)}
-.crumbs{font-size:12px;color:var(--ink-faint);margin-top:18px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.crumbs b{color:var(--ink)}
-.crumbs span[data-go]{cursor:pointer;text-decoration:underline}
 .item-row:active{cursor:grabbing}
 .item-row.dragging{opacity:.45;transform:rotate(1deg)}
 .item-row.dropbefore{box-shadow:0 -3px 0 var(--ink)}
@@ -1257,7 +1254,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
-<script src="/router.js?v=365112"></script>
+<script src="/router.js?v=365113"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
 <script src="/office-documents.js?v=4"></script>
 <script src="/specifications.js?v=36587"></script>
@@ -4481,7 +4478,7 @@ function myAccessLevel(){
   if(r==="Colaborador") return "colab";
   return "miembro";
 }
-function canView(v){ if(v==="documentos")return ModernoOfficeDocuments.allowed(); if(["integraciones","automatizaciones","plugins","mail","conversaciones"].includes(v))return !["gestoria","colab"].includes(myAccessLevel())&&! ["cliente","contratista"].includes(_accessRole); if(_accessRole==="gestoria")return ["home","contabilidad","facturas","prevision","ajustes"].includes(v); return !(VIEW_DENY[myAccessLevel()]||[]).includes(v); }
+function canView(v){ if(v==="oficina")return _accessLoading||["admin","miembro","colaborador"].includes(_accessRole); if(v==="documentos")return ModernoOfficeDocuments.allowed(); if(["integraciones","automatizaciones","plugins","mail","conversaciones"].includes(v))return !["gestoria","colab"].includes(myAccessLevel())&&! ["cliente","contratista"].includes(_accessRole); if(_accessRole==="gestoria")return ["home","contabilidad","facturas","prevision","ajustes"].includes(v); return !(VIEW_DENY[myAccessLevel()]||[]).includes(v); }
 function applyRoleNav(){
   const lvl=myAccessLevel();
   document.body.classList.toggle("role-colab", lvl==="colab");
@@ -4539,7 +4536,7 @@ function render(){
     state.view=canView('proyectos')?'proyectos':'home';
   }
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
-  const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
+  const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, oficina:()=>window.ModernoDesktopShell?.officeView()||'<h1 class="big">Oficina</h1>', biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   window.ModernoOfficeDocuments?.prepare();
   if(state.view!=='proyectos'||!window.ModernoProjectsOverview?.available()||!V.querySelector(':scope > #projects-overview'))V.innerHTML=r();
   window.ModernoOfficeDocuments?.refresh();
@@ -5905,7 +5902,6 @@ function vProject(){
   const E=ModernoDaily.escape;
   return `
   <div class="project-detail">
-  <div class="crumbs"><b>${E(b.name)}</b> / <span data-go onclick="go('proyectos')">Proyectos</span> / <b>${E(p.num)} ${E(p.name)}</b></div>
   <div class="proj-head project-detail-head">
     <h1>${p.icon?E(p.icon)+" ":""}${E(p.num)} ${E(p.name)}</h1>
     ${p.client?`<button class="project-client-link" onclick="projectClientCard(this.dataset.name)" data-name="${E(p.client)}">${E(p.client)}</button>`:""}
@@ -11875,7 +11871,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.74";
+const MODERNO_VER="v2.0.75";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14167,8 +14163,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
  .has-team-presence .projects-header{top:0!important}
 }
 </style>
-<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2011">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2013">
+<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2013">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2014">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2025">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
 <link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
@@ -14176,14 +14172,14 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=2066"></script>
-<script src="/reui-app-shell.js?v=2033"></script>
-<script src="/desktop-shell.js?v=2026"></script>
+<script src="/reui-app-shell.js?v=2035"></script>
+<script src="/desktop-shell.js?v=2028"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365148">
 <script src="/project-workspace.js?v=2045"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2074"></script>
+<script src="/profile-component.js?v=2076"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14193,8 +14189,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
-<link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2028">
-<script src="/page-breadcrumbs.js?v=2030"></script>
+<link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
+<script src="/page-breadcrumbs.js?v=2031"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2030">
 <script src="/finance-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
@@ -14214,13 +14210,13 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2073">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2076">
 <script src="/project-task-detail.js?v=2"></script>
 <script src="/project-shopping.js?v=2066"></script>
 <script src="/project-notes.js?v=1"></script>
-<script src="/project-drive.js?v=3"></script>
+<script src="/project-drive.js?v=4"></script>
 <script src="/project-finance.js?v=1"></script>
-<script src="/project-finance-chat.js?v=2"></script>
-<script src="/project-studio.js?v=2073"></script>
+<script src="/project-finance-chat.js?v=3"></script>
+<script src="/project-studio.js?v=2076"></script>
 </body>
 </html>

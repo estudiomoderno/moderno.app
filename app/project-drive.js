@@ -262,7 +262,7 @@ var ModernoProjectDrive = (() => {
       connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=2';
+    frame.src = '/brand/project-drive/frame.html?v=3';
     document.body.append(frame);
     position(entry);
   }

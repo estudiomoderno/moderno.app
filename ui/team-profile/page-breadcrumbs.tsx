@@ -1,40 +1,17 @@
 import * as React from 'react';
-import {
- Breadcrumb,
- BreadcrumbItem,
- BreadcrumbList,
- BreadcrumbPage,
-} from './vendor/reui/breadcrumb';
 import {Button} from './vendor/reui/button';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from './vendor/reui/input-group';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {
- CalculatorIcon,
- CalendarDaysIcon,
  ChartNoAxesCombinedIcon,
- CirclePlayIcon,
- ContactRoundIcon,
  FileTextIcon,
- FolderKanbanIcon,
  LandmarkIcon,
- LayoutTemplateIcon,
  LayoutDashboardIcon,
  LayoutGridIcon,
- LifeBuoyIcon,
- ListTodoIcon,
- MailIcon,
- MessageSquareIcon,
- PackageIcon,
- PlugIcon,
  PlusIcon,
- PuzzleIcon,
  ReceiptTextIcon,
  SearchIcon,
- SettingsIcon,
  Share2Icon,
- ShieldCheckIcon,
- WrenchIcon,
- ZapIcon,
 } from 'lucide-react';
 
 type Crumb={label:string;view?:string};
@@ -50,20 +27,8 @@ type PageBreadcrumbProps={
  onShare?:()=>void;
 };
 
-export function PageBreadcrumbs({items,onNavigate,finance,current,search,onSearch,onNewQuote,onShare}:PageBreadcrumbProps){
- if(finance?.length)return <FinanceToolbar finance={finance} current={current} search={search} onNavigate={onNavigate} onSearch={onSearch} onCreate={onNewQuote} onShare={onShare} />;
- const item=items.at(-1)??{label:'Moderno.app'};
- const Icon=routeIcons[item.view as keyof typeof routeIcons]??LayoutGridIcon;
- return <Breadcrumb>
-  <BreadcrumbList>
-   <BreadcrumbItem>
-    <BreadcrumbPage className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
-     <Icon className="size-4 shrink-0" aria-hidden="true" />
-     <span className="truncate">{item.label}</span>
-    </BreadcrumbPage>
-   </BreadcrumbItem>
-  </BreadcrumbList>
- </Breadcrumb>;
+export function PageBreadcrumbs({onNavigate,finance,current,search,onSearch,onNewQuote,onShare}:PageBreadcrumbProps){
+ return finance?.length?<FinanceToolbar finance={finance} current={current} search={search} onNavigate={onNavigate} onSearch={onSearch} onCreate={onNewQuote} onShare={onShare} />:null;
 }
 
 type FinanceToolbarProps={
@@ -80,14 +45,6 @@ type FinanceToolbarProps={
 };
 
 const financeIcons={informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,contabilidad:LandmarkIcon,presupuestos:FileTextIcon,prevision:ChartNoAxesCombinedIcon};
-const routeIcons={
- home:LayoutDashboardIcon,proyectos:FolderKanbanIcon,proyecto:FolderKanbanIcon,estancia:FolderKanbanIcon,
- informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,presupuestos:FileTextIcon,contabilidad:LandmarkIcon,prevision:ChartNoAxesCombinedIcon,
- workspace:ListTodoIcon,agenda:ContactRoundIcon,mail:MailIcon,calendario:CalendarDaysIcon,conversaciones:MessageSquareIcon,
- biblioteca:PackageIcon,catalogo:WrenchIcon,automatizaciones:ZapIcon,utilidades:CalculatorIcon,integraciones:PlugIcon,plugins:PuzzleIcon,
- plantillas:LayoutTemplateIcon,tutoriales:CirclePlayIcon,soporte:LifeBuoyIcon,ajustes:SettingsIcon,admin:ShieldCheckIcon,
-};
-
 export function FinanceToolbar({finance,current,search='',actionLabel='',onNavigate,onSearch,onCreate,onShare,budgetMode,onBudgetMode}:FinanceToolbarProps){
  const sectionsRef=React.useRef<HTMLDivElement>(null);
  const searchRef=React.useRef<HTMLInputElement>(null);

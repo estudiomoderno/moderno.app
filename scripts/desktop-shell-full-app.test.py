@@ -14,6 +14,8 @@ def expand_group(page,label):
  group=page.get_by_role('navigation',name='Menú principal').get_by_role('button',name=label,exact=True)
  if group.get_attribute('aria-expanded')=='false':group.click()
 def open_projects(page):
+ back=page.get_by_role('button',name='Volver al menú principal',exact=True)
+ if back.is_visible():back.click()
  expand_group(page,'Proyectos')
  page.get_by_role('navigation',name='Menú principal').get_by_role('button',name='Ver todos los proyectos',exact=True).click()
 def reveal_route(page,view):
@@ -284,10 +286,10 @@ try:
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    assert page.locator('#desktop-header').count()==0
    page.evaluate('ModernoDesktopShell.setEnabled(true)')
-   expect(page.locator('#desktop-header')).to_be_visible()
+   expect(page.locator('#desktop-header')).to_have_count(1)
    if width>=1100:
     page.evaluate("go('proyecto',9001)")
-    reference=page.locator('#project-window-bar .pw-tab-select').first
+    reference=page.locator('#project-window-bar').get_by_role('tab').first
     reference.wait_for(state='visible')
    # Warm real renderers once, so their existing normalizations are not attributed to the new shell.
    routes=page.locator('aside.sidebar .nav-item[data-view]:not([data-view=utilidades]):not([data-view=conversaciones]):not([data-view=documentos])').evaluate_all('(bs)=>bs.map(b=>b.dataset.view)')
@@ -310,7 +312,7 @@ try:
       expect(quotes.locator('.finance-ledger[data-mobile]')).to_be_visible()
       expect(quotes.get_by_role('status')).to_contain_text('Aún no hay presupuestos')
      else:expect(quotes.get_by_role('table')).to_be_visible()
-    else:assert page.locator('#view').inner_text().strip(),view
+    else:expect(page.locator('#view')).not_to_have_text(re.compile(r'^\s*$'))
     if view=='biblioteca':
      expect(page.locator('aside.sidebar [data-view=biblioteca]')).to_have_text('Productos')
      expect(page.get_by_role('button',name='Añadir producto',exact=False)).to_be_visible()
@@ -369,7 +371,9 @@ try:
       page.locator('#project-window-bar').wait_for(state='visible')
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
-     expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_be_visible()
+     crumb=page.locator('#desktop-header [data-slot=breadcrumb-page]')
+     if view in finance+['agenda','catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
+     else:expect(crumb).to_have_count(0)
      if view in finance:
       sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
       assert sections.bounding_box()['height']==32
@@ -514,52 +518,37 @@ try:
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
     assert page.evaluate('state.view')==view
    page.evaluate("go('proyecto',9001)")
-   assert page.locator('.project-tabs [role=tab]').evaluate_all('(bs)=>bs.map(b=>b.getAttribute("aria-label"))')==['Tareas','Compras','AI Asistente','Conversaciones','Planos','Obra','Diario','Calendario','Estudio de Diseño','Presentaciones','Mediciones','Utilidades','Finanzas','Portal Cliente','Documentos']
-   for key in keys:
-    page.locator('#project-tab-'+key).click(force=width<1100)
-    assert page.locator('#project-tab-'+key).get_attribute('aria-selected')=='true'
+   sidebar=page.get_by_role('navigation',name='Herramientas del proyecto',exact=True)
+   expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
+   expect(page.locator('.project-dock,.studio-project-tools')).to_have_count(0)
+   if width<768:page.get_by_role('button',name='Abrir menú',exact=True).click()
+   expect(sidebar.locator('[data-slot=sidebar-menu-button]')).to_have_text([
+    'Planos','Tareas','Compras','Obra','Diario de obra','Notas','Documentos','Finanzas','Conversaciones'])
+   for label,key in [('Tareas','tareas'),('Obra','obra'),('Conversaciones','conversaciones'),('Planos','planos')]:
+    sidebar.get_by_role('button',name=label,exact=True).click()
+    page.wait_for_function('key=>state.projTab===key',arg=key)
     neutral_canvas(page)
-    if key=='planos':
-     assert page.locator('.project-file-open').evaluate_all('(bs)=>bs.map(b=>b.dataset.index)')==['1','2'],'Plan filtering must retain original file indices'
-     assert page.locator('.project-plan-open').count()==2
-    if key=='archivos':
-     assert page.locator('.project-file-open').evaluate_all('(bs)=>bs.map(b=>b.dataset.index)')==['0','3']
-    if key=='ai':assert page.locator('#project-tab-panel').inner_text().strip()=='AI'
-    if key=='conversaciones':
-     assert page.evaluate('state.view')=='proyecto' and page.evaluate('state.currentProject')==9001
-     assert 'Conversaciones' in page.locator('#project-tab-panel').inner_text()
-     assert 'Próximamente' in page.locator('#project-tab-panel').inner_text()
-    if key=='utilidades':
-     assert page.evaluate('state.view')=='proyecto' and page.evaluate('state.currentProject')==9001
-     page.locator('#ptM2').fill('24');assert '4.0 L' in page.locator('#ptRes').inner_text()
+    if width<768:page.get_by_role('button',name='Abrir menú',exact=True).click()
+    expect(sidebar.get_by_role('button',name=label,exact=True)).to_have_attribute('aria-current','page')
+   if width<768:page.get_by_role('button',name='Cerrar menú',exact=True).click()
    if width>=1100:
-    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Proyecto ficticio');assert page.evaluate('state.view')=='proyecto'
-    assert page.locator('#desktop-header [data-desktop-view=home]').count()==0
-    open_projects(page)
-    assert page.evaluate('state.view')=='proyectos'
-    page.evaluate("go('proyecto',9001);projTab('utilidades')")
+    page.evaluate("projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    assert page.locator('[data-slot=sidebar-gap]').bounding_box()['width']==260,'El menú ReUI debe empezar abierto'
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','48px')
     expect(page.get_by_role('button',name='Perfil')).to_be_visible()
-    if len(sys.argv)>1:
-     page.mouse.move(0,0)
-     page.screenshot(path=str(Path(sys.argv[1])/f'header-collapsed-{width}.png'),full_page=True)
     page.get_by_role('button',name='Desplegar menú lateral',exact=True).press('Enter')
-    expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
     assert page.evaluate('document.querySelector("#ptM2")===originalCalculator')
     assert page.locator('#ptM2').input_value()=='24'
     assert '4.0 L' in page.locator('#ptRes').inner_text()
-    assert page.evaluate('state.view')=='proyecto' and page.evaluate('state.currentProject')==9001
-   page.locator('[data-project-settings-trigger]').click()
-   page.get_by_role('menuitem',name='Portal del cliente',exact=True).click()
-   assert page.locator('#project-tab-panel> .client-project-editor').is_visible()
-   assert page.locator('.project-tabs [role=tab][tabindex="0"]').count()==1,'Portal must keep dock reachable by keyboard'
+   page.evaluate("projTab('cliente')")
+   expect(page.locator('#project-tab-panel> .client-project-editor')).to_be_visible()
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'
    if width>=1100:
+    page.get_by_role('button',name='Volver al menú principal',exact=True).click()
     expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible').first).to_be_visible()
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
     expand_group(page,'Oficina')
@@ -584,6 +573,7 @@ try:
    page.get_by_role('button',name='Cerrar',exact=True).click()
    assert page.evaluate('fixtureRecords()===fixtureBaseline')
    if width>=1100:
+    page.get_by_role('button',name='Volver al menú principal',exact=True).click()
     contrast_navigation(page)
     contrast_total(page)
     cards=page.locator('.project-overview>div').all()

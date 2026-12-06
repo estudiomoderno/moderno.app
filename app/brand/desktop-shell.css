@@ -33,10 +33,21 @@
  }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
  #desktop-header [data-reui-project-actions] {min-width:min-content}
+ @media (min-width:768px) {
+   #desktop-header:not([data-office-header],[data-project-sidebar]):not(:has([data-reui-project-actions]>*)) {display:none}
+   #desktop-header:not([data-office-header],[data-project-sidebar])>[data-header-leading] {display:none}
+ }
  html body.reui-shell-live #desktop-header #project-window-bar {
   position:relative;inset:auto;max-width:100%;margin:0;transition:none
  }
  html body.reui-shell-live #desktop-header #project-window-bar .pw-window-host {max-width:100%}
+ #desktop-header:has(#project-window-picker:not([hidden])) {position:relative;z-index:80}
+ @media (max-width:1099px) {
+  #desktop-header #project-window-picker {position:absolute;inset-block-start:100%;inset-inline-end:0;width:min(24rem,calc(100vw - 3.5rem));padding:12px;border:1px solid var(--ui-line);border-radius:var(--shell-radius-md,8px);background:var(--app-surface);box-shadow:var(--shadow)}
+  #desktop-header #project-window-picker input {width:100%}
+  #desktop-header #project-window-picker .pw-results {display:grid;max-height:50dvh;overflow:auto}
+  #desktop-header #project-window-picker .pw-project-choice {display:grid;text-align:start;padding:8px;white-space:normal}
+ }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main>#view:has(>.mail-workspace) {top:0}
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main>#view>.mail-connect-page {top:0}
 }

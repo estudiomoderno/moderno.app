@@ -279,6 +279,7 @@ try:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[];requests=[]
+   page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
    page.on('request',lambda request:requests.append(request.url))
    page.on('pageerror',lambda error:errors.append(str(error)))
    def route(request):

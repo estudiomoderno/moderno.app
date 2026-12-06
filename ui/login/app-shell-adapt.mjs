@@ -10,6 +10,7 @@ export const sourceHashes = {
   'nav-secondary': 'e78e8388061b22f6fb219d0bb87aab705b5f2e2a82910d5e35eb3cbff4096ff0',
   'search-form': '24035798330f1570b525a2e78b2db985acfdcd5073c7df126ec4c8104eeed58b',
   'c-sidebar-1': '32d8095081d9d1b8f21187b62f65aa0c8c5a9321f8bd6b5226730fc329a021a6',
+  'c-sidebar-2': '425da53d7c68794171f996d470147808acfc33b73aba340faabd720c65c13e07',
 };
 
 function between(source, from, to, replacement = '') {
@@ -30,20 +31,36 @@ function adaptShell(source) {
   const layout = source.slice(source.indexOf('      {/* Sidebar */}'), source.indexOf('    </SidebarProvider>'));
   const provider = source.replace('export function AppShell()', 'export function AppShell({ workspace }: { workspace: Workspace })')
     .replace('import { SidebarInset, SidebarProvider }', 'import { SidebarInset, SidebarProvider, useSidebar }')
-    .replace('    <SidebarProvider\n', '    <SidebarProvider\n      style={{ "--sidebar-width": "260px" } as CSSProperties}\n')
-    .replace(layout, '      <ShellContent workspace={workspace} />\n');
+    .replace('  return (', `  const [mainMenuProject, setMainMenuProject] = useState("")
+  useEffect(() => setMainMenuProject(""), [workspace.projectId])
+  const projectMenu = Boolean(workspace.projectTools && mainMenuProject !== workspace.projectId)
+  return (`)
+    .replace('    <SidebarProvider\n', '    <SidebarProvider\n      style={projectMenu ? undefined : { "--sidebar-width": "260px" } as CSSProperties}\n')
+    .replace('className={cn(', 'className={projectMenu ? "relative h-dvh min-h-0 w-full overflow-hidden" : cn(')
+    .replace(layout, `      <ShellContent workspace={workspace} projectMenu={projectMenu}
+        onMainMenu={() => setMainMenuProject(workspace.projectId)} onProjectMenu={() => setMainMenuProject("")} />
+`);
   const content = between(layout, '          <div className="grid auto-rows-min', '        </div>\n      </SidebarInset>')
     .replace('<div className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2">\n        </div>',
       '<WorkspaceContent className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2" mount={workspace.mountContent} />')
-    .replace('<AppSidebar />', '<AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps} />')
+    .replace('<AppSidebar />', `{projectMenu && workspace.projectTools
+        ? <ProjectSidebar workspace={workspace} navigation={workspace.projectTools} run={run} onBack={onMainMenu} mobileProps={mobileProps} />
+        : <AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps}
+            showProjectMenu={workspace.projectTools ? onProjectMenu : undefined} />}`)
     .replace('<SidebarInset>', '<SidebarInset role="presentation" className="min-w-0">')
-    .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} />');
+    .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} projectMenu={projectMenu} />');
   return `import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { WorkspaceContent, type Workspace } from "@/moderno-workspace"
 import { SearchDialog } from "./search-form"
+import { ProjectSidebar } from "./c-sidebar-2"
 
 ` + provider + `
-function ShellContent({ workspace }: { workspace: Workspace }) {
+function ShellContent({ workspace, projectMenu, onMainMenu, onProjectMenu }: {
+  workspace: Workspace
+  projectMenu: boolean
+  onMainMenu: () => void
+  onProjectMenu: () => void
+}) {
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = useRef<(() => void) | null>(null)
@@ -90,14 +107,15 @@ function adaptSidebar(source) {
     .replace('import { SearchForm } from "./search-form"\n', '')
     .replace('import { NavWorkspace } from "./nav-workspace"', `import { AccountMenu } from "./c-sidebar-1"
 import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
-    .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps }: {
+    .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps, showProjectMenu }: {
   workspace: Workspace
   run: RunAction
   requestSearch: () => void
   mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
+  showProjectMenu?: () => void
 }) {
   const { isMobile, open, openMobile } = useSidebar()
-  const { home, main, secondary } = navItems(workspace, run, requestSearch)`)
+  const { home, main, secondary } = navItems(workspace, run, requestSearch, showProjectMenu)`)
     .replace('<Sidebar collapsible="icon" variant="floating">', '<Sidebar collapsible="icon" variant="floating" {...mobileProps}>')
     .replace('            ReUI\n', '            Moderno.app\n')
     .replace('<SidebarTrigger className=', `<SidebarTrigger aria-expanded={isMobile ? openMobile : open}
@@ -112,37 +130,74 @@ import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
 function adaptHeader(source) {
   return `import { type RefObject } from "react"
 import { useSidebar } from "@/components/ui/sidebar"
-import { Marks, type Workspace } from "@/moderno-workspace"
+import { OfficeBreadcrumb, type Workspace } from "@/moderno-workspace"
 
-` + source.replace('export function AppHeader() {', `export function AppHeader({ workspace, trigger }: {
+` + between(source, 'import {', 'import { SidebarTrigger')
+    .replace('export function AppHeader() {', `export function AppHeader({ workspace, trigger, projectMenu }: {
   workspace: Workspace
   trigger: RefObject<HTMLButtonElement | null>
+  projectMenu: boolean
 }) {
-  const { openMobile } = useSidebar()`)
-    .replace('<header className=', '<header id="desktop-header" className=')
-    .replace('<SidebarTrigger className=', '<SidebarTrigger ref={trigger} aria-label="Abrir menú" aria-expanded={openMobile} className=')
-    .replace('<Breadcrumb>', '<Breadcrumb className="min-w-0">')
-    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href="/es/" className="flex items-center gap-2" onClick={event => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                workspace.navigate("home")
-              }}>`)
-    .replace('<AvatarImage src="https://github.com/vercel.png" />\n                  <AvatarFallback>VC</AvatarFallback>',
-      '<AvatarFallback><Marks size="size-3" /></AvatarFallback>')
-    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href={workspace.listProjects?.href || "/es/"} className="flex items-center gap-2" onClick={event => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                workspace.navigate(workspace.listProjects ? "proyectos" : "home")
-              }}>`)
-    .replace('<AvatarImage src="https://github.com/shadcn.png" />\n                  <AvatarFallback>CN</AvatarFallback>',
-      '<AvatarFallback>{workspace.account.studyInitials}</AvatarFallback>')
-    .replace('                @shadcn\n', '                <span className="truncate">{workspace.account.study}</span>\n')
-    .replace('  AvatarImage,\n', '')
-    .replace('<BreadcrumbPage>Projects</BreadcrumbPage>', '<BreadcrumbPage className="block truncate">{workspace.title}</BreadcrumbPage>')
-    .replaceAll('<BreadcrumbItem>', '<BreadcrumbItem className="min-w-0">')
-    .replace('<BreadcrumbList>', '<BreadcrumbList className="flex-nowrap">')
-    .replace('<div className="flex items-center gap-2 pr-4 pl-2">', '<div className="flex min-w-0 items-center gap-2 pr-4 pl-2">')
+  const { isMobile, open, openMobile } = useSidebar()
+  const menuLabel = !projectMenu || isMobile ? "Abrir menú" : open ? "Comprimir menú lateral" : "Desplegar menú lateral"`)
+    .replace('<header className=', '<header id="desktop-header" data-project-sidebar={projectMenu ? "" : undefined} data-office-header={workspace.officeTrail?.length ? "" : undefined} className=')
+    .replace('<div className="flex items-center gap-2 pr-4 pl-2">', '<div data-header-leading className="flex min-w-0 items-center gap-2 pr-4 pl-2">')
+    .replace('<SidebarTrigger className="-ml-1 flex opacity-60 hover:opacity-100 md:hidden" />',
+      '<SidebarTrigger ref={trigger} aria-label={menuLabel} aria-expanded={projectMenu && !isMobile ? open : openMobile} className={projectMenu ? "-ml-1 flex" : "-ml-1 flex opacity-60 hover:opacity-100 md:hidden"} />')
+    .replace(/<Breadcrumb>[\s\S]*?<\/Breadcrumb>/, '{workspace.officeTrail?.length ? <OfficeBreadcrumb trail={workspace.officeTrail} onNavigate={workspace.navigateCrumb} /> : null}')
     .replace('    </header>', '      <div data-reui-project-actions />\n    </header>');
+}
+
+function adaptProjectSidebar(source) {
+  const rail = source.slice(source.indexOf('function RailNav()'), source.indexOf('// The ReUI mark,')).trim()
+    .replace('function RailNav()', 'function RailNav({ section, tools, run }: NonNullable<Workspace["projectTools"]> & { run: RunAction })')
+    .replace('>Platform<', '>Proyecto<')
+    .replace('NAV.map((item) => (', 'tools.map((item) => {\n            const Icon = projectToolIcons[item.key]\n            const active = item.key === section\n            return (')
+    .replace('key={item.id}', 'key={item.key}')
+    .replace('render={<a href="#" />}\n                isActive={item.isActive}',
+      'type="button"\n                isActive={active}\n                aria-current={active ? "page" : undefined}\n                aria-expanded={item.expanded}\n                aria-description={item.unread ? item.unread + " sin leer" : undefined}\n                onClick={() => run(item.open)}')
+    .replace('{item.icon}', '<Icon aria-hidden="true" />')
+    .replaceAll('item.badge', 'item.unread')
+    .replace('          ))}', '            )\n          })}');
+  const brand = source.slice(source.indexOf('function BrandMark('), source.indexOf('// The same collapsed-rail treatment')).trim()
+    .replace(/      <svg[\s\S]*?<\/svg>/, '      <ArrowLeftIcon className="size-3" aria-hidden="true" />')
+    .replace('function BrandButton()', 'function BrandButton({ onBack }: { onBack: () => void })')
+    .replace('tooltip="ReUI Labs"\n          render={<a href="#" />}', 'tooltip="Volver al menú principal"\n          aria-label="Volver al menú principal"\n          type="button"\n          onClick={onBack}')
+    .replace('>ReUI Labs<', '>Volver al menú principal<')
+    .replace(/            <span className="text-sidebar-foreground\/70 truncate text-xs">\n              Production\n            <\/span>\n/, '');
+  const sidebar = source.slice(source.indexOf('      <Sidebar collapsible='), source.indexOf('      <SidebarInset className=')).trim()
+    .replace('className="absolute h-full"', 'className="absolute h-full" {...mobileProps}')
+    .replace('<BrandButton />', `<BrandButton onBack={onBack} />
+          <SidebarTrigger aria-label="Cerrar menú" className="absolute end-2 top-2 md:hidden" />`)
+    .replace('aria-label="Primary"', 'aria-label="Herramientas del proyecto"')
+    .replace('<RailNav />', '<RailNav {...navigation} run={run} />')
+    .replace('<AccountButton />', '<AccountMenu account={workspace.account} commands={workspace.commands} run={run} compact={false} />')
+    .replace('<SidebarRail />', '<SidebarRail aria-label="Alternar menú lateral" title="Alternar menú lateral" />');
+  return `import { cn } from "cn"
+import { ArrowLeftIcon } from "lucide-react"
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
+  SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { AccountMenu } from "./c-sidebar-1"
+import { projectToolIcons, type RunAction, type Workspace } from "@/moderno-workspace"
+
+${rail}
+
+${brand}
+
+export function ProjectSidebar({ workspace, navigation, run, onBack, mobileProps }: {
+  workspace: Workspace
+  navigation: NonNullable<Workspace["projectTools"]>
+  run: RunAction
+  onBack: () => void
+  mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
+}) {
+  return (
+    ${sidebar}
+  )
+}
+`;
 }
 
 function adaptAccount(source) {
@@ -161,9 +216,9 @@ import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 import { type RunAction, type Workspace } from "@/moderno-workspace"
 
-` + account.replace('function AccountMenu()', 'export function AccountMenu({ account, commands, run }: { account: Workspace["account"]; commands: Workspace["commands"]; run: RunAction })')
+` + account.replace('function AccountMenu()', 'export function AccountMenu({ account, commands, run, compact = true }: { account: Workspace["account"]; commands: Workspace["commands"]; run: RunAction; compact?: boolean })')
     .replace('size="lg"', 'size="lg" aria-label="Perfil"')
-    .replace('<Avatar>', '<Avatar className="group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:shrink-0">')
+    .replace('<Avatar>', '<Avatar className={compact ? "group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:shrink-0" : undefined}>')
     .replace('<AvatarImage src="https://github.com/shadcn.png" alt="" />', '<AvatarImage src={account.avatar || undefined} alt="" />')
     .replace('<AvatarFallback>NR</AvatarFallback>', '<AvatarFallback>{account.initials}</AvatarFallback>')
     .replaceAll('Nadia Rahman', '{account.name}')
@@ -301,4 +356,5 @@ const transforms = {
   'logo': source => 'import { Marks } from "@/moderno-workspace"\n' + between(source, '        <svg', '      </ItemMedia>', '        <Marks size="size-4" />\n')
     .replace('bg-primary text-primary-foreground', 'bg-sidebar-accent'),
   'c-sidebar-1': adaptAccount,
+  'c-sidebar-2': adaptProjectSidebar,
 };

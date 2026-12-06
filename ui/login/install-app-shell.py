@@ -17,7 +17,7 @@ blocks = ('app-shell-2', *workspace_blocks, 'onboarding-7', 'ai-chat-13')
 
 def install(reference):
     name = reference.removeprefix('@reui/')
-    example = name == 'c-sidebar-1'
+    example = name in ('c-sidebar-1', 'c-sidebar-2')
     block = name in blocks
     licensed = reference.startswith('@reui/')
     if licensed or example:
@@ -53,7 +53,7 @@ def install(reference):
     return item.get('registryDependencies') or []
 
 if __name__ == '__main__':
-    pending = {'c-sidebar-1', '@reui/app-shell-2', *primitives}
+    pending = {'c-sidebar-1', 'c-sidebar-2', '@reui/app-shell-2', *primitives}
     if '--workspace' in sys.argv:
         pending.update('@reui/' + block for block in workspace_blocks)
     if '--onboarding' in sys.argv:
