@@ -77,7 +77,7 @@ try:
    assert page.evaluate("ModernoProjectDocuments.category(state.projects[0].files[0])==='planos'")
    page.evaluate("projectFileMove(9001,0);projTab('planos')")
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(7)
+   expect(dock.get_by_role('button')).to_have_count(9)
    dock.get_by_role('button',name='Obra',exact=True).press('Enter')
    expect(dock.get_by_role('button',name='Obra',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.plan-gallery,.studio-plan-sidebar,.studio-tasks-toolbar')).to_have_count(0)
@@ -147,13 +147,13 @@ try:
       {id:9104,pid:9999,concept:'Otro proyecto ficticio',amount:9999,kind:'out',status:'cobr'}];
     window.fixtureMovements=JSON.stringify(state.entries);projTab('fin');
    }""")
-   finance=page.locator('.studio-project-finance')
-   expect(finance.get_by_role('region',name='Resumen económico del proyecto')).to_be_visible()
-   for metric,value in [('total',400),('received',250),('due',100),('forecast',50),('spend',175)]:
+   finance=page.frame_locator('.project-finance-chat-frame')
+   expect(finance.get_by_role('heading',name='Finanzas del proyecto',exact=True)).to_have_count(1)
+   for label,value in [('Presupuesto del proyecto',1000),('Ingresos',350),('Previsto',50),('Gastos',175)]:
     expected=page.evaluate('value=>fmt(value)',value)
-    if metric=='spend':expected='−'+expected
-    expect(finance.locator('[data-finance-metric="'+metric+'"] [data-finance-amount]')).to_have_text(expected)
-   expect(finance.get_by_role('progressbar',name='Cobrado del valor del proyecto')).to_be_visible()
+    expect(finance.get_by_text(expected,exact=True).first).to_be_visible()
+   expect(finance.get_by_role('progressbar',name='Cobrado de los ingresos del periodo')).to_be_visible()
+   finance.get_by_role('button',name='Plan de pagos',exact=True).click()
    expect(page.get_by_role('heading',name='Plan de pagos',exact=False)).to_be_visible()
    assert page.evaluate('JSON.stringify(state.entries)===fixtureMovements')
    dock.get_by_role('button',name='Diario de obra',exact=True).click()

@@ -87,6 +87,9 @@ window.ModernoProjectStudio=(()=>{
    onDiary:projectDiaryAccess()?()=>{if(valid()&&activeSection!=='diario')projTab('diario');}:undefined,
    onNotes:()=>{if(valid()&&activeSection!=='notas')projTab('notas');},
    onDocuments:()=>{if(valid()&&activeSection!=='archivos')projTab('archivos');},
+   onFinance:ModernoProjectFinanceChat.canFinance()?()=>{if(valid()&&activeSection!=='fin')projTab('fin');}:undefined,
+   onConversation:ModernoProjectFinanceChat.canChat()?()=>{if(valid()&&activeSection!=='conversaciones')projTab('conversaciones');}:undefined,
+   conversationUnread:ModernoProjectFinanceChat.unread(p),
   });
  }
  function paintPlanSidebar(){
@@ -461,22 +464,41 @@ window.ModernoProjectStudio=(()=>{
    draw();
   }).catch(failed);
  }
- function showFinance(panel){
-  const native=panel.querySelector('[data-project-finance-summary]');if(!native||myAccessLevel()==='colab')return;
-  const metrics=[...native.querySelectorAll('[data-finance-metric]')].map(card=>{
-   const progress=parseFloat(card.querySelector('.progressbar > div')?.style.width);
-   return {key:card.dataset.financeMetric,label:card.querySelector('.lab').textContent,amount:card.querySelector('.val').textContent,
-    note:card.querySelector('[data-finance-note]')?.textContent||'',progress:Number.isFinite(progress)?Math.max(0,Math.min(100,progress)):null};
+ function showFinanceChat(panel,p,ctx,sec,dock){
+  const native=panel.querySelector('[data-project-finance-summary]')?.parentElement;
+  if(sec==='fin'&&!ModernoProjectFinanceChat.canFinance()||sec==='conversaciones'&&!ModernoProjectFinanceChat.canChat()){
+   panel.replaceChildren();
+   return;
+  }
+  if(sec==='fin'&&ctx.financeDetails&&native){
+   ModernoProjectFinanceChat.stop();
+   const toolbar=host(panel,'studio-toolbar-host');
+   panel.prepend(toolbar);
+   mount(toolbar,{kind:'finance-back',onBack:()=>{ctx.financeDetails=false;render();}});
+   return;
+  }
+  if(native)native.hidden=true;
+  else panel.replaceChildren();
+  panel.classList.add('studio-panel-finance-chat');
+  const target=host(panel,'studio-finance-chat-host');
+  const failure=()=>{
+   target.remove();
+   if(native){native.hidden=false;return;}
+   mount(host(panel,'studio-finance-chat-host'),{kind:'finance-chat-error',onBack:()=>render()});
+  };
+  ModernoProjectFinanceChat.show(target,p,sec,{
+   details:()=>{ctx.financeDetails=true;render();},
+   read:()=>{if(dock?.isConnected)paintPlanDock(dock,p,ctx);},
+   failure,
   });
-  const target=document.createElement('div');target.className='studio-project-finance';native.after(target);
-  mount(target,{kind:'finance-summary',native,metrics});
  }
  function refresh(){
-  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();contexts.clear();notes=null;owner=next;}
+  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();contexts.clear();notes=null;owner=next;}
   ModernoProjectTaskDetail.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p||section()!=='notas')ModernoProjectNotes.stop();
   if(!p||section()!=='archivos')ModernoProjectDrive.stop();
+  if(!p||!['fin','conversaciones'].includes(section()))ModernoProjectFinanceChat.stop();
   if(!p)return;
   const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel)return;
   if(dock){
@@ -484,13 +506,14 @@ window.ModernoProjectStudio=(()=>{
   }
   const ctx=context(),sec=section();
   if(sec!=='planos'&&sec!=='tareas'){ctx.taskPlacement=null;ctx.taskFocus=null;}
-  if(sec!=='planos')paintPlanDock(host(panel.parentElement,'studio-plan-dock is-fixed'),p,ctx);
+  const toolDock=sec!=='planos'?host(panel.parentElement,'studio-plan-dock is-fixed'):null;
+  if(toolDock)paintPlanDock(toolDock,p,ctx);
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
   if(sec==='diario'){showDiary(panel,p);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
   if(sec==='obra'){showWork(panel,p,ctx);return;}
-  if(sec==='fin'){showFinance(panel);return;}
+  if(sec==='fin'||sec==='conversaciones'){showFinanceChat(panel,p,ctx,sec,toolDock);return;}
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};

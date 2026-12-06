@@ -1,7 +1,9 @@
 @import "tailwindcss";
+@source not "./licensed/project-finance-chat";
 @import "tw-animate-css";
 @import "./vendor/reui/theme.css";
 @import "./vendor/reui/style-nova.css" layer(base);
+@source not "./project-finance-chat";
 @source not "./documents";
 @source not "./project-notes";
 @source not "./project-drive";

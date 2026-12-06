@@ -1,0 +1,2 @@
+/*! Moderno.app. Original ReUI Pro Dashboard 8 and ReUI chat components. Licensed end product. https://reui.io/legal/license */
+import{c as o,f as n,t as e,u as r}from"./chunk-SCOFDPQX.js";var a=o(e(),1);function t({className:i,...c}){return(0,a.jsx)(r,{lucide:"Loader2Icon",tabler:"IconLoader",hugeicons:"Loading03Icon",phosphor:"SpinnerIcon",remixicon:"RiLoaderLine","data-slot":"spinner",role:"status","aria-label":"Loading",className:n("size-4 animate-spin",i),...c})}export{t as a};

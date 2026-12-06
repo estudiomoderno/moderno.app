@@ -59,6 +59,20 @@ test('the complete licensed Drive Explorer publishes a self-contained frame',asy
  assert.doesNotMatch(code,/rivermark\.studio|Nora Vale|Get More Storage/);
 });
 
+test('project finance and chat pin the original registry resources and publish the complete frame',async()=>{
+ const src=new URL('project-finance-chat/',base),out=new URL('app/brand/project-finance-chat/',root);
+ const sources=JSON.parse(await readFile(new URL('sources.json',src),'utf8'));
+ assert.equal(Object.keys(sources['dashboard-8']).length,9);
+ assert.deepEqual(Object.keys(sources).sort(),['attachment','bubble','c-message-2','chart','dashboard-8','message','message-scroller']);
+ for(const files of Object.values(sources))for(const hash of Object.values(files))assert.match(hash,/^[0-9a-f]{64}$/);
+ const manifest=JSON.parse(await readFile(new URL('build-manifest.json',src),'utf8'));
+ const files=(await readdir(out,{recursive:true,withFileTypes:true})).filter(file=>file.isFile());
+ assert.equal(files.length,Object.keys(manifest).length);
+ await Promise.all(Object.entries(manifest).map(async([name,digest])=>{
+  assert.ok(!name.includes('..')&&!name.startsWith('/'));
+  assert.equal(createHash('sha256').update(await readFile(new URL(name,out))).digest('hex'),digest,name+' needs rebuilding');
+ }));
+});
 test('the published profile artifacts match the checked-in sources and local font',async()=>{
  const manifest=JSON.parse(await readFile(new URL('build-manifest.json',base),'utf8'));
  for(const [name,expected] of Object.entries(manifest)){
@@ -79,5 +93,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2070/);assert.match(html,/finance-grid\.js\?v=2030/);
+ assert.match(html,/profile-component\.js\?v=2071/);assert.match(html,/finance-grid\.js\?v=2030/);
 });

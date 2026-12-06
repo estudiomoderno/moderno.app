@@ -147,7 +147,7 @@ try:
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(7)
+   expect(dock.get_by_role('button')).to_have_count(9)
    dock.get_by_role('button',name='Compras',exact=True).click()
    shopping=page.locator('.studio-project-shopping')
    expect(shopping.locator('.shopping-product-card').first).to_be_visible()
@@ -299,7 +299,7 @@ try:
     render();
    }""")
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(7)
+   expect(dock.get_by_role('button')).to_have_count(9)
    dock.get_by_role('button',name='Tareas',exact=True).press('Enter')
    expect(dock.get_by_role('button',name='Tareas',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.studio-plan-sidebar')).to_have_count(0)

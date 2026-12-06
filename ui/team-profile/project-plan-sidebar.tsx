@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, FilesIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, StickyNoteIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, FilesIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, MessagesSquareIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, StickyNoteIcon, UploadIcon, WalletIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
@@ -213,8 +213,8 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
   )
 }
 
-export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, onNotes, onDocuments, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; onNotes: () => void; onDocuments: () => void; container: HTMLElement;
+export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, onNotes, onDocuments, onFinance, onConversation, conversationUnread, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; onNotes: () => void; onDocuments: () => void; onFinance?: () => void; onConversation?: () => void; conversationUnread: number; container: HTMLElement;
 }) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
@@ -271,6 +271,22 @@ export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, o
           </TooltipTrigger>
           <TooltipContent container={container}>Documentos</TooltipContent>
         </Tooltip>
+        {onFinance && <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "fin" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Finanzas" aria-pressed={section === "fin"} onClick={onFinance} />}>
+            <WalletIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Finanzas</TooltipContent>
+        </Tooltip>}
+        {onConversation && <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "conversaciones" ? "secondary" : "ghost"}
+            size="icon-sm" className="relative" aria-label="Conversaciones" aria-description={conversationUnread ? conversationUnread + " sin leer" : undefined}
+            aria-pressed={section === "conversaciones"} onClick={onConversation} />}>
+            <MessagesSquareIcon aria-hidden="true" />
+            {conversationUnread > 0 && <span aria-hidden="true" className="bg-primary absolute end-0.5 top-0.5 size-1.5 rounded-full" />}
+          </TooltipTrigger>
+          <TooltipContent container={container}>{conversationUnread ? "Conversaciones · " + conversationUnread + " sin leer" : "Conversaciones"}</TooltipContent>
+        </Tooltip>}
       </ButtonGroup>
     </div>
   )

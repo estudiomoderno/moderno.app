@@ -13,6 +13,10 @@ on:
       - ui/team-profile/project-diary.tsx
       - ui/team-profile/install-project-diary.mjs
       - ui/team-profile/project-task-detail.tsx
+      - app/project-finance.js
+      - app/project-finance-chat.js
+      - app/brand/project-finance-chat/**
+      - scripts/project-finance-chat-browser.test.py
       - app/project-drive.js
       - app/brand/project-drive/**
       - ui/team-profile/project-drive/**
@@ -161,6 +165,12 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-drive.js app/brand/project-drive ui/team-profile/project-drive scripts/project-drive-browser.test.py; then
             python scripts/project-drive-browser.test.py
+          fi
+
+      - name: Validar Finanzas y Conversaciones del proyecto
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-finance.js app/project-finance-chat.js app/brand/project-finance-chat ui/team-profile/project-finance-chat scripts/project-finance-chat-browser.test.py; then
+            python scripts/project-finance-chat-browser.test.py
           fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios

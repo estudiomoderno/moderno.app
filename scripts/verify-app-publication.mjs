@@ -53,7 +53,12 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   const driveAssets=['project-drive.js',...['frame.html','index.js','style.css'].map(name=>'brand/project-drive/'+name)];
   const driveChunks=(await readdir(new URL('../app/brand/project-drive/chunks/',import.meta.url)))
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/project-drive/chunks/'+name);
-  const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
+  const projectTools='brand/project-finance-chat/';
+  const projectToolChunks=(await readdir(new URL('../app/'+projectTools+'chunks/',import.meta.url)))
+    .filter(name=>name.endsWith('.js')).sort().map(name=>projectTools+'chunks/'+name);
+  const projectToolAssets=['project-finance.js','project-finance-chat.js','sync-merge.js',
+    ...['frame.html','index.js','style.css'].map(name=>projectTools+name)];
+  const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
   entries.push(['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;
