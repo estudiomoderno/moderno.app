@@ -94,7 +94,7 @@ body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-
 body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-separator:nth-of-type(5){grid-column:10}
 
 /* The Planos workspace uses the secondary column of App Shell 16. */
-.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr)}
+.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
 .studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:env(safe-area-inset-bottom,0px);background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
@@ -105,6 +105,10 @@ body.project-studio-active .project-dock:not(.studio-project-dock) .project-tab-
 .studio-plan-dock{position:absolute;z-index:71;inset:auto auto calc(12px + env(safe-area-inset-bottom,0px)) 50%;transform:translateX(-50%);padding:4px;width:max-content;background:var(--app-surface);border:1px solid var(--ui-line,#ddd);border-radius:12px;box-shadow:0 2px 10px #0000000f}
 .studio-plan-dock.is-fixed{position:fixed;left:var(--shell-content-center,50%)}
 body:has(dialog[open],.overlay.open) .studio-plan-dock{visibility:hidden}
+body.project-studio-active #toast{bottom:calc(60px + env(safe-area-inset-bottom,0px));pointer-events:none}
+@media(max-width:480px){
+ body.project-studio-active #syncTag{bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
+}
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0 0 calc(60px + env(safe-area-inset-bottom,0px))!important;margin:0}
 @media print{.studio-plan-dock{display:none!important}}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
@@ -124,10 +128,14 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
 }
 
-/* Keep the Planos dock clear of the zoom controls on narrow screens. */
-@media(max-width:520px){
+/* Leave room for the four-button dock when it can overlap the 240px panel. */
+@container plan-workspace (max-width:620px){
  .studio-plan-sidebar{--studio-plan-zoom-clearance:calc(50px + env(safe-area-inset-bottom,0px))}
 }
 
 body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;padding:0!important}
 .studio-project-shopping{display:block;min-width:0}
+
+body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding:0!important}
+.studio-work-gantt{display:block;min-width:0}
+.studio-work-message{padding:1rem}

@@ -258,9 +258,10 @@
       "adaptation": "Unchanged source."
     },
     "gantt/gantt-dnd.tsx": {
-      "path": "registry-reui/bases/base/reui/gantt/gantt-dnd.tsx",
-      "git_blob": "80b0b7711bbad47e6c12f6d28912a6c08f4d339f",
-      "adaptation": "Unchanged source."
+      "path": "https://reui.io/r/styles/base-nova/gantt-dnd.json",
+      "registry_sha256": "57f35411e1fbf981723e5bfd8bc392ff1dff8e5a88f06730322b345298bdda81",
+      "git_blob": "465b1eccd64e0cf4f5f61f1cd9c24cde4086790b",
+      "adaptation": "Original Base Nova registry source with local import aliases and final newline."
     },
     "gantt/gantt-i18n.tsx": {
       "path": "registry-reui/bases/base/reui/gantt/gantt-i18n.tsx",
@@ -268,9 +269,10 @@
       "adaptation": "Unchanged source."
     },
     "gantt/gantt-lib.tsx": {
-      "path": "registry-reui/bases/base/reui/gantt/gantt-lib.tsx",
-      "git_blob": "4ec0a572071c10bb950d018331f96849641def32",
-      "adaptation": "Unchanged source."
+      "path": "https://reui.io/r/styles/base-nova/gantt-lib.json",
+      "registry_sha256": "bdda54e986ccb94f5b6f7c513037f97d02ca304b12d3e2b0dba87b3ba24019ee",
+      "git_blob": "52e6e2493e41def52e9b5cbfe06ca9e243a78768",
+      "adaptation": "Original Base Nova registry source with local import aliases and final newline."
     },
     "gantt/gantt-nav.tsx": {
       "path": "registry-reui/bases/base/reui/gantt/gantt-nav.tsx",
@@ -283,19 +285,22 @@
       "adaptation": "Unchanged source."
     },
     "gantt/gantt-types.tsx": {
-      "path": "registry-reui/bases/base/reui/gantt/gantt-types.tsx",
-      "git_blob": "aaffd60da2416aec837abd44319f9a1640482393",
-      "adaptation": "Unchanged source."
+      "path": "https://reui.io/r/styles/base-nova/gantt-types.json",
+      "registry_sha256": "1df78db5c1e5bba6ee6ebe0b56033ee49d107e54496321c76ed11a5c4eaa4ace",
+      "git_blob": "f9346cc111064a5554d5c1532931c4ded973d870",
+      "adaptation": "Original Base Nova registry source with local import aliases and final newline."
     },
     "gantt/gantt-view.tsx": {
-      "path": "registry-reui/bases/base/reui/gantt/gantt-view.tsx",
-      "git_blob": "53d2581e7f832b45c5c17899f8bbdcd6923ff55f",
-      "adaptation": "Unchanged source."
+      "path": "https://reui.io/r/styles/base-nova/gantt-view.json",
+      "registry_sha256": "ccea8eb73e420d6b09473ad0e1707daf79245605f83ed90dca9daf5f9743af84",
+      "git_blob": "bcfb18263cb576b3ceb10d8332fbde42cd8b33e6",
+      "adaptation": "Original Base Nova registry source with local import aliases and final newline."
     },
     "gantt/gantt.tsx": {
-      "path": "registry-reui/bases/base/reui/gantt/gantt.tsx",
-      "git_blob": "24e250c1f1fdd8d9ecdcc2c206c8855f9c36775e",
-      "adaptation": "Unchanged source."
+      "path": "https://reui.io/r/styles/base-nova/gantt.json",
+      "registry_sha256": "821a4fddc3cab7157995082223ad1231295fb65459acc806a0fe3d653bc705bf",
+      "git_blob": "50e8c797b69ff2919a34a2444241818206def10c",
+      "adaptation": "Original Base Nova registry source with local import aliases and final newline."
     },
     "context-menu.tsx": {
       "path": "registry/bases/base/ui/context-menu.tsx",
