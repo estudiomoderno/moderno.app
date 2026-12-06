@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, ShoppingCartIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
@@ -213,8 +213,8 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
   )
 }
 
-export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; container: HTMLElement;
+export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; container: HTMLElement;
 }) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
@@ -250,6 +250,13 @@ export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, o
           </TooltipTrigger>
           <TooltipContent container={container}>Obra</TooltipContent>
         </Tooltip>
+        {onDiary && <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "diario" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Diario de obra" aria-pressed={section === "diario"} onClick={onDiary} />}>
+            <NotebookPenIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Diario de obra</TooltipContent>
+        </Tooltip>}
       </ButtonGroup>
     </div>
   )

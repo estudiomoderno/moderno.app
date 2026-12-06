@@ -17,6 +17,7 @@ type Props = {
   container: HTMLElement
   initial: TicketDetailsValue
   creating: boolean
+  fromPhoto?: boolean
   members: SupportMember[]
   comments: Comment[]
   files: { name: string; available: boolean }[]
@@ -25,7 +26,7 @@ type Props = {
   canEditLocation: boolean
   finalFocus: () => HTMLElement | null
   onClose: () => void
-  onSave: (changes: Partial<TicketDetailsValue>, confirmed?: boolean) => Promise<TicketDetailsValue>
+  onSave: (changes: Partial<TicketDetailsValue>, confirmed?: boolean, locate?: boolean) => Promise<TicketDetailsValue>
   onComment: (value: string) => Promise<Comment[]>
   onFile: (index: number) => void
   onLocation: (action: "view" | "locate" | "remove") => Promise<Location | null>
@@ -57,7 +58,7 @@ export function ProjectTaskDetail(props: Props) {
     }
     setOpen(false)
   }
-  async function save(fields: Field[], create = false, confirmed = false) {
+  async function save(fields: Field[], create = false, confirmed = false, locate = false) {
     if (busy || (!create && !fields.length)) return
     if ((create || fields.includes("title")) && !draft.title.trim()) {
       setError("Escribe el nombre de la tarea.")
@@ -73,7 +74,7 @@ export function ProjectTaskDetail(props: Props) {
     setPending(fields)
     setError("")
     try {
-      const saved = await props.onSave(create ? draft : Object.fromEntries(fields.map(key => [key, draft[key]])), confirmed)
+      const saved = await props.onSave(create ? draft : Object.fromEntries(fields.map(key => [key, draft[key]])), confirmed, locate)
       setDetails(saved)
       setDraft(current => ({ ...saved, ...Object.fromEntries(editing.filter(key => !fields.includes(key)).map(key => [key, current[key]])) }))
       setEditing(current => current.filter(key => !fields.includes(key)))
@@ -127,7 +128,7 @@ export function ProjectTaskDetail(props: Props) {
   return (
     <TicketDetailsSheet sheetOpen={open} onOpenChange={next => { if (!next) close() }}
       onOpenChangeComplete={next => { if (!next) props.onClose() }} finalFocus={props.finalFocus}
-      container={container} title={creating ? "Crear tarea aquí" : "Detalle de tarea"}
+      container={container} title={creating ? props.fromPhoto ? "Crear tarea desde la foto" : "Crear tarea aquí" : "Detalle de tarea"}
       handleSubmit={submit} canSave={creating || editing.length > 0} isSaving={busy}
       saveLabel={creating ? "Crear tarea" : "Guardar cambios"}>
       <div className="flex flex-col gap-0">
@@ -163,6 +164,11 @@ export function ProjectTaskDetail(props: Props) {
         disabled={busy} onClick={() => { setConfirmFields(null); void save(confirmFields, creating, true) }}>Cambiar estado igualmente</Button>}
       {(location || props.canLocate) && <DetailSection title="Ubicación en plano" icon={<MapPinIcon className="size-4" aria-hidden="true" />}>
         {location && <p className="text-muted-foreground text-sm">{location.name} · Página {location.page}</p>}
+        {creating && props.fromPhoto && props.canLocate && <div className="flex flex-col items-start gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={busy}
+            onClick={() => void save(editing, true, false, true)}>Ubicar en plano</Button>
+          <p className="text-muted-foreground text-xs">La tarea se guarda antes de elegir el punto.</p>
+        </div>}
         {!creating && <div className="flex flex-wrap gap-2">
           {location?.available && <Button type="button" size="sm" variant="secondary" disabled={locationActionsDisabled}
             onClick={() => void changeLocation("view")}>Ver en plano</Button>}

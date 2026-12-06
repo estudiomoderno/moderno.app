@@ -37,6 +37,11 @@ const ModernoProjectTaskDetail=(()=>{
   while(taskByKey(p,id))id++;
   return id;
  }
+ async function photoTaskId(ref){
+  const hash=new DataView(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ref)));
+  // Keep the numeric task ID contract and converge concurrent creations of the same photo.
+  return 2**52+(hash.getUint32(0)&0xfffff)*2**32+hash.getUint32(4);
+ }
  const saveLocation=(p,task,value,expected,allowed)=>{
   if(!canPlace()||!allowed()||!task||!same(task.planLocation,expected))throw Error('La ubicación ha cambiado o tu sesión no permite editarla.');
   const next={...task};
@@ -67,13 +72,16 @@ const ModernoProjectTaskDetail=(()=>{
   active=null;entry.component?.unmount();entry.host.remove();
  }
  function validate(){if(active&&!active.allowed())close(active);}
- async function open(p,id,{getProject,pin=null,section,findPlan,navigate,canLocate}){
+ async function open(p,id,{getProject,pin=null,photoRef='',section,findPlan,navigate,canLocate}){
   if(active||!getProject())return;
   const creating=id==null,task=taskByKey(p,id);
   if(!creating&&!task)return;
+  const photo=photoRef?projectDiaryAttachment(p,photoRef):null;
+  if(photoRef&&(!creating||!photo))return;
   const focus=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
   const stored=location(task?.planLocation);
   const plan=stored?await findPlan(stored):null;
+  const photoId=photo?await photoTaskId(String(p.id)+'/'+photoRef):null;
   if(active||!getProject()||(!creating&&taskByKey(getProject(),id)!==task))return;
   const host=document.createElement('div');host.className='studio-task-detail-host';host.dataset.projectTaskDetail='';document.body.append(host);
   const session=fileViewIdentity(),openedIn=section();
@@ -103,25 +111,36 @@ const ModernoProjectTaskDetail=(()=>{
    if(entry.allowed())next?.();
   });
   entry.component=ModernoProfileComponent.mountProjectStudio(host,()=>{onClose();toast('No se pudo abrir el detalle de la tarea.');});
-  entry.component.update({kind:'task-detail',creating,initial:baseline,location:placementView,canLocate,canEditLocation:canPlace(),
+  const files=photo?[{name:photo.file.name||'Foto de la visita',available:true}]:
+   (task?.files||[]).map(raw=>{const file=tkFileObj(raw,p);return {name:file.name||'Archivo adjunto',available:Boolean(!file.subiendo&&fileSrc(file))};});
+  entry.component.update({kind:'task-detail',creating,fromPhoto:Boolean(photo),initial:baseline,location:placementView,canLocate,canEditLocation:canPlace(),
    members:members(baseline.collaboratorIds),comments:(task?.comments||[]).filter(entry=>entry&&typeof entry.txt==='string'),
-   files:(task?.files||[]).map(raw=>{const file=tkFileObj(raw);return {name:file.name||'Archivo adjunto',available:Boolean(!file.subiendo&&fileSrc(file))};}),
+   files,
    finalFocus:()=>focus?.isConnected?focus:null,onClose,
-   onSave:async (patch,confirmed)=>{
+   onSave:async (patch,confirmed,locate)=>{
     const previous=get(),project=getProject(),latest=values(previous);
     if(Object.keys(patch).some(key=>!same(latest[key],baseline[key])))throw Error('Otra edición cambió estos datos. Vuelve a abrir el detalle.');
     const fields={...latest,...patch};
     if(!fields.title.trim())throw Error('Escribe el nombre de la tarea.');
-    const next={...previous,id:previous?.id??nextId(project),type:previous?.type||'Diseño',title:fields.title.trim(),
+    const next={...previous,id:previous?.id??photoId??nextId(project),type:previous?.type||'Diseño',title:fields.title.trim(),
      description:fields.description,col:fields.status,due:fields.dueDate,important:fields.priority==='important'};
     if(previous&&Object.hasOwn(previous,'done')&&Object.hasOwn(patch,'status'))next.done=fields.status==='listo';
     taskSetAssignees(next,fields.collaboratorIds);
     if(creating&&pin){if(!canPlace()||!await pin.valid())throw Error('El plano ha cambiado. Selecciona de nuevo el punto.');next.planLocation=pin.value;}
+    if(photo){
+     const currentPhoto=projectDiaryAttachment(project,photoRef)?.file;
+     if(!currentPhoto||fileSrc(currentPhoto)!==fileSrc(photo.file))throw Error('La foto ha cambiado. Vuelve a abrir la visita.');
+     if(taskByKey(project,photoId)||projectDiaryTaskLinks(project).has(photoRef))throw Error('Ya se ha creado una tarea desde esta foto.');
+     if(locate&&(!canLocate||!canPlace()))throw Error('Ya no puedes ubicar la tarea en este plano.');
+     next.files=[{name:currentPhoto.name||'Foto de la visita',type:currentPhoto.type||'',src:photoRef}];
+    }
     if(!confirmed&&next.col!=='pend'&&(!previous||previous.col==='pend')&&taskBlocked(project,next)){
      const error=Error('Hay tareas previas sin terminar. Confirma para cambiar el estado igualmente.');
      error.code='task-dependencies';throw error;
     }
-    baseline=values(await change(project,previous,next));
+    const saved=await change(project,previous,next);
+    if(photo&&locate)entry.afterClose=()=>navigate({id:saved.id,place:true,expected:saved.planLocation});
+    baseline=values(saved);
     return baseline;
    },
    onComment:async text=>{
@@ -131,6 +150,11 @@ const ModernoProjectTaskDetail=(()=>{
    },
    onFile:index=>{
     if(!valid()||entry.busy)return;
+    if(photo){
+     const attachment=projectDiaryAttachment(getProject(),photoRef)?.file;
+     if(attachment&&index===0)void taskOpenAttachment(attachment,()=>valid()&&projectDiaryAttachment(getProject(),photoRef)?.file===attachment);
+     return;
+    }
     const project=getProject(),latest=current(),file=latest?.files?.[index];
     if(file)wsOpenAttachment(project.id,project.tasks.indexOf(latest),index,()=>valid()&&current()?.files?.[index]===file);
    },

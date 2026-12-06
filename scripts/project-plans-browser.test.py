@@ -235,6 +235,30 @@ def check_task_location(page,pdf):
  sidebar.get_by_role('menuitem',name='Versiones anteriores',exact=True).press('ArrowRight')
  sidebar.get_by_role('menuitem',name='1 · Plano de tareas.pdf',exact=True).click()
  expect(marker).to_be_visible()
+ page.evaluate("""()=>{
+  const p=state.projects[0];p.events=[{id:'visita-plano',cat:'diario-obra',date:'2026-10-24',createdBy:'Ficticia',txt:'Revisar el encuentro',files:[
+   {id:'foto-plano',name:'Encuentro.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzS0AAAAASUVORK5CYII='}]}];
+  render();
+ }""")
+ dock.get_by_role('button',name='Diario de obra',exact=True).click()
+ diary=page.locator('.studio-diary-host')
+ diary.get_by_role('button',name='Acciones de la foto Encuentro.png',exact=True).click()
+ diary.get_by_role('menuitem',name='Crear tarea',exact=True).click()
+ photo_sheet=page.get_by_role('dialog',name='Crear tarea desde la foto',exact=True)
+ photo_sheet.get_by_role('textbox',name='Nombre de la tarea',exact=True).fill('Revisar encuentro desde Diario')
+ photo_sheet.get_by_role('button',name='Ubicar en plano',exact=True).click()
+ expect(photo_sheet).to_have_count(0)
+ expect(viewer.locator('.plan-editor')).to_have_attribute('data-task-placement','')
+ point(.5,.4)
+ linked=viewer.get_by_role('button',name='Abrir tarea: Revisar encuentro desde Diario',exact=True)
+ expect(linked).to_be_visible()
+ linked.click()
+ expect(detail.get_by_role('button',name='Encuentro.png',exact=True)).to_be_enabled()
+ detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
+ expect(detail).to_have_count(0)
+ dock.get_by_role('button',name='Diario de obra',exact=True).click()
+ expect(diary.get_by_role('button',name='Revisar encuentro desde Diario',exact=True)).to_be_visible()
+ assert page.evaluate("state.projects[0].tasks.filter(t=>t.title==='Revisar encuentro desde Diario'&&t.planLocation).length===1")
  print('PASS: Sheet 9, anclaje por revisión y página, movimientos, capa y creación sin duplicados.',flush=True)
 
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -278,7 +302,7 @@ try:
    }""")
    pdf_bytes=base64.b64decode(pdf.split(',',1)[1])
    expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
-   expect(page.locator('.studio-plan-dock').get_by_role('button')).to_have_count(4)
+   expect(page.locator('.studio-plan-dock').get_by_role('button')).to_have_count(5)
    with page.expect_file_chooser() as picker:
     page.get_by_role('button',name='Subir archivos',exact=True).click()
    picker.value.set_files({'name':'Plano de prueba.pdf','mimeType':'application/pdf','buffer':pdf_bytes})

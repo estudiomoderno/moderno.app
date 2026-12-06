@@ -84,6 +84,7 @@ window.ModernoProjectStudio=(()=>{
     enter();
    },
    onWork:()=>{if(valid()&&activeSection!=='obra')projTab('obra');},
+   onDiary:projectDiaryAccess()?()=>{if(valid()&&activeSection!=='diario')projTab('diario');}:undefined,
   });
  }
  function paintPlanSidebar(){
@@ -240,7 +241,7 @@ window.ModernoProjectStudio=(()=>{
    if(found===false&&projectPlanDialog===handle)toast('La página de la tarea no está disponible en este plano.');
   }).catch(error=>toast(error.message));
  }
- function openTaskDetail(p,id,pin=null){
+ function openTaskDetail(p,id,pin=null,photoRef=''){
   const own=identity();
   const getProject=()=>{const project=inProject();return project?.id===p.id&&own===identity()?project:null;};
   const navigate=({id,value,row,place,expected})=>{
@@ -266,7 +267,7 @@ window.ModernoProjectStudio=(()=>{
     finishTaskFocus(ctx);
    }
   };
-  void ModernoProjectTaskDetail.open(p,id,{getProject,pin,section,findPlan:value=>{const project=getProject();return project?findTaskPlan(project,value):null;},navigate,
+  void ModernoProjectTaskDetail.open(p,id,{getProject,pin,photoRef,section,findPlan:value=>{const project=getProject();return project?findTaskPlan(project,value):null;},navigate,
    canLocate:ModernoProjectTaskDetail.canPlace()&&plans(p).some(row=>row.available&&Boolean(row.type))}).catch(error=>toast(error.message));
  }
  function taskPlan(p,ctx,chosen,ref){
@@ -348,12 +349,30 @@ window.ModernoProjectStudio=(()=>{
   const native=panel.querySelector('.project-diary');if(!native||!projectDiaryAccess())return;
   const own=identity(),entries=native.querySelectorAll('.project-diary-entry');
   const valid=()=>inProject()===p&&section()==='diario'&&identity()===own&&projectDiaryAccess();
-  const visits=projectDiaryEntries(p).map((visit,index)=>({id:visit.id,date:String(visit.date||''),author:visit.createdBy||'Equipo',notes:visit.txt||'',
-   photos:[...entries[index].querySelectorAll('img')].map(img=>({name:img.alt,src:img.getAttribute('src')||undefined,privateSrc:img.dataset.privateFile})),
-  }));
+  const people=new Map((state.users||[]).filter(user=>user&&!user.removed).map(user=>[user.name,user.avatar]));
+  if(state.sessionUser?.avatar)people.set(meName(),state.sessionUser.avatar);
+  const numbers=new Map(projectDiaryRecords(p).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||''))).map((visit,i)=>[visit,i+1]));
+  const links=projectDiaryTaskLinks(p);
+  const visits=projectDiaryEntries(p).map((visit,index)=>{
+   const author=visit.createdBy||'Equipo';
+   const images=entries[index]?.querySelectorAll('img');
+   return {id:visit.id,number:numbers.get(visit),date:String(visit.date||''),time:projectDiaryTime(visit.start),avatar:people.get(author),author,notes:visit.txt||'',
+    attendees:projectDiaryAttendees(visit).map(name=>({name,avatar:people.get(name)})),
+    photos:(visit.files||[]).map((file,i)=>{
+     const ref=projectDiaryPhotoRef(visit,file,i),img=images?.[i],task=links.get(ref);
+     return {name:file.name||'Foto '+(i+1),ref,src:img?.getAttribute('src')||undefined,privateSrc:img?.dataset.privateFile,
+      task:task?{title:task.title||'Tarea'}:undefined};
+    }),
+   };
+  });
   mount(host(panel,'studio-diary-host'),{kind:'diary',native,visits,
    onEdit:id=>{if(valid())projectDiaryOpen(p.id,id);},
    onPhoto:(id,index)=>{if(valid())projectDiaryPhoto(p.id,id,index);},
+   onTask:ref=>{
+    if(!valid()||!projectDiaryAttachment(p,ref))return;
+    const task=projectDiaryTaskLinks(p).get(ref);
+    openTaskDetail(p,task?.id,null,task?'':ref);
+   },
    loadPhoto:image=>{if(valid())fileLoadImage(image).catch(()=>{image.alt='Imagen no disponible';});},
   });
  }

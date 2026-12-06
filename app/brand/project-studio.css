@@ -108,6 +108,7 @@ body:has(dialog[open],.overlay.open) .studio-plan-dock{visibility:hidden}
 body.project-studio-active #toast{bottom:calc(60px + env(safe-area-inset-bottom,0px));pointer-events:none}
 @media(max-width:480px){
  body.project-studio-active #syncTag{bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
+ body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:60px}
 }
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0 0 calc(60px + env(safe-area-inset-bottom,0px))!important;margin:0}
 @media print{.studio-plan-dock{display:none!important}}
@@ -128,8 +129,8 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
 }
 
-/* Leave room for the four-button dock when it can overlap the 240px panel. */
-@container plan-workspace (max-width:620px){
+/* Leave room for the five-button dock when it can overlap the 240px panel. */
+@container plan-workspace (max-width:660px){
  .studio-plan-sidebar{--studio-plan-zoom-clearance:calc(50px + env(safe-area-inset-bottom,0px))}
 }
 
@@ -139,3 +140,4 @@ body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;pad
 body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding:0!important}
 .studio-work-gantt{display:block;min-width:0}
 .studio-work-message{padding:1rem}
+.studio-diary-host{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
