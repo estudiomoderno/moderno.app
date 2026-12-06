@@ -130,12 +130,12 @@ var ModernoPlanEditor=(()=>{
   }
   const previous=button('Página anterior',()=>changePage(page-1),nav),next=button('Página siguiente',()=>changePage(page+1),nav);
   const fitButton=button('Ajustar',fit,nav),zoomIn=button('Acercar',()=>zoomBy(.25),nav),zoomOut=button('Alejar',()=>zoomBy(-.25),nav);
-  let navigation=null,navigationHost=null,reportedPage,reportedZoom;
+  let navigation=null,navigationHost=null,zoomTarget=null,reportedPage,reportedZoom,reportedZoomTarget;
   const runNavigation=async action=>{try{if(closed)return;if(pointer!==null||touches.size||photoBusy)throw Error('Termina el trazo antes de navegar');await action();}catch(error){report(error);}};
   function syncNavigation(){
-   if(!navigation||page===reportedPage&&zoom===reportedZoom)return;
-   reportedPage=page;reportedZoom=zoom;
-   navigation.update({kind:'plan-navigation',page,pages:doc.pages,zoom,
+   if(!navigation||page===reportedPage&&zoom===reportedZoom&&zoomTarget===reportedZoomTarget)return;
+   reportedPage=page;reportedZoom=zoom;reportedZoomTarget=zoomTarget;
+   navigation.update({kind:'plan-navigation',page,pages:doc.pages,zoom,zoomTarget,
     onPage:value=>runNavigation(()=>changePage(value)),onZoom:value=>runNavigation(()=>zoomBy(value)),onFit:()=>runNavigation(fit)});
   }
   function enhanceNavigation(){
@@ -327,7 +327,7 @@ var ModernoPlanEditor=(()=>{
    if(nativeChanged){cadRedrawPending=true;void redrawCad();}
   }
   enhanceNavigation();
-  return {viewContext:()=>({page,zoom,fitScale,left:viewport.scrollLeft,top:viewport.scrollTop}),setVisibility,exportPdf:exportPdfBlob,snapshot(){const record=model.snapshot();return {...record,annotations:record.annotations.filter(item=>item.type==='note')};},hasChanges(){return Boolean(model.dirty||(draft&&!draft.pan&&!draft.selector));},markSaved(){model.dirty=false;model.undoStack=[];model.redoStack=[];redraw();},async close(){if(model.dirty||(draft&&!draft.pan&&!draft.selector))throw Error('Hay anotaciones pendientes: exporta o guarda antes de cerrar');closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();},discard:async()=>{closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();}};
+  return {viewContext:()=>({page,zoom,fitScale,left:viewport.scrollLeft,top:viewport.scrollTop}),setVisibility,setZoomTarget(target){zoomTarget=target;syncNavigation();},exportPdf:exportPdfBlob,snapshot(){const record=model.snapshot();return {...record,annotations:record.annotations.filter(item=>item.type==='note')};},hasChanges(){return Boolean(model.dirty||(draft&&!draft.pan&&!draft.selector));},markSaved(){model.dirty=false;model.undoStack=[];model.redoStack=[];redraw();},async close(){if(model.dirty||(draft&&!draft.pan&&!draft.selector))throw Error('Hay anotaciones pendientes: exporta o guarda antes de cerrar');closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();},discard:async()=>{closed=true;sequence++;await leaveDock();listeners.forEach(fn=>fn());resize.disconnect();cleanup();await doc.close?.();root.replaceChildren();}};
  }
  return {openFile,mount,draw,pdf,sourcePoint,pdfRasterScale};
 })();

@@ -12,6 +12,7 @@ import {
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "./vendor/reui/dropdown-menu"
 import { ScrollArea } from "./vendor/reui/scroll-area"
+import { Separator } from "./vendor/reui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./vendor/reui/tooltip"
 import { Tree, TreeItem, TreeItemLabel } from "./vendor/reui/tree"
 
@@ -172,9 +173,15 @@ export function ProjectPlanSidebar(props: SidebarProps) {
     </div>
   )
   return (
-    <div className="flex h-full overflow-hidden">
-      <InnerSidebar label="Planos">{content}</InnerSidebar>
-      <div className="bg-muted dark:bg-background border-border/60 flex flex-1 grow flex-col overflow-hidden border-l md:hidden">{content}</div>
+    <div className="bg-muted dark:bg-background flex h-full flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <InnerSidebar label="Planos">{content}</InnerSidebar>
+        <div className="bg-muted dark:bg-background border-border/60 flex flex-1 grow flex-col overflow-hidden border-l md:hidden">{content}</div>
+      </div>
+      <div className="shrink-0 pb-[var(--studio-plan-zoom-clearance,0px)] has-[[data-plan-zoom]:empty]:hidden">
+        <Separator data-horizontal="" />
+        <div data-plan-zoom className="flex justify-center p-2" />
+      </div>
     </div>
   )
 }

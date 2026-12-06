@@ -1,6 +1,7 @@
 import { ProjectPlanSidebar, ProjectPlanDock } from "./project-plan-sidebar";
 import { Pattern as ProjectPlansEmpty } from "./project-plans-empty";
 import { useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './vendor/reui/card';
@@ -70,21 +71,24 @@ function PlanToolbar({groups,selection,layers,onSelect,onUpload,onVisibility,con
  </div>;
 }
 
-function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit}:{
- page:number;pages:number;zoom:number;onPage:(page:number)=>void;onZoom:(step:number)=>void;onFit:()=>void;
+function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit,zoomTarget}:{
+ page:number;pages:number;zoom:number;onPage:(page:number)=>void;onZoom:(step:number)=>void;onFit:()=>void;zoomTarget?:HTMLElement|null;
 }){
- return <div className="flex flex-wrap items-center gap-2">
-  {pages>1&&<ButtonGroup aria-label="Páginas del plano">
-   <Button type="button" variant="outline" size="icon-sm" aria-label="Página anterior" title="Página anterior" disabled={page<=1} onClick={()=>onPage(page-1)}><ArrowLeftIcon aria-hidden="true"/></Button>
-   <ButtonGroupText className="whitespace-nowrap" aria-live="polite">{page} de {pages}</ButtonGroupText>
-   <Button type="button" variant="outline" size="icon-sm" aria-label="Página siguiente" title="Página siguiente" disabled={page>=pages} onClick={()=>onPage(page+1)}><ArrowRightIcon aria-hidden="true"/></Button>
-  </ButtonGroup>}
+ const zoomControls=(
   <ButtonGroup aria-label="Zoom del plano">
    <Button type="button" variant="outline" size="icon" aria-label="Alejar" title="Alejar" disabled={zoom<=.25} onClick={()=>onZoom(-.25)}><MinusIcon aria-hidden="true"/></Button>
    <ButtonGroupText className="w-16 justify-center" aria-live="polite">{Math.round(zoom*100)}%</ButtonGroupText>
    <Button type="button" variant="outline" size="icon" aria-label="Acercar" title="Acercar" disabled={zoom>=4} onClick={()=>onZoom(.25)}><PlusIcon aria-hidden="true"/></Button>
    <Button type="button" variant="outline" size="icon" aria-label="Ajustar" title="Ajustar" onClick={onFit}><MaximizeIcon aria-hidden="true"/></Button>
   </ButtonGroup>
+ );
+ return <div className="flex flex-wrap items-center gap-2">
+  {pages>1&&<ButtonGroup aria-label="Páginas del plano">
+   <Button type="button" variant="outline" size="icon-sm" aria-label="Página anterior" title="Página anterior" disabled={page<=1} onClick={()=>onPage(page-1)}><ArrowLeftIcon aria-hidden="true"/></Button>
+   <ButtonGroupText className="whitespace-nowrap" aria-live="polite">{page} de {pages}</ButtonGroupText>
+   <Button type="button" variant="outline" size="icon-sm" aria-label="Página siguiente" title="Página siguiente" disabled={page>=pages} onClick={()=>onPage(page+1)}><ArrowRightIcon aria-hidden="true"/></Button>
+  </ButtonGroup>}
+  {zoomTarget?createPortal(zoomControls,zoomTarget):zoomControls}
  </div>;
 }
 
