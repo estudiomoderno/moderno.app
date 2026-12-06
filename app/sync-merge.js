@@ -22,7 +22,9 @@ function mergeSavedData(base, local, remote, depth = 0, review = null, path = []
   // A new project journal may be created on two devices at once. Entries have
   // unique immutable IDs; merge additions while retaining conflicts on edits.
   const journal = path.at(-1)==='comments' && [local,remote].every(a=>Array.isArray(a)&&a.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-'))) && (base===missing||Array.isArray(base)&&base.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-')));
-  if(journal && base===missing)base=[];
+  const conversation = path.at(-1)==='internalChat' && [local,remote].every(rows=>Array.isArray(rows)&&
+    rows.every(row=>row && /^[a-f0-9-]{36}$/i.test(row.id) && typeof row.authorId==='string'));
+  if((journal || conversation) && base===missing)base=[];
   if (depth > 100) return conflict('Conflicto: estructura demasiado profunda');
   if ([base,local,remote].every(Array.isArray)) {
     const all = [...base,...local,...remote];

@@ -464,6 +464,6 @@ var ModernoProjectDrive = (() => {
     };
   }
 
-  return { catalogue, tree, readFolders, show, stop };
+  return { catalogue, tree, readFolders, projectSources, show, stop };
 })();
 if (typeof module !== 'undefined') module.exports = ModernoProjectDrive;

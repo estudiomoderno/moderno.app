@@ -1249,7 +1249,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <div id="printZone" style="display:none"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/sync-merge.js?v=3591"></script>
+<script src="/sync-merge.js?v=3592"></script>
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
 <script src="/gestoria.js?v=20261201"></script>
@@ -9314,7 +9314,7 @@ function saveAsTemplateDo(pid){
   const name=(document.getElementById("tplName")||{}).value||""; const vaciar=!!(document.getElementById("tplEmpty")||{}).checked;
   if(!name.trim()){ toast("Escribe un nombre para la plantilla"); return; }
   const c=JSON.parse(JSON.stringify(p));
-  c.id=Date.now(); c.tpl=true; c.num="PLANTILLA"; c.name=name.trim(); c.client=null; c.comments=[]; c.chat=[]; c.files=[]; c.cliShare=null; c.cliChat=[];
+  c.id=Date.now(); c.tpl=true; c.num="PLANTILLA"; c.name=name.trim(); c.client=null; c.comments=[]; c.chat=[]; delete c.internalChat; c.files=[]; c.cliShare=null; c.cliChat=[];
   if(vaciar){ c.tasks=[]; c.rooms=[]; c.phases=null; c.total=0; c.payPlan=[]; c.notes=""; if(ModernoProjectNotes.isWorkspace(c.note))delete c.note; c.docs=[]; c.obraPlanos=[]; c.obraAgenda=[]; }
   closeModal();
   c.tasks=cloneTasksWithDeps(c.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; });
@@ -11875,7 +11875,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.70";
+const MODERNO_VER="v2.0.71";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12126,6 +12126,12 @@ function absorbComments(localProjects, remoteProjects){
       if((rt.comments||[]).length) lt.comments=union(lt.comments, rt.comments); });
     if((rp.comments||[]).length) lp.comments=union(lp.comments, rp.comments);
     if((rp.chat||[]).length) lp.chat=union(lp.chat, rp.chat);
+    if((rp.internalChat||[]).length&&_accessRole==='admin'){
+      const ids=new Set((lp.internalChat||[]).map(message=>message.id));
+      for(const message of rp.internalChat)if(!ids.has(message.id)){
+        (lp.internalChat||=[]).push(message); ids.add(message.id); n++;
+      }
+    }
     if((rp.cliChat||[]).length) lp.cliChat=union(lp.cliChat, rp.cliChat);
   });
   return n;
@@ -14177,7 +14183,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2070"></script>
+<script src="/profile-component.js?v=2071"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14208,11 +14214,13 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2070">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2071">
 <script src="/project-task-detail.js?v=2"></script>
 <script src="/project-shopping.js?v=2066"></script>
 <script src="/project-notes.js?v=1"></script>
-<script src="/project-drive.js?v=1"></script>
-<script src="/project-studio.js?v=2070"></script>
+<script src="/project-drive.js?v=2"></script>
+<script src="/project-finance.js?v=1"></script>
+<script src="/project-finance-chat.js?v=1"></script>
+<script src="/project-studio.js?v=2071"></script>
 </body>
 </html>

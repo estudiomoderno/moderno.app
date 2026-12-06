@@ -1,0 +1,31 @@
+{
+  "dashboard-8": {
+    "page.tsx": "a1891f77ef70ce2867f2851910387fd705f4182c2b94c9748e0fb67d32c9e292",
+    "data.tsx": "078ad70133b6a2da87982f9854346ae4a30a946c1f6da1fb833e1e6df77f7e04",
+    "icon-tile.tsx": "881a7c7423c7cc09d27a7fc3788fcad6c9fd372e6c1464822252022b0c44cdfa",
+    "payout-control.tsx": "03da7faed54d470584a965662c67bec4a1f886ce5ae1d2c38e9eef4e5140c440",
+    "recent-moves-columns.tsx": "ecb13f67dce6d988b760aefa1d3808821a3b34ae3c9d3f26b132112ca37411ee",
+    "recent-moves-grid.tsx": "1a0166c9299bc9b67d50370d9840e83ba68b99e4a3dc749671ac64946918672b",
+    "revenue-chart.tsx": "f5ee2d85b695c8e0b7cc7676edb6607e41a9bc283cbf3c0014f5852e4ca2872a",
+    "royalty-dashboard.tsx": "82792951e1dc4ce16d8ef0cc796d9ba2cd0549ec141e5bcfbc05323ff9db5dfc",
+    "royalty-navbar.tsx": "dc84c1149606e52950676f5ae942e9ee246a59c60054e6da2ea5e5080e472d5f"
+  },
+  "c-message-2": {
+    "c-message-2.tsx": "21050b0ab124fdb91cacc9761afe690aeb8274cfaf73efc207120f0ce317a1c8"
+  },
+  "message": {
+    "registry/base-nova/ui/message.tsx": "64e9ae0f9d1e268b0ed7b738a53d374d273fe1e7e2dd7b35ad7417e50a9bbe6c"
+  },
+  "bubble": {
+    "registry/base-nova/ui/bubble.tsx": "cef49b9490c90d90451037247adedb8671eae234d388f8c30c7b2eac37356983"
+  },
+  "message-scroller": {
+    "registry/base-nova/ui/message-scroller.tsx": "aacf4a03cb083bf009758e88faaacb4d8e407506a22aa0841dcc83f6f2b47133"
+  },
+  "attachment": {
+    "registry/base-nova/ui/attachment.tsx": "a9f6d071c1e70bda93ed42d690e52bc1fecbf27d3afcf05e3096dbdc42f08a24"
+  },
+  "chart": {
+    "registry/base-nova/ui/chart.tsx": "1869f68f2eb0108071681c78f3827280fb38212ce7b145139d7ed5d65823ec40"
+  }
+}

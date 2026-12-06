@@ -302,7 +302,7 @@ try:
    }""")
    pdf_bytes=base64.b64decode(pdf.split(',',1)[1])
    expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
-   expect(page.locator('.studio-plan-dock').get_by_role('button')).to_have_count(7)
+   expect(page.locator('.studio-plan-dock').get_by_role('button')).to_have_count(9)
    with page.expect_file_chooser() as picker:
     page.get_by_role('button',name='Subir archivos',exact=True).click()
    picker.value.set_files({'name':'Plano de prueba.pdf','mimeType':'application/pdf','buffer':pdf_bytes})

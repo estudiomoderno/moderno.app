@@ -44,7 +44,13 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(driveChunks.length&&driveChunks.every(name=>seen.includes('/brand/project-drive/chunks/'+name)));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
  assert.equal(notesChunks.length,3);
- assert.equal(seen.length,220+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length);
+ const toolRoot='/brand/project-finance-chat/';
+ const tools=['/project-finance.js','/project-finance-chat.js','/sync-merge.js',
+  ...['frame.html','index.js','style.css'].map(name=>toolRoot+name)];
+ const toolChunks=(await readdir(new URL('../app'+toolRoot+'chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
+ assert.ok(tools.every(name=>seen.includes(name)));
+ assert.ok(toolChunks.length&&toolChunks.every(name=>seen.includes(toolRoot+'chunks/'+name)));
+ assert.equal(seen.length,220+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
  assert.ok(notesFiles.every(name=>seen.includes(name)));
  assert.ok(notesChunks.every(name=>seen.includes('/brand/project-notes/chunks/'+name)));
  assert.ok(seen.includes('/project-task-detail.js'));
