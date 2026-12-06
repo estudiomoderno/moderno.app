@@ -39,9 +39,9 @@ try:
                 else:request.continue_()
             page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(fixture)
             page.evaluate("ESTUDIO_ID='fixture-notes';state.projects[0].notes='Nota previa sin cambios';projTab('planos')")
-            dock=page.locator('.studio-plan-dock')
-            dock.get_by_role('button',name='Notas',exact=True).click()
-            expect(dock.get_by_role('button',name='Notas',exact=True)).to_have_attribute('aria-pressed','true')
+            dock=page.locator('.studio-project-tools')
+            dock.get_by_role('tab',name='Notas',exact=True).click()
+            expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
             frame=page.frame_locator('.project-notes-frame')
             expect(frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_have_value('Nota previa sin cambios')
             def show_sidebar():
@@ -108,9 +108,9 @@ try:
             assert downloaded.value.path().read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
             page.evaluate("document.body.classList.add('dark')")
             expect(board.locator('.excalidraw')).to_have_class(re.compile('theme--dark'))
-            dock.get_by_role('button',name='Planos',exact=True).click()
+            dock.get_by_role('tab',name='Planos',exact=True).click()
             expect(page.locator('.project-notes-frame')).to_have_count(0)
-            dock.get_by_role('button',name='Notas',exact=True).click()
+            dock.get_by_role('tab',name='Notas',exact=True).click()
             expect(board).to_have_attribute('aria-busy','false',timeout=20000)
             show_sidebar()
             section=frame.get_by_role('button',name='Cuaderno de muestra',exact=True)
@@ -119,9 +119,9 @@ try:
             frame.get_by_role('button',name='Acta ficticia',exact=True).click()
             expect(editor.locator('strong')).to_have_text('Nota con formato')
             expect(editor.get_by_role('img',name='archivo-ficticio.png')).to_be_visible()
-            dock.get_by_role('button',name='Planos',exact=True).click()
+            dock.get_by_role('tab',name='Planos',exact=True).click()
             expect(page.locator('.project-notes-frame')).to_have_count(0)
-            dock.get_by_role('button',name='Notas',exact=True).click()
+            dock.get_by_role('tab',name='Notas',exact=True).click()
             expect(editor.locator('strong')).to_have_text('Nota con formato')
             assert page.evaluate('state.projects[0].notes')=='Nota previa sin cambios'
             if width==1440:
@@ -130,7 +130,7 @@ try:
                 page.evaluate("""()=>{ESTUDIO_ID='fixture-notes';_accessRole='admin';_accessLoading=false;
                  state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fixture'};
                  applySessionUI();showLogin(false);projectOpen(9001);projTab('notas');render();}""")
-                expect(dock.get_by_role('button',name='Notas',exact=True)).to_have_attribute('aria-pressed','true')
+                expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
                 show_sidebar()
                 section=frame.get_by_role('button',name='Cuaderno de muestra',exact=True)
                 if section.get_attribute('aria-expanded')=='false':section.click()

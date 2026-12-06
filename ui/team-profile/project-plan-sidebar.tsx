@@ -1,10 +1,9 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, FilesIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, MessagesSquareIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, StickyNoteIcon, UploadIcon, WalletIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
-import { ButtonGroup } from "./vendor/reui/button-group"
 import { Checkbox } from "./vendor/reui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./vendor/reui/collapsible"
 import {
@@ -210,84 +209,5 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
         <LayerTree title={title} layers={layers} onChange={onChange} />
       </CollapsibleContent>
     </Collapsible>
-  )
-}
-
-export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, onNotes, onDocuments, onFinance, onConversation, conversationUnread, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; onNotes: () => void; onDocuments: () => void; onFinance?: () => void; onConversation?: () => void; conversationUnread: number; container: HTMLElement;
-}) {
-  return (
-    <div className="studio-dock bg-background text-foreground flex items-center gap-1">
-      <ButtonGroup aria-label="Herramientas del proyecto">
-        <Tooltip>
-          <TooltipTrigger render={
-            <Button type="button" variant={open || section === "planos" && open === undefined ? "secondary" : "ghost"}
-              size="icon-sm" aria-label="Planos" aria-expanded={open} aria-pressed={open === undefined ? section === "planos" : undefined}
-              aria-controls={open === undefined ? undefined : "studio-plan-sidebar"} onClick={onPlans} />
-          }>
-            <PlanIcon />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Planos</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "tareas" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Tareas" aria-pressed={section === "tareas"} onClick={onTasks} />}>
-            <ListChecksIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Tareas</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "listas" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Compras" aria-pressed={section === "listas"} onClick={onShopping} />}>
-            <ShoppingCartIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Compras</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "obra" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Obra" aria-pressed={section === "obra"} onClick={onWork} />}>
-            <HardHatIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Obra</TooltipContent>
-        </Tooltip>
-        {onDiary && <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "diario" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Diario de obra" aria-pressed={section === "diario"} onClick={onDiary} />}>
-            <NotebookPenIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Diario de obra</TooltipContent>
-        </Tooltip>}
-        <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "notas" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Notas" aria-pressed={section === "notas"} onClick={onNotes} />}>
-            <StickyNoteIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Notas</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "archivos" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Documentos" aria-pressed={section === "archivos"} onClick={onDocuments} />}>
-            <FilesIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Documentos</TooltipContent>
-        </Tooltip>
-        {onFinance && <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "fin" ? "secondary" : "ghost"}
-            size="icon-sm" aria-label="Finanzas" aria-pressed={section === "fin"} onClick={onFinance} />}>
-            <WalletIcon aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent container={container}>Finanzas</TooltipContent>
-        </Tooltip>}
-        {onConversation && <Tooltip>
-          <TooltipTrigger render={<Button type="button" variant={section === "conversaciones" ? "secondary" : "ghost"}
-            size="icon-sm" className="relative" aria-label="Conversaciones" aria-description={conversationUnread ? conversationUnread + " sin leer" : undefined}
-            aria-pressed={section === "conversaciones"} onClick={onConversation} />}>
-            <MessagesSquareIcon aria-hidden="true" />
-            {conversationUnread > 0 && <span aria-hidden="true" className="bg-primary absolute end-0.5 top-0.5 size-1.5 rounded-full" />}
-          </TooltipTrigger>
-          <TooltipContent container={container}>{conversationUnread ? "Conversaciones · " + conversationUnread + " sin leer" : "Conversaciones"}</TooltipContent>
-        </Tooltip>}
-      </ButtonGroup>
-    </div>
   )
 }

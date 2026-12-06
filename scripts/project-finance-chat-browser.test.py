@@ -82,12 +82,12 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture.replace("if(sb!==null)throw Error('Backend must be disabled');", ""))
             page.evaluate(profile)
-            dock = page.locator('.studio-plan-dock')
+            dock = page.locator('.studio-project-tools')
             assert not errors, errors
-            expect(dock.get_by_role('button')).to_have_count(9)
-            get_tool = lambda name: dock.get_by_role('button', name=name, exact=True)
+            expect(dock.get_by_role('tab')).to_have_count(9)
+            get_tool = lambda name: dock.get_by_role('tab', name=name, exact=True)
             get_tool('Finanzas').click()
-            frame = page.frame_locator('.project-finance-chat-frame')
+            frame = page.frame_locator('.project-finance-chat-frame:visible')
             expect(frame.get_by_role('heading', name='Finanzas del proyecto', exact=True)).to_have_count(1)
             expect(frame.get_by_text('Presupuesto del proyecto', exact=True)).to_be_visible()
             expect(frame.get_by_text('Factura ficticia', exact=True)).to_be_visible()
@@ -96,6 +96,16 @@ try:
             expect(frame.get_by_role('img', name='Movimientos mensuales · Todos los movimientos')).to_be_visible()
             frame.get_by_role('searchbox', name='Buscar movimientos').fill('Gasto ficticio')
             expect(frame.get_by_text('Factura ficticia', exact=True)).to_have_count(0)
+            get_tool('Conversaciones').click()
+            expect(frame.get_by_role('heading', name='Conversación general')).to_be_visible()
+            draft = frame.get_by_role('textbox', name='Mensaje', exact=True)
+            draft.fill('Borrador de navegación')
+            get_tool('Finanzas').click()
+            expect(frame.get_by_role('searchbox', name='Buscar movimientos')).to_have_value('Gasto ficticio')
+            get_tool('Conversaciones').click()
+            expect(draft).to_have_value('Borrador de navegación')
+            draft.fill('')
+            get_tool('Finanzas').click()
             frame.get_by_role('searchbox', name='Buscar movimientos').fill('')
             with page.expect_download() as downloaded:
                 frame.get_by_role('button', name='Exportar movimientos').click()
@@ -108,6 +118,10 @@ try:
             expect(frame.locator('html')).to_have_class('style-nova dark')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
+            page.evaluate("""()=>{
+                state.projects[0].internalChat.push({id:'00000000-0000-4000-8000-000000000003',authorId:'other',who:'Otro miembro',ts:Date.now(),txt:'Otro mensaje pendiente',files:[]});
+                acknowledgeFixture();render();
+            }""")
             expect(get_tool('Conversaciones')).to_have_attribute('aria-description', '1 sin leer')
             get_tool('Conversaciones').click()
             expect(frame.get_by_role('heading', name='Conversación general')).to_be_visible()
