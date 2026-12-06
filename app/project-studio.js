@@ -41,6 +41,11 @@ window.ModernoProjectStudio=(()=>{
  function planVisibility(ctx,key){
   return {...ctx.visibility.get(key),projectLayers:ctx.projectLayers};
  }
+ function placePlanZoom(sidebar){
+  if(current?.sidebar!==sidebar||!sidebar.isConnected)return;
+  const target=!sidebar.hidden&&sidebar.dataset.reuiReady==='true'?sidebar.shadowRoot?.querySelector('[data-plan-zoom]'):null;
+  projectPlanDialog?.setZoomTarget?.(target);
+ }
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
   const session=current,{p,context:ctx,sidebar,dock,canvas}=session;
@@ -48,7 +53,7 @@ window.ModernoProjectStudio=(()=>{
   const details=projectPlanDialog?.details(),cadState=ctx.visibility.get(ctx.selected)?.cadLayers||{};
   sidebar.hidden=!ctx.planPanel;
   mount(dock,{kind:'plan-dock',open:ctx.planPanel,onToggle:()=>{if(valid()){ctx.planPanel=!ctx.planPanel;paintPlanSidebar();}}});
-  if(!ctx.planPanel)return;
+  if(!ctx.planPanel){placePlanZoom(sidebar);return;}
   const groups=planGroups(plans(p));
   const version=row=>({key:row.key,name:row.file.name||'Plano',version:row.file.planVersion||1,available:row.available});
   mount(sidebar,{kind:'plan-sidebar',
@@ -73,6 +78,7 @@ window.ModernoProjectStudio=(()=>{
     projectPlanDialog?.visibility(planVisibility(ctx,ctx.selected));paintPlanSidebar();
    },
   });
+  placePlanZoom(sidebar);
  }
  async function updateRevision(p,ctx,key,file){
   const target=plans(p).find(row=>row.key===key);
@@ -133,8 +139,9 @@ window.ModernoProjectStudio=(()=>{
      return;
     }
     if(['diary','files','work-gantt','finance-summary'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(props.kind==='plan-sidebar'){delete host.dataset.reuiReady;queueMicrotask(()=>placePlanZoom(host));}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='dock')focusDock(host);if(['diary','files','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
+   },()=>{if(props.kind==='dock')focusDock(host);if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','files','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
   }
   c.update(props);if(props.kind==='dock')focusDock(host);return c;

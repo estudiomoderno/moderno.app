@@ -30,6 +30,24 @@ def check_wheel_zoom(page,nav):
  nav.get_by_role('button',name='Ajustar',exact=True).click()
  expect(nav).to_contain_text('100%')
 
+def check_tab_alignment(page,sidebar):
+ tab=page.locator('#project-window-bar .pw-window-host').get_by_role('tab').first
+ expect(tab).to_be_visible()
+ aligned="""()=>{
+  const tab=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot?.querySelector('[role=tab]');
+  const sidebar=document.querySelector('.studio-plan-sidebar');
+  return tab&&sidebar&&Math.abs(tab.getBoundingClientRect().left-sidebar.getBoundingClientRect().left)<.5;
+ }"""
+ page.wait_for_function(aligned)
+ expanded=sidebar.bounding_box()['x']
+ page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
+ expect(page.get_by_role('button',name='Desplegar menú lateral',exact=True)).to_be_visible()
+ page.wait_for_function("edge=>document.querySelector('.studio-plan-sidebar').getBoundingClientRect().left<edge-20",arg=expanded)
+ page.wait_for_function(aligned)
+ page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
+ page.wait_for_function("edge=>Math.abs(document.querySelector('.studio-plan-sidebar').getBoundingClientRect().left-edge)<.5",arg=expanded)
+ page.wait_for_function(aligned)
+
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://plans-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -87,6 +105,10 @@ try:
    expect(page.locator('.plan-gallery,.studio-plan-toolbar')).to_have_count(0)
    toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
    sidebar=page.locator('.studio-plan-sidebar')
+   sidebar_zoom=sidebar.get_by_role('group',name='Zoom del plano')
+   canvas_zoom=nav.get_by_role('group',name='Zoom del plano')
+   expect(canvas_zoom).to_be_visible()
+   initial_zoom=canvas_zoom.bounding_box()
    expect(toggle).to_have_attribute('aria-expanded','false')
    expect(sidebar).to_be_hidden()
    toggle.click()
@@ -94,6 +116,31 @@ try:
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_have_count(0)
    expect(sidebar.get_by_role('checkbox',name='Tareas',exact=True)).to_be_checked()
    expect(nav).to_contain_text('2 de 2')
+   expect(sidebar_zoom).to_be_visible()
+   expect(canvas_zoom).to_have_count(0)
+   bar=sidebar_zoom.bounding_box()
+   panel=sidebar.bounding_box()
+   assert abs(bar['x']+bar['width']/2-panel['x']-panel['width']/2)<.5
+   for dimension in ['width','height']:
+    assert abs(bar[dimension]-initial_zoom[dimension])<.5,(bar,initial_zoom)
+   separator=sidebar.locator('[data-slot=separator]')
+   expect(separator).to_be_visible()
+   sep=separator.bounding_box()
+   assert sep['height']==1 and abs(sep['width']-panel['width'])<.5 and sep['y']<bar['y'],sep
+   if width>=768:
+    check_tab_alignment(page,sidebar)
+   else:
+    expect(page.get_by_role('button',name='Abrir menú',exact=True)).to_be_visible()
+    assert bar['y']+bar['height']<=toggle.bounding_box()['y'],bar
+   sidebar_zoom.get_by_role('button',name='Acercar',exact=True).click()
+   expect(sidebar_zoom).to_contain_text('125%')
+   toggle.click()
+   expect(canvas_zoom).to_contain_text('125%')
+   expect(canvas_zoom).to_be_visible()
+   assert abs(canvas_zoom.bounding_box()['x']-initial_zoom['x'])<.5
+   toggle.click()
+   sidebar_zoom.get_by_role('button',name='Ajustar',exact=True).click()
+   expect(sidebar_zoom).to_contain_text('100%')
    with page.expect_file_chooser() as adder:
     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
    adder.value.set_files({'name':'Plano de capas.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
@@ -190,8 +237,8 @@ try:
     assert pixels[0]==[205,41,62,255] and pixels[1][3]==0,pixels
     vis=vector.get_attribute('src')
     start_width=vector.bounding_box()['width']
-    for _ in range(12):nav.get_by_role('button',name='Acercar',exact=True).click()
-    expect(nav).to_contain_text('400%')
+    for _ in range(12):sidebar_zoom.get_by_role('button',name='Acercar',exact=True).click()
+    expect(sidebar_zoom).to_contain_text('400%')
     assert vector.bounding_box()['width']>=start_width*3.99
     expect(vector).to_have_attribute('src',vis)
     viewport=page.locator('.studio-plan-display .plan-viewport')
@@ -202,7 +249,7 @@ try:
     assert offset[0]>0 and offset[1]>0,offset
     sidebar.get_by_role('checkbox',name='Referencias ficticias').click()
     expect(vector).not_to_have_attribute('src',vis)
-    expect(nav).to_contain_text('400%')
+    expect(sidebar_zoom).to_contain_text('400%')
     assert viewport.evaluate('e=>[e.scrollLeft,e.scrollTop]')==offset
     vis=vector.get_attribute('src')
     toggle.click();expect(sidebar).to_be_hidden();toggle.click();expect(sidebar).to_be_visible()
@@ -248,9 +295,22 @@ try:
    sidebar.get_by_role('button',name='Revisión de plano.dwg',exact=True).click()
    expect(page.locator('.studio-plan-display h2')).to_have_text('Revisión de plano.dwg')
    expect(vector).to_be_visible()
+   expect(sidebar_zoom).to_be_visible()
+   if width==1440:
+    page.evaluate('''()=>{
+     const project=state.projects[0],file=project.files.find(item=>item.name==='Plano de capas.dwg');
+     for(let i=0;i<36;i++)project.files.push({...file,id:'scroll-fixture-'+i,name:'Plano ficticio '+i+'.dwg',planGroupId:null});
+     render();
+    }''')
+    scroll=sidebar.locator('[data-slot=scroll-area-viewport]:visible')
+    expect(scroll.get_by_role('button',name='Plano ficticio 35.dwg',exact=True)).to_have_count(1)
+    expect(sidebar_zoom).to_be_visible()
+    fixed=sidebar_zoom.bounding_box()
+    assert scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;return element.scrollTop;}')>0
+    assert sidebar_zoom.bounding_box()==fixed
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    assert not errors,errors;assert not writes,writes
-   print(width,'PASS: PDF opens directly, CAD layers, panel, native drawing and versions.',flush=True)
+   print(width,'PASS: aligned tabs, docked zoom, PDF, CAD layers and plan revisions.',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
