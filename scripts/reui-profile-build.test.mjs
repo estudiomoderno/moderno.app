@@ -15,6 +15,7 @@ test('the original ReUI components retain their upstream source identity',async(
   if(name==='autocomplete.tsx')text=text.replace('  showBackdrop?: boolean\n  container?: HTMLElement\n','  showBackdrop?: boolean\n').replace('  anchor,\n  container,\n  ...props','  anchor,\n  ...props').replace('<AutocompletePortal container={container}>','<AutocompletePortal>');
   if(['popover.tsx','tooltip.tsx','select.tsx'].includes(name)){const primitive=name.split('.')[0].replace(/^./,c=>c.toUpperCase())+'Primitive';text=text.replace('  className,\n  container,','  className,').replace('  > & {container?: HTMLElement}) {','  >) {').replace('<'+primitive+'.Portal container={container}>','<'+primitive+'.Portal>');}
   if(name==='event-calendar/event-calendar-dnd.tsx')for(const el of ['carryEl','hintEl'])text=text.replace(';((origin.getRootNode() as ShadowRoot).querySelector?.(".reui-portals") ?? document.body).appendChild('+el+')','document.body.appendChild('+el+')');
+  if(name==='kanban.tsx')text=text.replace('  container?: HTMLElement\n','').replace('children, className, container, ...props','children, className, ...props').replace('container ?? document.body','document.body');
   if(name==='event-calendar/event-calendar-month-view.tsx')text=text.replace('  const instance = useEventCalendar() // Moderno: overflow reservation\n','').replace(/  \/\/ Moderno: reserve a row[\s\S]*?  \/\/ Moderno: end overflow reservation.\n/,'').replace('const visibleBars = bars.filter((b) => (b.lane ?? 0) < barCap)','const visibleBars = bars.filter((b) => (b.lane ?? 0) < cap)').replace('.filter((b) => (b.lane ?? 0) >= barCap && covers(b, offsets[col]))','.filter((b) => (b.lane ?? 0) >= cap && covers(b, offsets[col]))');
   const bytes=Buffer.from(text),blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
   assert.equal(blob,info.git_blob,name+' differs from the original source beyond the declared portal adaptation');
@@ -40,5 +41,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2053/);assert.match(html,/finance-grid\.js\?v=2030/);
+ assert.match(html,/profile-component\.js\?v=2054/);assert.match(html,/finance-grid\.js\?v=2030/);
 });

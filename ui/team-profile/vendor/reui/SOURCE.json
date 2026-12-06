@@ -5,6 +5,16 @@
   "default_font": "Inter",
   "style": "base-nova",
   "files": {
+    "collapsible.tsx": {
+      "path": "registry/bases/base/ui/collapsible.tsx",
+      "git_blob": "488fb33af5107a94791ef3235ee58861e3ed6855",
+      "adaptation": "Unchanged source."
+    },
+    "kanban.tsx": {
+      "path": "registry-reui/bases/base/reui/kanban.tsx",
+      "git_blob": "6169643e63c58f53417f0ff26cc49059845767ab",
+      "adaptation": "Add optional overlay portal container for CSS isolation."
+    },
     "timeline.tsx": {
       "path": "registry-reui/bases/base/reui/timeline.tsx",
       "git_blob": "bf90f3ed7055ced21b696015f4bb7b00d9c8aad1",

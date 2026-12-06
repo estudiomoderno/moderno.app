@@ -1,11 +1,12 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
 import { Checkbox } from "./vendor/reui/checkbox"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./vendor/reui/collapsible"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub,
@@ -23,6 +24,8 @@ type SidebarProps = {
   plans: Plan[];
   cadLayers: Layer[];
   projectLayers: Layer[];
+  expanded: { dwg: boolean; project: boolean };
+  onExpand: (section: "dwg" | "project", open: boolean) => void;
   busy: boolean;
   onSelect: (key: string) => void;
   onAdd: (files: File[]) => void;
@@ -165,9 +168,11 @@ export function ProjectPlanSidebar(props: SidebarProps) {
             </div>
           </div>
           {props.cadLayers.length > 0 && (
-            <LayerSection title="Capas DWG" icon="stack-light" layers={props.cadLayers} onChange={props.onCadLayer} />
+            <LayerSection title="Capas DWG" icon="stack-light" layers={props.cadLayers} onChange={props.onCadLayer}
+              open={props.expanded.dwg} onOpenChange={open => props.onExpand("dwg", open)} />
           )}
-          <LayerSection title="Capas del proyecto" icon="cards-three-light" layers={props.projectLayers} onChange={props.onProjectLayer} />
+          <LayerSection title="Capas del proyecto" icon="cards-three-light" layers={props.projectLayers} onChange={props.onProjectLayer}
+            open={props.expanded.project} onOpenChange={open => props.onExpand("project", open)} />
         </nav>
       </ScrollArea>
     </div>
@@ -186,30 +191,50 @@ export function ProjectPlanSidebar(props: SidebarProps) {
   )
 }
 
-function LayerSection({ title, icon, layers, onChange }: { title: string; icon: string; layers: Layer[]; onChange: (name: string, visible: boolean) => void }) {
+// ReUI c-collapsible-3: keep the original chevron and panel transition.
+function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
+  title: string; icon: string; layers: Layer[]; onChange: (name: string, visible: boolean) => void;
+  open: boolean; onOpenChange: (open: boolean) => void;
+}) {
   return (
-    <section className="flex flex-col gap-1" aria-label={title}>
-      <div className="text-muted-foreground flex h-6 items-center gap-2 px-2 text-xs">
-        <img src={"/brand/planos/" + icon + ".svg"} alt="" className="size-4 dark:invert" />
-        <span>{title}</span>
-      </div>
-      <LayerTree title={title} layers={layers} onChange={onChange} />
-    </section>
+    <Collapsible render={<section />} className="flex flex-col gap-1" aria-label={title}
+      open={open} onOpenChange={onOpenChange}>
+      <CollapsibleTrigger render={<Button type="button" variant="ghost" size="xs" className="text-muted-foreground h-6 w-full justify-between px-2 font-normal" />}>
+        <span className="flex items-center gap-2">
+          <img src={"/brand/planos/" + icon + ".svg"} alt="" className="size-4 dark:invert" />
+          <span>{title}</span>
+        </span>
+        <ChevronDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0 transition-transform in-aria-expanded:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+        <LayerTree title={title} layers={layers} onChange={onChange} />
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
-export function ProjectPlanDock({ open, onToggle, container }: { open: boolean; onToggle: () => void; container: HTMLElement }) {
+export function ProjectPlanDock({ section, open, onPlans, onTasks, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; container: HTMLElement;
+}) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
       <ButtonGroup aria-label="Herramientas del proyecto">
         <Tooltip>
           <TooltipTrigger render={
-            <Button type="button" variant={open ? "secondary" : "ghost"} size="icon-sm" aria-label="Planos" aria-expanded={open}
-              aria-controls="studio-plan-sidebar" onClick={onToggle} />
+            <Button type="button" variant={open || section === "planos" && open === undefined ? "secondary" : "ghost"}
+              size="icon-sm" aria-label="Planos" aria-expanded={open} aria-pressed={open === undefined ? section === "planos" : undefined}
+              aria-controls={open === undefined ? undefined : "studio-plan-sidebar"} onClick={onPlans} />
           }>
             <PlanIcon />
           </TooltipTrigger>
           <TooltipContent container={container}>Planos</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "tareas" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Tareas" aria-pressed={section === "tareas"} onClick={onTasks} />}>
+            <ListChecksIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Tareas</TooltipContent>
         </Tooltip>
       </ButtonGroup>
     </div>

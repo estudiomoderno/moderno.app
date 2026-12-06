@@ -12,6 +12,7 @@ import { Field } from './vendor/reui/field';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './vendor/reui/resizable';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './vendor/reui/sheet';
 import { ProjectTaskList } from './project-task-list';
+import { Page as ProjectTaskBoard } from './licensed/project-task-board/page';
 import { ProjectDiary } from './project-diary';
 import { ProjectFiles } from './project-files';
 import { ProjectFinanceSummary } from './finance-insights';
@@ -120,6 +121,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='plan-navigation')return <PlanNavigation {...p}/>;
  if(p.kind==='shopping-split')return <ShoppingSplit {...p}/>;
  if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
+ if(p.kind==='task-board')return <ProjectTaskBoard {...p}/>;
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
  if(p.kind==='files')return <ProjectFiles {...p}/>;
  if(p.kind==='finance-summary')return <ProjectFinanceSummary {...p}/>;

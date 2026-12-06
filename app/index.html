@@ -5915,7 +5915,7 @@ function vProject(){
   ${tb==='utilidades'&&canView('utilidades')?vUtils():''}
   ${tb!=="tareas"?"":(function(){ ensurePhases(p); ensureTaskIds(p); const cur=curPhase(p);
     return `<h2 class="sec" style="margin-top:0;display:flex;align-items:center;gap:10px">Tareas <button class="btn btn-ghost project-task-import" title="Importar tareas" aria-label="Importar tareas" onclick="taskImportModal(${p.id})">${ico("rm_importar")}</button></h2>
-    <div style="background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:18px">
+    <div class="studio-task-phases-native" style="background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:18px">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px"><small style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint)">Fase del proyecto</small>
     </div>
     <div class="project-phases" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
@@ -9479,13 +9479,20 @@ function dropTask(ev,col,pid){
   ev.preventDefault(); ev.currentTarget.classList.remove("dragover");
   if(!dragging || dragging.pid!==pid) return;
   const p = state.projects.find(x=>x.id===pid);
-  const t = p.tasks[dragging.idx];
-  if(t.col!==col){
-    const was=t.col;
-    const mover=()=>{ const before=projectChangeStart(p);t.col = col;projectChangeEnd(p,before); render(); toast(t.title+" → "+KCOLS.find(k=>k[0]===col)[1]); if(col==="listo") taskReleaseCheck(p,t); };
-    if(was==="pend" && col!=="pend" && taskBlocked(p,t)) taskBlockConfirm(p,t,mover); else mover();
-  }
+  moveProjectTask(p,p?.tasks?.[dragging.idx],col);
   dragging = null;
+}
+function moveProjectTask(p,t,col,allowed=()=>true){
+  const status=KCOLS.find(([id])=>id===col);
+  if(!t||!status||t.col===col)return;
+  const previous=t.col;
+  const move=()=>{
+    if(!allowed()||!p.tasks.includes(t)||t.col!==previous)return;
+    const before=projectChangeStart(p);t.col=col;projectChangeEnd(p,before);
+    render();toast(t.title+" → "+status[1]);if(col==="listo")taskReleaseCheck(p,t);
+  };
+  if(previous==="pend"&&taskBlocked(p,t))taskBlockConfirm(p,t,move);
+  else move();
 }
 /* Otras tareas de Finanzas: lista que se tacha, sin relación con Contabilidad */
 function finTaskAdd(pid){ const p=state.projects.find(x=>x.id===pid); const i=document.getElementById("finTaskNew"); const v=(i&&i.value||"").trim(); if(!v){ if(i) i.focus(); return; } p.finTasks=p.finTasks||[]; p.finTasks.push({t:v,done:false}); persistSoon(); render(); setTimeout(()=>{ const e=document.getElementById("finTaskNew"); if(e) e.focus(); },30); }
@@ -11838,7 +11845,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.63";
+const MODERNO_VER="v2.0.64";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14139,7 +14146,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2053"></script>
+<script src="/profile-component.js?v=2054"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14170,7 +14177,7 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2046">
-<script src="/project-studio.js?v=2049"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2047">
+<script src="/project-studio.js?v=2050"></script>
 </body>
 </html>

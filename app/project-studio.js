@@ -21,8 +21,8 @@ window.ModernoProjectStudio=(()=>{
    const saved=globalThis.ModernoProjectWorkspace?.planState?.(id);
    contexts.set(id,{
     selected:saved?.selected??null,mode:'list',library:false,views:new Map(),visibility:new Map(),
-    planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},uploading:false,shoppingSizes:{horizontal:44,vertical:48},
-    taskView:'board',taskFilters:{query:'',state:'',page:0},
+    planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingSizes:{horizontal:44,vertical:48},
+    taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},
     fileFilters:{query:'',format:'',view:'grid',page:0},
     workView:'phases',workTimeline:{scale:'month',date:''},
    });
@@ -56,13 +56,30 @@ window.ModernoProjectStudio=(()=>{
   const target=!sidebar.hidden&&sidebar.dataset.reuiReady==='true'?sidebar.shadowRoot?.querySelector('[data-plan-zoom]'):null;
   projectPlanDialog?.setZoomTarget?.(target);
  }
+ function paintPlanDock(dock,p,ctx,sidebar){
+  const activeSection=section(),own=identity();
+  const valid=()=>dock.isConnected&&inProject()===p&&section()===activeSection&&identity()===own;
+  mount(dock,{kind:'plan-dock',section:activeSection,open:sidebar?ctx.planPanel:undefined,
+   onPlans:()=>{
+    if(!valid())return;
+    if(activeSection!=='planos'){projTab('planos');return;}
+    if(sidebar){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}
+   },
+   onTasks:()=>{
+    if(!valid()||activeSection==='tareas'&&ctx.taskView==='board')return;
+    ctx.taskView='board';
+    if(activeSection==='tareas')render();
+    else projTab('tareas');
+   },
+  });
+ }
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
   const session=current,{p,context:ctx,sidebar,dock,canvas}=session;
   const valid=()=>current===session&&sidebar.isConnected&&inProject()===p&&section()==='planos';
   const details=projectPlanDialog?.details(),cadState=ctx.visibility.get(ctx.selected)?.cadLayers||{};
   sidebar.hidden=!ctx.planPanel;
-  mount(dock,{kind:'plan-dock',open:ctx.planPanel,onToggle:()=>{if(valid()){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}}});
+  paintPlanDock(dock,p,ctx,sidebar);
   if(!ctx.planPanel){placePlanZoom(sidebar);return;}
   const groups=planGroups(plans(p));
   const version=row=>({key:row.key,name:row.file.name||'Plano',version:row.file.planVersion||1,available:row.available});
@@ -71,6 +88,8 @@ window.ModernoProjectStudio=(()=>{
    busy:ctx.uploading,
    cadLayers:details?.nativeDwg?details.layers.map(layer=>({...layer,visible:Object.hasOwn(cadState,layer.name)?cadState[layer.name]:layer.visible})):[],
    projectLayers:Object.entries(layerLabels).map(([key,name])=>({name,visible:ctx.projectLayers[key]})),
+   expanded:ctx.layerSections,
+   onExpand:(key,open)=>{if(valid()){ctx.layerSections={...ctx.layerSections,[key]:open};paintPlanSidebar();}},
    onSelect:key=>{if(valid())select(key);},
    onAdd:files=>{if(valid()&&!ctx.uploading)uploadPlans(p,canvas,files);},
    onUpdate:(key,file)=>{if(valid())updateRevision(p,ctx,key,file);},
@@ -149,6 +168,7 @@ window.ModernoProjectStudio=(()=>{
      return;
     }
     if(['diary','files','work-gantt','finance-summary'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(props.kind==='task-board'){for(const child of props.native)child.hidden=false;host.remove();return;}
     if(props.kind==='plan-sidebar'){delete host.dataset.reuiReady;queueMicrotask(()=>placePlanZoom(host));}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
    },()=>{if(props.kind==='dock')focusDock(host);if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','files','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
@@ -219,15 +239,47 @@ window.ModernoProjectStudio=(()=>{
   return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},leave:()=>{notes=null;action?.();}});
  }
  function showTasks(panel,p,ctx){
-  const toolbar=document.createElement('div');toolbar.className='studio-tasks-toolbar';panel.prepend(toolbar);
-  mount(toolbar,{kind:'tasks-toolbar',mode:ctx.taskView,onMode:value=>{if(value!==ctx.taskView){ctx.taskView=value;render();}}});
-  if(ctx.taskView!=='list')return;
-  for(const child of panel.children)if(child!==toolbar)child.hidden=true;
-  const edit=id=>{
-   const active=inProject();if(active?.id!==p.id||section()!=='tareas')return;
-   const index=id===undefined?-1:(active.tasks||[]).findIndex(task=>String(task.id)===id);
-   if(index>=0||id===undefined)taskModal(active.id,index);
+  const native=[...panel.children],own=identity();
+  const valid=()=>panel.isConnected&&inProject()===p&&section()==='tareas'&&identity()===own;
+  const edit=(id,column)=>{
+   if(!valid())return;
+   const index=id===undefined?-1:(p.tasks||[]).findIndex(task=>String(task.id)===id);
+   if(index>=0||id===undefined)taskModal(p.id,index,column);
   };
+  for(const child of native)child.hidden=true;
+  if(ctx.taskView==='board'){
+   panel.classList.add('studio-panel-tasks');
+   const phases=panel.querySelector('.studio-task-phases-native');
+   const profiles=new Map((state.users||[]).filter(user=>user&&!user.removed).map(user=>[user.name,user.avatar]));
+   if(state.sessionUser?.avatar)profiles.set(meName(),state.sessionUser.avatar);
+   const tickets=(p.tasks||[]).map(task=>{
+    const assignees=taskAssignees(task),name=assignees[0]||'Sin responsable';
+    const initials=assignees.length?name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase():'—';
+    const due=ModernoDaily.due(task.due),blocked=taskBlocked(p,task);
+    const deadline=due.date?`${due.label} · ${isoToEs(due.date)}`:'Sin fecha';
+    return {id:String(task.id),ticketId:p.num,subject:task.title||'Tarea',project:p.name,
+     detail:[p.name,task.type,blocked?'En espera de '+taskBlockers(p,task).map(dep=>dep.title).join(', '):''].filter(Boolean).join(' · '),
+     column:task.col,priority:task.important?'high':'normal',
+     slaState:task.col==='listo'?'cleared':due.kind==='overdue'?'risk':due.kind==='today'?'watch':due.date?'normal':'paused',
+     slaTimer:due.date?new Date(due.date+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'Sin fecha',deadline,
+     assignee:{name,initials,avatar:profiles.get(name)||undefined}};
+   });
+   mount(host(panel,'studio-task-board'),{kind:'task-board',native,tickets,initialFilter:ctx.taskBoardFilter,
+    onFilter:value=>{if(valid())ctx.taskBoardFilter=value;},
+    onOpen:edit,onNew:column=>edit(undefined,column),
+    onMove:(id,column)=>queueMicrotask(()=>{
+     if(!valid())return;
+     const task=(p.tasks||[]).find(task=>String(task.id)===id);
+     moveProjectTask(p,task,column,valid);
+    }),
+    onList:()=>{if(valid()){ctx.taskView='list';render();}},
+    onPhases:()=>{if(valid()&&phases)phases.hidden=!phases.hidden;},
+    onImport:()=>{if(valid())taskImportModal(p.id);},
+   });
+   return;
+  }
+  const toolbar=host(panel,'studio-tasks-toolbar');
+  mount(toolbar,{kind:'tasks-toolbar',mode:ctx.taskView,onMode:value=>{if(valid()&&value!==ctx.taskView){ctx.taskView=value;render();}}});
   mount(host(panel,'studio-task-list'),{kind:'task-list',statuses:KCOLS.map(([id,label])=>({id,label})),
    tasks:(p.tasks||[]).map(task=>({id:String(task.id),title:task.title||'Tarea',assignees:taskAssignees(task),due:task.due||'',state:task.col,important:!!task.important})),
    initialFilters:ctx.taskFilters,onFilters:value=>{ctx.taskFilters=value;},onOpen:edit,onNew:()=>edit()});
@@ -311,6 +363,7 @@ window.ModernoProjectStudio=(()=>{
    dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
   }
   const ctx=context(),sec=section();
+  if(sec!=='planos')paintPlanDock(host(panel.parentElement,'studio-plan-dock is-fixed'),p,ctx);
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
   if(sec==='diario'){showDiary(panel,p);return;}
@@ -352,7 +405,7 @@ window.ModernoProjectStudio=(()=>{
   if(sidebar)sidebar.id='studio-plan-sidebar';
   const canvas=host(layout,'studio-canvas'+(empty?' studio-plans-empty':gallery?' studio-library':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
-  const planDock=presentation?host(layout,'studio-plan-dock'):null;
+  const planDock=shopping?null:host(layout,'studio-plan-dock');
   if(shopping){
    original.classList.add('studio-shopping');
    layout.classList.add('is-adjustable');
@@ -362,7 +415,9 @@ window.ModernoProjectStudio=(()=>{
     onResize:(orientation,size)=>{ctx.shoppingSizes[orientation]=size;}});
   }
   current={p,context:ctx,layout,canvas,gallery,toolbar,sidebar,dock:planDock,presentation,chosen};
-  paintPlanToolbar();paintPlanSidebar();
+  paintPlanToolbar();
+  if(sidebar)paintPlanSidebar();
+  else if(planDock)paintPlanDock(planDock,p,ctx);
   sizeLayout();
   if(gallery){
    canvas.innerHTML=ModernoPlanGallery.html(p);

@@ -9,7 +9,8 @@
     "install:project-card": "node install-project-card.mjs",
     "install:project-diary": "node install-project-diary.mjs",
     "build:documents": "node documents/build.mjs",
-    "install:project-plan-sidebar": "node install-project-plan-sidebar.mjs"
+    "install:project-plan-sidebar": "node install-project-plan-sidebar.mjs",
+    "install:project-task-board": "node install-project-task-board.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
