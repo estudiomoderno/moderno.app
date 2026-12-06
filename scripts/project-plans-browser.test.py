@@ -48,6 +48,86 @@ def check_tab_alignment(page,sidebar):
  page.wait_for_function("edge=>Math.abs(document.querySelector('.studio-plan-sidebar').getBoundingClientRect().left-edge)<.5",arg=expanded)
  page.wait_for_function(aligned)
 
+def check_project_reload(page,pdf):
+ page.evaluate("go('proyectos')")
+ page.wait_for_function("state.view==='proyectos'")
+ page.evaluate("""data=>{
+  const base=state.projects[0];
+  state.projects=[9100,9101,9102,9103].map(id=>({...base,id,num:'PR-'+id,name:'Proyecto ficticio '+id,files:id===9102?[]:
+   [1,2].map(n=>({id:'navigation-'+id+'-'+n,name:'Plano '+id+'-'+n+'.pdf',cat:'plano',type:'application/pdf',data}))}));
+  render();
+ }""",pdf)
+ header=page.locator('#project-window-bar')
+ tabs=header.get_by_role('tab')
+ current_plan=page.locator('.studio-plan-display h2')
+ sidebar=page.locator('.studio-plan-sidebar')
+ toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
+ def open_project(id):
+  page.evaluate('id=>projectOpen(id)',id)
+  expect(header.get_by_role('tab',name=f'PR-{id} Proyecto ficticio {id}')).to_have_attribute('aria-selected','true')
+ def choose_plan(id):
+  expect(toggle).to_have_attribute('aria-expanded','true')
+  sidebar.get_by_role('button',name=f'Plano {id}-2.pdf',exact=True).click()
+  expect(current_plan).to_have_text(f'Plano {id}-2.pdf')
+ def expect_tabs(ids):
+  expect(tabs).to_have_count(len(ids))
+  assert tabs.evaluate_all('nodes=>nodes.map(node=>Number(node.dataset.project))')==ids
+ def reload_project(id):
+  page.evaluate('persistNow({sync:false})')
+  address=page.url
+  assert address.endswith(f'/es/proyecto/{id}'),address
+  page.reload(wait_until='networkidle')
+  assert page.url==address
+  expect(header).to_have_count(0)
+  page.evaluate("""()=>{
+   if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
+   ESTUDIO_ID='fixture-study';_accessRole='admin';_accessLoading=false;
+   applySessionUI();showLogin(false);render();
+  }""")
+ open_project(9100)
+ choose_plan(9100)
+ toggle.click()
+ expect(sidebar).to_be_hidden()
+ open_project(9101)
+ choose_plan(9101)
+ open_project(9102)
+ expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
+ expect(toggle).to_have_count(0)
+ open_project(9103)
+ open_project(9101)
+ expect_tabs([9100,9101,9102,9103])
+ header.get_by_role('button',name='Cerrar pestaña de PR-9103 Proyecto ficticio 9103',exact=True).click()
+ expect_tabs([9100,9101,9102])
+ reload_project(9101)
+ expect_tabs([9100,9101,9102])
+ expect(header.get_by_role('tab',name='PR-9101 Proyecto ficticio 9101')).to_have_attribute('aria-selected','true')
+ expect(current_plan).to_have_text('Plano 9101-2.pdf')
+ expect(toggle).to_have_attribute('aria-expanded','true')
+ open_project(9100)
+ expect(current_plan).to_have_text('Plano 9100-2.pdf')
+ expect(toggle).to_have_attribute('aria-expanded','false')
+ open_project(9102)
+ expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
+ for study,user in [('fixture-study','otra-persona'),('otro-estudio','fixture')]:
+  page.evaluate("""([study,user])=>{ESTUDIO_ID=study;state.sessionUser.id=user;go('proyectos');}""",[study,user])
+  expect_tabs([])
+  open_project(9100)
+  expect(current_plan).to_have_text('Plano 9100-1.pdf')
+  expect(toggle).to_have_attribute('aria-expanded','true')
+ page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.sessionUser.id='fixture';go('proyectos');}""")
+ expect_tabs([9100,9101,9102])
+ open_project(9100)
+ expect(current_plan).to_have_text('Plano 9100-2.pdf')
+ expect(toggle).to_have_attribute('aria-expanded','false')
+ open_project(9102)
+ header.get_by_role('button',name='Cerrar pestaña de PR-9102 Proyecto ficticio 9102',exact=True).click()
+ expect_tabs([9100,9101])
+ expect(header.get_by_role('tab',name='PR-9101 Proyecto ficticio 9101')).to_have_attribute('aria-selected','true')
+ reload_project(9101)
+ expect_tabs([9100,9101])
+ expect(current_plan).to_have_text('Plano 9101-2.pdf')
+ print('PASS: recarga real, orden, proyecto activo, selección, panel y separación por usuario y estudio.',flush=True)
+
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://plans-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -94,6 +174,11 @@ try:
     page.get_by_role('button',name='Subir archivos',exact=True).click()
    picker.value.set_files({'name':'Plano de prueba.pdf','mimeType':'application/pdf','buffer':pdf_bytes})
    nav=page.locator('.studio-plan-navigation')
+   toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
+   sidebar=page.locator('.studio-plan-sidebar')
+   expect(toggle).to_have_attribute('aria-expanded','true')
+   expect(sidebar.get_by_role('button',name='Plano de prueba.pdf',exact=True)).to_be_visible()
+   toggle.click()
    expect(nav).to_contain_text('1 de 2')
    assert any('/brand/document-pdf/pdf.worker.js' in url for url in requests),requests
    assert not any('cdnjs.cloudflare.com' in url and 'pdf' in url for url in requests),requests
@@ -103,8 +188,6 @@ try:
    expect(page.locator('.studio-plan-display>header')).to_be_hidden()
    expect(page.locator('.studio-plan-display .plan-viewer-bar')).to_be_hidden()
    expect(page.locator('.plan-gallery,.studio-plan-toolbar')).to_have_count(0)
-   toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
-   sidebar=page.locator('.studio-plan-sidebar')
    sidebar_zoom=sidebar.get_by_role('group',name='Zoom del plano')
    canvas_zoom=nav.get_by_role('group',name='Zoom del plano')
    expect(canvas_zoom).to_be_visible()
@@ -121,8 +204,13 @@ try:
    bar=sidebar_zoom.bounding_box()
    panel=sidebar.bounding_box()
    assert abs(bar['x']+bar['width']/2-panel['x']-panel['width']/2)<.5
-   for dimension in ['width','height']:
-    assert abs(bar[dimension]-initial_zoom[dimension])<.5,(bar,initial_zoom)
+   assert abs(bar['height']-initial_zoom['height'])<.5,(bar,initial_zoom)
+   sizes=sidebar_zoom.evaluate('''element=>{
+    const footer=element.parentElement,style=getComputedStyle(footer);
+    const inner=footer.getBoundingClientRect().width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    return {inner,items:[...element.children].map(child=>child.getBoundingClientRect().width)};
+   }''')
+   assert abs(bar['width']-sizes['inner'])<.5 and max(sizes['items'])-min(sizes['items'])<1,sizes
    separator=sidebar.locator('[data-slot=separator]')
    expect(separator).to_be_visible()
    sep=separator.bounding_box()
@@ -308,6 +396,7 @@ try:
     fixed=sidebar_zoom.bounding_box()
     assert scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;return element.scrollTop;}')>0
     assert sidebar_zoom.bounding_box()==fixed
+    check_project_reload(page,pdf)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: aligned tabs, docked zoom, PDF, CAD layers and plan revisions.',flush=True)

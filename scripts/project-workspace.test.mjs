@@ -9,7 +9,7 @@ function fixture({role='admin',loading=false,matches=true,allow=true,overlay=fal
   window:{matchMedia:()=>({matches,addEventListener:(key,fn)=>events[key]=fn})},
   document:{addEventListener(){},querySelector(selector){if(selector==='.overlay.open,dialog[open]'&&overlay||selector==='#cliWelTa'&&welcome)return {};return null;},createElement(){throw Error('Synthetic missing DOM');},body:{classList:{contains:()=>mounted,remove(){},add(){}}}},
   state:{view,sessionUser:{id:'fictional'},myRole:'admin',brandFilter:'a',projects,projTab:'planos',_welEdit:welcome},
-  _accessRole:role,_accessLoading:loading,ESTUDIO_ID:'fictional-study',canView:()=>allow,byBrand:items=>items.filter(p=>p.brand==='a'),projectTabKey:x=>x,
+  _accessRole:role,_accessLoading:loading,ESTUDIO_ID:'fictional-study',LS_KEY:'fictional',sb:null,canView:()=>allow,byBrand:items=>items.filter(p=>p.brand==='a'),projectTabKey:x=>x,
   toast:message=>calls.push(['toast',message]),console:{warn:()=>calls.push(['warning'])},ModernoDesktopShell:{setEnabled(value){calls.push(['shell',value]);return 'shell-result';}},
   go:(...args)=>calls.push(['go',...args]),render:(...args)=>{calls.push(['render',...args]);return 'original-result';},
   persistSoon(){throw Error('Navigation must not persist project data');}

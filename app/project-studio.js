@@ -17,14 +17,24 @@ window.ModernoProjectStudio=(()=>{
  ].map(([label,items])=>({label,items:items.filter(([key])=>(key!=='fin'||myAccessLevel()!=='colab')&&(key!=='conversaciones'||canView(key))).map(([key,label])=>({key,label}))}));
  function context(){
   const id=String(state.currentProject);
-  if(!contexts.has(id))contexts.set(id,{
-   selected:null,mode:'list',library:false,views:new Map(),visibility:new Map(),
-   planPanel:false,projectLayers:{obra:true,productos:true,tareas:true},uploading:false,shoppingSizes:{horizontal:44,vertical:48},
-   taskView:'board',taskFilters:{query:'',state:'',page:0},
-   fileFilters:{query:'',format:'',view:'grid',page:0},
-   workView:'phases',workTimeline:{scale:'month',date:''},
-  });
+  if(!contexts.has(id)){
+   const saved=globalThis.ModernoProjectWorkspace?.planState?.(id);
+   contexts.set(id,{
+    selected:saved?.selected??null,mode:'list',library:false,views:new Map(),visibility:new Map(),
+    planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},uploading:false,shoppingSizes:{horizontal:44,vertical:48},
+    taskView:'board',taskFilters:{query:'',state:'',page:0},
+    fileFilters:{query:'',format:'',view:'grid',page:0},
+    workView:'phases',workTimeline:{scale:'month',date:''},
+   });
+  }
   return contexts.get(id);
+ }
+ function savePlanContext(ctx){
+  globalThis.ModernoProjectWorkspace?.savePlanState?.(state.currentProject,ctx.selected,ctx.planPanel);
+ }
+ function closePlanTab(id){
+  const ctx=contexts.get(String(id));
+  if(ctx)ctx.planPanel=null;
  }
  function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
  const layerLabels={obra:'Obra',productos:'Productos',tareas:'Tareas'};
@@ -52,7 +62,7 @@ window.ModernoProjectStudio=(()=>{
   const valid=()=>current===session&&sidebar.isConnected&&inProject()===p&&section()==='planos';
   const details=projectPlanDialog?.details(),cadState=ctx.visibility.get(ctx.selected)?.cadLayers||{};
   sidebar.hidden=!ctx.planPanel;
-  mount(dock,{kind:'plan-dock',open:ctx.planPanel,onToggle:()=>{if(valid()){ctx.planPanel=!ctx.planPanel;paintPlanSidebar();}}});
+  mount(dock,{kind:'plan-dock',open:ctx.planPanel,onToggle:()=>{if(valid()){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}}});
   if(!ctx.planPanel){placePlanZoom(sidebar);return;}
   const groups=planGroups(plans(p));
   const version=row=>({key:row.key,name:row.file.name||'Plano',version:row.file.planVersion||1,available:row.available});
@@ -157,7 +167,7 @@ window.ModernoProjectStudio=(()=>{
  function upload(){if(!inProject())return;const p=project(),input=document.createElement('input');input.type='file';input.multiple=true;input.accept='.pdf,.dxf,.dwg,image/png,image/jpeg,image/webp';const own=identity();input.onchange=()=>{if(identity()===own&&project()?.id===p.id&&input.files.length)addFiles(p.id,input.files,'planos');};input.click();}
  function select(key){
   if(!inProject())return;const ctx=context();if(ctx.selected===key&&projectPlanDialog?.details?.())return;
-  if(guard(()=>select(key)))return;ctx.selected=key;ctx.library=false;render();
+  if(guard(()=>select(key)))return;ctx.selected=key;ctx.library=false;savePlanContext(ctx);render();
  }
  function openFromGallery(pid,index,collection){
   if(!current?.gallery||!current.layout.isConnected||project()?.id!==pid)return false;
@@ -332,6 +342,8 @@ window.ModernoProjectStudio=(()=>{
     if(supported.length===1)ctx.selected=supported[0].key;
    }
   }
+  if(presentation&&ctx.planPanel===null)ctx.planPanel=true;
+  if(!shopping)savePlanContext(ctx);
   const chosen=rows.find(item=>item.key===ctx.selected);
   const gallery=shopping&&(ctx.library||!chosen&&rows.length>0);
   const toolbar=shopping&&rows.length?host(panel,'studio-toolbar-host studio-plan-toolbar'):null;
@@ -398,5 +410,5 @@ window.ModernoProjectStudio=(()=>{
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,dirty,navigate,remember,saveNotes,groups,plans,context,openFromGallery};
+ return {refresh,dirty,navigate,remember,saveNotes,groups,plans,context,openFromGallery,closePlanTab};
 })();

@@ -67,7 +67,7 @@ try:
    expect(contract).to_have_count(0)
    page.evaluate("projTab('planos')")
    pane=page.locator('.studio-plan-sidebar')
-   page.locator('.studio-plan-dock').get_by_role('button',name='Planos').click()
+   expect(page.locator('.studio-plan-dock').get_by_role('button',name='Planos')).to_have_attribute('aria-expanded','true')
    expect(pane.get_by_role('button',name='Contrato.pdf',exact=True)).to_be_visible()
    expect(pane.get_by_role('button',name='Plano.pdf',exact=True)).to_be_visible()
    expect(page.locator('.plan-gallery')).to_have_count(0)
