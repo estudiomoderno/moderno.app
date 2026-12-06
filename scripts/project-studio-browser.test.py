@@ -345,9 +345,10 @@ try:
     assert page.evaluate('state.projects.find(p=>p.id===state.currentProject).tasks[1].col')=='prog'
    filters=board.get_by_role('button',name='Filtros',exact=True)
    filters.click()
-   board.get_by_role('menuitemradio',name='Importantes',exact=True).click()
+   important=board.get_by_role('menuitemradio',name='Importantes',exact=True)
+   important.click()
+   expect(important).to_be_checked()
    expect(board.locator('[data-slot=kanban-item]')).to_have_count(1)
-   filters.click()
    board.get_by_role('menuitem',name='Vista de lista',exact=True).click()
    task_views=page.locator('.studio-tasks-toolbar')
    task_list=page.get_by_role('region',name='Lista de tareas del proyecto')
