@@ -139,7 +139,7 @@ const ModernoProjectTaskDetail=(()=>{
      error.code='task-dependencies';throw error;
     }
     const saved=await change(project,previous,next);
-    if(photo&&locate)entry.afterClose=()=>navigate({id:saved.id,place:true,expected:saved.planLocation});
+    if(photo&&locate)entry.afterClose=()=>navigate({id:String(saved.id),place:true,expected:saved.planLocation});
     baseline=values(saved);
     return baseline;
    },
