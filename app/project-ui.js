@@ -514,8 +514,38 @@ var ModernoShoppingFeedback=(()=>{
 /* Work diary uses the existing project events collection and private file resolver.
    Entries are distinct from agenda events and are never added to client files. */
 let projectDiaryDraft=null;
-function projectDiaryEntries(p){return (Array.isArray(p.events)?p.events:[]).filter(e=>e?.cat==='diario-obra').slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt).localeCompare(String(a.createdAt)));}
+function projectDiaryRecords(p){return (Array.isArray(p?.events)?p.events:[]).filter(e=>e?.cat==='diario-obra');}
+function projectDiaryEntries(p){
+ return projectDiaryRecords(p).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||
+  projectDiaryTime(b.start).localeCompare(projectDiaryTime(a.start))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+}
+function projectDiaryTime(value){return typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'';}
+function projectDiaryAttendees(visit){return Array.isArray(visit?.assignees)?visit.assignees.filter(name=>typeof name==='string'&&name.trim()):[];}
 function projectDiaryAccess(){return !_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.mail||state.sessionUser?.id);}
+// Reuse the task attachment's existing src field to point to a photo in this project.
+function projectDiaryPhotoRef(visit,file,index){
+ if(!visit?.id||!fileSrc(file))return '';
+ const key=file.id==null||file.id===''?'index:'+index:'id:'+String(file.id);
+ return 'diario-obra:'+encodeURIComponent(visit.id)+'/'+encodeURIComponent(key);
+}
+function projectDiaryAttachment(p,ref){
+ if(!p||!projectDiaryAccess()||!state.projects.includes(p)||typeof ref!=='string'||!ref.startsWith('diario-obra:'))return null;
+ const [encoded,key,extra]=ref.slice('diario-obra:'.length).split('/');
+ if(!encoded||!key||extra!==undefined)return null;
+ let id;
+ try{id=decodeURIComponent(encoded);}catch{return null;}
+ const visit=projectDiaryRecords(p).find(item=>String(item.id)===id);
+ const index=Array.isArray(visit?.files)?visit.files.findIndex((file,i)=>projectDiaryPhotoRef(visit,file,i)===ref):-1;
+ return index<0?null:{visit,index,file:visit.files[index]};
+}
+function projectDiaryTaskLinks(p){
+ const links=new Map();
+ for(const task of p.tasks||[])for(const file of task.files||[]){
+  const ref=file?.src;
+  if(typeof ref==='string'&&ref.startsWith('diario-obra:')&&!links.has(ref))links.set(ref,task);
+ }
+ return links;
+}
 function projectDiaryHtml(p){
  const E=ModernoDaily.escape,entries=projectDiaryEntries(p);
  return `<section class="project-diary"><header class="project-diary-heading"><div><h2 class="sec" style="margin-top:0">Diario de obra</h2><p>Visitas, observaciones y fotos de la obra, por fecha.</p></div><button type="button" class="btn btn-dark" onclick="projectDiaryOpen(${Number(p.id)})">${ico('mas')} Nueva visita</button></header>${entries.length?entries.map(e=>`<article class="project-diary-entry"><header><time datetime="${E(e.date)}">${E(String(e.date||'').split('-').reverse().join('/'))}</time><button type="button" class="btn btn-ghost" data-entry="${E(e.id)}" onclick="projectDiaryOpen(${Number(p.id)},this.dataset.entry)">Editar visita</button></header><p class="project-diary-notes">${E(e.txt)}</p><small>${E(e.createdBy||'Equipo')}</small><div class="project-diary-photos">${(e.files||[]).map((f,index)=>`<button type="button" data-entry="${E(e.id)}" onclick="projectDiaryPhoto(${Number(p.id)},this.dataset.entry,${index})" aria-label="Abrir foto ${index+1}"><img ${fileImageAttrs(f.data)} alt="${E(f.name)}" loading="lazy"></button>`).join('')}</div></article>`).join(''):'<div class="empty">Todavía no hay visitas registradas. Añade la primera visita con sus notas y fotos.</div>'}</section>`;
@@ -524,33 +554,56 @@ function projectDiaryOpen(pid,id=null){
  if(!projectDiaryAccess())return;
  const p=state.projects.find(p=>p.id===pid),entry=id?(p?.events||[]).find(e=>e.id===id&&e.cat==='diario-obra'):null;if(!p||id&&!entry)return;
  const E=ModernoDaily.escape,now=new Date(),date=entry?.date||[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
- projectDiaryDraft={pid,id,identity:fileViewIdentity(),base:entry?JSON.stringify(entry):null,files:structuredClone(entry?.files||[]),busy:false};
- modal(`<h3>${id?'Editar visita':'Nueva visita'}</h3><form id="project-diary-form" onsubmit="event.preventDefault();projectDiarySave(this)"><label class="field">Fecha de la visita<input name="date" type="date" required value="${E(date)}"></label><label class="field">Notas<textarea name="notes" required maxlength="20000" rows="7" placeholder="Qué se ha revisado, incidencias y próximos pasos">${E(entry?.txt||'')}</textarea></label><label class="field">Fotos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small>Hasta 6 fotos por visita · 8 MB por foto.</small></label><p>${projectDiaryDraft.files.length} foto(s) guardada(s). Las nuevas se añadirán a esta visita.</p><p id="project-diary-error" role="alert"></p><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button type="submit" class="btn btn-dark">Guardar visita</button></div></form>`);
+ projectDiaryDraft={pid,id,identity:fileViewIdentity(),base:entry?JSON.stringify(entry):null,files:structuredClone(entry?.files||[]),pending:[],busy:false};
+ modal(`<h3>${id?'Editar visita':'Nueva visita'}</h3><form id="project-diary-form" onsubmit="event.preventDefault();projectDiarySave(this)"><label class="field">Fecha de la visita<input name="date" type="date" required value="${E(date)}"></label><label class="field">Hora de la visita<input name="visitTime" type="time" value="${E(projectDiaryTime(entry?.start))}"></label><label class="field">Asistentes<input name="attendees" type="text" maxlength="1200" placeholder="Nombres separados por comas" value="${E(projectDiaryAttendees(entry).join(', '))}"></label><label class="field">Notas<textarea name="notes" required maxlength="20000" rows="7" placeholder="Qué se ha revisado, incidencias y próximos pasos">${E(entry?.txt||'')}</textarea></label><label class="field">Galería o archivos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="projectDiaryQueuePhotos(this)"></label><label class="field">Cámara<input name="camera" type="file" accept="image/*" capture="environment" onchange="projectDiaryQueuePhotos(this)"></label><small>Hasta 6 fotos JPG, PNG o WebP · 8 MB por foto.</small><p data-diary-photo-count aria-live="polite">${projectDiaryDraft.files.length} fotos guardadas</p><p id="project-diary-error" role="alert"></p><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button type="submit" class="btn btn-dark">Guardar visita</button></div></form>`);
+}
+function projectDiaryPhotoSelection(draft,files){
+ return draft.files.length+draft.pending.length+files.length<=6&&files.every(f=>['image/jpeg','image/png','image/webp'].includes(f.type)&&f.size<=8*1024*1024);
+}
+const projectDiaryPhotoLimit='Elige hasta 6 imágenes JPG, PNG o WebP, de un máximo de 8 MB cada una.';
+function projectDiaryPhotoCount(form,draft){
+ const count=form.querySelector('[data-diary-photo-count]');
+ if(count)count.textContent=draft.files.length+' fotos guardadas · '+draft.pending.length+' por añadir';
+}
+function projectDiaryQueuePhotos(input){
+ const draft=projectDiaryDraft,form=input.form;
+ if(!draft||draft.busy||!projectDiaryAccess()||draft.identity!==fileViewIdentity()||form?.id!=='project-diary-form')return;
+ const files=Array.from(input.files||[]);if(!files.length)return;
+ const error=form.querySelector('[role=alert]');
+ if(projectDiaryPhotoSelection(draft,files)){draft.pending.push(...files);error.textContent='';}
+ else error.textContent=projectDiaryPhotoLimit;
+ input.value='';projectDiaryPhotoCount(form,draft);
 }
 async function projectDiarySave(form){
  const draft=projectDiaryDraft;if(!draft||draft.busy||!projectDiaryAccess())return false;
- const p=state.projects.find(p=>p.id===draft.pid),files=Array.from(form.elements.photos.files||[]),date=form.elements.date.value,txt=form.elements.notes.value.trim();
+ const p=state.projects.find(p=>p.id===draft.pid),files=[...form.elements.photos.files||[],...form.elements.camera?.files||[]],date=form.elements.date.value,txt=form.elements.notes.value.trim();
+ const start=projectDiaryTime(form.elements.visitTime?.value),assignees=[...new Set(String(form.elements.attendees?.value||'').split(',').map(name=>name.trim()).filter(Boolean))];
  const report=text=>{const el=form.querySelector('[role=alert]');if(el)el.textContent=text;};
  if(!p||draft.identity!==fileViewIdentity())return false;
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!txt){report('Indica la fecha y las notas de la visita.');return false;}
- if(draft.files.length+files.length>6||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024)){report('Elige hasta 6 imágenes JPG, PNG o WebP, de un máximo de 8 MB cada una.');return false;}
+ if(!projectDiaryPhotoSelection(draft,files)){report(projectDiaryPhotoLimit);return false;}
+ draft.pending.push(...files);form.elements.photos.value='';if(form.elements.camera)form.elements.camera.value='';
  const current=()=>state.projects.find(x=>x.id===draft.pid);
  const valid=()=>projectDiaryDraft===draft&&draft.identity===fileViewIdentity()&&projectDiaryAccess()&&current()===p&&form.isConnected;
  draft.busy=true;form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=true);report('Preparando visita…');
  try{
-   for(const file of files){
+   while(draft.pending.length){
+     const file=draft.pending[0];
      const data=await fileUp(file);if(!valid())throw Error('La sesión o el proyecto han cambiado.');
      if(!data||(sb&&/^data:/.test(data)))throw Error('No se pudo subir la foto a la nube. Conserva esta ventana y vuelve a intentarlo.');
      draft.files.push({id:crypto.randomUUID(),name:file.name,type:file.type,data});
+     draft.pending.shift();
    }
    if(!valid())throw Error('La sesión o el proyecto han cambiado.');
    const old=draft.id?(p.events||[]).find(e=>e.id===draft.id):null;
    if(draft.id&&JSON.stringify(old)!==draft.base)throw Error('Otra persona ha cambiado esta visita. Copia tus notas y vuelve a abrirla antes de guardar.');
    const entry={...(old||{}),id:draft.id||'diario-'+crypto.randomUUID(),cat:'diario-obra',date,txt,files:draft.files,createdBy:old?.createdBy||state.sessionUser.name||'Equipo',createdAt:old?.createdAt||new Date().toISOString()};
+   if(start||projectDiaryTime(old?.start))entry.start=start;
+   if(assignees.length||Array.isArray(old?.assignees))entry.assignees=assignees;
    p.events=Array.isArray(p.events)?p.events:[];if(old)p.events[p.events.indexOf(old)]=entry;else p.events.push(entry);
    persistSoon();projectDiaryDraft=null;closeModal();render();toast('Visita preparada; consulta el indicador de guardado.');return true;
  }catch(error){report(error.message);return false;}
- finally{draft.busy=false;if(form.isConnected){form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false);if(draft.files.length)form.elements.photos.value='';}}
+ finally{draft.busy=false;if(form.isConnected){form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false);projectDiaryPhotoCount(form,draft);}}
 }
 async function projectDiaryPhoto(pid,id,index){
  if(!projectDiaryAccess())return;

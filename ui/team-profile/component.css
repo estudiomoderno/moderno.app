@@ -24,6 +24,7 @@
 @source "./licensed/project-task-detail/*.tsx";
 @source "./licensed/project-shopping/*.tsx";
 @source "./licensed/project-work-gantt/*.tsx";
+@source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";

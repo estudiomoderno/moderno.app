@@ -1,15 +1,24 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { NotebookPenIcon, PlusIcon } from 'lucide-react';
+import { ActivityTimeline } from './licensed/project-diary-activity';
 import { Button } from './vendor/reui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
-import {
-  Timeline, TimelineContent, TimelineDate, TimelineHeader, TimelineIndicator,
-  TimelineItem, TimelineSeparator, TimelineTitle,
-} from './vendor/reui/timeline';
-import { timelineStyles } from './licensed/project-diary-timeline';
 
-type Photo = { name: string; src?: string; privateSrc?: string };
-type Visit = { id: string; date: string; author: string; notes: string; photos: Photo[] };
+export type ActivityParticipant = { name: string; avatar?: string };
+export type DiaryAttachment = {
+  key: string; name: string; preview: ReactNode; onOpen: () => void;
+  onTask?: () => void; taskName?: string;
+};
+export type DiaryActivity = {
+  id: string; actor: string; avatar?: string; target: string; action: string;
+  detail: string; date: string; dateTime?: string; attachments: DiaryAttachment[];
+  participants?: ActivityParticipant[]; extraParticipants?: ActivityParticipant[]; onEdit: () => void;
+};
+type Photo = { name: string; ref: string; src?: string; privateSrc?: string; task?: { title: string } };
+type Visit = {
+  id: string; number: number; date: string; time: string; author: string; avatar?: string;
+  notes: string; photos: Photo[]; attendees: ActivityParticipant[];
+};
 
 function DiaryPhoto({ photo, load }: { photo: Photo; load: (image: HTMLImageElement) => void }) {
   const image = useRef<HTMLImageElement>(null);
@@ -28,35 +37,37 @@ function DiaryPhoto({ photo, load }: { photo: Photo; load: (image: HTMLImageElem
   return <img ref={image} src={photo.src} data-private-file={photo.privateSrc} loading="lazy" alt={photo.name} className="aspect-square w-20 object-cover" />;
 }
 
-export function ProjectDiary({ visits, onEdit, onPhoto, loadPhoto }: {
-  visits: Visit[]; onEdit: (id?: string) => void;
-  onPhoto: (id: string, index: number) => void; loadPhoto: (image: HTMLImageElement) => void;
+export function ProjectDiary({ container, visits, onEdit, onPhoto, onTask, loadPhoto }: {
+  container: HTMLElement; visits: Visit[]; onEdit: (id?: string) => void;
+  onPhoto: (id: string, index: number) => void; onTask: (photoRef: string) => void;
+  loadPhoto: (image: HTMLImageElement) => void;
 }) {
-  return <section className={timelineStyles.section} aria-labelledby="project-diary-title">
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h2 id="project-diary-title" className="text-base font-semibold">Diario de obra</h2>
-      <Button size="sm" onClick={() => onEdit()}><PlusIcon aria-hidden="true" />Nueva visita</Button>
-    </header>
-    {visits.length ? <Timeline defaultValue={0}>
-      {visits.map((visit, index) => <TimelineItem key={visit.id} step={index + 1} className={timelineStyles.item}>
-        <TimelineHeader className={timelineStyles.header}>
-          <TimelineSeparator className={timelineStyles.separator} />
-          <TimelineIndicator className={timelineStyles.indicator}><span className="bg-muted size-2 rounded-full" /></TimelineIndicator>
-          <TimelineTitle className={timelineStyles.title}>{visit.author}</TimelineTitle>
-          <Button size="xs" variant="ghost" onClick={() => onEdit(visit.id)}>Editar visita</Button>
-        </TimelineHeader>
-        <TimelineContent className={timelineStyles.content}>
-          <p data-slot="visit-notes" className="text-muted-foreground max-w-[60ch] text-sm leading-5 whitespace-pre-wrap wrap-anywhere">{visit.notes}</p>
-          {visit.photos.length > 0 && <div className="flex max-w-full flex-wrap gap-1.5">
-            {visit.photos.map((photo, photoIndex) => <Button key={photoIndex} size="sm" variant="outline" className="h-auto overflow-hidden p-0" aria-label={'Abrir foto ' + (photoIndex + 1)} onClick={() => onPhoto(visit.id, photoIndex)}>
-              <DiaryPhoto photo={photo} load={loadPhoto} />
-            </Button>)}
-          </div>}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <TimelineDate dateTime={visit.date} className={timelineStyles.date}>{visit.date.split('-').reverse().join('/')}</TimelineDate>
-          </div>
-        </TimelineContent>
-      </TimelineItem>)}
-    </Timeline> : <Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><NotebookPenIcon aria-hidden="true" /></EmptyMedia><EmptyTitle>Todavía no hay visitas registradas</EmptyTitle></EmptyHeader></Empty>}
-  </section>;
+  const items = visits.map<DiaryActivity>(visit => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(visit.date) ? visit.date : '';
+    return {
+      id: visit.id, actor: visit.author, avatar: visit.avatar, action: 'registró la', target: `visita n.º ${visit.number}`,
+      date: [date ? date.split('-').reverse().join('/') : 'Sin fecha', visit.time].filter(Boolean).join(' · '),
+      dateTime: date ? date + (visit.time ? 'T' + visit.time : '') : undefined,
+      detail: visit.notes, participants: visit.attendees.length ? visit.attendees.slice(0, 3) : undefined,
+      extraParticipants: visit.attendees.slice(3), onEdit: () => onEdit(visit.id),
+      attachments: visit.photos.map((photo, index) => {
+        const onOpen = () => onPhoto(visit.id, index);
+        return {
+          key: photo.ref || String(index), name: photo.name, onOpen, taskName: photo.task?.title,
+          onTask: photo.ref ? () => onTask(photo.ref) : undefined,
+          preview: <Button type="button" size="sm" variant="outline" className="h-auto overflow-hidden p-0"
+            aria-label={'Abrir foto ' + (index + 1)} onClick={onOpen}>
+            <DiaryPhoto photo={photo} load={loadPhoto} />
+          </Button>,
+        };
+      }),
+    };
+  });
+  return <ActivityTimeline container={container} items={items}
+    header={<header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="activity-title" className="text-base font-semibold">Diario de obra</h2>
+      <Button type="button" size="sm" onClick={() => onEdit()}><PlusIcon aria-hidden="true" />Nueva visita</Button>
+    </header>}
+    empty={<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><NotebookPenIcon aria-hidden="true" /></EmptyMedia>
+      <EmptyTitle>Todavía no hay visitas registradas</EmptyTitle></EmptyHeader></Empty>} />;
 }

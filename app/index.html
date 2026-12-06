@@ -1264,7 +1264,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36512"></script>
-<script src="/project-ui.js?v=2066"></script>
+<script src="/project-ui.js?v=2068"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365133"></script>
@@ -5416,10 +5416,14 @@ const wsTypeIcons={"Diseño": ["<svg aria-hidden=\"true\" xmlns=\"http://www.w3.
 function wsTypeBadge(type){const entry=wsTypeIcons[type];return '<span class="ws-type-icon" title="'+ModernoDaily.escape(type||'Otro')+'" style="background:'+(entry?entry[1]:'#dedbd1')+'">'+(entry?entry[0]:'<span aria-hidden="true">•</span>')+'</span>';}
 function wsTimeline(cards){return wsBoard(cards);}
 function wsParticipants(t){const names=taskAssignees(t),E=ModernoDaily.escape;return '<div class="ws-participants"><span>Participantes</span><div class="ws-participant-list">'+(names.length?names.map(name=>'<span class="ws-participant" title="'+E(name)+'" aria-label="'+E(name)+'">'+E(name.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase())+'</span>').join(''):'<span class="ws-unassigned">Sin asignar</span>')+'</div></div>';}
-function wsAttachments(p,t,i){return (t.files||[]).map((raw,n)=>{const f=tkFileObj(raw),E=ModernoDaily.escape;return '<button type="button" class="ws-attachment" onclick="wsOpenAttachment('+p.id+','+i+','+n+')" '+(!(f.url||f.data)?'disabled':'')+'>'+E(f.name||'Archivo adjunto')+(!(f.url||f.data)?' · Solo nombre':'')+'</button>';}).join('');}
+function wsAttachments(p,t,i){return (t.files||[]).map((raw,n)=>{const f=tkFileObj(raw,p),E=ModernoDaily.escape;return '<button type="button" class="ws-attachment" onclick="wsOpenAttachment('+p.id+','+i+','+n+')" '+(!(f.url||f.data)?'disabled':'')+'>'+E(f.name||'Archivo adjunto')+(!(f.url||f.data)?' · Solo nombre':'')+'</button>';}).join('');}
 async function wsOpenAttachment(pid,index,n,allowed=()=>true){
- const task=state.projects.find(p=>p.id===pid)?.tasks?.[index];if(!task?.files?.[n])return;
- const f=tkFileObj(task.files[n]),src=await fileResolveForView(f);if(!src||!allowed())return;
+ const p=state.projects.find(p=>p.id===pid),raw=p?.tasks?.[index]?.files?.[n];if(!raw)return;
+ const f=tkFileObj(raw,p);
+ return taskOpenAttachment(f,()=>allowed()&&state.projects.includes(p)&&p.tasks?.[index]?.files?.[n]===raw&&fileSrc(tkFileObj(raw,p))===fileSrc(f));
+}
+async function taskOpenAttachment(f,allowed){
+ const owner=fileViewIdentity(),src=await fileResolveForView(f);if(!src||owner!==fileViewIdentity()||!allowed())return;
  if(/^https?:/.test(src)){window.open(src,'_blank','noopener');return;}
  try{const blob=_dataUrlBlob(src);if(blob){const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}}catch{}
  const a=document.createElement('a');a.href=src;a.download=f.name||'archivo';a.click();
@@ -9991,21 +9995,26 @@ function tkDrawSubs(){
 }
 /* Adjuntos de tarea (v3.21): se suben a la nube como los archivos de proyecto y se abren con un clic.
    Antes solo se guardaba el nombre; esos adjuntos antiguos se muestran como «solo nombre». */
-function tkFileObj(f){ return (typeof f==="string") ? {name:f, legacy:true} : (f||{name:"archivo"}); }
+function tkFileObj(f,p){
+  if(typeof f==='string')return {name:f,legacy:true};
+  if(typeof f?.src==='string'&&f.src.startsWith('diario-obra:')){
+    return projectDiaryAttachment(p,f.src)?.file||{name:f.name||'Foto de la visita'};
+  }
+  return f||{name:'archivo'};
+}
 function tkDrawFiles(){
   const box=document.getElementById("tkFiles"); if(!box) return;
-  box.innerHTML = tk.files.map((f0,i)=>{ const f=tkFileObj(f0); const ok=!!(f.url||f.data);
-    const name=`<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span>`;
+  const project=state.projects.find(p=>p.id===state._tkCtx?.pid);
+  box.innerHTML = tk.files.map((f0,i)=>{ const f=tkFileObj(f0,project); const ok=!!(f.url||f.data),label=ModernoDaily.escape(f.name||'Archivo');
+    const name=`<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>`;
     const est = f.subiendo ? `<small style="color:var(--ink-faint)"><span class="lg-spin"></span> subiendo…</small>`
               : ok ? `<small style="color:var(--ink-faint)">${(f.type||"").startsWith("image/")?"imagen":(f.type==="application/pdf"?"PDF":"abrir")} ↗</small>`
               : `<small style="color:var(--ink-faint)" title="Se guardó solo el nombre en una versión anterior: vuelve a subirlo">solo nombre</small>`;
-    return `<div class="entry" style="background:var(--white);padding:7px 10px;font-size:12px;gap:8px;${ok?"cursor:pointer":""}" ${ok?`onclick="tkOpenFile(${i})" title="Abrir ${f.name.replace(/"/g,"")}"`:""}>${ico("adj_archivo")} ${name} ${est}<button style="margin-left:auto;color:var(--ink-faint)" title="Quitar adjunto" onclick="event.stopPropagation();tk.files.splice(${i},1);tkDrawFiles()">✕</button></div>`; }).join("") || "";
+    return `<div class="entry" style="background:var(--white);padding:7px 10px;font-size:12px;gap:8px;${ok?"cursor:pointer":""}" ${ok?`onclick="tkOpenFile(${i})" title="Abrir ${label}"`:""}>${ico("adj_archivo")} ${name} ${est}<button style="margin-left:auto;color:var(--ink-faint)" title="Quitar adjunto" onclick="event.stopPropagation();tk.files.splice(${i},1);tkDrawFiles()">✕</button></div>`; }).join("") || "";
 }
 async function tkOpenFile(i){
-  const f=tkFileObj(tk.files[i]); const s=await fileResolveForView(f); if(!s) return;
-  if(/^https?:/.test(s)){ window.open(s,"_blank","noopener"); return; }
-  try{ const b=_dataUrlBlob(s); if(b){ const u=URL.createObjectURL(b); window.open(u,"_blank","noopener"); setTimeout(()=>URL.revokeObjectURL(u), 60000); return; } }catch(e){}
-  const a=document.createElement("a"); a.href=s; a.download=f.name||"archivo"; a.click();
+  const context=state._tkCtx,raw=tk.files[i],project=state.projects.find(p=>p.id===context?.pid),f=tkFileObj(raw,project);
+  return taskOpenAttachment(f,()=>context===state._tkCtx&&tk?.files?.[i]===raw&&fileSrc(tkFileObj(raw,project))===fileSrc(f));
 }
 function tkAddFiles(list){
   const arr=[...(list||[])]; if(!arr.length) return;
@@ -11866,7 +11875,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.67";
+const MODERNO_VER="v2.0.68";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14168,7 +14177,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2067"></script>
+<script src="/profile-component.js?v=2068"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14199,9 +14208,9 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2067">
-<script src="/project-task-detail.js?v=1"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2068">
+<script src="/project-task-detail.js?v=2"></script>
 <script src="/project-shopping.js?v=2066"></script>
-<script src="/project-studio.js?v=2067"></script>
+<script src="/project-studio.js?v=2068"></script>
 </body>
 </html>

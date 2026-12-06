@@ -73,4 +73,6 @@ Las pruebas de navegador del índice usan registros ficticios y comprueban las t
 
 Compras usa `@reui/wishlist-5`, `@reui/wishlist-1`, `@reui/product-grid-3` y `@reui/c-accordion-6` en Base Nova. Ejecuta `npm run install:project-shopping` con la licencia del entorno antes de compilar. El instalador comprueba el código original e incorpora las composiciones de grupos, filas y cuadrícula. Los archivos con licencia se mantienen en `licensed/`.
 
+El Diario usa la composición original de [Timeline 4 en Base Nova](https://reui.io/blocks/application/timeline/timeline-4). `npm run install:project-diary` verifica los tres archivos del bloque y adapta el código de la cronología, los avatares, el menú y los adjuntos a visitas reales. Las tareas abren Sheet 9 y guardan una referencia a la foto de la visita mediante `files[].src`. Las fotos antiguas sin identificador se vinculan por su posición en la visita, cuyo formulario añade las nuevas fotos al final.
+
 Obra compila la composición principal de `@reui/gantt-1` (Project Timeline, Base Nova) en su módulo de carga diferida. Ejecuta `npm run install:project-work-gantt` con la licencia del entorno antes de compilar. El instalador comprueba el recurso completo y conecta su cronograma con los capítulos y trabajos de Moderno.app.
