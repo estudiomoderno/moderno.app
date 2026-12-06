@@ -9,6 +9,21 @@ if output:output.mkdir(parents=True,exist_ok=True)
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
 
+def expect_project_bar_separator(page):
+ line=page.locator('#desktop-header > [data-slot=separator].pw-bar-separator')
+ expect(line).to_be_visible()
+ assert line.evaluate("""separator=>{
+   const header=separator.parentElement, bounds=header.getBoundingClientRect();
+   const line=separator.getBoundingClientRect(), main=document.querySelector('.main');
+   const reference=separator.appendChild(document.createElement('span'));
+   reference.style.backgroundColor='var(--shell-border)';
+   const tone=getComputedStyle(reference).backgroundColor;
+   reference.remove();
+   return !main.contains(header) && line.height===1 && line.left===bounds.left
+    && line.right===bounds.right && line.bottom===bounds.bottom
+    && getComputedStyle(separator).backgroundColor===tone && tone!=='rgba(0, 0, 0, 0)';
+  }""")
+
 def expect_project_tab_colors(page, count):
  windows=page.locator('#project-window-bar')
  expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
@@ -18,6 +33,7 @@ def expect_project_tab_colors(page, count):
  assert stacked.evaluate_all("paths=>paths.every(path=>path.classList.contains('fill-black/5')&&path.classList.contains('dark:fill-white/[0.04]'))")
  for dark in [False,True]:
   page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
+  expect_project_bar_separator(page)
   page.wait_for_function("""({count,dark})=>{
    const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
    const track=root?.querySelector('.pw-folder-track');
@@ -110,6 +126,8 @@ try:
    tab_box=windows.get_by_role('tab',selected=True).bounding_box()
    bar_box=windows.bounding_box()
    assert abs(tab_box['x']-bar_box['x'])<=4 and tab_box['x']<add.bounding_box()['x']
+   expect_project_bar_separator(page)
+   header_top=page.locator('#desktop-header').bounding_box()['y']
    assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
    for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
     expect(page.locator(selector)).to_have_count(0)
@@ -151,6 +169,20 @@ try:
    dock.get_by_role('button',name='Compras',exact=True).click()
    shopping=page.locator('.studio-project-shopping')
    expect(shopping.locator('.shopping-product-card').first).to_be_visible()
+   expect_project_bar_separator(page)
+   assert page.locator('#desktop-header').bounding_box()['y']==header_top
+   if width==1440:
+    assert page.evaluate("""()=>{
+      const main=document.querySelector('.main'), header=document.getElementById('desktop-header');
+      const original=header.getBoundingClientRect().top;
+      const spacer=document.getElementById('view').appendChild(document.createElement('div'));
+      spacer.style.height='120vh';
+      main.scrollTop=500;
+      const fixed=main.scrollTop>0 && header.getBoundingClientRect().top===original;
+      spacer.remove();
+      main.scrollTop=0;
+      return fixed;
+     }""")
    expect(dock.get_by_role('button',name='Compras',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.studio-layout, .studio-plan-sidebar, .studio-split-host')).to_have_count(0)
    assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases

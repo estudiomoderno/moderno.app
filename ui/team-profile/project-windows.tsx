@@ -1,4 +1,6 @@
 import {Button} from './vendor/reui/button';
+import {Separator} from './vendor/reui/separator';
+import {createPortal} from 'react-dom';
 import {Autocomplete,AutocompleteContent,AutocompleteEmpty,AutocompleteInput,AutocompleteItem,AutocompleteList} from './vendor/reui/autocomplete';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {PlusIcon,XIcon} from 'lucide-react';
@@ -16,6 +18,7 @@ type ProjectWindowsProps = {
  onOpen:(id:string)=>boolean;
  onClose:(id:string)=>boolean;
  container:HTMLElement;
+ separatorTarget?:HTMLElement|null;
 };
 
 function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpen'|'onClose'>){
@@ -76,13 +79,17 @@ function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpe
  </Tabs>;
 }
 
-export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearchClose,onOpen,onClose,container}:ProjectWindowsProps){
+export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearchClose,onOpen,onClose,container,separatorTarget}:ProjectWindowsProps){
  const [query,setQuery]=useState(''),input=useRef<HTMLInputElement>(null);
  const norm=(value:string)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const matches=useMemo(()=>projects.filter(item=>norm(item.search).includes(norm(query))).slice(0,50),[projects,query]);
  useEffect(()=>{setQuery('');if(searchOpen)input.current?.focus();},[searchOpen]);
  return <div className="pw-window-controls flex items-center gap-1" data-search-open={searchOpen}>
   <FolderTabs tabs={tabs} onOpen={onOpen} onClose={onClose}/>
+  {separatorTarget&&createPortal(
+   <Separator className="pw-bar-separator" data-orientation="horizontal" aria-hidden="true"/>,
+   separatorTarget
+  )}
   <div className="pw-search-group">
    <Button variant="ghost" size="icon" className="pw-add" aria-label="Abrir otro proyecto" title="Abrir otro proyecto" aria-expanded={searchOpen} aria-controls="project-inline-search" onClick={onSearchToggle}>
     <PlusIcon aria-hidden="true"/>

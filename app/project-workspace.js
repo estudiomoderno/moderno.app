@@ -161,11 +161,18 @@ var ModernoProjectWorkspace=(()=>{
   saveWindows();
   bar=node('nav','project-window-bar');bar.id='project-window-bar';bar.setAttribute('aria-label','Proyectos abiertos');
   const openProjects=orderedOpenProjects(pool);
+  const headerActions=$('#desktop-header [data-reui-project-actions]');
   const enhanced=useOriginal&&window.ModernoProfileComponent?.mountProjectWindows;
   if(enhanced){
    if(!windowComponent){windowHost=node('span','pw-window-host');windowComponent=ModernoProfileComponent.mountProjectWindows(windowHost,componentFailed,ready);}
    bar.append(windowHost);
-   windowProps={tabs:openProjects.map(p=>({id:key(p.id),title:title(p),selected:p===project})),projects:pool.map(p=>({id:key(p.id),value:title(p)+(p.status==='Archivado'?' · Archivado':''),search:title(p)+' '+(p.client||'')})),onOpen:open,onClose:close};paintWindows();
+   windowProps={
+    tabs:openProjects.map(p=>({id:key(p.id),title:title(p),selected:p===project})),
+    projects:pool.map(p=>({id:key(p.id),value:title(p)+(p.status==='Archivado'?' · Archivado':''),search:title(p)+' '+(p.client||'')})),
+    onOpen:open,onClose:close,
+    separatorTarget:project?headerActions?.closest('header'):null
+   };
+   paintWindows();
   }else{
   const tabs=node('div','pw-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Proyectos abiertos');bar.append(tabs);
   for(const p of openProjects){
@@ -181,7 +188,7 @@ var ModernoProjectWorkspace=(()=>{
   if(head&&project){
    const retained=node('div','pw-retained-head');retained.hidden=true;bar.append(retained);move(head,retained);
   }
-  (document.querySelector('#desktop-header [data-reui-project-actions]')||document.querySelector('#view .project-detail, #view .shopping-room-view')||document.getElementById('view')).prepend(bar);
+  (headerActions||document.querySelector('#view .project-detail, #view .shopping-room-view')||document.getElementById('view')).prepend(bar);
   document.body.classList.add('project-windows','global-project-header');
   if(!enhanced)tabButtons().find(b=>b.getAttribute('aria-selected')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'});
  }
