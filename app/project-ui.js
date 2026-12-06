@@ -160,9 +160,14 @@ function shoppingProductCurrent(){
  const ctx=shoppingProductContext;if(!ctx||state.view!=='estancia'||(typeof _accessLoading!=='undefined'&&_accessLoading)||!canView('proyecto')||ctx.owner!==shoppingProductIdentity())return null;
  const {p,r}=getRoom();return p&&r&&String(p.id)===ctx.project&&String(r.id)===ctx.room?{ctx,p,r}:null;
 }
-function shoppingRoomAddProduct(){
- if(state.view!=='estancia'||(typeof _accessLoading!=='undefined'&&_accessLoading)||!canView('proyecto')||document.querySelector('#overlay.open'))return;
- const {p,r}=getRoom();shoppingProductContext={project:String(p.id),room:String(r.id),owner:shoppingProductIdentity(),label:state.rf?.label?.startsWith('label:')?state.rf.label.slice(6):''};shoppingProductSources();
+function shoppingRoomAddProduct(index,mode){
+ if(state.view!=='estancia'||(typeof _accessLoading!=='undefined'&&_accessLoading)||!canView('proyecto')||document.querySelector('#overlay.open,dialog[open]'))return;
+ const {p,r}=getRoom();if(!p||!r)return;
+ const section=Number.isInteger(index)?r.sections[index]:null;
+ if(Number.isInteger(index)&&!section)return;
+ const label=section?shoppingRoomLabel(section):state.rf?.label?.startsWith('label:')?state.rf.label.slice(6):'';
+ shoppingProductContext={project:String(p.id),room:String(r.id),owner:shoppingProductIdentity(),label,section};
+ if(mode)shoppingProductOpen(mode);else shoppingProductSources();
 }
 function shoppingProductSources(){
  if(!shoppingProductCurrent())return;
@@ -171,8 +176,14 @@ function shoppingProductSources(){
  modal(`<div class="shopping-product-source"><h3>Añadir producto</h3><p>¿Cómo quieres añadirlo?</p><div class="shopping-product-methods">${entries.map(([mode,title,description])=>`<button type="button" class="shopping-product-method ${mode==='url'?'is-ai':''}" data-product-method="${mode}" onclick="shoppingProductMode(this.dataset.productMethod)"><span class="shopping-method-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[mode]}</svg></span><span><strong>${title}${mode==='url'?'<span class="shopping-ai-badge">✦ IA</span>':''}</strong><small>${description}</small></span><span class="shopping-method-arrow" aria-hidden="true">›</span></button>`).join('')}</div><div class="modal-foot"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button></div></div>`);
 }
 function shoppingProductMode(mode){
- const current=shoppingProductCurrent();if(!current||!document.querySelector('#modalBox .shopping-product-source'))return;const {ctx,r}=current,index=shoppingRoomLabelTarget(r,ctx.label),si=index<0?0:index;
- if(mode==='manual'){shoppingProductContext=null;itemModal(si,-1);return;}
+ if(document.querySelector('#modalBox .shopping-product-source'))shoppingProductOpen(mode);
+}
+function shoppingProductOpen(mode){
+ const current=shoppingProductCurrent();if(!current)return;
+ const {ctx,r}=current,index=ctx.section?r.sections.indexOf(ctx.section):shoppingRoomLabelTarget(r,ctx.label);
+ if(ctx.section&&index<0){toast('La sección ya no está disponible.');return;}
+ const si=Math.max(0,index);
+ if(mode==='manual'){shoppingProductContext=null;itemModal(si,-1,false,ctx.section);return;}
  if(mode==='url'){shoppingProductContext=null;closeModal();ProductClipper.open('lista',si);return;}
  if(mode==='library')shoppingProductLibrary();
 }
@@ -188,12 +199,13 @@ function shoppingProductLibrarySearch(input){
 }
 function shoppingProductLibraryAdd(index){
  const current=shoppingProductCurrent();if(!current||!Number.isInteger(index)||!document.getElementById('shopping-library-results'))return false;
- const source=state.library?.[index];if(!source||current.ctx.libraryOptions?.get(index)!==source)return false;const {ctx,r}=current,item=ModernoSpec.fromProduct(source);let target=shoppingRoomLabelTarget(r,ctx.label);
+ const source=state.library?.[index];if(!source||current.ctx.libraryOptions?.get(index)!==source)return false;const {ctx,r}=current,item=ModernoSpec.fromProduct(source);let target=ctx.section?r.sections.indexOf(ctx.section):shoppingRoomLabelTarget(r,ctx.label);
+ if(ctx.section&&target<0){toast('La sección ya no está disponible.');return false;}
  if(target<0){r.sections.push({id:crypto.randomUUID(),name:ctx.label||'General',items:[]});target=r.sections.length-1;}
  r.sections[target].items.push(item);shoppingProductContext=null;closeModal();render();toast('Producto añadido desde la biblioteca');return true;
 }
-function shoppingRoomLabelEditor(si,ii){
- const {r}=getRoom(),E=ModernoDaily.escape,label=ii>=0?shoppingRoomLabel(r.sections[si]):state.rf?.label?.startsWith('label:')?state.rf.label.slice(6):'';
+function shoppingRoomLabelEditor(si,ii,sectionTarget){
+ const {r}=getRoom(),E=ModernoDaily.escape,label=ii>=0?shoppingRoomLabel(r.sections[si]):sectionTarget?shoppingRoomLabel(sectionTarget):state.rf?.label?.startsWith('label:')?state.rf.label.slice(6):'';
  return `<label for="itLabel">Etiqueta (opcional)</label><input id="itLabel" list="shopping-label-options" placeholder="Sin etiqueta" value="${E(label)}" ${_accessRole==='colaborador'?'readonly':''}><datalist id="shopping-label-options">${shoppingRoomLabels(r).map(name=>`<option value="${E(name)}"></option>`).join('')}</datalist>`;
 }
 function shoppingRoomLabelTarget(room,label){const key=shoppingLabelKey(label)||'general';return (room.sections||[]).findIndex(section=>(shoppingLabelKey(shoppingRoomLabel(section))||'general')===key);}
@@ -486,7 +498,7 @@ var ModernoShoppingFeedback=(()=>{
   const schedule=()=>{if(!queued){queued=true;requestAnimationFrame(update);}};
   button.onclick=event=>{
    const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
-   if(event.detail===0){const target=document.querySelector('#shopping-room-trigger,#view .shopping-list-header h2');if(target){if(target.tagName!=='BUTTON')target.tabIndex=-1;target.focus({preventScroll:true});}}
+   if(event.detail===0){const target=document.querySelector('.studio-project-shopping')?.shadowRoot?.querySelector('[data-shopping-picker]')||document.querySelector('#shopping-room-trigger,#view .shopping-list-header h2');if(target){if(target.tagName!=='BUTTON')target.tabIndex=-1;target.focus({preventScroll:true});}}
    main()?.scrollTo({top:0,behavior});if(window.scrollY)window.scrollTo({top:0,behavior});schedule();
   };
   document.addEventListener('scroll',event=>{if(event.target===main()||event.target===document||event.target===document.scrollingElement)schedule();},{capture:true,passive:true});

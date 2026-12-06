@@ -145,30 +145,22 @@ try:
    expect(sidebar).to_be_hidden()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
-   page.evaluate("projTab('listas')")
-   page.get_by_role('tab',name='Con plano',exact=True).click()
-   expect(page.locator('.studio-shopping')).to_be_visible()
-   expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
-   split=page.get_by_role('separator',name='Cambiar tamaño de plano y lista de compras',exact=True)
-   expect(split).to_be_visible()
-   size_axis='width' if width>760 else 'height'
-   split_before=page.locator('.studio-canvas').bounding_box()[size_axis]
-   split.press('ArrowRight' if width>760 else 'ArrowDown')
-   assert page.locator('.studio-canvas').bounding_box()[size_axis]>split_before
    purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
-   page.evaluate('openRoom(9001,8001)')
-   expect(page.locator('.studio-shopping .shopping-product-card').first).to_be_visible()
+   dock=page.locator('.studio-plan-dock')
+   expect(dock.get_by_role('button')).to_have_count(3)
+   dock.get_by_role('button',name='Compras',exact=True).click()
+   shopping=page.locator('.studio-project-shopping')
+   expect(shopping.locator('.shopping-product-card').first).to_be_visible()
+   expect(dock.get_by_role('button',name='Compras',exact=True)).to_have_attribute('aria-pressed','true')
+   expect(page.locator('.studio-layout, .studio-plan-sidebar, .studio-split-host')).to_have_count(0)
    assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases
-   page.get_by_role('tab',name='Lista completa',exact=True).click()
-   expect(page.locator('.studio-canvas')).to_have_count(0)
-   assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases
-   page.get_by_role('tab',name='Con plano',exact=True).click()
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   assert shopping.bounding_box()['width']>width*.85 if width<761 else True
+   dock.get_by_role('button',name='Planos',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
-   page.get_by_role('button',name='Ajustar',exact=True).click()
-   if output:page.screenshot(path=str(output/f'combined-{width}.png'))
+   assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
    expect(page.locator('.project-dock')).to_have_count(0)
-   assert page.locator('.studio-layout').bounding_box()['width']>width*.85 if width<761 else True
    corner=page.locator('#moderno-secretario-corner')
    corner.get_by_role('button',name='Secretario',exact=True).click()
    popup=corner.get_by_role('dialog',name='Secretario',exact=True)
@@ -306,7 +298,7 @@ try:
     render();
    }""")
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(2)
+   expect(dock.get_by_role('button')).to_have_count(3)
    dock.get_by_role('button',name='Tareas',exact=True).press('Enter')
    expect(dock.get_by_role('button',name='Tareas',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.studio-plan-sidebar')).to_have_count(0)

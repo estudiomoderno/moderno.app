@@ -22,6 +22,7 @@
 @source "./licensed/project-plan-sidebar.tsx";
 @source "./licensed/project-task-board/*.tsx";
 @source "./licensed/project-task-detail/*.tsx";
+@source "./licensed/project-shopping/*.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";

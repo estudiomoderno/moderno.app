@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - app/project-studio.js
+      - app/project-shopping.js
+      - ui/team-profile/project-shopping.tsx
+      - scripts/project-shopping-browser.test.py
       - app/brand/project-studio.css
       - app/project-workspace.js
       - app/projects-overview.js
@@ -123,6 +126,12 @@ jobs:
             python scripts/project-studio-browser.test.py
             python scripts/project-sections-browser.test.py
             python scripts/plan-navigation-browser.test.py
+          fi
+
+      - name: Validar Compras de proyecto con listas ficticias
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/install-project-shopping.mjs scripts/project-shopping-browser.test.py; then
+            python scripts/project-shopping-browser.test.py
           fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios

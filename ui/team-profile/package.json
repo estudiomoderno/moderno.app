@@ -11,7 +11,8 @@
     "build:documents": "node documents/build.mjs",
     "install:project-plan-sidebar": "node install-project-plan-sidebar.mjs",
     "install:project-task-board": "node install-project-task-board.mjs",
-    "install:project-task-detail": "node install-project-task-detail.mjs"
+    "install:project-task-detail": "node install-project-task-detail.mjs",
+    "install:project-shopping": "node install-project-shopping.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",

@@ -38,7 +38,8 @@
   function move(event){
    if(event.pointerType==='touch')return;
    const next=scope();if(!next||next.key!==key||next.root!==current?.root){refresh();return;}
-   const target=event.target;if(!digest||!current.root.contains(target)||!safe(target)){hide();return;}
+   const origin=event.composedPath?.()[0];
+   const target=origin?.nodeType===1&&current.root.contains(origin)?origin:event.target;if(!digest||!current.root.contains(target)||!safe(target)){hide();return;}
    if(Date.now()-lastSend<80)return;lastSend=Date.now();
    const a=anchorFor(target),path=[];if(a.anchor.kind==='product'&&!a.anchor.key){hide();return;}let n=a.target;
    while(n&&n!==a.node&&path.length<20){path.unshift(Array.prototype.indexOf.call(n.parentElement.children,n));n=n.parentElement;}

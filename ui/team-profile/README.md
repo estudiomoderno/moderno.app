@@ -70,3 +70,5 @@ La pestaña activa usa la superficie elevada `--shell-sheet`. Las inactivas comp
 `app/projects-overview.js` usa las filas del espacio autorizado, la portada elegida en el proyecto y sus acciones existentes. La vista inicial es Compacta y la paginación muestra 30 proyectos cada vez. La barra Folder Tab Workspace sigue perteneciendo al espacio de trabajo. Los estilos añadidos a `vendor/reui/style-nova.css` son secciones originales de Nova.
 
 Las pruebas de navegador del índice usan registros ficticios y comprueban las tres vistas, imágenes, filtros, orden, permisos y navegación. Para revertir la fase se revierte su PR y se publica la revisión anterior.
+
+Compras usa `@reui/wishlist-5`, `@reui/wishlist-1`, `@reui/product-grid-3` y `@reui/c-accordion-6` en Base Nova. Ejecuta `npm run install:project-shopping` con la licencia del entorno antes de compilar. El instalador comprueba el código original e incorpora las composiciones de grupos, filas y cuadrícula. Los archivos con licencia se mantienen en `licensed/`.

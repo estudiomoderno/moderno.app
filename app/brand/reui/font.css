@@ -32,6 +32,7 @@
 @property --tw-scroll-snap-strictness{syntax:"*";inherits:false;initial-value:proximity}
 @property --tw-space-y-reverse{syntax:"*";inherits:false;initial-value:0}
 @property --tw-space-x-reverse{syntax:"*";inherits:false;initial-value:0}
+@property --tw-divide-y-reverse{syntax:"*";inherits:false;initial-value:0}
 @property --tw-border-style{syntax:"*";inherits:false;initial-value:solid}
 @property --tw-gradient-position{syntax:"*";inherits:false}
 @property --tw-gradient-from{syntax:"<color>";inherits:false;initial-value:#0000}
@@ -88,5 +89,5 @@
 @property --tw-backdrop-saturate{syntax:"*";inherits:false}
 @property --tw-backdrop-sepia{syntax:"*";inherits:false}
 @property --tw-duration{syntax:"*";inherits:false}
-@property --tw-content{syntax:"*";inherits:false;initial-value:""}
 @property --tw-ease{syntax:"*";inherits:false}
+@property --tw-content{syntax:"*";inherits:false;initial-value:""}
