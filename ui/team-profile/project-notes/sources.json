@@ -1,0 +1,49 @@
+{
+  "c-sidebar-3": {
+    "c-sidebar-3.tsx": "de128991d12e8f33bcbf3d30f8dec278163b6aed4bfa7091f573d3f53b053135"
+  },
+  "rich-text-editor-1": {
+    "page.tsx": "a4d68136f53e51e04856a2e071f85ceb453df233323c23fe3508659fc17f9ce5",
+    "data.ts": "9d068c1fc047eb6d967308afc2545f3072c7ec35e49d7a9a5046207dbede2de3",
+    "document-actions.tsx": "a3fbe649ab9d13567e59f95bf3f1abe65ea17989e7ad813ff336e2be1a722b8f",
+    "document-footer.tsx": "7f829aec7fbafde1d00148015bba40e627618c6017bfb55f63505bbbb9f1a993",
+    "document-header.tsx": "301e69e73138488b03f4c93de637ef2ba5373367b71c39d67fe039b87b3e8ceb",
+    "formatting-toolbar.tsx": "67488c7ac91973a61ad016e6743e96d07398f4140aa8f89395bf546908e41247",
+    "icons.tsx": "2b8b987899ab52cf15467ef84e5aeb22878dc3ee278df0e982db009f9d83983f",
+    "rich-text-content.tsx": "5cf97146a3f00da8b8ecb61a8e7b4de67cfb1e3c1f5973a1dcd878df3864f92e",
+    "rich-text-controls.tsx": "4ea7ff14d4eae58624d338c4a081d349a4f720d9ca1e30a366a6561d1a9caf2f",
+    "rich-text-editor.tsx": "31f5e484730185c31f769e80a6d287f85cda0d369116bd2eae54cfec8fc43bf6",
+    "rich-text-extensions.ts": "746671006b41311ec6999015114086d3136c2543fd2b0fe13028ce90e3637cc1",
+    "rich-text-highlight.tsx": "44459b57bacf3fdf7a56c0604fd45a9a50b24c3b497be805bdddfac129a41496",
+    "rich-text-link.tsx": "6da1bf40f82b77067a1c5995fb3284cf357462a55aed270effce04e0fd07bc4b",
+    "rich-text-shortcuts.tsx": "d07acea3bd2adedc88e38ee042613fb3650bd0ac4d198d34fd51479678c2ed93",
+    "rich-text-state.ts": "48017318d3b88271caaf3cc2fa325ca836bda93664ca97694cbbe4db6516e746",
+    "rich-text-task-item.tsx": "2d0b025aa4c5be94f0e38dc5e8e9ea04d335ca39fa2175d97c2e187d4cae5122",
+    "rich-text-toolbar.tsx": "0e18e53435cce21273210e7c4cf2e0421132212352d67d5bba93e177b821955c"
+  },
+  "whiteboard-1": {
+    "page.tsx": "3cf063f510be141cb696285d1c0dc332ba9f6f4b19de4cc876b27ee026bc058b",
+    "board-panel.tsx": "bd4b1d9b804236aff46c6365e2cb943f1e2bc406ff12ef3968c344c9807ea245",
+    "board-scene.ts": "91076a6b6f212d7c1f87d14114c683cfca769327f2fee85e3e23daa209427361",
+    "board-toolbar.tsx": "b6f316f09eed2060262563ec0f5818138bd75be677a902b7cb293bf5b429c3c0",
+    "data.tsx": "cb92131c3522b7e22a04526c28e31e306ac02ec043400ece8bc466b6d4774e58",
+    "export-dialog.tsx": "980a68145d0f5b7ffdc47875eb76306dd6459cfe365f25740d3b66de07aadc2e",
+    "frames-tab.tsx": "44871d687d63cfae5854f83f6649ab153eeaa37b90c59ce3c44b1f994d725691",
+    "history-tab.tsx": "5fe3c8052e9e13a67acedb5d033580e971dc71e176e3a11bfb8d8e0673a76082",
+    "library-tab.tsx": "e5a39830217a4e0763bc94720d58e7974089b256b728a3c74abb4232315338a3",
+    "presence.tsx": "247806e895c8a28e006294354ed29fe7b0446a062844ef090556ccf46d8467d0",
+    "review-board.tsx": "add83d7435da37d72793d9c406d35837b2e465e83ae1e01103941f64cc69ab22",
+    "share-popover.tsx": "d6d300adb8e92dd35719ef07ad2ad22c11cd35e497a877c2e24412367ef97095",
+    "whiteboard-canvas.tsx": "e20b602c93146250c28faaf90b9a29c39f02a9af885b5ec24e965917d7f0d098",
+    "whiteboard-controls.tsx": "a1e366c167dd69c4032da97e876ee474025bf08db695cbb365c0f9653f68c148",
+    "whiteboard-shortcuts.tsx": "7c5c8087f356921d7f9a74ed7a4d099c71c2fc2135bf05c7e98b5b28c4504a40",
+    "whiteboard-theme.ts": "957830e911c8868b9d3993b97f96d5307076a30f23fe8e4e32c65de1dc923011",
+    "whiteboard.tsx": "b2b8d5135937f0c5e91518e3a3a5120a844223529ee518cccab01767e6c176ac"
+  },
+  "sidebar": {
+    "registry/base-nova/ui/sidebar.tsx": "d08ce0624ed0a9a5ecb35698dadd11fe12ca87dd7dc78e02e7c5d9b7b5485a70"
+  },
+  "use-mobile": {
+    "registry/base-nova/hooks/use-mobile.ts": "ad0936f84f1df79d3697bfbff9c18f8ad58431c1cbaf2359c6a853b0fcc9f28b"
+  }
+}

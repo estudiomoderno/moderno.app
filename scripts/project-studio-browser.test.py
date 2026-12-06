@@ -147,7 +147,7 @@ try:
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(5)
+   expect(dock.get_by_role('button')).to_have_count(6)
    dock.get_by_role('button',name='Compras',exact=True).click()
    shopping=page.locator('.studio-project-shopping')
    expect(shopping.locator('.shopping-product-card').first).to_be_visible()
@@ -171,7 +171,8 @@ try:
    expect(popup).to_be_hidden()
    expect(corner.get_by_role('button',name='Restaurar chat',exact=True)).to_be_visible()
    page.evaluate("projTab('notas')")
-   field=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
+   notes_frame=page.frame_locator('.project-notes-frame')
+   field=notes_frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
    expect(field).to_have_value('Notas anteriores que deben conservarse')
    page.evaluate("state.projects[0].notes='Nota remota ficticia';render()")
    expect(field).to_have_value('Nota remota ficticia')
@@ -186,8 +187,8 @@ try:
    expect(page.locator('.studio-task-board [data-slot=kanban-board]')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
    page.evaluate("projTab('notas')");field.fill('Nota de prueba guardada')
-   page.get_by_role('button',name='Guardar notas',exact=True).click()
-   expect(page.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
+   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(notes_frame.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    assert not page.evaluate('ModernoProjectStudio.dirty()')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
@@ -205,8 +206,8 @@ try:
     assert page.evaluate('state.currentProject')==9001
    assert page.evaluate("(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})()")
    page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
-   page.get_by_role('button',name='Guardar notas',exact=True).click()
-   expect(page.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
+   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
+   expect(notes_frame.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    expect(field).to_have_value('Borrador protegido')
    page.evaluate("projTab('tareas')")
@@ -247,7 +248,7 @@ try:
    assert page.evaluate('projectPlanDialog.context()')==position
    if width in [1440,320]:
     page.evaluate("projTab('notas')")
-    notes=page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
+    notes=notes_frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True)
     notes.fill('Edición sin guardar al cambiar de pestaña')
     page.locator('#project-window-9002').click()
     expect(page.get_by_role('alertdialog')).to_be_visible()
@@ -298,7 +299,7 @@ try:
     render();
    }""")
    dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(5)
+   expect(dock.get_by_role('button')).to_have_count(6)
    dock.get_by_role('button',name='Tareas',exact=True).press('Enter')
    expect(dock.get_by_role('button',name='Tareas',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.studio-plan-sidebar')).to_have_count(0)
@@ -367,7 +368,7 @@ try:
    assert page.get_by_role('button',name='Utilidades',exact=True).count()==0
    if width in [1440,390]:
     page.evaluate("document.body.classList.add('dark');projTab('notas')")
-    expect(page.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_be_visible()
+    expect(notes_frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_be_visible()
     page.wait_for_function("""()=>{
      const root=document.querySelector('#project-window-bar .pw-window-host')?.shadowRoot;
      const element=root?.querySelector('.style-nova.dark .pw-tabs [aria-selected=true]');
@@ -380,7 +381,7 @@ try:
      return matches;
     }""")
     if output:page.screenshot(path=str(output/f'notes-dark-{width}.png'))
-    assert page.get_by_role('textbox',name='Notas internas del proyecto',exact=True).evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e).backgroundColor')
+    assert notes_frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True).evaluate('e=>getComputedStyle(e).color!==getComputedStyle(e).backgroundColor')
    if width==1440:
     open_tabs=windows.get_by_role('tab').count()
     sidebar=page.get_by_role('navigation',name='Menú principal')

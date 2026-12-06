@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const root=new URL('../',import.meta.url),base=new URL('ui/team-profile/',root);
@@ -22,6 +22,25 @@ test('the original ReUI components retain their upstream source identity',async(
   assert.equal(blob,info.git_blob,name+' differs from the original source beyond the declared portal adaptation');
  }
 });
+test('project notes publishes every local editor chunk and pins the Base Nova registry blocks',async()=>{
+ const src=new URL('project-notes/',base),out=new URL('app/brand/project-notes/',root);
+ const manifest=JSON.parse(await readFile(new URL('build-manifest.json',src),'utf8'));
+ const files=(await readdir(out,{recursive:true,withFileTypes:true})).filter(file=>file.isFile());
+ assert.equal(Object.keys(manifest).length,files.length);
+ await Promise.all(Object.entries(manifest).map(async([name,expected])=>{
+  assert.ok(!name.includes('..')&&!name.startsWith('/'));
+  assert.equal(createHash('sha256').update(await readFile(new URL(name,out))).digest('hex'),expected,name+' needs rebuilding');
+ }));
+ const original=JSON.parse(await readFile(new URL('sources.json',src),'utf8'));
+ for(const name of ['c-sidebar-3','rich-text-editor-1','whiteboard-1']){
+  assert.ok(Object.keys(original[name]).length);
+  for(const hash of Object.values(original[name]))assert.match(hash,/^[0-9a-f]{64}$/);
+ }
+ const html=await readFile(new URL('frame.html',out),'utf8');
+ assert.match(html,/default-src 'none'/);assert.match(html,/connect-src 'self'/);
+ const app=await readFile(new URL('app/index.html',root),'utf8');
+ assert.ok(app.includes('/project-notes.js?')&&app.indexOf('/project-notes.js?')<app.indexOf('/project-studio.js?'));
+});
 test('the published profile artifacts match the checked-in sources and local font',async()=>{
  const manifest=JSON.parse(await readFile(new URL('build-manifest.json',base),'utf8'));
  for(const [name,expected] of Object.entries(manifest)){
@@ -42,5 +61,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2068/);assert.match(html,/finance-grid\.js\?v=2030/);
+ assert.match(html,/profile-component\.js\?v=2069/);assert.match(html,/finance-grid\.js\?v=2030/);
 });

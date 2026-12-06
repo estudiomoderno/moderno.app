@@ -129,8 +129,8 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
 }
 
-/* Leave room for the five-button dock when it can overlap the 240px panel. */
-@container plan-workspace (max-width:660px){
+/* Leave room for the six-button dock when it can overlap the 240px panel. */
+@container plan-workspace (max-width:690px){
  .studio-plan-sidebar{--studio-plan-zoom-clearance:calc(50px + env(safe-area-inset-bottom,0px))}
 }
 
@@ -141,3 +141,5 @@ body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding
 .studio-work-gantt{display:block;min-width:0}
 .studio-work-message{padding:1rem}
 .studio-diary-host{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+body.project-studio-active #project-tab-panel.studio-panel-notes{margin:0;padding:0!important}
+.project-notes-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
