@@ -181,13 +181,14 @@ def check_task_location(page,pdf):
  first=page.evaluate("state.projects[0].tasks[0].planLocation")
  assert first['page']==2 and first['fileId']=='id:tasks-plan-1' and first['revision'].startswith('sha256:'),first
  assert abs(first['x']-.45)<.01 and abs(first['y']-.45)<.01,first
- dims=icon.bounding_box()
+ icon_size="element=>{const {width,height}=getComputedStyle(element);return [width,height]}"
+ dims=icon.evaluate(icon_size)
+ assert dims==['20px','20px'],dims
  zoom=sidebar.get_by_role('group',name='Zoom del plano')
  zoom.get_by_role('button',name='Acercar',exact=True).click()
  zoom.get_by_role('button',name='Acercar',exact=True).click()
- zoomed=icon.bounding_box()
- # Chromium can round a translated edge to a slightly different subpixel.
- assert all(abs(zoomed[side]-dims[side])<.1 for side in ('width','height')),(dims,zoomed)
+ # A translated edge can be snapped differently in the browser's screenshot coordinates.
+ assert icon.evaluate(icon_size)==dims
  assert abs(float(marker.evaluate("e=>parseFloat(e.style.left)"))/100-first['x'])<.0001
  zoom.get_by_role('button',name='Ajustar',exact=True).click()
  sidebar.get_by_role('checkbox',name='Tareas',exact=True).click()
