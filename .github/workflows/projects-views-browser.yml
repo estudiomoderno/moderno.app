@@ -13,6 +13,10 @@ on:
       - ui/team-profile/project-diary.tsx
       - ui/team-profile/install-project-diary.mjs
       - ui/team-profile/project-task-detail.tsx
+      - app/project-drive.js
+      - app/brand/project-drive/**
+      - ui/team-profile/project-drive/**
+      - scripts/project-drive-browser.test.py
       - app/project-notes.js
       - app/brand/project-notes/**
       - ui/team-profile/project-notes/**
@@ -151,6 +155,12 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-notes.js app/brand/project-notes app/project-studio.js ui/team-profile/project-notes scripts/project-notes-browser.test.py; then
             python scripts/project-notes-browser.test.py
+          fi
+
+      - name: Validar el explorador, permisos y archivos del proyecto
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-drive.js app/brand/project-drive ui/team-profile/project-drive scripts/project-drive-browser.test.py; then
+            python scripts/project-drive-browser.test.py
           fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios

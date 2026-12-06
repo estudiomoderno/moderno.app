@@ -514,19 +514,7 @@ window.ModernoDocumentEditor = (() => {
     preparePreview(ctx);
   }
 
-  function openPreview(kind, savedDocument = null, context = {}) {
-    const source = savedDocument || state.draft;
-    if (!source || !accessible(kind) || savedDocument && !wsVisible(source.brand) || !savedDocument && source.kind !== kind) return false;
-    const identity = fileViewIdentity();
-    const valid = () => identity === fileViewIdentity() && accessible(kind) && (!context.valid || context.valid())
-      && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);
-    if (!valid()) return false;
-    if (!viewerAvailable()) {
-      if (!context.readOnly) toast('No se pudo abrir el visor PDF. Vuelve a pulsar Vista previa.');
-      return false;
-    }
-    const template = choices.get(source) || (savedDocument || document.querySelector('#view #paper') ? 'anterior' : 'minimalista');
-    const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + (savedDocument ? source.ref : documentReference(source));
+  function documentBuilder(source, kind, savedDocument, title) {
     let brandImage;
     async function build(active, variant, _signal, retry) {
       const [writer] = await Promise.all([import('/brand/document-pdf/writer.js?v=20261201' + retry), document.fonts?.ready]);
@@ -544,6 +532,38 @@ window.ModernoDocumentEditor = (() => {
       if (!sheets.content.children.length) throw Error('Documento no disponible');
       return writer.makeDocumentPdf([...sheets.content.children], title, loadPdfImage, active);
     }
+    return build;
+  }
+
+  async function buildSavedPdf(kind, source, current) {
+    const identity = fileViewIdentity();
+    const active = () => current() && identity === fileViewIdentity() && accessible(kind) &&
+      wsVisible(source.brand) && (kind === 'factura' ? state.invoices : state.quotes).includes(source);
+    if (!active()) throw Error('El documento ya no está disponible.');
+    const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + source.ref;
+    const build = documentBuilder(source, kind, source, title);
+    const variant = choices.get(source) || 'anterior';
+    try { return await build(active, variant, undefined, ''); }
+    catch (error) {
+      if (variant !== 'anterior' || error.name !== 'LegacyPageOverflow') throw error;
+      return build(active, 'minimalista', undefined, '');
+    }
+  }
+
+  function openPreview(kind, savedDocument = null, context = {}) {
+    const source = savedDocument || state.draft;
+    if (!source || !accessible(kind) || savedDocument && !wsVisible(source.brand) || !savedDocument && source.kind !== kind) return false;
+    const identity = fileViewIdentity();
+    const valid = () => identity === fileViewIdentity() && accessible(kind) && (!context.valid || context.valid())
+      && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);
+    if (!valid()) return false;
+    if (!viewerAvailable()) {
+      if (!context.readOnly) toast('No se pudo abrir el visor PDF. Vuelve a pulsar Vista previa.');
+      return false;
+    }
+    const template = choices.get(source) || (savedDocument || document.querySelector('#view #paper') ? 'anterior' : 'minimalista');
+    const title = (kind === 'factura' ? 'Factura ' : 'Presupuesto ') + (savedDocument ? source.ref : documentReference(source));
+    const build = documentBuilder(source, kind, savedDocument, title);
     showViewer({ source, kind, title, valid, build, template, editable: !!savedDocument && !context.readOnly });
     return true;
   }
@@ -586,7 +606,7 @@ window.ModernoDocumentEditor = (() => {
 
   return {
     available: () => !failed && typeof window.ModernoProfileComponent?.mountDocumentForm === 'function',
-    refresh, openPreview, openAttachment, openLocalPdf, closePreview,
+    refresh, openPreview, openAttachment, openLocalPdf, closePreview, buildSavedPdf,
     validatePreview() { if (preview && !preview.valid()) closePreview(false); },
   };
 })();

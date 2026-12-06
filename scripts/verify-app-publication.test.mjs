@@ -38,9 +38,13 @@ test('publication checks every public entry/module with no credentials and a fix
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  const notesChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url))).filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas)-[0-9A-Z]+\.js$/.test(name));
  const notesFiles=['/project-notes.js',...['frame.html','index.js','index.css','style.css'].map(name=>'/brand/project-notes/'+name)];
+ const driveAssets=['/project-drive.js',...['frame.html','index.js','style.css'].map(name=>'/brand/project-drive/'+name)];
+ const driveChunks=(await readdir(new URL('../app/brand/project-drive/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
+ assert.ok(driveAssets.every(name=>seen.includes(name)));
+ assert.ok(driveChunks.length&&driveChunks.every(name=>seen.includes('/brand/project-drive/chunks/'+name)));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
  assert.equal(notesChunks.length,3);
- assert.equal(seen.length,220+chunks.length+notesFiles.length+notesChunks.length);
+ assert.equal(seen.length,220+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length);
  assert.ok(notesFiles.every(name=>seen.includes(name)));
  assert.ok(notesChunks.every(name=>seen.includes('/brand/project-notes/chunks/'+name)));
  assert.ok(seen.includes('/project-task-detail.js'));

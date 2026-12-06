@@ -41,6 +41,24 @@ test('project notes publishes every local editor chunk and pins the Base Nova re
  const app=await readFile(new URL('app/index.html',root),'utf8');
  assert.ok(app.includes('/project-notes.js?')&&app.indexOf('/project-notes.js?')<app.indexOf('/project-studio.js?'));
 });
+test('the complete licensed Drive Explorer publishes a self-contained frame',async()=>{
+ const src=new URL('project-drive/',base),out=new URL('app/brand/project-drive/',root);
+ const pinned=JSON.parse(await readFile(new URL('sources.json',src),'utf8'));
+ assert.equal(Object.keys(pinned).length,17);
+ const hook=JSON.parse(await readFile(new URL('hook-source.json',src),'utf8'));
+ assert.equal(hook.name,'use-file-upload');assert.match(hook.sha256,/^[0-9a-f]{64}$/);
+ for(const name of ['drive-explorer.tsx','folder-tree.tsx','columns.tsx','file-card-grid.tsx','upload-panel.tsx'])assert.match(pinned[name],/^[0-9a-f]{64}$/);
+ const manifest=JSON.parse(await readFile(new URL('build-manifest.json',src),'utf8'));
+ const files=(await readdir(out,{recursive:true,withFileTypes:true})).filter(file=>file.isFile());
+ assert.equal(files.length,Object.keys(manifest).length);
+ await Promise.all(Object.entries(manifest).map(async([name,digest])=>{
+  assert.ok(!name.includes('..')&&!name.startsWith('/'));
+  assert.equal(createHash('sha256').update(await readFile(new URL(name,out))).digest('hex'),digest,name+' needs rebuilding');
+ }));
+ const code=await readFile(new URL('index.js',out),'utf8');
+ assert.doesNotMatch(code,/rivermark\.studio|Nora Vale|Get More Storage/);
+});
+
 test('the published profile artifacts match the checked-in sources and local font',async()=>{
  const manifest=JSON.parse(await readFile(new URL('build-manifest.json',base),'utf8'));
  for(const [name,expected] of Object.entries(manifest)){
@@ -61,5 +79,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2069/);assert.match(html,/finance-grid\.js\?v=2030/);
+ assert.match(html,/profile-component\.js\?v=2070/);assert.match(html,/finance-grid\.js\?v=2030/);
 });
