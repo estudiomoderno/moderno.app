@@ -12,6 +12,7 @@ var ModernoProjectFinanceChat = (() => {
   const name = p => [p.num, p.name].filter(Boolean).join(' · ');
   const readKey = p => 'moderno-project-conversation-read:' + JSON.stringify([identity(), p.id]);
   let active;
+  const frames = new Map();
   const drafts = new Map();
 
   function savedReadIds(p) {
@@ -25,17 +26,32 @@ var ModernoProjectFinanceChat = (() => {
     return (p[changeKey] || []).filter(message => message.authorId !== user && !seen.has(message.id)).length;
   }
 
-  function stopped() {
+  function suspend() {
     if (!active) return;
-    active.abort.abort();
-    active.resize.disconnect();
-    active.observer.disconnect();
-    active.frame.remove();
+    active.frame.hidden = true;
     active = null;
+  }
+  function dispose(entry) {
+    entry.abort.abort();
+    entry.resize.disconnect();
+    entry.observer.disconnect();
+    entry.frame.remove();
+    frames.delete(entry.key);
+    if (active === entry) active = null;
+  }
+  function stopped() {
+    for (const entry of frames.values()) dispose(entry);
+  }
+  function attach(entry) {
+    if (!entry.loaded || !current(entry) || entry.api) return;
+    const mount = entry.frame.contentWindow?.ModernoProjectFinanceChatFrame?.connect;
+    if (!mount) { dispose(entry); entry.failure(); return; }
+    entry.api = mount(entry.section, connect(entry));
+    entry.api.theme(document.body.classList.contains('dark'));
   }
 
   function position(entry) {
-    if (!entry.anchor.isConnected) return;
+    if (active !== entry || !entry.anchor.isConnected) return;
     const box = entry.anchor.getBoundingClientRect();
     const area = entry.anchor.closest('.main')?.getBoundingClientRect();
     const top = Math.max(box.top, area?.top || 0);
@@ -231,7 +247,9 @@ var ModernoProjectFinanceChat = (() => {
       draft: value => { if (entry.section === 'conversaciones' && current(entry)) drafts.set(entry.key, value.slice(0, 20000)); },
       read: ids => {
         if (entry.section !== 'conversaciones' || document.hidden || !Array.isArray(ids)) return;
-        const p = requireCurrent(entry), read = savedReadIds(p), known = new Set((p[changeKey] || []).map(row => row.id));
+        const p = current(entry);
+        if (!p) return;
+        const read = savedReadIds(p), known = new Set((p[changeKey] || []).map(row => row.id));
         const size = read.size;
         for (const id of ids) if (known.has(id)) read.add(id);
         if (read.size === size) return;
@@ -244,19 +262,24 @@ var ModernoProjectFinanceChat = (() => {
 
   function show(anchor, p, section, options) {
     const pid = String(p.id), owner = identity(), key = JSON.stringify([owner, pid, section]);
-    if (active?.key === key) {
-      Object.assign(active, options, { anchor });
-      position(active);
-      publish(active);
+    if (active?.key !== key) suspend();
+    const cached = frames.get(key);
+    if (cached) {
+      Object.assign(cached, options, { anchor });
+      active = cached;
+      cached.frame.hidden = false;
+      position(cached);
+      attach(cached);
+      publish(cached);
       return;
     }
-    stopped();
     const frame = Object.assign(document.createElement('iframe'), {
       className: 'project-finance-chat-frame', title: section === 'fin' ? 'Finanzas del proyecto' : 'Conversaciones del proyecto',
       referrerPolicy: 'no-referrer',
     });
     const abort = new AbortController(), entry = { ...options, anchor, frame, pid, owner, key, section, abort };
     active = entry;
+    frames.set(key, entry);
     entry.resize = new ResizeObserver(() => position(entry));
     entry.resize.observe(anchor.closest('.main') || document.body);
     const theme = () => entry.api?.theme(document.body.classList.contains('dark'));
@@ -269,11 +292,8 @@ var ModernoProjectFinanceChat = (() => {
     window.visualViewport?.addEventListener('resize', () => position(entry), listeners);
     window.addEventListener('scroll', () => position(entry), { ...listeners, capture: true });
     frame.addEventListener('load', () => {
-      if (!current(entry)) return;
-      const frameApi = frame.contentWindow?.ModernoProjectFinanceChatFrame;
-      if (!frameApi) { stopped(); entry.failure(); return; }
-      entry.api = frameApi.connect(section, connect(entry));
-      theme();
+      entry.loaded = true;
+      attach(entry);
       publish(entry);
     }, { ...listeners, once: true });
     frame.src = '/brand/project-finance-chat/frame.html?v=1';
@@ -281,5 +301,5 @@ var ModernoProjectFinanceChat = (() => {
     position(entry);
   }
 
-  return { canFinance, canChat, show, stop: stopped, unread, reset() { stopped(); drafts.clear(); } };
+  return { canFinance, canChat, show, suspend, stop: stopped, unread, reset() { stopped(); drafts.clear(); } };
 })();

@@ -20,6 +20,7 @@
 @source "./shopping-add.tsx";
 @source "./new-project.tsx";
 @source "./project-windows.tsx";
+@source "./project-tools-tabs.tsx";
 @source "./projects-overview.tsx";
 @source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-folder-track.ts";

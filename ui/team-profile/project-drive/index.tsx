@@ -50,8 +50,14 @@ function connect(parent:DriveSession){
     try{
       const data=await office.list();
       if(!parent.valid())return;
-      local=data.documents.filter(document=>document.projectId===parent.projectId&&!document.archived&&!document.template);
-      render();
+      const documents=data.documents.filter(document=>document.projectId===parent.projectId&&!document.archived&&!document.template);
+      // Focus can arrive while a file menu is opening. Keep its rows mounted when the Office files have not changed.
+      const unchanged=documents.length===local.length&&documents.every((document,index)=>{
+        const previous=local[index];
+        return document.id===previous.id&&document.updated===previous.updated&&document.name===previous.name;
+      });
+      local=documents;
+      if(!unchanged)render();
     }catch{ /* The remote project catalogue is independent of browser drafts. */ }
   }
   void reloadOffice();

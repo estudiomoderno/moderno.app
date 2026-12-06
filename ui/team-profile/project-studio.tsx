@@ -1,5 +1,6 @@
-import { ProjectPlanSidebar, ProjectPlanDock } from "./project-plan-sidebar";
+import { ProjectPlanSidebar } from "./project-plan-sidebar";
 import { Pattern as ProjectPlansEmpty } from "./project-plans-empty";
+import { ProjectToolsTabs } from "./project-tools-tabs";
 import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
@@ -13,16 +14,8 @@ import { ProjectTaskPlanLayer, ProjectTaskPlacement } from './project-task-plan-
 import { ProjectDiary } from './project-diary';
 import { ProjectFiles } from './project-files';
 import { Textarea } from './vendor/reui/textarea';
-import { Separator } from './vendor/reui/separator';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
-import { Tooltip, TooltipTrigger, TooltipContent } from './vendor/reui/tooltip';
-import { ArrowLeftIcon, ArrowRightIcon, MapIcon, MaximizeIcon, MinusIcon, PlusIcon, FilesIcon, ShoppingCartIcon, WalletIcon, ListChecksIcon, CalendarIcon, HardHatIcon, NotebookPenIcon, StickyNoteIcon, MessagesSquareIcon, PresentationIcon, UsersIcon } from 'lucide-react';
-
-const icons:any = {planos:MapIcon,archivos:FilesIcon,listas:ShoppingCartIcon,fin:WalletIcon,tareas:ListChecksIcon,calobra:CalendarIcon,obra:HardHatIcon,diario:NotebookPenIcon,notas:StickyNoteIcon,conversaciones:MessagesSquareIcon,pres:PresentationIcon,cliente:UsersIcon};
-
-function Action({label,children,container,...props}:any){
- return <Tooltip><TooltipTrigger render={<Button type="button" size="icon-sm" variant="ghost" aria-label={label} {...props}/>}>{children}</TooltipTrigger><TooltipContent container={container}>{label}</TooltipContent></Tooltip>;
-}
+import { ArrowLeftIcon, ArrowRightIcon, MapIcon, MaximizeIcon, MinusIcon, PlusIcon } from 'lucide-react';
 
 function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit,zoomTarget}:{
  page:number;pages:number;zoom:number;onPage:(page:number)=>void;onZoom:(step:number)=>void;onFit:()=>void;zoomTarget?:HTMLElement|null;
@@ -58,27 +51,9 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='finance-back')return <Button size="sm" variant="outline" onClick={p.onBack}><ArrowLeftIcon/>Volver al resumen</Button>;
  if(p.kind==='finance-chat-error')return <div className="flex items-center justify-between gap-3 p-4" role="alert"><span>No se pudo abrir la conversación.</span><Button variant="outline" onClick={p.onBack}>Reintentar</Button></div>;
  if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
- if(p.kind==='dock'){
-  const items=p.groups.flatMap((g:any)=>g.items);
-  const move=(event:any)=>{
-   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
-   const current=items.findIndex((i:any)=>i.key===event.target.dataset.section);
-   if(current<0)return;event.preventDefault();
-   const next=event.key==='Home'?0:event.key==='End'?items.length-1:(current+(['ArrowLeft','ArrowUp'].includes(event.key)?-1:1)+items.length)%items.length;
-   p.onKeyboardSection(items[next].key);
-  };
-  return <div className="studio-dock bg-background text-foreground flex items-center gap-1" role="tablist" aria-label="Secciones del proyecto" onKeyDown={move}>
-   {p.groups.map((group:any,index:number)=><div className="flex items-center gap-1" key={group.label}>
-    {index>0&&<Separator orientation="vertical" className="h-10"/>}
-    <ButtonGroup orientation="vertical" aria-label={group.label}>
-     {group.items.map((item:any)=>{const Icon=icons[item.key];return <Action key={item.key} label={item.label} container={p.container} role="tab" data-section={item.key} id={'project-tab-'+item.key} aria-selected={p.section===item.key} aria-controls="project-tab-panel" tabIndex={p.section===item.key||!items.some((i:any)=>i.key===p.section)&&item===items[0]?0:-1} variant={p.section===item.key?'secondary':'ghost'} onClick={()=>p.onSection(item.key)}><Icon/></Action>;})}
-    </ButtonGroup>
-   </div>)}
-  </div>;
- }
+ if(p.kind==='project-tools')return <ProjectToolsTabs {...p}/>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
  if(p.kind==='plan-sidebar')return <ProjectPlanSidebar {...p}/>;
- if(p.kind==='plan-dock')return <ProjectPlanDock {...p}/>;
  if(p.kind==='plans-empty')return <ProjectPlansEmpty onUpload={p.onUpload}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">

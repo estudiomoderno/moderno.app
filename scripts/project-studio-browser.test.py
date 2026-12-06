@@ -68,12 +68,12 @@ png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1200,800,8,2,0,0,0
 data='data:image/png;base64,'+base64.b64encode(png).decode()
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
-server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://project-studio-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
  for _ in range(100):
   try:
-   with opener.open(origin,timeout=1) as r:assert 'moderno_pruebas_project-studio-fixture' in r.read().decode()
+   with opener.open(origin,timeout=1) as r:assert 'moderno_pruebas_chsilowzrtumbcofspwv' in r.read().decode()
    break
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server unavailable')
@@ -128,6 +128,30 @@ try:
    assert abs(tab_box['x']-bar_box['x'])<=4 and tab_box['x']<add.bounding_box()['x']
    expect_project_bar_separator(page)
    header_top=page.locator('#desktop-header').bounding_box()['y']
+   tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
+   expect(tools.get_by_role('tab')).to_have_text(['Planos','Tareas','Compras','Obra','Diario de obra','Notas','Documentos','Finanzas','Conversaciones'])
+   for dark in [False,True]:
+    page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
+    assert tools.evaluate("""list=>{
+      const host=list.getRootNode().host;
+      const header=document.querySelector('#desktop-header').getBoundingClientRect();
+      const bounds=host.getBoundingClientRect();
+      const pane=document.querySelector('.main').getBoundingClientRect();
+      const tabs=[...list.querySelectorAll('[role=tab]')];
+      const first=tabs[0].getBoundingClientRect();
+      return bounds.top>=header.bottom && bounds.bottom<=pane.top
+       && list.getBoundingClientRect().height===32 && tabs.every(tab=>{
+        const style=getComputedStyle(tab),icon=tab.querySelector('svg').getBoundingClientRect();
+        return style.whiteSpace==='nowrap'&&style.flexShrink==='0'&&style.fontSize==='14px'
+         &&tab.getBoundingClientRect().top===first.top&&icon.width===16;
+       });
+     }""")
+   page.evaluate("document.body.classList.remove('dark')")
+   expect(page.locator('.studio-plan-dock')).to_have_count(0)
+   if width<=390:
+    tools.get_by_role('tab',name='Conversaciones').focus()
+    assert tools.evaluate("list=>list.parentElement.parentElement.scrollLeft>0")
+    tools.get_by_role('tab',name='Planos').focus()
    assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
    for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
     expect(page.locator(selector)).to_have_count(0)
@@ -137,7 +161,7 @@ try:
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
    expect(page.locator('.studio-canvas .plan-editor canvas').first).to_be_visible()
    page.wait_for_function("document.querySelector('.plan-paper')?.clientWidth>0")
-   plan_toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
+   plan_toggle=page.locator('.studio-project-tools').get_by_role('tab',name='Planos',exact=True)
    sidebar=page.locator('.studio-plan-sidebar')
    expect(plan_toggle).to_have_attribute('aria-expanded','true')
    plan_toggle.click()
@@ -164,9 +188,9 @@ try:
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    if output:page.screenshot(path=str(output/f'canvas-{width}.png'))
    purchases=page.evaluate('JSON.stringify(state.projects[0].rooms)')
-   dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(9)
-   dock.get_by_role('button',name='Compras',exact=True).click()
+   dock=page.locator('.studio-project-tools')
+   expect(dock.get_by_role('tab')).to_have_count(9)
+   dock.get_by_role('tab',name='Compras',exact=True).click()
    shopping=page.locator('.studio-project-shopping')
    expect(shopping.locator('.shopping-product-card').first).to_be_visible()
    expect_project_bar_separator(page)
@@ -183,12 +207,12 @@ try:
       main.scrollTop=0;
       return fixed;
      }""")
-   expect(dock.get_by_role('button',name='Compras',exact=True)).to_have_attribute('aria-pressed','true')
+   expect(dock.get_by_role('tab',name='Compras',exact=True)).to_have_attribute('aria-selected','true')
    expect(page.locator('.studio-layout, .studio-plan-sidebar, .studio-split-host')).to_have_count(0)
    assert page.evaluate('JSON.stringify(state.projects[0].rooms)')==purchases
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    assert shopping.bounding_box()['width']>width*.85 if width<761 else True
-   dock.get_by_role('button',name='Planos',exact=True).click()
+   dock.get_by_role('tab',name='Planos',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
    assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
@@ -330,10 +354,10 @@ try:
      {id:202,title:'Encargo ficticio',col:'pend',type:'Diseño',deps:[201]}];
     render();
    }""")
-   dock=page.locator('.studio-plan-dock')
-   expect(dock.get_by_role('button')).to_have_count(9)
-   dock.get_by_role('button',name='Tareas',exact=True).press('Enter')
-   expect(dock.get_by_role('button',name='Tareas',exact=True)).to_have_attribute('aria-pressed','true')
+   dock=page.locator('.studio-project-tools')
+   expect(dock.get_by_role('tab')).to_have_count(9)
+   dock.get_by_role('tab',name='Tareas',exact=True).press('Enter')
+   expect(dock.get_by_role('tab',name='Tareas',exact=True)).to_have_attribute('aria-selected','true')
    expect(page.locator('.studio-plan-sidebar')).to_have_count(0)
    board=page.locator('.studio-task-board')
    columns=board.locator('[data-slot=kanban-column]')

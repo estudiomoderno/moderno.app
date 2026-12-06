@@ -73,8 +73,8 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture)
             page.evaluate(profile)
-            dock = page.locator('.studio-plan-dock')
-            dock.get_by_role('button', name='Documentos', exact=True).click()
+            dock = page.locator('.studio-project-tools')
+            dock.get_by_role('tab', name='Documentos', exact=True).click()
             frame = page.frame_locator('.project-drive-frame')
             expect(frame.get_by_role('heading', name='Documentos', exact=True)).to_be_visible()
 
@@ -98,6 +98,11 @@ try:
             search('Referencia financiera')
             expect(item('Referencia financiera.pdf')).to_have_count(0)
             search('Visita ficticia')
+            dock.get_by_role('tab', name='Planos', exact=True).click()
+            expect(page.locator('.project-drive-frame')).to_be_hidden()
+            dock.get_by_role('tab', name='Documentos', exact=True).click()
+            expect(frame.get_by_role('textbox', name='Buscar archivos')).to_have_value('Visita ficticia')
+            expect(item('Visita ficticia.png')).to_be_visible()
             item('Acciones de Visita ficticia.png').click()
             expect(frame.get_by_role('menuitem', name='Abrir origen')).to_be_visible()
             expect(frame.get_by_role('menuitem', name='Mover a la papelera')).to_have_count(0)
@@ -111,6 +116,9 @@ try:
             item('Carpeta de control').first.click()
             create_folder('Subcarpeta de obra')
             item('Subcarpeta de obra').first.click()
+            dock.get_by_role('tab', name='Planos', exact=True).click()
+            dock.get_by_role('tab', name='Documentos', exact=True).click()
+            expect(frame.get_by_role('navigation', name='breadcrumb').get_by_text('Subcarpeta de obra')).to_be_visible()
             frame.locator('input[aria-label="Elegir archivos"]').evaluate("""input=>{
               const data=new DataTransfer();
               data.items.add(new File(['Uno'],'Acta uno.txt',{type:'text/plain'}));

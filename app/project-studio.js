@@ -1,20 +1,16 @@
 /* Project workspace composition. Records, uploads, editors and save contracts stay owned by the app. */
 window.ModernoProjectStudio=(()=>{
  'use strict';
- const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,pendingDockFocus=null,ganttModule,notesTimer;
+ const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolView=null,ganttModule,notesTimer;
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
  const section=()=>state.view==='estancia'?'listas':projectTabKey(state.projTab);
  const inProject=()=>['proyecto','estancia'].includes(state.view)&&project();
- const groups=()=>[
-  ['Planos y archivos',[['planos','Planos'],['archivos','Documentos']]],
-  ['Compras y economía',[['listas','Compras'],['fin','Finanzas']]],
-  ['Organización',[['tareas','Tareas'],['calobra','Calendario']]],
-  ['Seguimiento de obra',[['obra','Obra'],['diario','Diario de obra']]],
-  ['Información del equipo',[['notas','Notas'],['conversaciones','Conversaciones']]],
-  ['Entrega al cliente',[['pres','Presentaciones'],['cliente','Portal cliente']]],
- ].map(([label,items])=>({label,items:items.filter(([key])=>(key!=='fin'||myAccessLevel()!=='colab')&&(key!=='conversaciones'||canView(key))).map(([key,label])=>({key,label}))}));
+ const toolLabels={
+  planos:'Planos',tareas:'Tareas',listas:'Compras',obra:'Obra',diario:'Diario de obra',
+  notas:'Notas',archivos:'Documentos',fin:'Finanzas',conversaciones:'Conversaciones'
+ };
  function context(){
   const id=String(state.currentProject);
   if(!contexts.has(id)){
@@ -22,7 +18,7 @@ window.ModernoProjectStudio=(()=>{
    contexts.set(id,{
     selected:saved?.selected??null,views:new Map(),visibility:new Map(),
     planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingRoom:null,shoppingLists:new Map(),
-    taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
+    toolScroll:new Map(),shoppingNavigation:null,taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
     fileFilters:{query:'',format:'',view:'grid',page:0},
     workTimeline:{scale:'month',date:'',closed:[],zoom:1,treeWidth:520},
    });
@@ -56,49 +52,76 @@ window.ModernoProjectStudio=(()=>{
   const target=!sidebar.hidden&&sidebar.dataset.reuiReady==='true'?sidebar.shadowRoot?.querySelector('[data-plan-zoom]'):null;
   projectPlanDialog?.setZoomTarget?.(target);
  }
- function paintPlanDock(dock,p,ctx,sidebar){
+ function placeTools(){
+  const main=document.querySelector('.main');
+  if(!main||!toolsHost)return;
+  if(main.closest('[data-reui-workspace]')){
+   if(main.previousElementSibling!==toolsHost)main.before(toolsHost);
+  }else if(main.firstElementChild!==toolsHost)main.prepend(toolsHost);
+ }
+ function removeTools(){
+  toolsResize?.disconnect();toolsResize=null;
+  if(toolsHost){
+   components.get(toolsHost)?.unmount();
+   components.delete(toolsHost);
+   toolsHost.remove();toolsHost=null;
+  }
+ }
+ function paintTools(p,ctx,sidebar){
+  if(!toolsHost){
+   toolsHost=document.createElement('div');toolsHost.className='studio-project-tools';
+   toolsResize=new ResizeObserver(sizeLayout);toolsResize.observe(toolsHost);
+  }
+  placeTools();
   const activeSection=section(),own=identity();
-  const valid=()=>dock.isConnected&&inProject()===p&&section()===activeSection&&identity()===own;
-  mount(dock,{kind:'plan-dock',section:activeSection,open:sidebar?ctx.planPanel:undefined,
-   onPlans:()=>{
-    if(!valid())return;
+  const valid=()=>toolsHost?.isConnected&&inProject()===p&&section()===activeSection&&identity()===own;
+  const actions={
+   planos:()=>{
     if(activeSection!=='planos'){projTab('planos');return;}
     if(sidebar){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}
    },
-   onTasks:()=>{
-    if(!valid()||activeSection==='tareas'&&ctx.taskView==='board')return;
-    ctx.taskView='board';
-    if(activeSection==='tareas')render();
-    else projTab('tareas');
-   },
-   onShopping:()=>{
-    if(!valid()||activeSection==='listas')return;
+   tareas:()=>projTab('tareas'),
+   listas:()=>{
     const enter=()=>{
-     const activeProject=inProject();
-     if(activeProject?.id!==p.id||section()!==activeSection||identity()!==own||guard(enter))return;
-     if(projectPlanDialog?.navigate){projectPlanDialog.navigate(enter);return;}
-     const room=(activeProject.rooms||[]).find(item=>item.id===ctx.shoppingRoom)||activeProject.rooms?.[0];
+     if(!valid()||guard(enter))return;
+     const room=(p.rooms||[]).find(item=>item.id===ctx.shoppingRoom)||p.rooms?.[0];
      if(!room){projTab('listas');return;}
-     state.roomSearch='';state.rf=null;openRoom(p.id,room.id);
+     const saved=ctx.shoppingNavigation;
+     state.roomSearch=saved?.room===room.id?saved.query:'';
+     state.rf=saved?.room===room.id?saved.filters:null;
+     openRoom(p.id,room.id);
     };
     enter();
    },
-   onWork:()=>{if(valid()&&activeSection!=='obra')projTab('obra');},
-   onDiary:projectDiaryAccess()?()=>{if(valid()&&activeSection!=='diario')projTab('diario');}:undefined,
-   onNotes:()=>{if(valid()&&activeSection!=='notas')projTab('notas');},
-   onDocuments:()=>{if(valid()&&activeSection!=='archivos')projTab('archivos');},
-   onFinance:ModernoProjectFinanceChat.canFinance()?()=>{if(valid()&&activeSection!=='fin')projTab('fin');}:undefined,
-   onConversation:ModernoProjectFinanceChat.canChat()?()=>{if(valid()&&activeSection!=='conversaciones')projTab('conversaciones');}:undefined,
-   conversationUnread:ModernoProjectFinanceChat.unread(p),
-  });
+   obra:()=>projTab('obra'),
+   diario:projectDiaryAccess()?()=>projTab('diario'):null,
+   notas:()=>projTab('notas'),
+   archivos:()=>projTab('archivos'),
+   fin:ModernoProjectFinanceChat.canFinance()?()=>projTab('fin'):null,
+   conversaciones:ModernoProjectFinanceChat.canChat()?()=>projTab('conversaciones'):null,
+  };
+  const tools=Object.entries(toolLabels).filter(([key])=>actions[key]).map(([key,label])=>({
+   key,label,
+   expanded:key==='planos'&&sidebar?ctx.planPanel:undefined,
+   unread:key==='conversaciones'?ModernoProjectFinanceChat.unread(p):undefined,
+   open:()=>{
+    if(!valid()||key===activeSection&&key!=='planos')return;
+    if(state.view==='estancia'&&key!=='listas'){
+     ctx.shoppingNavigation={room:state.currentRoom,query:state.roomSearch||'',filters:state.rf?{...state.rf}:null};
+    }
+    actions[key]();
+   },
+  }));
+  mount(toolsHost,{kind:'project-tools',section:activeSection,tools});
  }
+ document.addEventListener('moderno:app-shell',placeTools);
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
-  const session=current,{p,context:ctx,sidebar,dock,canvas}=session;
+  const session=current,{p,context:ctx,sidebar,canvas}=session;
   const valid=()=>current===session&&sidebar.isConnected&&inProject()===p&&section()==='planos';
   const details=projectPlanDialog?.details(),cadState=ctx.visibility.get(ctx.selected)?.cadLayers||{};
   sidebar.hidden=!ctx.planPanel;
-  paintPlanDock(dock,p,ctx,sidebar);
+  paintTools(p,ctx,sidebar);
   if(!ctx.planPanel){placePlanZoom(sidebar);return;}
   const groups=planGroups(plans(p));
   const version=row=>({key:row.key,name:row.file.name||'Plano',version:row.file.planVersion||1,available:row.available});
@@ -165,32 +188,20 @@ window.ModernoProjectStudio=(()=>{
   }catch(error){if(allowed())toast(error.message||'No se pudo guardar la nueva versión.');}
   finally{ctx.uploading=false;paintPlanSidebar();}
  }
- function focusDock(host){
-  if(!pendingDockFocus||host.dataset.reuiReady!=='true')return;
-  const key=pendingDockFocus;
-  // The host can still be hidden while its ReUI stylesheet settles.
-  const focus=attempt=>{if(!host.isConnected||pendingDockFocus!==key||section()!==key)return;
-   const target=host.shadowRoot.querySelector('[data-section="'+key+'"]');
-   if(target&&getComputedStyle(target).visibility==='visible'){target.focus({preventScroll:true});pendingDockFocus=null;}
-   else if(attempt<60)requestAnimationFrame(()=>focus(attempt+1));
-  };
-  requestAnimationFrame(()=>focus(0));
- }
  function mount(host,props,factory=ModernoProfileComponent.mountProjectStudio){
   let c=components.get(host);
   if(!c){
    c=factory(host,()=>{
-    if(props.kind==='dock'){const replacement=document.createElement('div');replacement.innerHTML=projectTabsHtml(section());host.replaceWith(replacement.firstElementChild);return;}
     if(props.kind==='project-shopping'){ModernoProjectShopping.fallback(host);return;}
     if(props.kind==='work-gantt'){props.onError();return;}
     if(['diary','finance-summary'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
     if(props.kind==='task-board'){for(const child of props.native)child.hidden=false;host.remove();return;}
     if(props.kind==='plan-sidebar'){delete host.dataset.reuiReady;queueMicrotask(()=>placePlanZoom(host));}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='dock')focusDock(host);if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
+   },()=>{if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
   }
-  c.update(props);if(props.kind==='dock')focusDock(host);return c;
+  c.update(props);return c;
  }
  function cleanup(){for(const [host,c] of components)if(!host.isConnected){c.unmount();components.delete(host);}}
  function host(parent,cls){const node=document.createElement('div');node.className=cls;parent.append(node);return node;}
@@ -464,14 +475,15 @@ window.ModernoProjectStudio=(()=>{
    draw();
   }).catch(failed);
  }
- function showFinanceChat(panel,p,ctx,sec,dock){
+ function showFinanceChat(panel,p,ctx,sec){
   const native=panel.querySelector('[data-project-finance-summary]')?.parentElement;
   if(sec==='fin'&&!ModernoProjectFinanceChat.canFinance()||sec==='conversaciones'&&!ModernoProjectFinanceChat.canChat()){
+   ModernoProjectFinanceChat.stop();
    panel.replaceChildren();
    return;
   }
   if(sec==='fin'&&ctx.financeDetails&&native){
-   ModernoProjectFinanceChat.stop();
+   ModernoProjectFinanceChat.suspend();
    const toolbar=host(panel,'studio-toolbar-host');
    panel.prepend(toolbar);
    mount(toolbar,{kind:'finance-back',onBack:()=>{ctx.financeDetails=false;render();}});
@@ -488,32 +500,36 @@ window.ModernoProjectStudio=(()=>{
   };
   ModernoProjectFinanceChat.show(target,p,sec,{
    details:()=>{ctx.financeDetails=true;render();},
-   read:()=>{if(dock?.isConnected)paintPlanDock(dock,p,ctx);},
+   read:()=>{if(toolsHost?.isConnected)paintTools(p,ctx);},
    failure,
   });
  }
  function refresh(){
-  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();contexts.clear();notes=null;owner=next;}
+  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();removeTools();contexts.clear();notes=null;owner=next;}
   ModernoProjectTaskDetail.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p||section()!=='notas')ModernoProjectNotes.stop();
-  if(!p||section()!=='archivos')ModernoProjectDrive.stop();
-  if(!p||!['fin','conversaciones'].includes(section()))ModernoProjectFinanceChat.stop();
-  if(!p)return;
-  const panel=document.getElementById('project-tab-panel'),dock=document.querySelector('#view .project-dock');if(!panel)return;
-  if(dock){
-   dock.classList.add('studio-project-dock');dock.removeAttribute('role');dock.replaceChildren();mount(dock,{kind:'dock',groups:groups(),section:section(),onSection:key=>{pendingDockFocus=null;projTab(key);},onKeyboardSection:key=>{pendingDockFocus=key;projTab(key);}});
-  }
+  if(!p||toolView?.pid!==p.id){ModernoProjectDrive.stop();ModernoProjectFinanceChat.stop();}
+  if(!p){removeTools();toolView=null;return;}
+  const panel=document.getElementById('project-tab-panel');if(!panel)return;
   const ctx=context(),sec=section();
+  if(sec!=='archivos')ModernoProjectDrive.suspend();
+  if(!['fin','conversaciones'].includes(sec))ModernoProjectFinanceChat.suspend();
+  if(toolView?.ctx!==ctx||toolView?.section!==sec){
+   const view={pid:p.id,ctx,section:sec};toolView=view;
+   requestAnimationFrame(()=>{
+    const main=document.querySelector('.main');
+    if(toolView===view&&main)main.scrollTop=ctx.toolScroll.get(sec)||0;
+   });
+  }
   if(sec!=='planos'&&sec!=='tareas'){ctx.taskPlacement=null;ctx.taskFocus=null;}
-  const toolDock=sec!=='planos'?host(panel.parentElement,'studio-plan-dock is-fixed'):null;
-  if(toolDock)paintPlanDock(toolDock,p,ctx);
-  panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':groups().flatMap(g=>g.items).find(i=>i.key===sec)?.label||'Herramientas del proyecto');panel.removeAttribute('aria-labelledby');
+  if(sec!=='planos')paintTools(p,ctx);
+  panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':toolLabels[sec]||'Espacio del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
   if(sec==='diario'){showDiary(panel,p);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
   if(sec==='obra'){showWork(panel,p,ctx);return;}
-  if(sec==='fin'||sec==='conversaciones'){showFinanceChat(panel,p,ctx,sec,toolDock);return;}
+  if(sec==='fin'||sec==='conversaciones'){showFinanceChat(panel,p,ctx,sec);return;}
   if(sec==='notas'){
    const value=typeof p.notes==='string'?p.notes:'',readOnly=p.notes!=null&&typeof p.notes!=='string';
    if(!notes||notes.pid!==p.id||!dirty()&&(notes.base!==value||notes.readOnly!==readOnly))notes={pid:p.id,owner,value,base:value,busy:false,error:'',status:'',readOnly};
@@ -549,10 +565,9 @@ window.ModernoProjectStudio=(()=>{
   if(sidebar)sidebar.id='studio-plan-sidebar';
   const canvas=host(layout,'studio-canvas'+(empty?' studio-plans-empty':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
-  const planDock=host(layout,'studio-plan-dock');
-  current={p,context:ctx,layout,canvas,sidebar,dock:planDock,presentation,chosen};
+  current={p,context:ctx,layout,canvas,sidebar,presentation,chosen};
   if(sidebar)paintPlanSidebar();
-  else paintPlanDock(planDock,p,ctx);
+  else paintTools(p,ctx);
   sizeLayout();
   if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;projectPlanDialog.refreshTasks();finishTaskFocus(ctx);return;}
   if(chosen){
@@ -596,6 +611,7 @@ window.ModernoProjectStudio=(()=>{
  }
  window.addEventListener('resize',sizeLayout);
  function beforeRender(){
+  if(toolView)toolView.ctx.toolScroll.set(toolView.section,document.querySelector('.main')?.scrollTop||0);
   retained=null;remember();const p=inProject(),ctx=p&&context(),same=current?.p.id===p?.id&&owner===identity();
   const hasCanvas=p&&section()==='planos';
   const unchanged=same&&current?.chosen&&plans(p).some(row=>row.key===ctx.selected&&row.file===current.chosen.file&&row.available);
@@ -603,5 +619,5 @@ window.ModernoProjectStudio=(()=>{
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,groups,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
+ return {refresh,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
 })();
