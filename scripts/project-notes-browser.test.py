@@ -129,7 +129,7 @@ try:
                 page.reload(wait_until='networkidle')
                 page.evaluate("""()=>{ESTUDIO_ID='fixture-notes';_accessRole='admin';_accessLoading=false;
                  state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fixture'};
-                 applySessionUI();showLogin(false);projectOpen(9001);projTab('notas');}""")
+                 applySessionUI();showLogin(false);projectOpen(9001);projTab('notas');render();}""")
                 expect(dock.get_by_role('button',name='Notas',exact=True)).to_have_attribute('aria-pressed','true')
                 show_sidebar()
                 section=frame.get_by_role('button',name='Cuaderno de muestra',exact=True)
