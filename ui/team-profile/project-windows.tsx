@@ -4,8 +4,7 @@ import {createPortal} from 'react-dom';
 import {Autocomplete,AutocompleteContent,AutocompleteEmpty,AutocompleteInput,AutocompleteItem,AutocompleteList} from './vendor/reui/autocomplete';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {PlusIcon,XIcon} from 'lucide-react';
-import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {folderTrack,folderTabStyles,SHELL_TOKENS} from './licensed/project-folder-track';
+import {useEffect,useMemo,useRef,useState} from 'react';
 
 type ProjectTab = {id:string;title:string;selected:boolean};
 type ProjectOption = {id:string;value:string;search:string};
@@ -21,7 +20,7 @@ type ProjectWindowsProps = {
  separatorTarget?:HTMLElement|null;
 };
 
-function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpen'|'onClose'>){
+function OpenProjectTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpen'|'onClose'>){
  const viewport=useRef<HTMLDivElement>(null);
  const activeIndex=tabs.findIndex(tab=>tab.selected);
  const selected=tabs[activeIndex]?.id;
@@ -43,39 +42,23 @@ function FolderTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpe
   return ()=>observer.disconnect();
  },[activeIndex,selected,tabs.length]);
  if(!tabs.length)return null;
- const track=folderTrack(tabs.length,activeIndex);
- const trackStyle={
-  '--folder-track-width':track.width+'px',
-  '--folder-track-compact':(track.width*37/45)+'px',
- } as CSSProperties;
- const viewBox='0 0 '+track.width+' 45';
  return <Tabs ref={viewport} value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!onOpen(value))event.cancel();}}
-  className={SHELL_TOKENS+' pw-tabs'} style={trackStyle}>
-  <div className="pw-folder-track relative">
-   <svg viewBox={viewBox} fill="none" aria-hidden="true" preserveAspectRatio="none" className={folderTabStyles.stacked}>
-    {track.stacked.map(tab=><path key={tab.index} d={tab.path} className={tab.tint}/>)}
-   </svg>
-   {track.raised&&<div aria-hidden="true" className={folderTabStyles.shadow}>
-    <svg viewBox={viewBox} fill="none" preserveAspectRatio="none" className={folderTabStyles.raised}>
-     <path data-folder-raised d={track.raised} fill="currentColor"/>
-    </svg>
-   </div>}
-   <TabsList aria-label="Proyectos abiertos" className={folderTabStyles.list}>
-    {tabs.map((tab,index)=><div key={tab.id} role="presentation" className="pw-tab relative h-full flex-none"
-     style={{width:100*track.widths[index]/track.width+'%'}}>
-     <TabsTrigger value={tab.id} id={'project-window-'+tab.id} data-project={tab.id} aria-controls="view"
-      title={tab.title} aria-label={tab.title} className={folderTabStyles.tab+' pw-tab-select'}
-      onClick={()=>{if(tab.selected)onOpen(tab.id);}}>
-      <span className={folderTabStyles.label+' pw-tab-title'}>{tab.title}</span>
-     </TabsTrigger>
-     <Button type="button" variant="ghost" size="icon-xs" className="pw-close"
-      data-project={tab.id} aria-label={'Cerrar pestaña de '+tab.title} title={'Cerrar pestaña de '+tab.title}
-      onClick={()=>onClose(tab.id)}>
-      <XIcon aria-hidden="true"/>
-     </Button>
-    </div>)}
-   </TabsList>
-  </div>
+  className="pw-tabs">
+  <TabsList aria-label="Proyectos abiertos" className="h-auto! w-max justify-start gap-1 bg-transparent px-0 py-1">
+   {tabs.map(tab=><div key={tab.id} role="presentation" className="pw-tab relative w-36 flex-none sm:w-48">
+    <TabsTrigger value={tab.id} id={'project-window-'+tab.id} data-project={tab.id} aria-controls="view"
+     title={tab.title} aria-label={tab.title}
+     className="h-8 w-full justify-start bg-muted ps-3 pe-8 data-active:border-border dark:data-active:border-input"
+     onClick={()=>{if(tab.selected)onOpen(tab.id);}}>
+     <span className="truncate">{tab.title}</span>
+    </TabsTrigger>
+    <Button type="button" variant="ghost" size="icon-xs" className="pw-close"
+     data-project={tab.id} aria-label={'Cerrar pestaña de '+tab.title} title={'Cerrar pestaña de '+tab.title}
+     onClick={()=>onClose(tab.id)}>
+     <XIcon aria-hidden="true"/>
+    </Button>
+   </div>)}
+  </TabsList>
  </Tabs>;
 }
 
@@ -85,7 +68,7 @@ export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearch
  const matches=useMemo(()=>projects.filter(item=>norm(item.search).includes(norm(query))).slice(0,50),[projects,query]);
  useEffect(()=>{setQuery('');if(searchOpen)input.current?.focus();},[searchOpen]);
  return <div className="pw-window-controls flex items-center gap-1" data-search-open={searchOpen}>
-  <FolderTabs tabs={tabs} onOpen={onOpen} onClose={onClose}/>
+  <OpenProjectTabs tabs={tabs} onOpen={onOpen} onClose={onClose}/>
   {separatorTarget&&createPortal(
    <Separator className="pw-bar-separator" data-orientation="horizontal" aria-hidden="true"/>,
    separatorTarget
