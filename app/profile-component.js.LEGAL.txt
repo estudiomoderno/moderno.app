@@ -112,9 +112,12 @@ lucide-react/dist/esm/icons/chevron-right.mjs:
 lucide-react/dist/esm/icons/chevron-up.mjs:
 lucide-react/dist/esm/icons/chevrons-up-down.mjs:
 lucide-react/dist/esm/icons/circle-alert.mjs:
+lucide-react/dist/esm/icons/circle-check.mjs:
+lucide-react/dist/esm/icons/circle-dot.mjs:
 lucide-react/dist/esm/icons/circle-play.mjs:
 lucide-react/dist/esm/icons/circle-plus.mjs:
 lucide-react/dist/esm/icons/clipboard-list.mjs:
+lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/columns-2.mjs:
 lucide-react/dist/esm/icons/contact-round.mjs:
@@ -131,6 +134,7 @@ lucide-react/dist/esm/icons/files.mjs:
 lucide-react/dist/esm/icons/folder-kanban.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
+lucide-react/dist/esm/icons/funnel.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:

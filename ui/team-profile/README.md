@@ -47,6 +47,8 @@ La presentación se monta después de cargar su CSS para que Cancelar reciba el 
 
 `document-form.tsx` adapta la tarjeta, la barra y las secciones de `@reui/form-3` a los datos y operaciones de Moderno.app. La sección original se recupera con la licencia existente y permanece en `licensed/`, fuera de Git. Para recompilar desde este directorio, ejecuta `npm ci`, `npm run install:document-form` y `npm run build`. En Codex Cloud, el instalador de Node usa `NODE_USE_ENV_PROXY=1` cuando el entorno exige pasar por el proxy.
 
+El tablero de tareas del proyecto compila `@reui/kanban-board-6` en Base Nova. Ejecuta `npm run install:project-task-board` con la licencia del entorno antes de compilar. El instalador verifica la fuente original y conecta el tablero a los estados y las acciones de tareas de Moderno.app. Los archivos con licencia permanecen en `licensed/`.
+
 La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegido en la sesión es una preferencia de presentación y queda fuera del registro financiero y de la revisión de Compras. Las pruebas de navegador usan documentos ficticios y bloquean las escrituras de red.
 
 ## Pestañas de proyectos · App Shell 31

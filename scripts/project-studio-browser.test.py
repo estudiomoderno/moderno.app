@@ -1,6 +1,6 @@
 """Real project composition against isolated fictional data; no remote reads or writes."""
 from pathlib import Path
-import ast,base64,os,socket,subprocess,time,urllib.request,sys,struct,zlib,shutil
+import ast,base64,os,re,socket,subprocess,time,urllib.request,sys,struct,zlib,shutil
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
@@ -191,7 +191,7 @@ try:
    expect(field).to_have_value('Nota de prueba sin guardar')
    page.evaluate("projTab('tareas')")
    page.get_by_role('button',name='Salir sin guardar',exact=True).click()
-   expect(page.locator('.kanban')).to_be_visible()
+   expect(page.locator('.studio-task-board [data-slot=kanban-board]')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
    page.evaluate("projTab('notas')");field.fill('Nota de prueba guardada')
    page.get_by_role('button',name='Guardar notas',exact=True).click()
@@ -222,7 +222,7 @@ try:
    expect(page.get_by_role('alertdialog').get_by_role('alert')).to_contain_text('Fallo ficticio')
    page.evaluate('()=>{persistEditorCopy=window.realPersistEditorCopy;}')
    page.get_by_role('alertdialog').get_by_role('button',name='Guardar notas',exact=True).click()
-   expect(page.locator('.kanban')).to_be_visible()
+   expect(page.locator('.studio-task-board [data-slot=kanban-board]')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Borrador protegido'
    # Project tools remain available through their existing section handlers.
    for key in ['planos','archivos','listas','fin','tareas','calobra','obra','diario','notas','conversaciones','pres','cliente','proyecto']:
@@ -299,10 +299,58 @@ try:
    windows.locator('button.pw-close[data-project="9012"]').click()
    expect(windows.get_by_role('tab')).to_have_count(12)
    assert page.evaluate('[state.currentProject,state.projects.length]')==[9014,total]
-   page.evaluate("state.projects.find(p=>p.id===state.currentProject).tasks=[{id:201,title:'Revisión ficticia',col:'rev',assignees:['Persona ficticia'],important:true,due:'2026-12-10'}]")
-   page.evaluate("projTab('tareas')")
+   page.evaluate("""()=>{
+    const p=state.projects.find(p=>p.id===state.currentProject);
+    p.tasks=[{id:201,title:'Revisión ficticia',col:'rev',assignees:['Persona ficticia'],important:true,due:'2026-12-10'},
+     {id:202,title:'Encargo ficticio',col:'pend',type:'Diseño',deps:[201]}];
+    render();
+   }""")
+   dock=page.locator('.studio-plan-dock')
+   expect(dock.get_by_role('button')).to_have_count(2)
+   dock.get_by_role('button',name='Tareas',exact=True).press('Enter')
+   expect(dock.get_by_role('button',name='Tareas',exact=True)).to_have_attribute('aria-pressed','true')
+   expect(page.locator('.studio-plan-sidebar')).to_have_count(0)
+   board=page.locator('.studio-task-board')
+   columns=board.locator('[data-slot=kanban-column]')
+   expect(columns).to_have_count(4)
+   expect(board.locator('[data-slot=kanban-item]')).to_have_count(2)
+   assert columns.first.evaluate('node=>node.getBoundingClientRect().width')==256
+   assert board.locator('[data-slot=kanban-board]').evaluate('node=>getComputedStyle(node).gap')=='20px'
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   task=board.get_by_role('button',name='Revisión ficticia',exact=True)
+   task.press('Enter')
+   expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
+   page.evaluate('closeModal()')
+   board.get_by_role('button',name='Nueva tarea',exact=True).click()
+   expect(page.get_by_role('heading',name='Nueva tarea',exact=True)).to_be_visible()
+   page.evaluate('closeModal()')
+   for dark in [True,False]:
+    page.evaluate('(dark)=>document.body.classList.toggle("dark",dark)',dark)
+    if dark: expect(board).to_have_class(re.compile(r'\bdark\b'))
+    else: expect(board).not_to_have_class(re.compile(r'\bdark\b'))
+   if width==1440:
+    def move_task():
+     start=board.locator('[data-slot=kanban-item][data-value="202"]').bounding_box()
+     dest=board.locator('[data-slot=kanban-column][data-value="prog"]').bounding_box()
+     page.mouse.move(start['x']+start['width']/2,start['y']+start['height']/2)
+     page.mouse.down()
+     page.mouse.move(dest['x']+dest['width']/2,dest['y']+60,steps=24)
+     page.mouse.up()
+    move_task()
+    confirm=page.get_by_role('button',name='Empezarla igualmente',exact=True)
+    expect(confirm).to_be_visible()
+    assert page.evaluate('state.projects.find(p=>p.id===state.currentProject).tasks[1].col')=='pend'
+    confirm.click()
+    expect(board.locator('[data-slot=kanban-column][data-value="prog"] [data-slot=kanban-item]')).to_have_count(1)
+    assert page.evaluate('state.projects.find(p=>p.id===state.currentProject).tasks[1].col')=='prog'
+   filters=board.get_by_role('button',name='Filtros',exact=True)
+   filters.click()
+   important=board.get_by_role('menuitemradio',name='Importantes',exact=True)
+   important.click()
+   expect(important).to_be_checked()
+   expect(board.locator('[data-slot=kanban-item]')).to_have_count(1)
+   board.get_by_role('menuitem',name='Vista de lista',exact=True).click()
    task_views=page.locator('.studio-tasks-toolbar')
-   task_views.get_by_role('tab',name='Lista',exact=True).click()
    task_list=page.get_by_role('region',name='Lista de tareas del proyecto')
    expect(task_list.get_by_role('table')).to_be_visible()
    expect(page.locator('.kanban')).to_be_hidden()
@@ -315,8 +363,9 @@ try:
    expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
    page.evaluate('closeModal()')
    task_views.get_by_role('tab',name='Tablero',exact=True).click()
-   expect(page.locator('.kanban')).to_contain_text('Revisión ficticia')
-   task_views.get_by_role('tab',name='Lista',exact=True).click()
+   expect(board.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
+   filters.click()
+   board.get_by_role('menuitem',name='Vista de lista',exact=True).click()
    expect(search_tasks).to_have_value('revision')
    page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
    assert page.get_by_role('tab',name='Finanzas',exact=True).count()==0

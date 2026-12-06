@@ -20,6 +20,7 @@
 @source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-folder-track.ts";
 @source "./licensed/project-plan-sidebar.tsx";
+@source "./licensed/project-task-board/*.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
 @source "./finance-responsive.tsx";
