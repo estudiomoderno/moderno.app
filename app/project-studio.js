@@ -114,7 +114,7 @@ window.ModernoProjectStudio=(()=>{
   if(p)return toolNavigation(p,context(),current?.p===p&&current.sidebar?.isConnected?current.sidebar:null);
  }
  function paintTools(p,ctx,sidebar){
-  if(window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true&&document.body.classList.contains('reui-shell-live')){
+  if(window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false&&document.body.classList.contains('reui-shell-live')){
    removeTools();
    ModernoDesktopShell.refresh();
    return;
@@ -128,7 +128,7 @@ window.ModernoProjectStudio=(()=>{
  }
  document.addEventListener('moderno:app-shell',()=>{
   const p=inProject();
-  if(window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true&&p){
+  if(window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false&&p){
    paintTools(p,context(),current?.p===p?current.sidebar:null);
   }else placeTools();
  });

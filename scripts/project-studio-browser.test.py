@@ -87,6 +87,7 @@ try:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,1000),(1024,900),(768,1024),(390,844),(320,740)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
+   page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if r.request.url.startswith('data:'):r.continue_();return
@@ -221,7 +222,7 @@ try:
    dock.get_by_role('tab',name='Planos',exact=True).click()
    expect(page.locator('.studio-canvas .plan-editor')).to_be_visible()
    assert page.evaluate('projectPlanDialog.context().zoom')==before['zoom']
-   assert page.locator('#desktop-header [data-slot=breadcrumb]').is_hidden()
+   expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
    expect(page.locator('.project-dock')).to_have_count(0)
    corner=page.locator('#moderno-secretario-corner')
    corner.get_by_role('button',name='Secretario',exact=True).click()

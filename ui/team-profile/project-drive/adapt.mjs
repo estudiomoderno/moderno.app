@@ -45,6 +45,21 @@ function adaptData(code) {
     .replace('toLocaleString("en-US")','toLocaleString("es-ES")');
 }
 
+export function projectFolderControls(code) {
+  code=code.replace(/import \{\n  Breadcrumb,[\s\S]*?from "@\/components\/ui\/breadcrumb"\n/,
+    'import { ArrowUpIcon } from "lucide-react"\n');
+  code=replaceBetween(code,'  const breadcrumb = useMemo(', '  const usedBytes', `  const folderTitle = selection.type === "scope" ? SCOPE_LABELS[selection.id] : labelFor(selection.id)
+  const upFolder = selection.type === "scope" ? DRIVE_ROOT_ID : parentOf(selection.id)
+
+`);
+  code=replaceBetween(code,'                  <Breadcrumb className=', '\n                </div>\n\n                {/* Controls */}', `                  {(selection.type === "scope" || selection.id !== DRIVE_ROOT_ID) && (
+                    <Button type="button" variant="outline" size="icon" aria-label="Subir un nivel" title="Subir un nivel"
+                      onClick={() => goTo({ type: "folder", id: upFolder })}><ArrowUpIcon aria-hidden="true" /></Button>
+                  )}
+                  <span data-current-folder className="truncate text-sm font-medium">{folderTitle}</span>`);
+  return code.replace('breadcrumb[breadcrumb.length - 1]?.label','folderTitle');
+}
+
 function adaptExplorer(code) {
   code=code.replace('import { HistorySheet } from "./history-sheet"','import { DrivePreview, downloadRows, type DriveSession, type Preview } from "../../project-drive/services"')
     .replace('import { ShareSheet } from "./share-sheet"','')
@@ -232,7 +247,7 @@ function adaptExplorer(code) {
   code=replaceBetween(code,'      <HistorySheet','      <DeleteDialog',`      <DrivePreview value={preview} close={() => setPreview(null)}
         download={preview?.row.node.downloadable ? () => void run(() => downloadRows(session,[preview.row])) : undefined} />
 `);
-  return code.replace(/^  (shared|bin):.*\n/gm,'');
+  return projectFolderControls(code.replace(/^  (shared|bin):.*\n/gm,''));
 }
 
 function adaptColumns(code) {

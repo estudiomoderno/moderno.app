@@ -123,12 +123,6 @@
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 
-/* Keep a long route on the shared header row; source typography is unchanged. */
-.route-card {max-width:100%}
-.route-card [data-slot=breadcrumb-list] {flex-wrap:nowrap;white-space:nowrap}
-.route-card [data-slot=breadcrumb-item]:last-child {min-width:0}
-.route-card [aria-current=page] {overflow:hidden;text-overflow:ellipsis}
-
 .calendar-layout {width:100%}
 .calendar-pattern {width:100%;min-width:0}
 .calendar-pattern [data-slot=event-calendar] {height:clamp(480px,calc(100dvh - 200px),880px)}

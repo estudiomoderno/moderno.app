@@ -6,7 +6,9 @@ import {
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon, PanelLeftIcon,
 } from 'lucide-react';
 import type { ProjectTools } from '../team-profile/project-tool-icons';
+import type { OfficeCrumb } from './office-breadcrumb';
 export { projectToolIcons } from '../team-profile/project-tool-icons';
+export { OfficeBreadcrumb } from './office-breadcrumb';
 
 const icons = {
   home: HouseIcon,
@@ -62,6 +64,9 @@ export type Workspace = {
   recent: Project[];
   projectId: string;
   projectTools?: ProjectTools;
+  officeTrail?: OfficeCrumb[];
+  officeHome?: Route;
+  navigateCrumb: (view: string) => void;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
   commands: { label: string; run: () => void }[];
   listProjects: (Route & { href: string }) | null;
@@ -126,7 +131,8 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   });
   if (office.length) main.push({
     id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
-    isActive: office.some(route => route.current), children: office.map(child),
+    isActive: Boolean(workspace.officeHome?.current) || office.some(route => route.current),
+    children: [...(workspace.officeHome ? [child(workspace.officeHome)] : []), ...office.map(child)],
   });
   if (mail) main.push(leaf(mail));
   if (calendar) main.push(leaf(calendar));

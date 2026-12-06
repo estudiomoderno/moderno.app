@@ -24,7 +24,7 @@ with socket.socket() as sock:
     port = sock.getsockname()[1]
 origin = f'http://127.0.0.1:{port}'
 server = subprocess.Popen(
-    ['node', 'scripts/dev-server.mjs', '--project-sidebar'], cwd=repo,
+    ['node', 'scripts/dev-server.mjs'], cwd=repo,
     env=dict(os.environ, PORT=str(port), SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',
              SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -84,6 +84,7 @@ def tool(page, name):
 def expect_sections(page):
     expect(drawer(page).locator('[data-slot=sidebar-menu-button]')).to_have_text(tools)
     expect(page.locator('.studio-project-tools,.studio-plan-dock')).to_have_count(0)
+    expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
     expect(page.get_by_role('tablist', name='Proyectos abiertos', exact=True, include_hidden=True)).to_be_visible()
 
 def set_expanded(page, expanded):
@@ -103,7 +104,6 @@ try:
             with http.open(origin, timeout=1) as response:
                 html = response.read().decode()
                 assert 'moderno_pruebas_chsilowzrtumbcofspwv' in html
-                assert 'MODERNO_PROJECT_SIDEBAR_EXPERIMENT=true' in html
             break
         except OSError:
             time.sleep(.05)

@@ -89,6 +89,7 @@ try {
 @import "shadcn/tailwind.css";
 @source ".";
 @source "../${workspace ? 'workspace-entry.tsx' : 'app-shell-workspace.tsx'}";
+${workspace ? '' : '@source "../office-breadcrumb.tsx";'}
 ${primitiveSources}
 @custom-variant dark (&:where(body.dark, body.dark *));
 ${light}

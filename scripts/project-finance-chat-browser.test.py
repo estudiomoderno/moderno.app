@@ -67,6 +67,7 @@ try:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
         for width in [1440, 768, 390]:
             page = browser.new_page(viewport={'width': width, 'height': 850}, accept_downloads=True)
+            page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
             page.set_default_timeout(7000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))

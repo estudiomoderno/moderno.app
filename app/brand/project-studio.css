@@ -15,9 +15,6 @@ body.project-studio-active #project-window-bar{width:100%;min-width:0}
 body.project-studio-active #project-window-bar .pw-tools{flex:none}
 body.project-studio-active #view{min-width:0;max-width:none}
 body.project-studio-active #view>.project-detail,body.project-studio-active #view>.shopping-room-view{margin:0;max-width:none;min-width:0}
-body.project-studio-active .project-detail>.crumbs,
-body.project-studio-active #desktop-header [data-slot=breadcrumb],
-body.project-studio-active #desktop-header .desktop-inset-breadcrumb{display:none!important}
 body.project-studio-active .project-detail-head:has(.project-options-control){margin:0}
 body.project-studio-active #project-tab-panel{min-width:0;border:0;border-radius:0;box-shadow:none;background:transparent}
 body.project-studio-active #project-tab-panel.studio-panel-canvas{padding:0!important;margin:0}
@@ -112,7 +109,7 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 }
 
 @media(max-width:767px){
- body.project-studio-active:has(#moderno-reui-shell[data-project-sidebar-experiment]) #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
+ body.project-studio-active:has(#moderno-reui-shell[data-project-sidebar-enabled]) #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
  }
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}

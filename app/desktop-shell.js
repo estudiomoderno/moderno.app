@@ -4,7 +4,7 @@ var ModernoDesktopShell=(()=>{
  let enabled=true, mounted=null, host=null, popups=null, content=null, position=null;
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
- const finance=['informes','facturas','presupuestos','contabilidad','prevision'];
+ const finance=new Map([['informes','Resumen'],['facturas','Ventas'],['presupuestos','Presupuestos'],['contabilidad','Gastos'],['prevision','Previsión']]);
  const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
  const officeRoutes=[
   ['agenda','Agenda'],['informes','Finanzas'],['documentos','Documentos'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
@@ -20,20 +20,43 @@ var ModernoDesktopShell=(()=>{
  const allowed=view=>!!original(view)&&(view==='documentacion'||canView(view));
  const projectView=()=>['proyecto','estancia'].includes(state.view);
 
- function financeRoute(){return finance.find(allowed);}
+ function financeRoute(){return [...finance.keys()].find(allowed);}
  const settingsActive=()=>['ajustes','admin'].includes(state.view);
  function settingsButtons(){
   return [...document.querySelectorAll('#settings-nav button[data-settings-section],#settings-nav button[data-settings-action="back"]')];
  }
  const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
  function navigate(view){
-  if(view==='home'){go('home');return;}
+  if(view==='home'||view==='oficina'){go(view);return;}
   if(view==='informes'&&window.MODERNO_SECRETARY_CONFIG?.financeNavigation===true&&window.ModernoSecretary?.enabled){
    ModernoSecretary.openFinance();return;
   }
   if(settingsActive()&&view.startsWith('settings:')){
    settingsButtons().find(button=>settingsKey(button)===view)?.click();
   }else original(view==='informes'?financeRoute():view)?.click();
+ }
+ function officeLinks(){return officeRoutes.filter(([view])=>view!=='mail').map(([view,label])=>({view:view==='informes'?financeRoute():allowed(view)?view:null,label})).filter(item=>item.view);}
+ function officeTrail(){
+  const view=state.view, root={view:'oficina',label:'Oficina'};
+  if(view==='oficina')return [root];
+  if(finance.has(view)&&allowed(view)){
+   const first=financeRoute(),trail=[root,{view:first,label:'Finanzas'}];
+   if(view!==first||draftEditing())trail.push({view,label:finance.get(view)});
+   if(draftEditing())trail.push({label:state.draft.editRef||(view==='facturas'?'Nueva factura':'Nuevo presupuesto')});
+   return trail;
+  }
+  const item=officeLinks().find(item=>item.view===view);
+  return item?[root,item]:[];
+ }
+ function navigateCrumb(view){
+  if(!canView(view)||document.querySelector('.overlay.open,dialog[open]'))return;
+  if(view===state.view&&draftEditing()){draftExitModal(view);return;}
+  go(view);
+ }
+ function officeView(){
+  const escape=ModernoDaily.escape;
+  return '<h1 class="big">Oficina</h1><div class="entry-col">'+officeLinks().map(({view,label})=>
+   '<a class="entry" data-office-view="'+escape(view)+'" href="'+escape(ModernoRouter.path({view}))+'">'+escape(label)+'</a>').join('')+'</div>';
  }
  function settingsRoutes(){
   return settingsButtons().map(button=>({
@@ -43,14 +66,14 @@ var ModernoDesktopShell=(()=>{
  }
  function title(){
   if(projectView())return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
-  const titles={home:'Secretario',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
+  const titles={home:'Secretario',oficina:'Oficina',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
    ajustes:'Ajustes',admin:'Administración',integraciones:'Integraciones',automatizaciones:'Automatizaciones',plugins:'Plugins'};
   return titles[state.view]||[...workspaceRoutes,...officeRoutes].find(([view])=>view===state.view)?.[1]||
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';
  }
  function sections(items){
   return items.filter(([view])=>view==='informes'?financeRoute():allowed(view)).map(([view,label])=>({
-   view,label,current:view==='informes'?finance.includes(state.view):view===state.view||(view==='proyectos'&&projectView()),
+   view,label,current:view==='informes'?finance.has(state.view):view===state.view||(view==='proyectos'&&projectView()),
    count:view==='mail'?Math.max(0,Number(state.mailUnread??state.mailCount??state.mails?.filter?.(message=>message?.read!==true).length)||0):0,
   }));
  }
@@ -107,7 +130,10 @@ var ModernoDesktopShell=(()=>{
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
    settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
    resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
-   projectTools:window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true?window.ModernoProjectStudio?.navigation():undefined,
+   projectTools:projectSidebarEnabled()?window.ModernoProjectStudio?.navigation():undefined,
+   officeTrail:officeTrail().map(item=>({...item,href:item.view?ModernoRouter.path({view:item.view}):undefined})),
+   navigateCrumb,
+   officeHome:{view:'oficina',label:'Ver Oficina',current:state.view==='oficina'},
    account:account(),listProjects:allowed('proyectos')?{
     view:'proyectos',label:'Ver todos los proyectos',current:state.view==='proyectos',href:ModernoRouter.path({view:'proyectos'}),
    }:null,
@@ -120,6 +146,7 @@ var ModernoDesktopShell=(()=>{
    navigate,openProject,mountContent,
   };
  }
+ const projectSidebarEnabled=()=>window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false;
  function notify(){document.dispatchEvent(new Event('moderno:app-shell'));}
  function unmount(){
   mounted?.unmount();mounted=null;
@@ -138,7 +165,7 @@ var ModernoDesktopShell=(()=>{
    if(!content)return;
    position=document.createComment('workspace');content.before(position);
    host=document.createElement('div');host.id='moderno-reui-shell';host.className='reui-shell-ui';
-   if(window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true)host.dataset.projectSidebarExperiment='';
+   if(projectSidebarEnabled())host.dataset.projectSidebarEnabled='';
    popups=document.createElement('div');popups.id='moderno-shell-popups';popups.className='reui-shell-ui';
    app.append(host);document.body.append(popups);
    document.body.classList.remove('sbopen');
@@ -154,9 +181,14 @@ var ModernoDesktopShell=(()=>{
   }
  }
  function recover(error){enabled=false;unmount();console.warn('Se conserva la navegación anterior de Moderno.app.',error);}
+ document.addEventListener('click',event=>{
+  const link=event.target.closest?.('[data-office-view]');
+  if(!link||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();navigate(link.dataset.officeView);
+ });
  function safeRefresh(){try{refresh();}catch(error){recover(error);}}
  desktop.addEventListener('change',safeRefresh);
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  safeRefresh();
- return {refresh:safeRefresh,setEnabled(value){enabled=value===true;safeRefresh();}};
+ return {refresh:safeRefresh,officeView,setEnabled(value){enabled=value===true;safeRefresh();}};
 })();

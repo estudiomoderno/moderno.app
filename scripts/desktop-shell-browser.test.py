@@ -61,10 +61,10 @@ try:
     applySessionUI();drawBrandSwitch();showLogin(false);routeParse();go(state.view);
    }""")
    header=page.locator('#desktop-header')
-   breadcrumb=header.locator('[data-slot=breadcrumb-page]')
-   expect(breadcrumb).to_have_text('Secretario')
-   expect(header.get_by_role('link',name='Estudio ficticio')).to_be_visible()
-   assert header.bounding_box()['height']==48
+   breadcrumb=header.locator('[data-slot=breadcrumb]')
+   expect(breadcrumb).to_have_count(0)
+   if width>=768:expect(header).to_be_hidden()
+   else:assert header.bounding_box()['height']==48
    welcome=page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')
    expect(welcome).to_be_visible()
    check_geist(welcome,'24px','600','32px')
@@ -117,7 +117,7 @@ try:
    page.get_by_role('menuitem',name='Notificaciones',exact=True).click()
    expect(page.locator('#modalBox')).to_contain_text('Aviso ficticio')
    page.get_by_role('button',name='Marcar leídas y cerrar').click()
-   expect(header.locator('[data-slot=breadcrumb-link]')).to_have_count(2)
+   expect(header.locator('[data-slot=breadcrumb-link]')).to_have_count(0)
    assert 'Geist Variable' in header.evaluate('e=>getComputedStyle(e).fontFamily')
    assert page.evaluate("document.querySelector('.main')===originalMain")
    assert header.locator('.ha-team-group,.ha-component-host,[data-profile-trigger],button[aria-label^=Notificaciones]').count()==0
@@ -125,7 +125,7 @@ try:
    if width>=768:
     gap=menu.locator('[data-slot=sidebar-gap]')
     assert gap.bounding_box()['width']==260
-    assert header.bounding_box()['x']>=gap.bounding_box()['x']+gap.bounding_box()['width']-1
+    assert page.locator('[data-reui-workspace]').bounding_box()['x']>=gap.bounding_box()['width']-1
     expect(menu.locator('[data-slot=sidebar-inner]')).to_be_visible()
     expect(page.locator('[data-slot=sidebar-inset]')).to_be_visible()
     menu.get_by_role('button',name='Comprimir menú lateral').click()
@@ -135,7 +135,7 @@ try:
     expect(main.get_by_role('button',name='Tareas',exact=True)).to_be_visible()
     expect(profile).to_be_visible()
     main.get_by_role('button',name='Calendario',exact=True).click()
-    expect(breadcrumb).to_have_text('Calendario')
+    expect(breadcrumb).to_have_count(0)
     if width==1440:
      projects.press('Enter')
      project_menu=page.get_by_role('menu')
@@ -161,7 +161,7 @@ try:
     assert 0<sheet.bounding_box()['width']<=min(width,384)+1
     calendar=sheet.get_by_role('button',name='Calendario',exact=True)
     calendar.click()
-    expect(breadcrumb).to_have_text('Calendario')
+    expect(breadcrumb).to_have_count(0)
     expect(sheet).to_be_hidden()
     expect(page.locator('[data-workspace-screen=calendario] [data-slot=event-calendar]')).to_be_visible()
     trigger.click()
@@ -198,13 +198,16 @@ try:
    search.fill('PR-9001')
    expect(finder.get_by_role('link',name='Proyecto ficticio PR-9001')).to_be_visible()
    search.press('Enter')
-   expect(breadcrumb).to_have_text('Proyecto ficticio')
+   expect(page.locator('#project-window-bar').get_by_role('tab',selected=True)).to_have_text('PR-9001 Proyecto ficticio')
+   expect(breadcrumb).to_have_count(0)
    expect(finder).to_be_hidden()
    if width<768:page.get_by_role('button',name='Abrir menú').click()
+   page.get_by_role('button',name='Volver al menú principal',exact=True).click()
    projects=menu.get_by_role('button',name='Proyectos',exact=True)
    if projects.get_attribute('aria-expanded')=='false':projects.click()
    menu.get_by_role('button',name='Ver todos los proyectos',exact=True).click()
-   expect(breadcrumb).to_have_text('Proyectos')
+   expect(breadcrumb).to_have_count(0)
+   expect(page.locator('#project-window-bar')).to_be_visible()
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    page.get_by_role('button',name='Secretario').click()
    expect(page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')).to_be_visible()

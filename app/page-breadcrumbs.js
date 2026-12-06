@@ -1,7 +1,7 @@
-/* Shared route and Finance toolbar presentation. Existing router, permissions and draft guards remain authoritative. */
+/* Finance toolbar presentation. Existing router, permissions and draft guards remain authoritative. */
 var ModernoPageBreadcrumbs=(()=>{
  'use strict';
- let enabled=true,routeHost=null,routeMount=null,routeComponent=null,financeBar=null,financeComponent=null,originalRoute=true,originalFinance=true,nativeFinance=null;
+ let enabled=true,financeBar=null,financeComponent=null,originalFinance=true,nativeFinance=null;
  let budgetMode='quotes';
  const media=window.matchMedia('(min-width:1100px)');
  const finance=[
@@ -12,15 +12,8 @@ var ModernoPageBreadcrumbs=(()=>{
   {view:'prevision',label:'Previsión'}
  ];
  const financeViews=['informes','presupuestos','facturas','contabilidad','prevision'];
- const labels={documentos:'Documentos',home:'Inicio',proyectos:'Proyectos',proyecto:'Proyecto',estancia:'Estancia',informes:'Resumen',facturas:'Ventas',presupuestos:'Presupuestos',contabilidad:'Gastos',prevision:'Previsión',workspace:'Tareas',agenda:'Agenda',mail:'Mail',calendario:'Calendario',conversaciones:'Conversaciones',biblioteca:'Productos',catalogo:'Servicios',automatizaciones:'Automatizaciones',utilidades:'Utilidades',integraciones:'Integraciones',plugins:'Plugins',plantillas:'Plantillas',tutoriales:'Tutoriales',soporte:'Soporte',ajustes:'Ajustes',admin:'Administración'};
  const allowed=()=>finance.filter(item=>canView(item.view)&&document.querySelector('aside.sidebar .nav-item[data-view="'+item.view+'"]'));
  const financial=()=>financeViews.includes(state.view);
- function routeName(){
-  if(['proyecto','estancia'].includes(state.view))return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
-  return labels[state.view]||document.querySelector('aside.sidebar .nav-item[data-view="'+state.view+'"]')?.textContent.trim()||'Moderno.app';
- }
- function routeItems(){return [{label:routeName(),view:state.view}];}
- function clearRoute(){routeComponent?.unmount();routeComponent=null;routeMount?.remove();routeMount=null;routeHost=null;}
  function clearFinance(){financeComponent?.unmount();financeComponent=null;financeBar?.remove();financeBar=null;}
  function navigate(view){
   if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de cambiar de sección.');return false;}
@@ -84,17 +77,6 @@ var ModernoPageBreadcrumbs=(()=>{
   }
   document.body.classList.toggle('finance-navigation',active);
  }
- function fallbackRoute(items){
-  routeHost.replaceChildren();
-  const nav=document.createElement('nav');nav.className='route-fallback';nav.setAttribute('aria-label','Ruta de navegación');routeHost.append(nav);
-  const symbols={documentos:'▤',home:'⌂',proyectos:'▦',proyecto:'▦',estancia:'▦',informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷',workspace:'☷',agenda:'♙',mail:'✉',calendario:'□',biblioteca:'▣',catalogo:'◇',plantillas:'▤',tutoriales:'▷',soporte:'○',ajustes:'⚙'};
-  items.forEach((item,index)=>{
-   if(index){const separator=document.createElement('span');separator.className='route-fallback-separator';separator.textContent='›';separator.setAttribute('aria-hidden','true');nav.append(separator);}
-   const el=document.createElement(index===items.length-1?'span':'button');el.className=index===items.length-1?'route-fallback-current':'route-fallback-link';
-   const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent=symbols[item.view]||'•';el.append(icon,document.createTextNode(item.label));
-   if(item.view&&el instanceof HTMLButtonElement){el.type='button';el.addEventListener('click',()=>navigate(item.view));}else if(index===items.length-1)el.setAttribute('aria-current','page');nav.append(el);
-  });
- }
  function fallbackFinance(sections){
   financeBar.replaceChildren();
   const toolbar=document.createElement('div');toolbar.className='finance-fallback-toolbar';
@@ -116,21 +98,6 @@ var ModernoPageBreadcrumbs=(()=>{
    financeBar.append(views);
   }
  }
- function refreshRoute(){
-  const host=document.querySelector('#desktop-header .desktop-inset-breadcrumb');
-  const active=enabled&&media.matches&&document.body.classList.contains('desktop-shell')&&!_accessLoading&&!['portalcli','portalobra'].includes(state.view);
-  if(!active||!host){clearRoute();if(host){host.replaceChildren();host.hidden=true;host.setAttribute('aria-hidden','true');}return;}
-  const items=routeItems();
-  host.hidden=false;host.setAttribute('aria-hidden','false');
-  if(host!==routeHost||!routeMount?.isConnected){
-   clearRoute();routeHost=host;routeHost.replaceChildren();
-   if(originalRoute&&window.ModernoProfileComponent?.mountBreadcrumbs){
-    routeMount=document.createElement('span');routeMount.className='route-component-host';routeHost.append(routeMount);
-    routeComponent=ModernoProfileComponent.mountBreadcrumbs(routeMount,()=>{originalRoute=false;clearRoute();queueMicrotask(safeRefresh);});
-   }
-  }
-  if(routeComponent)routeComponent.update({items,onNavigate:navigate});else fallbackRoute(items);
- }
  function refreshFinance(){
   const availableSections=allowed();
   const navActive=enabled&&availableSections.length>0&&!_accessLoading&&!['portalcli','portalobra'].includes(state.view);
@@ -149,8 +116,7 @@ var ModernoPageBreadcrumbs=(()=>{
    budgetMode:state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()?budgetMode:null,onBudgetMode:selectBudgetMode};
   if(financeComponent)financeComponent.update(props);else fallbackFinance(sections);
  }
- function refresh(){refreshRoute();refreshFinance();}
- function safeRefresh(){try{refresh();}catch(error){clearRoute();clearFinance();syncNative(false);enabled=false;if(document.body.classList.contains('desktop-shell'))ModernoDesktopShell.setEnabled(false);console.warn('Ruta superior desactivada; se conserva la navegación original.',error);}}
+ function safeRefresh(){try{refreshFinance();}catch(error){clearFinance();syncNative(false);enabled=false;if(document.body.classList.contains('desktop-shell'))ModernoDesktopShell.setEnabled(false);console.warn('Ruta superior desactivada; se conserva la navegación original.',error);}}
  const originalRender=render;render=function(){
   const active=document.activeElement;
   const focused=financeBar?.contains(active)?active.shadowRoot?.activeElement||active:null;

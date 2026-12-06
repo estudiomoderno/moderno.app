@@ -22,6 +22,7 @@ try:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
+   page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if not r.request.url.startswith(origin+'/'):r.abort();return

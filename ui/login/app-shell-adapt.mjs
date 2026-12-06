@@ -130,39 +130,21 @@ import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
 function adaptHeader(source) {
   return `import { type RefObject } from "react"
 import { useSidebar } from "@/components/ui/sidebar"
-import { Marks, type Workspace } from "@/moderno-workspace"
+import { OfficeBreadcrumb, type Workspace } from "@/moderno-workspace"
 
-` + source.replace('export function AppHeader() {', `export function AppHeader({ workspace, trigger, projectMenu }: {
+` + between(source, 'import {', 'import { SidebarTrigger')
+    .replace('export function AppHeader() {', `export function AppHeader({ workspace, trigger, projectMenu }: {
   workspace: Workspace
   trigger: RefObject<HTMLButtonElement | null>
   projectMenu: boolean
 }) {
   const { isMobile, open, openMobile } = useSidebar()
   const menuLabel = !projectMenu || isMobile ? "Abrir menú" : open ? "Comprimir menú lateral" : "Desplegar menú lateral"`)
-    .replace('<header className=', '<header id="desktop-header" data-project-sidebar={projectMenu ? "" : undefined} className=')
+    .replace('<header className=', '<header id="desktop-header" data-project-sidebar={projectMenu ? "" : undefined} data-office-header={workspace.officeTrail?.length ? "" : undefined} className=')
+    .replace('<div className="flex items-center gap-2 pr-4 pl-2">', '<div data-header-leading className="flex min-w-0 items-center gap-2 pr-4 pl-2">')
     .replace('<SidebarTrigger className="-ml-1 flex opacity-60 hover:opacity-100 md:hidden" />',
       '<SidebarTrigger ref={trigger} aria-label={menuLabel} aria-expanded={projectMenu && !isMobile ? open : openMobile} className={projectMenu ? "-ml-1 flex" : "-ml-1 flex opacity-60 hover:opacity-100 md:hidden"} />')
-    .replace('<Breadcrumb>', '<Breadcrumb className="min-w-0">')
-    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href="/es/" className="flex items-center gap-2" onClick={event => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                workspace.navigate("home")
-              }}>`)
-    .replace('<AvatarImage src="https://github.com/vercel.png" />\n                  <AvatarFallback>VC</AvatarFallback>',
-      '<AvatarFallback><Marks size="size-3" /></AvatarFallback>')
-    .replace('<BreadcrumbLink href="#" className="flex items-center gap-2">', `<BreadcrumbLink href={workspace.listProjects?.href || "/es/"} className="flex items-center gap-2" onClick={event => {
-                if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                workspace.navigate(workspace.listProjects ? "proyectos" : "home")
-              }}>`)
-    .replace('<AvatarImage src="https://github.com/shadcn.png" />\n                  <AvatarFallback>CN</AvatarFallback>',
-      '<AvatarFallback>{workspace.account.studyInitials}</AvatarFallback>')
-    .replace('                @shadcn\n', '                <span className="truncate">{workspace.account.study}</span>\n')
-    .replace('  AvatarImage,\n', '')
-    .replace('<BreadcrumbPage>Projects</BreadcrumbPage>', '<BreadcrumbPage className="block truncate">{workspace.title}</BreadcrumbPage>')
-    .replaceAll('<BreadcrumbItem>', '<BreadcrumbItem className="min-w-0">')
-    .replace('<BreadcrumbList>', '<BreadcrumbList className="flex-nowrap">')
-    .replace('<div className="flex items-center gap-2 pr-4 pl-2">', '<div className="flex min-w-0 items-center gap-2 pr-4 pl-2">')
+    .replace(/<Breadcrumb>[\s\S]*?<\/Breadcrumb>/, '{workspace.officeTrail?.length ? <OfficeBreadcrumb trail={workspace.officeTrail} onNavigate={workspace.navigateCrumb} /> : null}')
     .replace('    </header>', '      <div data-reui-project-actions />\n    </header>');
 }
 

@@ -5,20 +5,15 @@ from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
-def open_projects(page):
- sidebar=page.get_by_role('navigation',name='Menú principal')
- group=sidebar.get_by_role('button',name='Proyectos',exact=True)
- if group.get_attribute('aria-expanded')=='false':group.click()
- sidebar.get_by_role('button',name='Ver todos los proyectos',exact=True).click()
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
-server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://ui-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
  for attempt in range(100):
   try:
    with opener.open(origin,timeout=1) as response:html=response.read().decode()
-   assert 'https://ui-fixture.supabase.co' in html and 'const LS_KEY="moderno_pruebas_ui-fixture";' in html
+   assert 'https://chsilowzrtumbcofspwv.supabase.co' in html and 'const LS_KEY="moderno_pruebas_chsilowzrtumbcofspwv";' in html
    break
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server did not start')
@@ -48,104 +43,103 @@ try:
     window.records=()=>JSON.stringify({projects:state.projects,clients:state.clients,entries:state.entries,invoices:state.invoices,quotes:state.quotes});window.baseline=records();
    }""")
    assert page.evaluate('sb===null')
-   if width>=1100:
-    gap=page.locator('[data-slot=sidebar-gap]')
-    toolbar=page.locator('.project-tabs').first.bounding_box()
-    winbar=page.locator('#project-window-bar').bounding_box()
-    assert 900<=toolbar['y']<=928,toolbar
-    assert toolbar['height']==72,toolbar
-    assert winbar['y']+winbar['height']<toolbar['y'],(winbar,toolbar)
-    panel=page.locator('#project-tab-panel').first.bounding_box()
-    assert panel['y']<toolbar['y'],(toolbar,panel)
-    assert float(page.locator('.main').evaluate('(e)=>getComputedStyle(e).paddingBottom').removesuffix('px'))>=104
-    page.evaluate('document.querySelector(".main").scrollTop=120')
-    assert abs(page.locator('.project-tabs').first.bounding_box()['y']-toolbar['y'])<1
-    page.evaluate('document.querySelector(".main").scrollTop=0')
-    assert gap.bounding_box()['width']==260
-    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-    expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-    page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
-   if width<1100:
-    expect(page.locator('#project-window-bar')).to_have_count(0)
-    expect(page.locator('#desktop-header')).to_be_visible()
-    if width>=768:
-     expect(page.locator('[data-slot=sidebar][data-variant=floating]')).to_be_visible()
-    else:
-     expect(page.get_by_role('button',name='Abrir menú')).to_be_visible()
-    page.evaluate("go('agenda');go('facturas')")
-    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    assert not errors,errors;assert not writes,writes
-    print(width,'PASS existing tablet/mobile navigation preserved',flush=True);page.close();continue
-   page.evaluate("projectOpen(9002);projTab('tareas');openRoom(9001,9101)")
-   tabs=page.locator('#project-window-bar [role=tab]');expect(tabs).to_have_count(2)
-   heading=page.locator('#desktop-header');expect(heading).to_be_visible()
-   expect(heading.locator('[data-profile-trigger],.ha-team-group,.ha-notification-host')).to_have_count(0)
-   bar=page.locator('#project-window-bar')
-   expected_tabs=tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')
-   routes=['proyectos','workspace','agenda','calendario','informes','facturas','presupuestos','contabilidad','prevision','catalogo','biblioteca','plantillas','tutoriales','soporte','utilidades','automatizaciones','integraciones','plugins','mail','conversaciones','ajustes','admin']
+   header=page.locator('#desktop-header')
+   route=header.get_by_role('navigation',name='Ruta de Oficina',exact=True)
+   trail=route.locator('[data-slot=breadcrumb-item]')
+   bar=header.locator('#project-window-bar')
+   tabs=bar.get_by_role('tab')
+   tools=page.get_by_role('navigation',name='Herramientas del proyecto',exact=True)
+   expect(tabs).to_have_count(1)
+   expect(header.locator('[data-slot=breadcrumb]')).to_have_count(0)
+   expect(page.locator('#view .crumbs')).to_have_count(0)
+   expect(page.locator('.studio-project-tools,.studio-plan-dock')).to_have_count(0)
+   if width>=768:
+    expect(tools).to_be_visible()
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
+
+   office={'oficina':['Oficina'],'agenda':['Oficina','Agenda'],'informes':['Oficina','Finanzas'],
+           'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
+           'presupuestos':['Oficina','Finanzas','Presupuestos'],'prevision':['Oficina','Finanzas','Previsión'],
+           'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
+   routes=['home','proyectos','workspace','calendario','mail','plantillas','tutoriales','soporte','utilidades',
+           'automatizaciones','integraciones','plugins','ajustes','admin',*office]
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
-    page.evaluate('view=>go(view)',view);assert page.evaluate('state.view')==view
-    if view=='proyectos':
-     expect(bar).to_be_visible()
-     expect(tabs).to_have_count(2)
-     assert tabs.evaluate_all('(es)=>es.map(e=>e.dataset.project)')==expected_tabs
-     assert bar.bounding_box()['x']>=heading.bounding_box()['x']
+    page.evaluate('view=>go(view)',view)
+    page.wait_for_function('view=>state.view===view',arg=view)
+    if view in office:
+     expect(trail).to_have_text(office[view])
+     expect(route.locator('[aria-current=page]')).to_have_text(office[view][-1])
     else:
-     expect(bar).to_have_count(0)
-    assert gap.bounding_box()['width']==64
-    expect(heading.locator('[data-slot=breadcrumb-page]')).to_be_visible()
+     expect(header.locator('[data-slot=breadcrumb]')).to_have_count(0)
+     if width>=768 and view!='proyectos':expect(header).to_be_hidden()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
-    if view=='proyectos':
-     expect(page.locator('#page-route-bar')).to_have_count(0)
-     assert page.locator('#view').bounding_box()['y']>=heading.bounding_box()['y']+heading.bounding_box()['height']
-    if page.locator('#page-route-bar').count():
-     route=page.locator('#page-route-bar').bounding_box();assert route['y']>=56,(view,route)
-     assert route['y']>=heading.bounding_box()['y']+heading.bounding_box()['height'],route
-    if view in ['home','agenda','contabilidad','ajustes'] and output:page.screenshot(path=str(output/f'global-header-{view}-{width}.png'),full_page=True)
-   page.evaluate('presOpen(9001,9201,false)');assert page.evaluate('state.view')=='presedit'
-   expect(bar).to_have_count(0);expect(heading).to_be_visible()
-   assert page.locator('#view').bounding_box()['y']>=56
-   if output:page.screenshot(path=str(output/f'global-header-editor-{width}.png'),full_page=True)
-   page.evaluate("go('agenda')")
-   # Revisiting Projects restores its open windows and their saved room and section.
-   page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
-   expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-   open_projects(page);expect(tabs).to_have_count(2)
-   page.locator('#project-window-9001').click();assert page.evaluate("state.view==='estancia'&&state.currentProject===9001&&state.currentRoom===9101")
-   page.locator('#project-window-9002').click();assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002&&state.projTab==='tareas'")
-   page.get_by_role('button',name='Agenda',exact=True).click()
+    expect(bar).to_have_count(1 if view=='proyectos' else 0)
+
+   page.evaluate("go('facturas')")
+   expect(route.get_by_role('link',name='Finanzas',exact=True)).to_have_attribute('href','/es/informes')
+   route.get_by_role('link',name='Finanzas',exact=True).click()
+   page.wait_for_function("state.view==='informes'")
+   expect(trail).to_have_text(['Oficina','Finanzas'])
+   route.get_by_role('link',name='Oficina',exact=True).click()
+   expect(page.get_by_role('heading',name='Oficina',exact=True)).to_be_visible()
+   page.locator('#view').get_by_role('link',name='Agenda',exact=True).click()
+   expect(trail).to_have_text(['Oficina','Agenda'])
+   page.evaluate("document.body.classList.add('dark')")
+   expect(trail).to_have_text(['Oficina','Agenda'])
+   assert route.evaluate("""nav=>{
+    const current=nav.querySelector('[aria-current=page]'), link=nav.querySelector('a');
+    return getComputedStyle(current).color!==getComputedStyle(link).color;
+   }""")
+   page.evaluate("document.body.classList.remove('dark')")
+
+   page.evaluate("ESTUDIO_ID='oficina-ficticia';go('documentos')")
+   expect(trail).to_have_text(['Oficina','Documentos'])
+   route.get_by_role('link',name='Oficina',exact=True).click()
+   expect(page.locator('#view').get_by_role('link',name='Documentos',exact=True)).to_have_attribute('href','/es/documentos')
+   page.evaluate('ESTUDIO_ID=null')
+
+   page.evaluate("ModernoPageBreadcrumbs.openGenerator('presupuestos')")
+   expect(trail).to_have_text(['Oficina','Finanzas','Presupuestos','Nuevo presupuesto'])
+   route.get_by_role('link',name='Presupuestos',exact=True).click()
+   expect(trail).to_have_text(['Oficina','Finanzas','Presupuestos'])
+   expect(page.locator('.finance-document-editor')).to_have_count(0)
+
+   page.evaluate("presOpen(9001,9201,false)")
+   page.wait_for_function("state.view==='presedit'")
+   expect(header.locator('[data-slot=breadcrumb]')).to_have_count(0)
    expect(bar).to_have_count(0)
-   open_projects(page);expect(tabs).to_have_count(2)
-   page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-   expect(page.get_by_role('button',name='Desplegar menú lateral')).to_be_visible()
-   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
-   assert bar.bounding_box()['x']>=heading.bounding_box()['x']
-   page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
-   expect(page.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
-   page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===260")
-   assert bar.bounding_box()['x']>=heading.bounding_box()['x']
-   if output:page.screenshot(path=str(output/f'global-header-sidebar-expanded-{width}.png'),full_page=True)
-   page.evaluate('(()=>{document.querySelector(".main").scrollTop=1000})()');assert bar.bounding_box()['y']>=heading.bounding_box()['y']
-   # An open form blocks both the tabs and the home button.
-   page.locator('#project-window-9001').click();page.evaluate('roomMenu(9001,9101)')
+   page.evaluate("go('proyectos');projectOpen(9001)")
+   expect(bar.get_by_role('tab',selected=True)).to_have_attribute('data-project','9001')
+   page.evaluate("projectOpen(9002);projTab('tareas');openRoom(9001,9101)")
+   expect(tabs).to_have_count(2)
+   expect(bar.get_by_role('tab',selected=True)).to_have_attribute('data-project','9001')
+   expect(header.locator('[data-slot=breadcrumb]')).to_have_count(0)
+
+   page.evaluate('roomMenu(9001,9101)')
    page.locator('#rmName').fill('Borrador ficticio')
-   page.locator('#project-window-9002').dispatch_event('click');expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
+   bar.get_by_role('tab',name='PR-9002 Proyecto ficticio con un nombre largo para comprobar las pestañas').dispatch_event('click')
+   expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
    assert page.evaluate("state.view==='estancia'&&state.currentProject===9001")
-   page.locator('#project-window-bar').get_by_role('button',name='Ver todos los proyectos',exact=True).dispatch_event('click');expect(page.locator('#rmName')).to_have_value('Borrador ficticio')
-   page.evaluate('closeModal()')
-   assert page.evaluate('records()===baseline')
-   # The layout fallback keeps the same navigation when the enhanced component is unavailable.
+   page.evaluate('closeModal();go("proyectos")')
+   expect(tabs).to_have_count(2)
+   bar.get_by_role('tab',name='PR-9001 Proyecto de ejemplo').click()
+   assert page.evaluate("state.view==='estancia'&&state.currentRoom===9101")
    page.evaluate("ModernoProjectWorkspace.setEnabled(false);window.savedProfileComponent=ModernoProfileComponent;ModernoProfileComponent={...savedProfileComponent,mountProjectWindows:null};ModernoProjectWorkspace.setEnabled(true);go('proyectos')")
-   expect(bar).to_have_count(1);page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
-   field=page.get_by_role('searchbox',name='Buscar proyecto para abrir');field.fill('9002');page.locator('.pw-project-choice').first.click()
+   expect(bar).to_be_visible()
+   page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
+   page.get_by_role('searchbox',name='Buscar proyecto para abrir').fill('9002')
+   page.locator('.pw-project-choice').first.click()
    assert page.evaluate("state.view==='proyecto'&&state.currentProject===9002")
    page.evaluate("ModernoProfileComponent=savedProfileComponent;_accessLoading=true;render()")
    expect(bar).to_have_count(0)
    page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('proyectos')")
-   expect(bar).to_have_count(1);expect(page.locator('#project-window-bar [role=tab]')).to_have_count(0)
-   assert not writes,writes;assert not errors,errors
-   print(width,'PASS shared header, preserved project context, collapse, draft guards, component fallback and role reset; no remote writes',flush=True)
+   expect(bar).to_be_visible()
+   expect(tabs).to_have_count(0)
+   assert page.evaluate('records()===baseline')
+   assert not writes,writes
+   assert not errors,errors
+   print(width,'PASS Office hierarchy, compact header, project context, guard and fallback',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

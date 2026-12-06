@@ -59,7 +59,7 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   const projectToolAssets=['project-finance.js','project-finance-chat.js','sync-merge.js',
     ...['frame.html','index.js','style.css'].map(name=>projectTools+name)];
   const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
-  entries.push(['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
+  entries.push(['index.html','/es/oficina'],['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;
     const expected=await readResource(name);

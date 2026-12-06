@@ -144,10 +144,10 @@ try:
             page.evaluate(fixture_setup)
             page.evaluate(finance_setup)
 
-            route = page.locator("#desktop-header").get_by_role("navigation", name="breadcrumb", exact=True)
-            if width >= 1100:
-                expect(route).to_be_visible()
-                expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
+            route = page.locator("#desktop-header").get_by_role("navigation", name="Ruta de Oficina", exact=True)
+            expect(route).to_be_visible()
+            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_attribute("href", "/es/oficina")
+            expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
             sections = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
             expect(sections.get_by_role("tab")).to_have_text(
                 ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión"]

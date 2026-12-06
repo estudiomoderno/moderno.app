@@ -57,6 +57,7 @@ try:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'), headless=True, args=['--no-sandbox'])
         for width in map(int, os.environ.get('MODERNO_DRIVE_TEST_WIDTHS', '1440,390').split(',')):
             page = browser.new_page(viewport={'width': width, 'height': 850})
+            page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
             errors, writes = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
 
@@ -118,7 +119,11 @@ try:
             item('Subcarpeta de obra').first.click()
             dock.get_by_role('tab', name='Planos', exact=True).click()
             dock.get_by_role('tab', name='Documentos', exact=True).click()
-            expect(frame.get_by_role('navigation', name='breadcrumb').get_by_text('Subcarpeta de obra')).to_be_visible()
+            expect(frame.locator('[data-current-folder]')).to_have_text('Subcarpeta de obra')
+            expect(frame.get_by_role('navigation', name='breadcrumb')).to_have_count(0)
+            item('Subir un nivel').click()
+            expect(frame.locator('[data-current-folder]')).to_have_text('Carpeta de control')
+            item('Subcarpeta de obra').first.click()
             frame.locator('input[aria-label="Elegir archivos"]').evaluate("""input=>{
               const data=new DataTransfer();
               data.items.add(new File(['Uno'],'Acta uno.txt',{type:'text/plain'}));
