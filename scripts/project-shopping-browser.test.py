@@ -56,7 +56,7 @@ def check_shop(page, width):
       window.roomsBefore=JSON.stringify(p.rooms);
     }""")
     dock = page.locator(".studio-plan-dock")
-    expect(dock.get_by_role("button")).to_have_count(6)
+    expect(dock.get_by_role("button")).to_have_count(7)
     dock.get_by_role("button", name="Compras", exact=True).press("Enter")
     shop = page.locator(".studio-project-shopping")
     expect(shop).to_have_attribute("data-reui-ready", "true")

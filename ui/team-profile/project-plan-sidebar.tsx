@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, StickyNoteIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, FilesIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, NotebookPenIcon, PencilIcon, PlusIcon, ShoppingCartIcon, StickyNoteIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
@@ -213,8 +213,8 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
   )
 }
 
-export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, onNotes, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; onNotes: () => void; container: HTMLElement;
+export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, onDiary, onNotes, onDocuments, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; onDiary?: () => void; onNotes: () => void; onDocuments: () => void; container: HTMLElement;
 }) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
@@ -263,6 +263,13 @@ export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, o
             <StickyNoteIcon aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent container={container}>Notas</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "archivos" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Documentos" aria-pressed={section === "archivos"} onClick={onDocuments} />}>
+            <FilesIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Documentos</TooltipContent>
         </Tooltip>
       </ButtonGroup>
     </div>

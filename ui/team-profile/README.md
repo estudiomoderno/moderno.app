@@ -80,3 +80,9 @@ Notas combina Sidebar 3, Rich Text Editor 1 y Whiteboard 1 en Base Nova. Ejecuta
 `app/project-notes.js` usa la copia local y la sincronización del proyecto vigentes. Los cuadernos se serializan en `project.note` con el prefijo `moderno-notas/1`; `project.notes` sigue siendo el texto histórico. Las imágenes se guardan mediante el Storage privado existente. La reversión de la interfaz conserva ambos campos y las imágenes de las notas.
 
 Obra compila la composición principal de `@reui/gantt-1` (Project Timeline, Base Nova) en su módulo de carga diferida. Ejecuta `npm run install:project-work-gantt` con la licencia del entorno antes de compilar. El instalador comprueba el recurso completo y conecta su cronograma con los capítulos y trabajos de Moderno.app.
+
+### Explorador de Documentos del proyecto
+
+`project-drive/install.mjs` obtiene Solution Files 1 (Base Nova) y el hook oficial de subida mediante el registro. Las huellas de los recursos originales están en `project-drive/sources.json` y `project-drive/hook-source.json`. Ejecuta `node --use-env-proxy ui/team-profile/project-drive/install.mjs` en Cloud con la licencia ReUI del entorno y `node ui/team-profile/project-drive/build.mjs` para regenerar los recursos públicos.
+
+El explorador deriva sus archivos de los registros autorizados de cada herramienta. Las carpetas propias usan el campo `folder` existente del proyecto y las asignaciones al archivo usan su campo `folder`. La reversión del código conserva referencias, carpetas y archivos.

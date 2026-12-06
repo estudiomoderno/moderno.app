@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (pathname === '/' || !path.extname(pathname)) file = path.join(root, 'index.html');
     let body = await readFile(file);
-    if(path.extname(file)==='.html'&&pathname!=='/brand/project-notes/frame.html'){
+    if(path.extname(file)==='.html'&&!['/brand/project-notes/frame.html','/brand/project-drive/frame.html'].includes(pathname)){
       body=Buffer.from(body.toString()
       .replace('const SUPABASE_URL = "https://auth.moderno.app";', 'const SUPABASE_URL = '+JSON.stringify(safeBackend)+';')
       .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(anonKey)+';')

@@ -50,7 +50,10 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/office-documents/chunks/'+name);
   const noteChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url)))
     .filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas)-[0-9A-Z]+\.js$/.test(name)).sort().map(name=>'brand/project-notes/chunks/'+name);
-  const entries=[...files,...documentChunks,...noteChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
+  const driveAssets=['project-drive.js',...['frame.html','index.js','style.css'].map(name=>'brand/project-drive/'+name)];
+  const driveChunks=(await readdir(new URL('../app/brand/project-drive/chunks/',import.meta.url)))
+    .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/project-drive/chunks/'+name);
+  const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
   entries.push(['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos']);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;
