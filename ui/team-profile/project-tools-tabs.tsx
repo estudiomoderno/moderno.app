@@ -1,23 +1,6 @@
 import { useLayoutEffect, useRef } from "react"
-import {
-  FilesIcon, HardHatIcon, ListChecksIcon, MapIcon, MessagesSquareIcon,
-  NotebookPenIcon, ShoppingCartIcon, StickyNoteIcon, WalletIcon,
-} from "lucide-react"
 import { Tabs, TabsList, TabsTrigger } from "./vendor/reui/tabs"
-
-const icons = {
-  planos: MapIcon, tareas: ListChecksIcon, listas: ShoppingCartIcon, obra: HardHatIcon,
-  diario: NotebookPenIcon, notas: StickyNoteIcon, archivos: FilesIcon, fin: WalletIcon,
-  conversaciones: MessagesSquareIcon,
-}
-
-type Tool = {
-  key: keyof typeof icons
-  label: string
-  open: () => void
-  expanded?: boolean
-  unread?: number
-}
+import { projectToolIcons, type ProjectTools } from "./project-tool-icons"
 
 function reveal(viewport: HTMLDivElement, tab: HTMLElement) {
   const box = viewport.getBoundingClientRect()
@@ -30,7 +13,7 @@ function reveal(viewport: HTMLDivElement, tab: HTMLElement) {
 // Registry source: https://reui.io/r/base-nova/c-tabs-6.json
 // Original c-tabs-6.tsx SHA-256: f2f8e30695eb482eba41101968fdc6855edc9bc159449b1e74708eee8879532b
 // The scrollport replaces the example's max-w-md demo wrapper.
-export function ProjectToolsTabs({ section, tools }: { section: string; tools: Tool[] }) {
+export function ProjectToolsTabs({ section, tools }: ProjectTools) {
   const viewport = useRef<HTMLDivElement>(null)
   const selected = tools.some(tool => tool.key === section) ? section : null
 
@@ -61,7 +44,7 @@ export function ProjectToolsTabs({ section, tools }: { section: string; tools: T
       }}>
         <TabsList className="w-full justify-start" aria-label="Herramientas del proyecto">
           {tools.map(tool => {
-            const Icon = icons[tool.key]
+            const Icon = projectToolIcons[tool.key]
             return <TabsTrigger key={tool.key} value={tool.key} className="flex-none shrink-0 whitespace-nowrap"
               id={"project-tab-" + tool.key}
               aria-controls="project-tab-panel"

@@ -6,6 +6,7 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../app/', import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const previewEnabled = process.argv.slice(2).includes('--preview');
+const projectSidebarEnabled = process.argv.slice(2).includes('--project-sidebar');
 const testHost = 'chsilowzrtumbcofspwv.supabase.co';
 const backend = new URL(process.env.SUPABASE_URL || 'https://sin-configurar.invalid');
 const anonKey = process.env.SUPABASE_ANON_KEY || '';
@@ -17,6 +18,9 @@ if (backend.protocol!=='https:' || backend.username || backend.password || backe
 const safeBackend=backend.origin;
 if(previewEnabled&&backend.hostname!==testHost){
   throw new Error('La vista previa solo se puede abrir contra Moderno Prueba.');
+}
+if(projectSidebarEnabled&&backend.hostname!==testHost){
+  throw new Error('La navegación experimental solo se puede activar en Moderno Prueba.');
 }
 // This is an explicit local test gate. It replaces the published production
 // configuration before the HTML is served from localhost.
@@ -51,6 +55,12 @@ const server = http.createServer(async (req, res) => {
       .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(anonKey)+';')
       .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');')
       .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';'));
+      if(projectSidebarEnabled){
+        const html=body.toString();
+        const shell='<script src="/desktop-shell.js';
+        if(!html.includes(shell))throw new Error('No se encontró la entrada del menú lateral.');
+        body=Buffer.from(html.replace(shell,'<script>window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT=true;</script>\n'+shell));
+      }
       if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');'))throw new Error('No se pudo aislar el HTML');
     }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Security-Policy':"connect-src 'self' "+safeBackend+' wss://'+backend.hostname });

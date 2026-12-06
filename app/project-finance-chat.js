@@ -29,6 +29,7 @@ var ModernoProjectFinanceChat = (() => {
   function suspend() {
     if (!active) return;
     active.frame.hidden = true;
+    if (active.section === 'fin') active.snapshot = null;
     active = null;
   }
   function dispose(entry) {
@@ -208,7 +209,11 @@ var ModernoProjectFinanceChat = (() => {
       return requireCurrent(entry);
     };
     return {
-      calculate: (from, to) => ModernoProjectFinance.calculate(finance(requireFinance()), from, to),
+      calculate: (from, to) => {
+        const p = entry.section === 'fin' && current(entry);
+        // A lazy dashboard can finish rendering after its frame has been hidden.
+        return ModernoProjectFinance.calculate(p ? finance(p) : { entries: [], invoices: [], budget: null, forecast: null }, from, to);
+      },
       currency: value => fmt(value),
       export: (from, to) => {
         const p = requireFinance(), { moves } = ModernoProjectFinance.calculate(finance(p), from, to);

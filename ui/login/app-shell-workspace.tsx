@@ -3,8 +3,10 @@ import {
   ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
   BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
-  PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
+  PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon, PanelLeftIcon,
 } from 'lucide-react';
+import type { ProjectTools } from '../team-profile/project-tool-icons';
+export { projectToolIcons } from '../team-profile/project-tool-icons';
 
 const icons = {
   home: HouseIcon,
@@ -59,6 +61,7 @@ export type Workspace = {
   projects: Project[];
   recent: Project[];
   projectId: string;
+  projectTools?: ProjectTools;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
   commands: { label: string; run: () => void }[];
   listProjects: (Route & { href: string }) | null;
@@ -90,7 +93,7 @@ export type NavItem = Omit<NavChild, 'activate'> & {
   children?: NavChild[];
 };
 
-export function navItems(workspace: Workspace, run: RunAction, requestSearch: () => void): { home?: NavItem; main: NavItem[]; secondary: NavItem[] } {
+export function navItems(workspace: Workspace, run: RunAction, requestSearch: () => void, showProjectMenu?: () => void): { home?: NavItem; main: NavItem[]; secondary: NavItem[] } {
   const child = ({ view, label, current }: Route): NavChild => ({
     id: view, label, isActive: current, activate: () => run(() => workspace.navigate(view)),
   });
@@ -113,6 +116,10 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   }));
   if (listProjects) projects.unshift(child(listProjects));
   const main: NavItem[] = [];
+  if (showProjectMenu) main.push({
+    id: 'project-tools', label: 'Herramientas del proyecto', icon: <PanelLeftIcon aria-hidden="true" />,
+    isActive: false, activate: showProjectMenu,
+  });
   if (projects.length) main.push({
     id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
     isActive: Boolean(workspace.projectId || listProjects?.current), children: projects, search: requestSearch,

@@ -67,18 +67,13 @@ window.ModernoProjectStudio=(()=>{
    toolsHost.remove();toolsHost=null;
   }
  }
- function paintTools(p,ctx,sidebar){
-  if(!toolsHost){
-   toolsHost=document.createElement('div');toolsHost.className='studio-project-tools';
-   toolsResize=new ResizeObserver(sizeLayout);toolsResize.observe(toolsHost);
-  }
-  placeTools();
+ function toolNavigation(p,ctx,sidebar,isMounted=()=>true){
   const activeSection=section(),own=identity();
-  const valid=()=>toolsHost?.isConnected&&inProject()===p&&section()===activeSection&&identity()===own;
+  const valid=()=>isMounted()&&inProject()===p&&section()===activeSection&&identity()===own;
   const actions={
    planos:()=>{
     if(activeSection!=='planos'){projTab('planos');return;}
-    if(sidebar){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}
+    if(sidebar?.isConnected){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}
    },
    tareas:()=>projTab('tareas'),
    listas:()=>{
@@ -112,9 +107,31 @@ window.ModernoProjectStudio=(()=>{
     actions[key]();
    },
   }));
-  mount(toolsHost,{kind:'project-tools',section:activeSection,tools});
+  return {section:activeSection,tools};
  }
- document.addEventListener('moderno:app-shell',placeTools);
+ function navigation(){
+  const p=inProject();
+  if(p)return toolNavigation(p,context(),current?.p===p&&current.sidebar?.isConnected?current.sidebar:null);
+ }
+ function paintTools(p,ctx,sidebar){
+  if(window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true&&document.body.classList.contains('reui-shell-live')){
+   removeTools();
+   ModernoDesktopShell.refresh();
+   return;
+  }
+  if(!toolsHost){
+   toolsHost=document.createElement('div');toolsHost.className='studio-project-tools';
+   toolsResize=new ResizeObserver(sizeLayout);toolsResize.observe(toolsHost);
+  }
+  placeTools();
+  mount(toolsHost,{kind:'project-tools',...toolNavigation(p,ctx,sidebar,()=>toolsHost?.isConnected)});
+ }
+ document.addEventListener('moderno:app-shell',()=>{
+  const p=inProject();
+  if(window.MODERNO_PROJECT_SIDEBAR_EXPERIMENT===true&&p){
+   paintTools(p,context(),current?.p===p?current.sidebar:null);
+  }else placeTools();
+ });
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
   const session=current,{p,context:ctx,sidebar,canvas}=session;
@@ -500,7 +517,7 @@ window.ModernoProjectStudio=(()=>{
   };
   ModernoProjectFinanceChat.show(target,p,sec,{
    details:()=>{ctx.financeDetails=true;render();},
-   read:()=>{if(toolsHost?.isConnected)paintTools(p,ctx);},
+   read:()=>{if(inProject()===p&&section()===sec)paintTools(p,ctx);},
    failure,
   });
  }
@@ -619,5 +636,5 @@ window.ModernoProjectStudio=(()=>{
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
+ return {refresh,navigation,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
 })();

@@ -9,7 +9,7 @@ body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
 #project-window-bar .pw-tools{margin-inline-start:0}
 /* The mobile menu trigger is hidden on desktop, where its wrapper still adds padding. */
 @media(min-width:768px){
- body.project-studio-active #desktop-header:has(#project-window-bar)>:first-child:has(>[data-slot=sidebar-trigger]){display:none}
+ body.project-studio-active #desktop-header:not([data-project-sidebar]):has(#project-window-bar)>:first-child:has(>[data-slot=sidebar-trigger]){display:none}
 }
 body.project-studio-active #project-window-bar{width:100%;min-width:0}
 body.project-studio-active #project-window-bar .pw-tools{flex:none}
@@ -112,6 +112,9 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 }
 
 @media(max-width:767px){
+ body.project-studio-active:has(#moderno-reui-shell[data-project-sidebar-experiment]) #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
+  position:relative;z-index:160
+ }
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
  .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
