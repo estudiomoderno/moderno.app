@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, ShoppingCartIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HardHatIcon, HistoryIcon, ListChecksIcon, MapIcon, PencilIcon, PlusIcon, ShoppingCartIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { Button } from "./vendor/reui/button"
 import { ButtonGroup } from "./vendor/reui/button-group"
@@ -213,8 +213,8 @@ function LayerSection({ title, icon, layers, onChange, open, onOpenChange }: {
   )
 }
 
-export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, container }: {
-  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; container: HTMLElement;
+export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, onWork, container }: {
+  section: string; open?: boolean; onPlans: () => void; onTasks: () => void; onShopping: () => void; onWork: () => void; container: HTMLElement;
 }) {
   return (
     <div className="studio-dock bg-background text-foreground flex items-center gap-1">
@@ -242,6 +242,13 @@ export function ProjectPlanDock({ section, open, onPlans, onTasks, onShopping, c
             <ShoppingCartIcon aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent container={container}>Compras</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<Button type="button" variant={section === "obra" ? "secondary" : "ghost"}
+            size="icon-sm" aria-label="Obra" aria-pressed={section === "obra"} onClick={onWork} />}>
+            <HardHatIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent container={container}>Obra</TooltipContent>
         </Tooltip>
       </ButtonGroup>
     </div>

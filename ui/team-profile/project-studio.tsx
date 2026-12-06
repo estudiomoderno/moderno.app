@@ -57,7 +57,6 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
  if(p.kind==='files')return <ProjectFiles {...p}/>;
  if(p.kind==='finance-summary')return <ProjectFinanceSummary {...p}/>;
- if(p.kind==='work-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de obra"><TabsTrigger value="phases">Seguimiento de fases</TabsTrigger><TabsTrigger value="gantt">Cronograma</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='dock'){
   const items=p.groups.flatMap((g:any)=>g.items);

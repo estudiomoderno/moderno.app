@@ -5976,7 +5976,7 @@ function vProject(){
   </div>
   `}
   
-${tb!=="obra"?"":(function(){ ensureObra(p);
+${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ ensureObra(p);
     const tot = p.obraF.reduce((s,f)=>s+f.items.length,0);
     const done = p.obraF.reduce((s,f)=>s+f.items.filter(x=>x.done).length,0);
     return `
@@ -7744,7 +7744,13 @@ function ensureObra(p){
   }
   p.obraShared = p.obraShared || [];
 }
-function obraToggle(pid,f,i){ obraSnap(pid); const p=state.projects.find(x=>x.id===pid); p.obraF[f].items[i].done=!p.obraF[f].items[i].done; render(); }
+function obraToggle(pid,f,i,checked,redraw=render){
+  const item=state.projects.find(p=>p.id===pid)?.obraF?.[f]?.items?.[i];
+  if(!item||checked===Boolean(item.done))return;
+  obraSnap(pid);
+  item.done=checked??!item.done;
+  redraw();
+}
 function obraDel(pid,f,i){ obraSnap(pid); const p=state.projects.find(x=>x.id===pid); p.obraF[f].items.splice(i,1); render(); }
 function obraAdd(pid,f){
   const el=document.getElementById("obraNew-"+f); if(!el) return;
@@ -11860,7 +11866,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.66";
+const MODERNO_VER="v2.0.67";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14162,7 +14168,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2066"></script>
+<script src="/profile-component.js?v=2067"></script>
 <script src="/projects-overview.js?v=2040"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14193,9 +14199,9 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2027"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2066">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2067">
 <script src="/project-task-detail.js?v=1"></script>
 <script src="/project-shopping.js?v=2066"></script>
-<script src="/project-studio.js?v=2066"></script>
+<script src="/project-studio.js?v=2067"></script>
 </body>
 </html>

@@ -72,3 +72,5 @@ La pestaña activa usa la superficie elevada `--shell-sheet`. Las inactivas comp
 Las pruebas de navegador del índice usan registros ficticios y comprueban las tres vistas, imágenes, filtros, orden, permisos y navegación. Para revertir la fase se revierte su PR y se publica la revisión anterior.
 
 Compras usa `@reui/wishlist-5`, `@reui/wishlist-1`, `@reui/product-grid-3` y `@reui/c-accordion-6` en Base Nova. Ejecuta `npm run install:project-shopping` con la licencia del entorno antes de compilar. El instalador comprueba el código original e incorpora las composiciones de grupos, filas y cuadrícula. Los archivos con licencia se mantienen en `licensed/`.
+
+Obra compila la composición principal de `@reui/gantt-1` (Project Timeline, Base Nova) en su módulo de carga diferida. Ejecuta `npm run install:project-work-gantt` con la licencia del entorno antes de compilar. El instalador comprueba el recurso completo y conecta su cronograma con los capítulos y trabajos de Moderno.app.
