@@ -119,6 +119,11 @@ try:
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
    expect(page.locator('.studio-canvas .plan-editor canvas').first).to_be_visible()
    page.wait_for_function("document.querySelector('.plan-paper')?.clientWidth>0")
+   plan_toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
+   sidebar=page.locator('.studio-plan-sidebar')
+   expect(plan_toggle).to_have_attribute('aria-expanded','true')
+   plan_toggle.click()
+   expect(sidebar).to_be_hidden()
    assert page.locator('.plan-paper').evaluate("e=>getComputedStyle(e).boxShadow==='none'")
    assert page.locator('.studio-layout').evaluate("""layout=>{
     const area=layout.getBoundingClientRect(), canvas=layout.querySelector('.studio-canvas').getBoundingClientRect();
@@ -133,8 +138,6 @@ try:
    page.get_by_role('button',name='Acercar',exact=True).click()
    expect(page.locator('.studio-plan-navigation')).to_contain_text('125%')
    before=page.evaluate('projectPlanDialog.context()')
-   plan_toggle=page.locator('.studio-plan-dock').get_by_role('button',name='Planos',exact=True)
-   sidebar=page.locator('.studio-plan-sidebar')
    plan_toggle.click()
    expect(sidebar.get_by_role('button',name='Plano de prueba.png',exact=True)).to_be_visible()
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_have_count(0)

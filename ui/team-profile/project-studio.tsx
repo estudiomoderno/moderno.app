@@ -75,9 +75,9 @@ function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit,zoomTarget}:{
  page:number;pages:number;zoom:number;onPage:(page:number)=>void;onZoom:(step:number)=>void;onFit:()=>void;zoomTarget?:HTMLElement|null;
 }){
  const zoomControls=(
-  <ButtonGroup aria-label="Zoom del plano">
+  <ButtonGroup aria-label="Zoom del plano" className={zoomTarget?"w-full *:min-w-0 *:flex-[1_1_25%]":undefined}>
    <Button type="button" variant="outline" size="icon" aria-label="Alejar" title="Alejar" disabled={zoom<=.25} onClick={()=>onZoom(-.25)}><MinusIcon aria-hidden="true"/></Button>
-   <ButtonGroupText className="w-16 justify-center" aria-live="polite">{Math.round(zoom*100)}%</ButtonGroupText>
+   <ButtonGroupText className={zoomTarget?"justify-center":"w-16 justify-center"} aria-live="polite">{Math.round(zoom*100)}%</ButtonGroupText>
    <Button type="button" variant="outline" size="icon" aria-label="Acercar" title="Acercar" disabled={zoom>=4} onClick={()=>onZoom(.25)}><PlusIcon aria-hidden="true"/></Button>
    <Button type="button" variant="outline" size="icon" aria-label="Ajustar" title="Ajustar" onClick={onFit}><MaximizeIcon aria-hidden="true"/></Button>
   </ButtonGroup>
