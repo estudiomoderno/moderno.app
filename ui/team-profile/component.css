@@ -20,7 +20,7 @@
 @source "./shopping-add.tsx";
 @source "./new-project.tsx";
 @source "./project-windows.tsx";
-@source "./project-tools-tabs.tsx";
+@source "./project-tools-dock.tsx";
 @source "./projects-overview.tsx";
 @source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-plan-sidebar.tsx";
@@ -339,3 +339,72 @@
 :host(.studio-work-gantt) .obra-timeline{height:var(--studio-work-height,100svh)}
 :host(.studio-work-gantt) [data-gantt-row-id^="chapter:"] [data-slot="gantt-row-checkbox"]{display:none}
 @media (hover:none){:host(.studio-work-gantt) [data-slot="gantt-row-checkbox"]{opacity:1}}
+
+.workbench-dock {
+  position:relative;
+  display:grid;
+  grid-template-rows:repeat(2,var(--project-dock-tile));
+  gap:4px 10px;
+  padding:5px 7px;
+  border:1px solid var(--project-dock-line);
+  border-radius:14px;
+  background:var(--project-dock-surface);
+  box-shadow:var(--project-dock-shadow);
+}
+.workbench-divider {
+  grid-row:1 / 3;
+  justify-self:start;
+  width:1px;
+  margin:4px 0 4px -5px;
+  background:var(--project-dock-line);
+  pointer-events:none;
+}
+.workbench-tool {
+  display:grid;
+  place-items:center;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  color:var(--project-dock-ink);
+  cursor:pointer;
+  transition:background-color 160ms ease,color 160ms ease;
+}
+.workbench-tool:hover {background:var(--project-dock-hover)}
+.workbench-tool[aria-selected="true"] {background:var(--project-dock-active);color:var(--project-dock-active-ink)}
+.workbench-tool:focus-visible {outline:2px solid var(--project-dock-active-ink);outline-offset:1px}
+.workbench-unread {
+  align-self:start;
+  justify-self:end;
+  width:5px;
+  height:5px;
+  margin:5px;
+  border-radius:50%;
+  background:var(--project-dock-active-ink);
+  grid-area:1 / 1;
+}
+.workbench-tool svg {grid-area:1 / 1}
+.workbench-tooltip {
+  position:absolute;
+  inset-block-end:calc(100% + 8px);
+  inset-inline-start:50%;
+  translate:-50% 2px;
+  width:max-content;
+  padding:4px 8px;
+  border-radius:6px;
+  background:var(--project-dock-tooltip);
+  color:var(--project-dock-tooltip-ink);
+  font-size:12px;
+  line-height:18px;
+  visibility:hidden;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 140ms ease,translate 140ms ease;
+}
+.workbench-tool:focus-visible .workbench-tooltip {visibility:visible;opacity:1;translate:-50% 0}
+@media(hover:hover) {
+  .workbench-tool:hover .workbench-tooltip {visibility:visible;opacity:1;translate:-50% 0}
+}
+@media(prefers-reduced-motion:reduce) {
+  .workbench-tool,.workbench-tooltip {transition:none}
+}

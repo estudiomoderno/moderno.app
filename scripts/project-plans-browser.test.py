@@ -279,7 +279,6 @@ try:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[];requests=[]
-   page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
    page.on('request',lambda request:requests.append(request.url))
    page.on('pageerror',lambda error:errors.append(str(error)))
    def route(request):
@@ -357,7 +356,7 @@ try:
    else:
     expect(page.get_by_role('button',name='Abrir menú',exact=True)).to_be_visible()
     tools=page.locator('.studio-project-tools').bounding_box()
-    assert tools['y']+tools['height']<=panel['y']<=bar['y'],(tools,panel,bar)
+    assert panel['y']<=bar['y'] and bar['y']+bar['height']<=tools['y'],(tools,panel,bar)
    sidebar_zoom.get_by_role('button',name='Acercar',exact=True).click()
    expect(sidebar_zoom).to_contain_text('125%')
    toggle.click()

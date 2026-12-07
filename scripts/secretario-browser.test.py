@@ -166,11 +166,13 @@ def wait_for_stable_view(page):
 def assert_secretary_clearance(page):
     page.wait_for_function("""()=>{
       const panel=document.getElementById('moderno-secretary'),sync=document.getElementById('syncTag');
+      const dock=document.querySelector('.studio-project-tools');
       if(!panel||!sync)return false;
       const p=panel.getBoundingClientRect(),s=sync.getBoundingClientRect(),button=panel.querySelector('button[type=submit]')?.getBoundingClientRect();
       if(!button)return false;
-      const disjoint=rect=>rect.right<=s.left||rect.left>=s.right||rect.bottom<=s.top-10||rect.top>=s.bottom+10;
-      return panel.parentElement===document.body&&disjoint(p)&&disjoint(button)&&p.top>=0&&p.bottom<=innerHeight;
+      const disjoint=(rect, obstacle)=>rect.right<=obstacle.left||rect.left>=obstacle.right||rect.bottom<=obstacle.top-10||rect.top>=obstacle.bottom+10;
+      return panel.parentElement===document.body&&disjoint(p,s)&&disjoint(button,s)
+        &&(!dock||disjoint(p,dock.getBoundingClientRect()))&&p.top>=0&&p.bottom<=innerHeight;
     }""")
 
 

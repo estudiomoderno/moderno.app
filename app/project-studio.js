@@ -55,9 +55,7 @@ window.ModernoProjectStudio=(()=>{
  function placeTools(){
   const main=document.querySelector('.main');
   if(!main||!toolsHost)return;
-  if(main.closest('[data-reui-workspace]')){
-   if(main.previousElementSibling!==toolsHost)main.before(toolsHost);
-  }else if(main.firstElementChild!==toolsHost)main.prepend(toolsHost);
+  if(main.nextElementSibling!==toolsHost)main.after(toolsHost);
  }
  function removeTools(){
   toolsResize?.disconnect();toolsResize=null;
@@ -114,11 +112,6 @@ window.ModernoProjectStudio=(()=>{
   if(p)return toolNavigation(p,context(),current?.p===p&&current.sidebar?.isConnected?current.sidebar:null);
  }
  function paintTools(p,ctx,sidebar){
-  if(window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false&&document.body.classList.contains('reui-shell-live')){
-   removeTools();
-   ModernoDesktopShell.refresh();
-   return;
-  }
   if(!toolsHost){
    toolsHost=document.createElement('div');toolsHost.className='studio-project-tools';
    toolsResize=new ResizeObserver(sizeLayout);toolsResize.observe(toolsHost);
@@ -126,12 +119,7 @@ window.ModernoProjectStudio=(()=>{
   placeTools();
   mount(toolsHost,{kind:'project-tools',...toolNavigation(p,ctx,sidebar,()=>toolsHost?.isConnected)});
  }
- document.addEventListener('moderno:app-shell',()=>{
-  const p=inProject();
-  if(window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false&&p){
-   paintTools(p,context(),current?.p===p?current.sidebar:null);
-  }else placeTools();
- });
+ document.addEventListener('moderno:app-shell',placeTools);
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
   const session=current,{p,context:ctx,sidebar,canvas}=session;
@@ -613,12 +601,19 @@ window.ModernoProjectStudio=(()=>{
   if(!plans.length){toast('Selecciona un archivo PDF o DWG.');return;}
   return addFiles(p.id,plans,'planos');
  }
+ function toolContentBottom(bottom){
+  if(!toolsHost?.isConnected)return bottom;
+  const dockTop=toolsHost.getBoundingClientRect().top;
+  const status=document.getElementById('syncTag');
+  const statusLimit=status?.getClientRects().length?status.getBoundingClientRect().top-8:bottom;
+  return Math.min(bottom,dockTop-8,statusLimit);
+ }
  function sizeLayout(){
   const work=document.querySelector('.studio-work-gantt');
   if(work){
    const scroll=work.closest('.main');
    const end=Math.min(innerHeight,scroll?.getBoundingClientRect().bottom??innerHeight);
-   work.style.setProperty('--studio-work-height',Math.max(300,end-work.getBoundingClientRect().top+(scroll?.scrollTop||0)-52)+'px');
+   work.style.setProperty('--studio-work-height',Math.max(300,toolContentBottom(end)-work.getBoundingClientRect().top+(scroll?.scrollTop||0))+'px');
   }
   const layout=current?.layout;
   if(!layout?.isConnected)return;
@@ -636,5 +631,5 @@ window.ModernoProjectStudio=(()=>{
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,navigation,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
+ return {refresh,navigation,toolContentBottom,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
 })();

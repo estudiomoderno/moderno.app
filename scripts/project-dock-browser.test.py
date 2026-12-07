@@ -1,91 +1,292 @@
-"""Project sections and diary in the full app, with fictitious records and no external writes."""
+"""Floating project dock in Moderno Prueba, with fictional records and external requests blocked."""
+import ast
+import os
 from pathlib import Path
-import ast,os,socket,subprocess,time,urllib.request,sys
-from playwright.sync_api import sync_playwright,expect
-repo=Path(__file__).resolve().parents[1]
-output=Path(sys.argv[1]) if len(sys.argv)>1 else None
-if output:output.mkdir(parents=True,exist_ok=True)
-parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
-setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
-with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-origin=f'http://127.0.0.1:{port}'
-server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://sections-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+repo = Path(__file__).resolve().parents[1]
+output = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+if output:
+    output.mkdir(parents=True, exist_ok=True)
+module = ast.parse((repo / 'scripts/shopping-loading-browser.test.py').read_text())
+fixture = next(ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign)
+               and any(isinstance(target, ast.Name) and target.id == 'fixture_setup' for target in node.targets))
+
+with socket.socket() as sock:
+    sock.bind(('127.0.0.1', 0))
+    port = sock.getsockname()[1]
+origin = f'http://127.0.0.1:{port}'
+server = subprocess.Popen(
+    ['node', 'scripts/dev-server.mjs'], cwd=repo,
+    env=dict(os.environ, PORT=str(port), SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',
+             SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+
+top_tools = ['Planos', 'Compras', 'Obra', 'Notas', 'Conversaciones']
+bottom_tools = ['Tareas', 'Finanzas', 'Diario de obra', 'Documentos']
+records = """()=>{
+    ESTUDIO_ID='fixture-sidebar-project';
+    const p=state.projects[0];
+    p.name='Casa Olivo';
+    p.notes='Briefing del proyecto de prueba';
+    const plan=document.createElement('canvas');
+    plan.width=920;plan.height=620;
+    const pen=plan.getContext('2d');
+    pen.fillStyle='#fff';pen.fillRect(0,0,920,620);
+    pen.strokeStyle='#3d4149';pen.lineWidth=7;pen.strokeRect(130,100,660,390);
+    pen.lineWidth=5;pen.beginPath();
+    for(const [x,y,a,b] of [[420,100,420,290],[130,310,385,310],[460,310,790,310],[632,310,632,490]]){
+      pen.moveTo(x,y);pen.lineTo(a,b);
+    }
+    pen.stroke();
+    pen.fillStyle='#545761';pen.font='18px sans-serif';
+    for(const [name,x,y] of [['Salón',236,207],['Comedor',570,207],['Dormitorio',225,398],['Cocina',500,398],['Baño',678,398]]){
+      pen.fillText(name,x,y);
+    }
+    p.files=[{id:'planta-baja',name:'Planta baja.png',type:'image/png',cat:'plano',data:plan.toDataURL(),date:'2026-12-01'}];
+    p.rooms[0].name='Salón';
+    Object.assign(p.rooms[0].sections[0],{name:'Mobiliario',items:[
+      {name:'Mesa de roble',price:390,qty:1,unit:'ud',status:'Pendiente',supplier:'Taller ficticio',sku:'MES-01'},
+      {name:'Lámpara de pared',price:120,qty:2,unit:'ud',status:'Pendiente',supplier:'Taller ficticio',sku:'LAM-01'}
+    ]});
+    p.obraF=[
+      {id:'preparacion',name:'Preparación de obra',start:'2026-12-01',end:'2026-12-08',items:[
+        {id:'replanteo',t:'Replanteo',start:'2026-12-01',end:'2026-12-04',done:true},
+        {id:'proteccion',t:'Protección de suelos',start:'2026-12-05',end:'2026-12-08',done:false}]},
+      {id:'montaje',name:'Montaje',start:'2026-12-09',end:'2026-12-18',items:[
+        {id:'muebles',t:'Instalación de mobiliario',start:'2026-12-09',end:'2026-12-15',done:false}]}
+    ];
+    p.tasks=[{id:1,title:'Tarea de prueba',col:'pend'}];
+    state.projects.push({...structuredClone(p),id:9002,num:'PR-9002',name:'Estudio Norte'});
+    projTab('planos');
+}"""
+
+def capture(page, name):
+    if output:
+        page.evaluate("document.activeElement?.blur()")
+        page.mouse.move(page.viewport_size['width']-1, page.viewport_size['height']-1)
+        page.evaluate("document.fonts.ready")
+        page.screenshot(path=str(output / (name + '.png')), animations='disabled')
+
+def dock(page):
+    return page.get_by_role('tablist', name='Herramientas del proyecto', exact=True)
+
+
+def tool(page, name):
+    return dock(page).get_by_role('tab', name=name, exact=True)
+
+
+def disjoint(a, b):
+    return (a['x'] + a['width'] <= b['x'] + 1 or b['x'] + b['width'] <= a['x'] + 1
+            or a['y'] + a['height'] <= b['y'] + 1 or b['y'] + b['height'] <= a['y'] + 1)
+
+
+def check_geometry(page):
+    bounds = dock(page).bounding_box()
+    area = page.locator('[data-reui-workspace]').bounding_box()
+    assert abs((area['x'] + area['width'] / 2) - (bounds['x'] + bounds['width'] / 2)) <= 1, (bounds, area)
+    assert bounds['y'] + bounds['height'] <= page.viewport_size['height'] - 10
+    assert bounds['x'] >= area['x'] and bounds['x'] + bounds['width'] <= area['x'] + area['width']
+    for control in page.locator('#syncTag, #moderno-secretario-corner button.fixed, .studio-layout [data-slot=button-group]:visible, .studio-plan-navigation [role=group]:visible').all():
+        if control.is_visible():
+            target = control.bounding_box()
+            assert target and disjoint(bounds, target), (control, bounds, target)
+    return bounds
+
+
+def check_columns(page):
+    expect(dock(page).get_by_role('tab')).to_have_text(top_tools + bottom_tools)
+    expect(dock(page).locator('.workbench-divider')).to_have_count(4)
+    top = [tool(page, name).bounding_box() for name in top_tools]
+    bottom = [tool(page, name).bounding_box() for name in bottom_tools]
+    assert len({round(box['y']) for box in top}) == len({round(box['y']) for box in bottom}) == 1
+    assert top[0]['y'] + top[0]['height'] < bottom[0]['y']
+    assert [box['x'] for box in top[:-1]] == [box['x'] for box in bottom]
+    assert all(box['width'] >= (44 if page.viewport_size['width'] <= 520 else 34) for box in top + bottom)
+    active = dock(page).get_by_role('tab', selected=True)
+    inactive = dock(page).get_by_role('tab', selected=False).first
+    assert active.evaluate('e=>getComputedStyle(e).backgroundColor') != inactive.evaluate('e=>getComputedStyle(e).backgroundColor')
+    assert active.evaluate('e=>getComputedStyle(e).color') != inactive.evaluate('e=>getComputedStyle(e).color')
+
+
+def toggle_width(page, expanded):
+    name = 'Desplegar menú lateral' if expanded else 'Comprimir menú lateral'
+    page.get_by_role('button', name=name, exact=True).click()
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width', '260px' if expanded else '64px')
+    page.wait_for_function(
+        "width=>Math.abs(document.querySelector('[data-reui-workspace]').getBoundingClientRect().left-width)<1",
+        arg=260 if expanded else 64,
+    )
+
+
 try:
- for _ in range(100):
-  try:
-   with opener.open(origin,timeout=1) as r:assert 'moderno_pruebas_sections-fixture' in r.read().decode()
-   break
-  except OSError:time.sleep(.05)
- else:raise AssertionError('Official isolated server unavailable')
- with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox'])
-  for width,height in [(1366,900),(1440,900),(1920,1080),(834,900),(390,844),(320,740)]:
-   page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
-   page.on('pageerror',lambda e:errors.append(str(e)))
-   def route(r):
-    if not r.request.url.startswith(origin+'/'):r.abort();return
-    if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
-    r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
-   keys=['tareas','listas','ai','conversaciones','planos','obra','diario','calobra','estudio','pres','mediciones','utilidades','fin','cliente','archivos','ajustes']
-   assert page.locator('.project-dock button').evaluate_all('(bs)=>bs.map(b=>b.id.replace("project-tab-",""))')==keys
-   assert page.locator('.project-dock [role=separator]').count()==3
-   assert page.locator('.project-dock img').evaluate_all('(imgs)=>imgs.every(i=>i.complete&&i.naturalWidth>0)')
-   boxes=page.locator('.project-dock button').evaluate_all('(bs)=>bs.map(b=>{const r=b.getBoundingClientRect();return {x:r.x,y:r.y}})')
-   for start in [0,4,8,12]:
-    a,b,c,d=boxes[start:start+4]
-    assert a['y']==b['y'] and c['y']==d['y'] and a['y']<c['y']
-    assert a['x']==c['x'] and b['x']==d['x'] and a['x']<b['x']
-   assert len(set(page.locator('.project-dock img').evaluate_all('(imgs)=>imgs.map(i=>getComputedStyle(i).filter)')))==1
-   if width>=1100:
-    assert page.locator('.desktop-row').bounding_box()['width']==64
-    page.get_by_role('button',name='Desplegar menú lateral',exact=True).click()
-    page.wait_for_timeout(350)
-    assert page.locator('.desktop-row').bounding_box()['width']==224
-    page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-    page.wait_for_timeout(350)
-   for key in keys:
-    if key in ['estudio','mediciones']:
-     assert page.locator('#project-tab-'+key).get_attribute('aria-disabled')=='true'
-     continue
-    if key=='ajustes':
-     page.locator('#project-tab-ajustes').click()
-     assert page.locator('.overlay.open').count()==1
-     assert page.locator('.project-dock').is_hidden()
-     page.evaluate('closeModal()')
-     continue
-    page.locator('#project-tab-'+key).click()
-    assert page.evaluate('state.projTab')==key
-    assert page.locator('#project-tab-'+key).get_attribute('aria-selected')=='true'
-    dock=page.locator('.project-dock').bounding_box()
-    assert dock['x']>=0 and dock['x']+dock['width']<=width,(width,dock)
-    assert dock['y']>height-180 and dock['y']+dock['height']<=height
-    assert page.locator('.project-dock').evaluate('(e)=>e.scrollWidth<=e.clientWidth')
-   page.locator('#project-tab-archivos').press('Home')
-   assert page.evaluate('state.projTab')=='tareas'
-   page.locator('#project-tab-tareas').press('ArrowRight')
-   assert page.evaluate('state.projTab')=='listas'
-   page.locator('#project-tab-listas').press('End')
-   assert page.evaluate('state.projTab')=='archivos'
-   page.evaluate("projTab('listas')")
-   page.locator('#project-tab-listas').hover()
-   label=page.locator('#project-tab-listas .project-tab-label').bounding_box()
-   assert label['y']+label['height']<page.locator('.project-dock').bounding_box()['y']
-   page.mouse.move(0,0);page.locator('#project-tab-listas').blur()
-   page.wait_for_timeout(350)
-   if output:page.screenshot(path=str(output/f'barra-proyecto-{width}.png'))
-   page.evaluate("state.projects[0].files=[{id:'fixture-plan',name:'Plano.png',type:'image/png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzS0AAAAASUVORK5CYII='}];projectPlanOpen(9001,0)")
-   expect(page.locator('.project-plan-dialog')).to_be_visible()
-   assert page.locator('.project-dock').is_hidden()
-   page.locator('.project-plan-dialog').get_by_role('button',name='Cerrar',exact=True).click()
-   expect(page.locator('.project-dock')).to_be_visible()
-   page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
-   assert page.locator('#project-tab-fin').count()==0
-   assert page.locator('#project-tab-utilidades').count()==0
-   assert not errors,errors
-   assert not writes,writes
-   print(width,'PASS: original icons, order, routes, keyboard, responsive dock, modal isolation, permissions',flush=True)
-   page.close()
-  browser.close()
-finally:server.terminate();server.wait(timeout=5)
+    http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(120):
+        try:
+            with http.open(origin, timeout=1) as response:
+                assert 'moderno_pruebas_chsilowzrtumbcofspwv' in response.read().decode()
+            break
+        except OSError:
+            time.sleep(.05)
+    else:
+        raise AssertionError('No se pudo iniciar Moderno Prueba')
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),
+                                    headless=True, args=['--no-sandbox'])
+        for width, height in [(1440, 900), (1024, 800), (768, 1024), (767, 1024), (390, 844), (320, 700)]:
+            mobile = width < 768
+            page = browser.new_page(viewport={'width': width, 'height': height}, has_touch=mobile)
+            page.emulate_media(reduced_motion='reduce')
+            errors, writes = [], []
+            page.on('pageerror', lambda error: errors.append(error.stack))
+
+            def route(request):
+                url = request.request.url
+                if url.startswith('data:'):
+                    request.continue_()
+                elif not url.startswith(origin + '/'):
+                    request.abort()
+                elif request.request.method not in ('GET', 'HEAD'):
+                    writes.append(request.request.method)
+                    request.abort()
+                else:
+                    request.continue_()
+
+            page.route('**/*', route)
+            page.goto(origin, wait_until='networkidle')
+            page.evaluate(fixture)
+            page.evaluate(records)
+            page.evaluate("syncTag('ok', 'Estado de prueba')")
+            expect(page.locator('.studio-plan-display h2')).to_have_text('Planta baja.png')
+            expect(dock(page)).to_be_visible()
+            expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
+            expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
+            expect(page.locator('#syncTag')).to_be_visible()
+            expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
+            expect(page.get_by_role('navigation', name='Herramientas del proyecto', exact=True)).to_have_count(0)
+            expect(page.get_by_role('button', name='Volver a proyectos', exact=True)).to_have_count(0)
+            expect(page.locator('#project-window-bar').get_by_role('tab', name='PR-9001 Casa Olivo')).to_be_visible()
+            main_menu = page.get_by_role('navigation', name='Menú principal', exact=True)
+            if mobile:
+                page.get_by_role('button', name='Abrir menú', exact=True).click()
+                expect(main_menu).to_be_visible()
+                expect(main_menu.get_by_role('button', name='Oficina', exact=True)).to_be_visible()
+                page.get_by_role('button', name='Cerrar menú', exact=True).click()
+            else:
+                expect(main_menu).to_be_visible()
+                full = check_geometry(page)
+                toggle_width(page, False)
+                compact = check_geometry(page)
+                assert compact['x'] < full['x'] and abs(compact['y'] - full['y']) <= 1
+                toggle_width(page, True)
+
+            for dark, theme in [(False, 'claro'), (True, 'oscuro')]:
+                page.evaluate("dark=>document.body.classList.toggle('dark',dark)", dark)
+                check_columns(page)
+                check_geometry(page)
+                if width in (1440, 390):
+                    if mobile:
+                        tool(page, 'Planos').click()
+                        expect(page.locator('.studio-plan-sidebar')).to_be_hidden()
+                        if dark:
+                            zoom_host = page.locator('.studio-plan-display .studio-plan-navigation')
+                            expect(zoom_host).not_to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+                    capture(page, f'proyectos-{theme}-{width}')
+                    if mobile:
+                        tool(page, 'Planos').click()
+                        expect(page.locator('.studio-plan-sidebar')).to_be_visible()
+            page.evaluate("document.body.classList.remove('dark')")
+            if not mobile:
+                compras = tool(page, 'Compras')
+                tip = compras.locator('.workbench-tooltip')
+                expect(tip).to_be_hidden()
+                compras.hover()
+                expect(tip).to_be_visible()
+                page.mouse.move(width - 1, 1)
+                tool(page, 'Planos').focus()
+                tool(page, 'Planos').press('ArrowRight')
+                expect(compras).to_be_focused()
+                expect(tip).to_be_visible()
+                compras.press('Enter')
+            else:
+                tool(page, 'Compras').click()
+            expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
+            expect(page.locator('.studio-project-shopping').get_by_text('Mesa de roble', exact=True)).to_be_visible()
+            start = check_geometry(page)
+            assert dock(page).evaluate("el=>getComputedStyle(el.getRootNode().host).position") == 'fixed'
+            search = page.locator('.studio-project-shopping').get_by_role('searchbox', name='Buscar producto por nombre, SKU o proveedor')
+            search.fill('lámpara')
+            tool(page, 'Obra').click()
+            expect(page.locator('.studio-work-gantt').get_by_role('button', name='Preparación de obra', exact=True)).to_be_visible()
+            tool(page, 'Compras').click()
+            expect(search).to_have_value('lámpara')
+            assert check_geometry(page) == start
+            page.evaluate('roomMenu(9001,8001)')
+            expect(page.locator('.overlay.open')).to_be_visible()
+            expect(page.locator('.studio-project-tools')).to_be_hidden()
+            page.evaluate('closeModal()')
+            expect(dock(page)).to_be_visible()
+
+            if width in (1440, 390):
+                page.get_by_role('button', name='Abrir otro proyecto', exact=True).click()
+                page.get_by_role('combobox', name='Buscar proyecto para abrir', exact=True).fill('9002')
+                page.get_by_role('option', name='PR-9002 Estudio Norte', exact=True).click()
+                expect(page.get_by_role('tab', name='PR-9002 Estudio Norte')).to_have_attribute('aria-selected', 'true')
+                expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
+                page.get_by_role('tab', name='PR-9001 Casa Olivo').click()
+                expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
+                expect(search).to_have_value('lámpara')
+                for name, target in [
+                    ('Tareas', '.studio-task-board'), ('Diario de obra', '.studio-diary-host'),
+                    ('Notas', '.project-notes-frame'), ('Documentos', '.project-drive-frame'),
+                    ('Finanzas', '.project-finance-chat-frame:visible'), ('Conversaciones', '.project-finance-chat-frame:visible'),
+                ]:
+                    tool(page, name).click()
+                    expect(tool(page, name)).to_have_attribute('aria-selected', 'true')
+                    expect(page.locator(target)).to_be_visible()
+                    expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
+                    if 'frame' in target:
+                        frame = page.locator(target)
+                        expect(frame).to_be_visible()
+                        assert disjoint(check_geometry(page), frame.bounding_box()), target
+                tool(page, 'Planos').click()
+                expect(tool(page, 'Planos')).to_have_attribute('aria-expanded', 'true')
+                expect(page.locator('.studio-plan-sidebar')).to_be_visible()
+                tool(page, 'Planos').click()
+                expect(page.locator('.studio-plan-sidebar')).to_be_hidden()
+                zoom = page.locator('.studio-plan-navigation').get_by_role('button', name='Acercar', exact=True)
+                expect(zoom).to_be_visible()
+                assert disjoint(check_geometry(page), zoom.bounding_box())
+                assistant = page.locator('#moderno-secretario-corner')
+                assistant.get_by_role('button', name='Secretario', exact=True).click()
+                assistant.get_by_role('button', name='Plegar chat', exact=True).click()
+                expect(assistant.get_by_role('button', name='Restaurar chat', exact=True)).to_be_visible()
+                zoom.click()
+                expect(page.locator('.studio-plan-navigation')).to_contain_text('125%')
+
+            page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
+            expect(tool(page, 'Finanzas')).to_have_count(0)
+            expect(tool(page, 'Conversaciones')).to_have_count(0)
+            expect(dock(page).get_by_role('tab')).to_have_count(7)
+            page.evaluate("go('proyectos')")
+            expect(dock(page)).to_have_count(0)
+            if not mobile:
+                expect(main_menu).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            assert not writes, writes
+            assert not errors, errors
+            print(f'{width} PASS: barra flotante, tema, navegación, permisos y espacio para controles', flush=True)
+            page.close()
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)

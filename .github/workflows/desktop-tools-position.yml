@@ -6,10 +6,12 @@ on:
     paths:
       - app/desktop-shell.js
       - app/brand/desktop-shell.css
+      - app/project-studio.js
+      - app/brand/project-studio.css
       - scripts/desktop-shell-browser.test.py
       - scripts/desktop-shell-full-app.test.py
       - scripts/global-project-header-browser.test.py
-      - scripts/project-sidebar-browser.test.py
+      - scripts/project-dock-browser.test.py
       - .github/workflows/desktop-tools-position.yml
 
 permissions:
@@ -27,7 +29,7 @@ jobs:
           - desktop-shell-browser.test.py
           - global-project-header-browser.test.py
           - desktop-shell-full-app.test.py
-          - project-sidebar-browser.test.py
+          - project-dock-browser.test.py
     steps:
       - name: Obtener codigo sin permisos de escritura
         uses: actions/checkout@v4

@@ -273,7 +273,8 @@ var ModernoProjectDrive = (() => {
     const area = entry.anchor.closest('.main')?.getBoundingClientRect();
     const top = Math.max(box.top, area?.top || 0);
     const bottom = Math.min(innerHeight, area?.bottom ?? innerHeight);
-    const height = Math.max(0, bottom - top - 68);
+    const end = window.ModernoProjectStudio?.toolContentBottom?.(bottom) ?? bottom;
+    const height = Math.max(0, Math.min(end, bottom - 68) - top);
     Object.assign(entry.frame.style, { top: top + 'px', left: box.left + 'px', width: box.width + 'px', height: height + 'px' });
     entry.anchor.style.minHeight = height + 'px';
   }

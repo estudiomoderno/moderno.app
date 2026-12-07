@@ -60,7 +60,8 @@ var ModernoProjectFinanceChat = (() => {
     const visibleBottom = visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
     const bottom = Math.min(visibleBottom, area?.bottom ?? innerHeight);
     const reserve = keyboard ? 12 : entry.section === 'conversaciones' && innerWidth <= 480 ? 148 : 69;
-    const height = Math.max(0, bottom - top - reserve);
+    const end = window.ModernoProjectStudio?.toolContentBottom?.(bottom) ?? bottom;
+    const height = Math.max(0, Math.min(end, bottom - reserve) - top);
     Object.assign(entry.frame.style, { top: top + 'px', left: box.left + 'px', width: box.width + 'px', height: height + 'px' });
     entry.anchor.style.minHeight = height + 'px';
   }

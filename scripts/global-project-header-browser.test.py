@@ -48,14 +48,14 @@ try:
    trail=route.locator('[data-slot=breadcrumb-item]')
    bar=header.locator('#project-window-bar')
    tabs=bar.get_by_role('tab')
-   tools=page.get_by_role('navigation',name='Herramientas del proyecto',exact=True)
+   tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
    expect(tabs).to_have_count(1)
    expect(header.locator('[data-slot=breadcrumb]')).to_have_count(0)
    expect(page.locator('#view .crumbs')).to_have_count(0)
-   expect(page.locator('.studio-project-tools,.studio-plan-dock')).to_have_count(0)
+   expect(tools).to_be_visible()
    if width>=768:
-    expect(tools).to_be_visible()
-    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
+    expect(page.get_by_role('navigation',name='Menú principal',exact=True)).to_be_visible()
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
 
    office={'oficina':['Oficina'],'agenda':['Oficina','Agenda'],'informes':['Oficina','Finanzas'],
            'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
