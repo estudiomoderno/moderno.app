@@ -128,6 +128,7 @@ body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!impor
 .studio-layout .studio-plan-navigation{bottom:var(--project-dock-clearance)}
 body.dark .studio-plan-display .studio-plan-navigation{background:var(--app-surface);border-radius:8px}
 body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:var(--project-dock-clearance)}
+body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{--project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 48px)}
 @media(max-width:960px){
  body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:var(--project-dock-clearance)}
 }
@@ -144,6 +145,10 @@ body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-
  .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
  .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px);bottom:calc(var(--project-dock-clearance) + 44px)!important}
+ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{
+  --project-secretary-bottom:calc(var(--project-dock-clearance) + 44px);
+  --project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 80px);
+ }
 }
 
 body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;padding:0!important}

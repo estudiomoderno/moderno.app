@@ -266,6 +266,10 @@ try:
                 zoom = page.locator('.studio-plan-navigation').get_by_role('button', name='Acercar', exact=True)
                 expect(zoom).to_be_visible()
                 assert disjoint(check_geometry(page), zoom.bounding_box())
+                assistant = page.locator('#moderno-secretario-corner')
+                assistant.get_by_role('button', name='Secretario', exact=True).click()
+                assistant.get_by_role('button', name='Plegar chat', exact=True).click()
+                expect(assistant.get_by_role('button', name='Restaurar chat', exact=True)).to_be_visible()
                 zoom.click()
                 expect(page.locator('.studio-plan-navigation')).to_contain_text('125%')
 
