@@ -50,7 +50,7 @@ test('publication checks every public entry/module with no credentials and a fix
  const toolChunks=(await readdir(new URL('../app'+toolRoot+'chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(tools.every(name=>seen.includes(name)));
  assert.ok(toolChunks.length&&toolChunks.every(name=>seen.includes(toolRoot+'chunks/'+name)));
- assert.equal(seen.length,222+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
+ assert.equal(seen.length,224+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
  assert.ok(notesFiles.every(name=>seen.includes(name)));
  assert.ok(notesChunks.every(name=>seen.includes('/brand/project-notes/chunks/'+name)));
  assert.ok(seen.includes('/project-task-detail.js'));
@@ -61,6 +61,8 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(seen.includes('/dwg-preview.js'));
  assert.ok(seen.includes('/project-work-gantt.js'));
  assert.ok(seen.includes('/projects-overview.js'));
+ assert.ok(seen.includes('/project-management.js'));
+ assert.ok(seen.includes('/new-project.js'));
  assert.ok(seen.includes('/project-insights.js'));
  assert.ok(seen.includes('/retire-project-trial.js'));
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));

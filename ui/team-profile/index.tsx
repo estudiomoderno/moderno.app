@@ -8,8 +8,7 @@ import {FinanceToolbar,PageBreadcrumbs} from './page-breadcrumbs';
 import {ShoppingDelete} from './shopping-delete';
 import {MailDelete} from './mail-delete';
 import {ShoppingAdd} from './shopping-add';
-import {NewProject} from './new-project';
-import {EditProject} from './edit-project';
+import {ProjectForm,ProjectManagement} from './new-project';
 import {MailEmoji} from './mail-emoji';
 import {MailProjectPicker} from './mail-project-picker';
 import {MailSettings} from './mail-settings';
@@ -46,9 +45,9 @@ export function mountMailSettings(host:HTMLElement,onError?:()=>void,onReady?:()
 export function mountMailSignature(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailSignature,onError,onReady);}
 export function mountShoppingAdd(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ShoppingAdd,onError,onReady);}
 
-export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,NewProject,onError,onReady);}
+export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectForm,onError,onReady);}
 
-export function mountEditProject(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,EditProject,onError,onReady);}
+export function mountProjectManagement(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectManagement,onError,onReady);}
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
 export function mountDocumentPdfViewer(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentPdfViewer,onError);}

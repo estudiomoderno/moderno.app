@@ -1261,10 +1261,11 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36512"></script>
-<script src="/project-ui.js?v=2068"></script>
+<script src="/project-ui.js?v=2069"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
-<script src="/new-project.js?v=365133"></script>
+<script src="/new-project.js?v=365134"></script>
+<script src="/project-management.js?v=1"></script>
 <script src="/shopping-export.js?v=365113"></script>
 <script src="/plan-annotations.js?v=202.10"></script>
 <script src="/plan-editor.js?v=2044"></script>
@@ -4645,13 +4646,19 @@ function vAjustes(){
   </div>`;
 }
 function trashModal(){
+  const removedProjects=ModernoProjectManagement.trashed(),escape=ModernoDaily.escape;
   modal(`<h3>${ico("m_papelera")} Papelera</h3>
-  <p style="font-size:12px;color:var(--ink-soft);margin-top:4px">Todo lo que borras acaba aquí y puede restaurarse. En la app real se vacía sola a los 30 días.</p>
+  <p style="font-size:12px;color:var(--ink-soft);margin-top:4px">Puedes recuperar los elementos de la papelera. Los proyectos guardados en el estudio se conservan también en Proyectos archivados.</p>
+  ${removedProjects.map(p=>`<div class="entry" style="background:var(--card)">
+    <span class="chip neutral" style="font-size:10px">Proyecto</span> <b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${escape((p.num||'')+' '+p.name)}</b>
+    <small style="color:var(--ink-faint)">${escape(p.deletedFromProjects.date||'')}</small>
+    <button class="chip" style="background:var(--gold);margin-left:auto" onclick="ModernoProjectManagement.restore(${Number(p.id)},true).then(restored=>{if(restored)trashModal()})">↩ Restaurar</button>
+  </div>`).join('')}
   ${state.trash.length?state.trash.map((t,i)=>`<div class="entry" style="background:var(--card)">
     <span class="chip neutral" style="font-size:10px">${t.kind}</span> <b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${t.name}</b>
     <small style="color:var(--ink-faint)">${t.when}</small>
     <button class="chip" style="background:var(--gold);margin-left:auto" onclick="restoreTrash(${i})">↩ Restaurar</button>
-  </div>`).join(""):`<div class="empty" style="padding:18px">La papelera está vacía</div>`}
+  </div>`).join(""):removedProjects.length?'':`<div class="empty" style="padding:18px">La papelera está vacía</div>`}
   <div class="modal-foot">
     <button class="btn btn-ghost" onclick="closeModal();profileMenu()">${ico("atras")} Atrás</button>
     ${state.trash.length?`<button class="btn btn-ghost danger" onclick="askConfirm('¿Vaciar la papelera definitivamente? No se puede deshacer.','Vaciar papelera',()=>{state.trash=[];trashModal()},()=>trashModal())">Vaciar papelera</button>`:""}
@@ -5867,11 +5874,9 @@ function vProjects(){
   ${arch?"":`<p style="margin-top:22px;font-size:12px;color:var(--ink-faint)">Pulsa una tarjeta para abrir el proyecto.</p>`}</div></section>`;
 }
 function toggleArchive(id){
-  const p = state.projects.find(x=>x.id===id);
-  const changeBefore=projectChangeStart(p);
-  p.status = p.status==="Archivado" ? "En progreso" : "Archivado";
-  projectChangeEnd(p,changeBefore);
-  render(); toast(p.status==="Archivado" ? "▣ "+p.num+" archivado" : "↩ "+p.num+" recuperado");
+  const p=state.projects.find(item=>item.id===id);
+  if(p?.status==='Archivado')return ModernoProjectManagement.restore(id);
+  return ModernoProjectManagement.open(id,'archive');
 }
 
 function syncObraContactos(p){
@@ -9321,7 +9326,7 @@ function saveAsTemplateDo(pid){
 }
 function tplDelete(id){ const i=state.projects.findIndex(x=>x.tpl&&x.id===id); if(i<0) return; state.projects.splice(i,1); try{ cloudDirty(); }catch(e){} render(); toast("Plantilla eliminada"); }
 function tplUse(id){return ModernoNewProject.openTemplate(id); }
-function createProject(){
+async function createProject(){
   if(!ModernoNewProject.validate())return;
   const draft=ModernoNewProject.data(),brand=draft.brand,from=draft.from,name=draft.name.trim(),client=draft.client.trim()||null;
   const num=ModernoNewProject.nextNumber(brand);
@@ -9329,93 +9334,23 @@ function createProject(){
   const tplId = draft.template;
   const tpl = state.projects.find(p=>p.tpl && String(p.id)===String(tplId)) || state.projects.find(p=>p.tpl);
   if(from==="tpl" && !tpl){ toast("Aún no hay plantillas de proyecto: guarda una desde el Resumen de cualquier proyecto"); return; }
-  state.counters[brand] = Math.max(Number(state.counters[brand])||0, num);
+  const oldCounter=state.counters[brand];
+  state.counters[brand] = Math.max(Number(oldCounter)||0,num);
   const tasks = from==="tpl" ? cloneTasksWithDeps(tpl.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; }) : [];
   const p = {id:Date.now(), num:projPre(brand)+"-"+num, brand, name, tpl:false, client, status:"En progreso", curPhase:0, tasks,addr:ModernoNewProject.formatAddress(draft),city:draft.city.trim(),country:draft.country.trim(),cp:(draft.cp||'').trim(),type:draft.type};
   if(draft.placeId&&window.ModernoPlaces?.canPersistLocation?.())p.placeId=draft.placeId;
   if(from==="tpl" && tpl){ try{ if(tpl.rooms) p.rooms=tpl.rooms.map(r=>roomCloneData(r,-1)); if(tpl.phases) p.phases=JSON.parse(JSON.stringify(tpl.phases)); if(tpl.obraF) p.obraF=JSON.parse(JSON.stringify(tpl.obraF)).map(f=>({...f,items:(f.items||[]).map(x=>({...x,done:false}))})); }catch(e){} }
-  p.createdBy=meName(); p.createdByMail=meMail(); p.createdAt=p.createdAt||new Date().toISOString(); state.projects.push(p); ModernoNewProject.created(); closeModal(); toast(`Creado ${p.num} · la serie ${BRAND[brand].name} sigue en ${projPre(brand)}-${nextProjNum(brand)}`); go("proyecto",p.id);
+  p.createdBy=meName();p.createdByMail=meMail();p.createdAt=new Date().toISOString();
+  state.projects.push(p);
+  try{await persistEditorCopy();}
+  catch(error){state.projects=state.projects.filter(item=>item!==p);if(state.counters[brand]===num)state.counters[brand]=oldCounter;throw error;}
+  if(!ModernoNewProject.data()){cloudDirty();return;}
+  ModernoNewProject.created();closeModal();cloudDirty();projectOpen(p.id);
 }
-function duplicateProject(id){
-  const src = state.projects.find(p=>p.id===id);
-  modal(`<h3>Duplicar «${src.num} ${src.name}»</h3>
-  <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Se copian las ${src.tasks.length} tareas (a Pendientes, sin fechas). Se asigna el siguiente número de la serie.</p>
-  <label>Marca de destino</label>
-  <div class="opt-pills" id="dpBrand">
-    ${wsOrder.map(k=>`<button class="${src.brand===k?'on':''} ${k==='em'?'b-em':''}" data-b="${k}">${BRAND[k].name||"Mi espacio"} \u00b7 ${projPre(k)}-${nextProjNum(k)}</button>`).join("")}
-  </div>
-  <label>Nombre del nuevo proyecto</label><input id="dpName" value="${src.tpl?"":src.name+" (copia)"}" placeholder="Nombre">
-  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="doDuplicate(${id})">⧉ Duplicar</button></div>`);
-  pills("dpBrand");
+function duplicateProject(id){return ModernoProjectManagement.open(id,'duplicate');}
+function customizeModal(id,mode='data',draft=null){
+  return mode==='appearance'?ModernoProjectManagement.open(id,'appearance'):ModernoProjectEdit.open(id,draft);
 }
-function doDuplicate(id){
-  const src = state.projects.find(p=>p.id===id);
-  const brand = document.querySelector("#dpBrand .on").dataset.b;
-  state.counters[brand]++;
-  const p = {id:Date.now(), num:"PR-"+state.counters[brand], brand, name:document.getElementById("dpName").value||src.name, tpl:false, client:null, status:"En progreso", curPhase:0, tasks:cloneTasksWithDeps(src.tasks, t=>{ t.col="pend"; t.done=false; }), color:src.color||null, icon:src.icon||"", tags:[...(src.tags||[])]};
-  p.rooms=(src.rooms||[]).map(r=>roomCloneData(r,-1));
-  state.projects.push(p); closeModal(); toast(`⧉ Duplicado como ${p.num} con ${p.tasks.length} tareas`); go("proyecto",p.id);
-}
-const SWATCH_HEX = ["#F8E88F","#F6B8CD","#F8C9A4","#B4E4C9","#BFDCF5","#C9B8F0","#EE8B7B","#A9C79B","#E4E1DA","#3A2C27"];
-let cz = null;
-function customizeModal(id,mode="data",draft=null){
-  if(mode!=="appearance"&&window.ModernoProjectEdit)return ModernoProjectEdit.open(id,draft);
-  const p=state.projects.find(x=>x.id===id);if(!p)return;
-  const E=ModernoDaily.escape;
-  cz=draft||{mode,folderPhotos:[...folderPhotoSources(p)],busy:false,color:p.color||null,icon:p.icon||'',tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',status:p.status||'En progreso'};
-  modal(`<div class="project-editor" data-mode="${mode==='appearance'?'appearance':'data'}">
-    <header class="project-editor-header"><div><h3>${mode==='appearance'?'Personalizar proyecto':'Editar datos del proyecto'}</h3><p>${mode==='appearance'?'Elige el color de la carpeta.':'Nombre, estado, cliente y etiquetas.'}</p></div><button class="btn btn-ghost" aria-label="Cerrar edición" onclick="closeModal()">×</button></header>
-    <div class="project-editor-layout">
-      <section class="project-editor-appearance" aria-label="Aspecto de la carpeta">
-        <div id="czPreview"></div>
-        <label>Color de la carpeta</label>
-        <div class="swatches" id="czSw">${['#F5F2EC','#E4E1DA','#D3DDC8','#C9DFF2','#F2D3BE','#F6CBDD','#F8E88F','#3A2C27'].map(h=>`<button type="button" aria-label="Color ${h}" aria-pressed="${folderColors({color:cz.color}).front.toLowerCase()===h.toLowerCase()}" class="${folderColors({color:cz.color}).front.toLowerCase()===h.toLowerCase()?'on':''}" data-c="${h}" style="background:${h}" onclick="czPick('${h}',this)"></button>`).join('')}</div>
-        <div class="project-color-custom"><label for="czNative">Otro color</label><input type="color" id="czNative" value="${folderColors(p).front}" oninput="czPick(this.value)"><label for="czHex" class="sr-only">Código de color</label><input id="czHex" aria-label="Código de color" value="${folderColors(p).front.slice(1).toUpperCase()}" maxlength="6" onchange="czPick('#'+this.value.replace('#',''))"></div>
-        <button class="btn btn-ghost project-neutral" onclick="czPick(null)">Usar beige suave</button>
-      </section>
-      <section class="project-editor-fields" aria-label="Datos del proyecto">
-        <label for="czName">Nombre <small>${E(p.num)}</small></label><input id="czName" value="${E(cz.name)}" oninput="cz.name=this.value;czPreviewDraw(${id})">
-        <label for="czStatus">Estado</label><select id="czStatus" onchange="cz.status=this.value">${['En progreso','En revisión','Entregado','Archivado'].map(x=>`<option ${cz.status===x?'selected':''}>${x}</option>`).join('')}</select>
-        <label for="czClient">Cliente</label><input id="czClient" type="search" autocomplete="off" value="${E(cz.client)}" placeholder="Buscar cliente…" aria-controls="czClientMatches" oninput="projectClientSearch(this.value)"><div id="czClientMatches" class="project-client-matches"></div><button type="button" class="btn btn-ghost project-create-client" onclick="projectClientCreate(${id})">＋ Crear cliente nuevo</button>
-        <label for="czTags">Etiquetas</label><input id="czTags" value="${E(cz.tags)}" placeholder="Reforma, vivienda…" oninput="cz.tags=this.value">
-      </section>
-    </div>
-    <footer class="project-editor-footer"><div><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button id="czSave" class="btn btn-dark" onclick="saveCustomize(${id})">Guardar cambios</button></div></footer>
-  </div>`);
-  czPreviewDraw(id);
-  if(typeof projectDrawerOpen==='function')projectDrawerOpen();
-  if(mode!=='appearance')projectClientSearch(cz.client);
-}
-
-function czPick(c,btn){
-  if(c!==null && !/^#[0-9a-f]{6}$/i.test(c)){toast("Escribe un color de seis caracteres, por ejemplo E4E1DA.");return;}
-  cz.color = c;
-  document.querySelectorAll("#czSw button").forEach(b=>{const on=(b.dataset.c||"").toLowerCase()===(c||"#F5F2EC").toLowerCase();b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
-  const native=document.getElementById("czNative");if(native)native.value=folderColors({color:c}).front;
-  const hx=document.getElementById("czHex"); if(hx) hx.value = folderColors({color:c}).front.slice(1).toUpperCase();
-  czPreviewDraw(cz.__id);
-}
-function czPreviewDraw(id){
-  cz.__id = id;
-  czPhotosDraw();
-  const p = state.projects.find(x=>x.id===id);
-  const c = folderColors({...p, color:cz.color});
-  document.getElementById("czPreview").innerHTML = `
-    <div class="folder" style="--f-front:${c.front};--f-back:${c.back};--f-ink:${c.ink};max-width:230px">
-      <div class="back"></div>
-      ${folderPhotosHtml(cz)}
-      <div class="front"><div class="fname" >${ModernoDaily.escape(p.num)} ${ModernoDaily.escape(cz.name||p.name)}</div></div>
-    </div>`;
-}
-function czPhotosDraw(){
-  const list=document.getElementById('czPhotosList'); if(!list||!cz)return;
-  list.innerHTML=folderPhotoSources(cz).map((src,i)=>'<div><img src="'+src+'" alt="Foto '+(i+1)+'"><button type="button" class="btn btn-ghost" '+(cz.busy?'disabled':'')+' onclick="czRemovePhoto('+i+')">Quitar foto '+(i+1)+'</button></div>').join('');
-  const input=document.getElementById('czPhotosInput'), save=document.getElementById('czSave');
-  if(input)input.disabled=cz.busy||cz.folderPhotos.length>=3;
-  const button=document.getElementById('czPhotosButton');if(button){button.disabled=cz.busy||cz.folderPhotos.length>=3;button.textContent=cz.busy?'Preparando fotos…':cz.folderPhotos.length>=3?'3 fotos añadidas':'Añadir fotos';}
-  if(save)save.disabled=cz.busy;
-}
-function czRemovePhoto(i){if(!cz||cz.busy)return;cz.folderPhotos.splice(i,1);czPreviewDraw(cz.__id);}
 async function folderPhotoThumbnail(file){
   if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>12*1024*1024)throw Error('Elige imágenes JPG, PNG o WEBP de hasta 12 MB.');
   const img=new Image();
@@ -9430,60 +9365,7 @@ async function folderPhotoThumbnail(file){
     throw Error('Esta imagen es demasiado compleja. Prueba con otra más pequeña.');
   }finally{img.src='';}
 }
-async function czAddPhotos(files){
-  const draft=cz, input=document.getElementById('czPhotosInput');if(!draft||draft.busy)return;
-  const picked=Array.from(files||[]);if(!picked.length)return;
-  const status=document.getElementById('czPhotosStatus');
-  if(picked.length>3-draft.folderPhotos.length){status.textContent='Puedes añadir hasta 3 fotos. Selecciona menos imágenes.';input.value='';return;}
-  draft.busy=true;czPhotosDraw();status.textContent='Preparando miniaturas…';
-  try{
-    const photos=[];for(const file of picked)photos.push(await folderPhotoThumbnail(file));
-    if(cz!==draft||!input.isConnected)return;
-    draft.folderPhotos.push(...photos);status.textContent='Fotos preparadas. Pulsa Guardar cambios para aplicarlas.';
-  }catch(e){if(cz===draft&&input.isConnected)status.textContent=e.message||'No se pudo preparar la imagen. Inténtalo de nuevo.';}
-  finally{draft.busy=false;if(cz===draft&&input.isConnected){input.value='';czPreviewDraw(draft.__id);}}
-}
-function saveCustomize(id, keepOpen=false){
-  if(!cz||cz.busy)return;
-  const p = state.projects.find(x=>x.id===id);
-  if(!p)return;
-  if(cz.mode!=='appearance'&&typeof projectClientValidate==='function'&&!projectClientValidate())return;
-  const changeBefore=typeof projectChangeStart==='function'?projectChangeStart(p):null;
-  if(cz.mode!=='appearance'){
-  if(cz.name && cz.name.trim()) p.name = cz.name.trim();
-  // Existing folder photos are retained; this editor no longer modifies them.
-  if(!cz.mode)p.color = cz.color;
-  if(cz.status)p.status=cz.status;
-  const tags=cz.tags.split(",").map(s=>s.trim()).filter(Boolean);
-  if(JSON.stringify(tags)!==JSON.stringify(p.tags||[]))p.tags=tags;
-  p.client = cz.client || null;
-  if(cz.addressChanged){
-    p.addr=ModernoNewProject.formatAddress(cz);p.city=cz.city.trim();p.cp=cz.cp.trim();p.country=cz.country.trim();
-    delete p.placeId;
-    if(cz.placeId&&window.ModernoPlaces?.canPersistLocation?.())p.placeId=cz.placeId;
-    persistSoon();
-  }else if(typeof cz.addr==='string'&&cz.addr!==(p.addr||'')){p.addr=cz.addr.trim();delete p.placeId;persistSoon();}
-  }else{p.color=cz.color;}
-  if(typeof projectChangeEnd==='function')projectChangeEnd(p,changeBefore);
-  if(keepOpen)return true;
-  closeModal(); render(); toast("Cambios guardados ✓");
-  return true;
-}
-function deleteProject(id){
-  if(_accessRole==='colaborador'){toast('Solo un administrador puede eliminar proyectos');return;}
-  const p = state.projects.find(x=>x.id===id);
-  if(!p)return;
-  askConfirm("¿Eliminar «"+ModernoDaily.escape(p.num+" "+p.name)+"»? Se moverá a la Papelera y podrás recuperarlo.","Eliminar proyecto",()=>deleteProjectGo(id));
-  mb.classList.add('project-delete-confirm');
-  const title=mb.querySelector('h3');if(title)title.textContent='Eliminar proyecto';
-}
-function deleteProjectGo(id){
-  if(_accessRole==='colaborador'){toast('Solo un administrador puede eliminar proyectos');return;}
-  const p = state.projects.find(x=>x.id===id);
-  state.trash.unshift({kind:"Proyecto", name:p.num+" "+p.name, data:p, when:hoyEs()});
-  state.projects = state.projects.filter(x=>x.id!==id);
-  toast("Proyecto movido a la Papelera"); go("proyectos");
-}
+function deleteProject(id){return ModernoProjectManagement.open(id,'delete');}
 function trashFile(pid,i){
   const p = state.projects.find(x=>x.id===pid);
   const f = p.files[i];
@@ -11871,7 +11753,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.80";
+const MODERNO_VER="v2.0.81";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14152,7 +14034,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/document-builder.css?v=3605">
 <link rel="stylesheet" href="/brand/menu-finish.css?v=202">
 <link rel="stylesheet" href="/brand/project-compact.css?v=3657">
-<link rel="stylesheet" href="/brand/project-ui.css?v=365153">
+<link rel="stylesheet" href="/brand/project-ui.css?v=365154">
 <style>
 /* Compact page tops; mobile navigation retains its reserved space. */
 @media screen and (min-width:701px){
@@ -14175,12 +14057,12 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/reui-app-shell.js?v=2036"></script>
 <script src="/desktop-shell.js?v=2029"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365148">
-<script src="/project-workspace.js?v=2045"></script>
+<script src="/project-workspace.js?v=2046"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2080"></script>
-<script src="/projects-overview.js?v=2040"></script>
+<script src="/profile-component.js?v=2081"></script>
+<script src="/projects-overview.js?v=2041"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">

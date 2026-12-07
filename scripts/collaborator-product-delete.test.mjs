@@ -6,10 +6,12 @@ test('collaborator can delete a product through the same guarded editItems opera
  vm.createContext(context);vm.runInContext(html.slice(html.indexOf('function delItem('),html.indexOf('let itFiles=')),context);
  assert.equal(context.delItem(0,0),true);assert.equal(edits,1);assert.equal(renders,1);
 });
-test('both project delete entry points refuse collaborator before changing state or opening confirmation',()=>{
- const state={projects:[{id:1}],trash:[]};const messages=[];
- const context={_accessRole:'colaborador',state,toast:m=>messages.push(m),askConfirm:()=>assert.fail('confirmation must not open')};
- vm.createContext(context);vm.runInContext(html.slice(html.indexOf('function deleteProject('),html.indexOf('function trashFile(')),context);
- const before=JSON.stringify(state);context.deleteProject(1);context.deleteProjectGo(1);
- assert.equal(JSON.stringify(state),before);assert.equal(messages.length,2);assert.ok(messages.every(m=>m.includes('administrador')));
+test('collaborators cannot open project deletion, archiving or permanent removal',()=>{
+ const state={projects:[{id:1,status:'En progreso'},{id:2,status:'Archivado',num:'PR-2'}],trash:[]};
+ const context={_accessRole:'colaborador',_accessLoading:false,state,canView:()=>true,byBrand:list=>list,ModernoNewProject:{mount:()=>assert.fail('confirmation must not open')}};
+ vm.createContext(context);
+ vm.runInContext(fs.readFileSync(new URL('../app/project-management.js',import.meta.url),'utf8'),context);
+ const before=JSON.stringify(state);
+ for(const [id,mode] of [[1,'delete'],[1,'archive'],[2,'purge']])context.ModernoProjectManagement.open(id,mode);
+ assert.equal(JSON.stringify(state),before);
 });

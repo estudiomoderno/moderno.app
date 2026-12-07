@@ -2,8 +2,8 @@
 var ModernoProjectsOverview=(()=>{
  'use strict';
  const roles=['admin','miembro','colaborador'];
- const views=['compact','visual','list'];
- let host=null,component=null,failed=false,owner='',view='compact';
+ const views=['visual','list'];
+ let host=null,component=null,failed=false,owner='',view='visual';
  const normalize=value=>String(value??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const pool=()=>byBrand((state.projects||[]).filter(project=>!project.tpl));
  const allowed=()=>!_accessLoading&&!state.portalAnon&&Boolean(state.sessionUser)&&roles.includes(_accessRole)&&canView('proyectos')&&canView('proyecto');
@@ -12,7 +12,8 @@ var ModernoProjectsOverview=(()=>{
  const resolveCover=source=>fileResolveForView({data:source});
  function cover(project){
   try{
-   const file=ClientPortalSite.cover(project),source=fileSrc(file);
+   const photo=folderPhotoSources(project)[0];
+   const file=photo?{data:photo,type:'image/jpeg'}:ClientPortalSite.cover(project),source=fileSrc(file);
    if(!source||!/^image\/(?:jpeg|png|webp)$/i.test(file.type||''))return null;
    const origins=[new URL(SUPABASE_URL).origin,'https://auth.moderno.app','https://cgqtylvaapwbuwqvpjtb.supabase.co'];
    const path=ModernoFiles.storagePath(source,origins);
@@ -30,7 +31,7 @@ var ModernoProjectsOverview=(()=>{
     id,num:num||'',name:name||'Proyecto',client:client||'',status:status||'',
     href:ModernoRouter.path({view:'proyecto',project:id}),
     search:normalize([num,name,client].filter(Boolean).join(' ')),
-    cover:cover(project),notices,
+    color:project.color?folderColors(project).front:null,icon:typeof project.icon==='string'?project.icon:'',cover:cover(project),notices,
     progress:metrics.total?{done:metrics.total-metrics.pending,total:metrics.total,percent:metrics.progress}:null,
     nextDue:metrics.next?.due||null,
    };
@@ -39,6 +40,7 @@ var ModernoProjectsOverview=(()=>{
  function run(scope,action,id,index){
   if(scope!==identity()||!allowed()||state.view!=='proyectos')return;
   if(action==='new'){newProject();return;}
+  if(action==='retry-purge'){ModernoProjectManagement.retryFiles();return;}
   if(action==='archive-view'){projectsArchivedToggle();return;}
   const project=pool().find(project=>project.id===id);
   if(!project)return;
@@ -50,6 +52,7 @@ var ModernoProjectsOverview=(()=>{
    case 'duplicate': duplicateProject(id);break;
    case 'archive': if(_accessRole==='admin')toggleArchive(id);break;
    case 'delete': if(_accessRole!=='colaborador')deleteProject(id);break;
+   case 'purge': if(_accessRole==='admin')ModernoProjectManagement.purge(id);break;
   }
  }
  function cleanup(){
@@ -60,7 +63,12 @@ var ModernoProjectsOverview=(()=>{
   if(host&&host!==current)cleanup();
   if(!current)return;
   const scope=identity();
-  if(owner!==scope){owner=scope;view='compact';}
+  const key=LS_KEY+'_project_view:'+JSON.stringify([ESTUDIO_ID,state.sessionUser?.id||state.sessionUser?.mail,state.brandFilter]);
+  if(owner!==scope){owner=scope;view='visual';try{
+   const saved=localStorage.getItem(key);
+   if(views.includes(saved))view=saved;
+   else if(saved==='compact')localStorage.setItem(key,'visual');
+  }catch{}}
   const recover=()=>queueMicrotask(()=>{
    if(host!==current)return;
    cleanup();failed=true;render();
@@ -70,11 +78,12 @@ var ModernoProjectsOverview=(()=>{
     host=current;
     component=ModernoProfileComponent.mountProjectsOverview(host,recover);
    }
+   const removal=ModernoProjectManagement.stateForOverview();
    component.update({
     scope,rows:projectRows(),query:state.projQ||'',archived:Boolean(state.showArchived),view,
-    canArchive:_accessRole==='admin',canDelete:_accessRole!=='colaborador',
+    canArchive:_accessRole==='admin',canDelete:_accessRole!=='colaborador',canPurge:removal.available,pendingPurge:removal.pending.length,checkingPurge:removal.loading,
     onQuery:value=>{if(scope===identity())state.projQ=value;},
-    onView:value=>{if(scope===identity()&&views.includes(value))view=value;},
+    onView:value=>{if(scope===identity()&&views.includes(value)){view=value;try{localStorage.setItem(key,value);}catch{}}},
     onAction:(...args)=>queueMicrotask(()=>run(scope,...args)),
     resolveCover,
    });
