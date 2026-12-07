@@ -107,7 +107,8 @@ const ModernoProjectNotes=(()=>{
   const anchor=entry.anchor;if(!anchor?.isConnected)return;
   const bounds=anchor.getBoundingClientRect(),scroll=anchor.closest('.main')?.getBoundingClientRect();
   const top=Math.max(bounds.top,scroll?.top??0),bottom=Math.min(innerHeight,scroll?.bottom??innerHeight);
-  const height=Math.max(0,bottom-top-58);
+  const end=window.ModernoProjectStudio?.toolContentBottom?.(bottom)??bottom;
+  const height=Math.max(0,Math.min(end,bottom-58)-top);
   Object.assign(entry.frame.style,{top:top+'px',left:bounds.left+'px',width:bounds.width+'px',height:height+'px'});
   const minSpace=height;
   if(anchor.style.minHeight!==minSpace+'px')anchor.style.minHeight=minSpace+'px';

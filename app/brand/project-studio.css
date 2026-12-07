@@ -1,7 +1,28 @@
 /* Project canvas layout only. ReUI owns the controls inside the shadow roots. */
 html:has(body.project-studio-active),body.project-studio-active{scrollbar-gutter:auto}
+body.project-studio-active {
+ --project-dock-tile:34px;
+ --project-dock-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+ --project-dock-clearance:calc(var(--project-dock-bottom) + var(--project-dock-tile) * 2 + 24px);
+ --project-dock-surface:var(--app-surface);
+ --project-dock-line:var(--ui-line);
+ --project-dock-ink:var(--ink-soft);
+ --project-dock-hover:var(--app-control);
+ --project-dock-active:#edf1ff;
+ --project-dock-active-ink:#314caf;
+ --project-dock-tooltip:var(--ink);
+ --project-dock-tooltip-ink:var(--app-surface);
+ --project-dock-shadow:0 2px 8px #00000014;
+}
+body.project-studio-active.dark {
+ --project-dock-active:#303b59;
+ --project-dock-active-ink:#c1cdff;
+ --project-dock-shadow:0 2px 8px #00000040;
+}
+@media(max-width:520px),(pointer:coarse){body.project-studio-active{--project-dock-tile:44px}}
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
+html body.project-studio-active #moderno-reui-shell .main:not(:has(.studio-panel-canvas)){padding-bottom:var(--project-dock-clearance)!important;scroll-padding-bottom:var(--project-dock-clearance)}
 #desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0}
 body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
 #project-window-bar{display:flex;align-items:center;justify-content:flex-start}
@@ -37,8 +58,13 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 .studio-layout.is-adjustable .studio-shopping{border:0;max-height:none}
 .studio-shopping :is(.shopping-room-header,.shopping-room-tools,.shopping-list-header){flex-wrap:wrap}
 .studio-notes-host{display:block;max-width:1000px;margin:0 auto;padding:24px;min-width:0}
-.studio-project-tools{flex:none;min-width:0;padding-block:4px;background:var(--app-surface)}
-.main>.studio-project-tools{position:sticky;top:0;z-index:46}
+.studio-project-tools {
+ position:fixed;
+ z-index:67;
+ inset:auto auto var(--project-dock-bottom) var(--shell-content-center,50%);
+ translate:-50% 0;
+}
+body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
 .studio-plan-dialog.project-plan-dialog{width:100%;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;background:#fff}
 .studio-plan-dialog>header{min-height:44px;padding:6px 8px;gap:8px}
 .studio-plan-dialog>header>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
@@ -82,41 +108,41 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 @media(max-width:760px){
  .studio-shopping .shopping-room-picker{flex:1 1 160px;min-width:120px}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
- body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px);bottom:calc(14px + env(safe-area-inset-bottom,0px))!important}
+ body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
 }
 /* The Planos workspace uses the secondary column of App Shell 16. */
 .studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
-.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:env(safe-area-inset-bottom,0px);background:var(--app-control)}
+.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:var(--project-dock-clearance);background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
 .plan-task-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
 .plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
 .studio-task-detail-host{position:relative;width:0;height:0;z-index:10000}
 .plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
-body.project-studio-active #toast{bottom:calc(60px + env(safe-area-inset-bottom,0px));pointer-events:none}
-@media(max-width:480px){
- body.project-studio-active #syncTag{bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
- body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:60px}
-}
-body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0 0 calc(60px + env(safe-area-inset-bottom,0px))!important;margin:0}
+body.project-studio-active #toast{bottom:var(--project-dock-clearance);pointer-events:none}
+body.project-studio-active #syncTag{bottom:var(--project-dock-clearance)!important}
+body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!important;margin:0}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
 .studio-plan-display .plan-viewport{inset:0!important}
 .studio-plan-display .plan-status{top:8px}
-.studio-plan-display .studio-plan-navigation{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
-body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{--project-secretary-panel-bottom:104px}
-@media(max-width:1099px){
- body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{--project-secretary-bottom:104px}
+.studio-layout .studio-plan-navigation{bottom:var(--project-dock-clearance)}
+body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:var(--project-dock-clearance)}
+@media(max-width:960px){
+ body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:var(--project-dock-clearance)}
+}
+@media(min-width:761px) and (max-width:960px){
+ body.project-studio-active #syncTag{bottom:calc(var(--project-dock-clearance) + 52px)!important}
 }
 
 @media(max-width:767px){
- body.project-studio-active:has(#moderno-reui-shell[data-project-sidebar-enabled]) #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
+ body.project-studio-active #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
  }
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
  .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
  .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
- body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px)}
+ body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px);bottom:calc(var(--project-dock-clearance) + 44px)!important}
 }
 
 body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;padding:0!important}
@@ -125,7 +151,6 @@ body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;pad
 body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding:0!important}
 .studio-work-gantt{display:block;min-width:0}
 .studio-work-message{padding:1rem}
-.studio-diary-host{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 body.project-studio-active #project-tab-panel.studio-panel-notes{margin:0;padding:0!important}
 .project-notes-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
 

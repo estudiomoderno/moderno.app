@@ -57,7 +57,6 @@ try:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'), headless=True, args=['--no-sandbox'])
         for width in map(int, os.environ.get('MODERNO_DRIVE_TEST_WIDTHS', '1440,390').split(',')):
             page = browser.new_page(viewport={'width': width, 'height': 850})
-            page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
             errors, writes = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
 

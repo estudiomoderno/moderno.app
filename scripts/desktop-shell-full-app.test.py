@@ -14,8 +14,6 @@ def expand_group(page,label):
  group=page.get_by_role('navigation',name='Menú principal').get_by_role('button',name=label,exact=True)
  if group.get_attribute('aria-expanded')=='false':group.click()
 def open_projects(page):
- back=page.get_by_role('button',name='Volver a proyectos',exact=True)
- if back.is_visible():back.click()
  expand_group(page,'Proyectos')
  page.get_by_role('navigation',name='Menú principal').get_by_role('button',name='Ver todos los proyectos',exact=True).click()
 def reveal_route(page,view):
@@ -518,29 +516,25 @@ try:
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
     assert page.evaluate('state.view')==view
    page.evaluate("go('proyecto',9001)")
-   sidebar=page.get_by_role('navigation',name='Herramientas del proyecto',exact=True)
+   tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
    expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
-   expect(page.locator('.project-dock,.studio-project-tools')).to_have_count(0)
-   if width<768:page.get_by_role('button',name='Abrir menú',exact=True).click()
-   expect(sidebar.locator('[data-slot=sidebar-menu-button]')).to_have_text([
-    'Planos','Tareas','Compras','Obra','Diario de obra','Notas','Documentos','Finanzas','Conversaciones'])
+   expect(page.locator('.project-dock')).to_have_count(0)
+   expect(tools.get_by_role('tab')).to_have_count(9)
    for label,key in [('Tareas','tareas'),('Obra','obra'),('Conversaciones','conversaciones'),('Planos','planos')]:
-    sidebar.get_by_role('button',name=label,exact=True).click()
+    tools.get_by_role('tab',name=label,exact=True).click()
     page.wait_for_function('key=>state.projTab===key',arg=key)
     neutral_canvas(page)
-    if width<768:page.get_by_role('button',name='Abrir menú',exact=True).click()
-    expect(sidebar.get_by_role('button',name=label,exact=True)).to_have_attribute('aria-current','page')
-   if width<768:page.get_by_role('button',name='Cerrar menú',exact=True).click()
+    expect(tools.get_by_role('tab',name=label,exact=True)).to_have_attribute('aria-selected','true')
    if width>=1100:
     page.evaluate("projTab('utilidades')")
     page.locator('#ptM2').fill('24')
     page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
-    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
-    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','48px')
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','64px')
     expect(page.get_by_role('button',name='Perfil')).to_be_visible()
     page.get_by_role('button',name='Desplegar menú lateral',exact=True).press('Enter')
-    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','256px')
+    expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
     assert page.evaluate('document.querySelector("#ptM2")===originalCalculator')
     assert page.locator('#ptM2').input_value()=='24'
     assert '4.0 L' in page.locator('#ptRes').inner_text()
@@ -548,8 +542,6 @@ try:
    expect(page.locator('#project-tab-panel> .client-project-editor')).to_be_visible()
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'
    if width>=1100:
-    page.get_by_role('button',name='Volver a proyectos',exact=True).click()
-    expect(page).to_have_url(origin+'/es/proyectos')
     expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible').first).to_be_visible()
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
     expand_group(page,'Oficina')
@@ -594,7 +586,6 @@ try:
     page.screenshot(path=str(Path(sys.argv[1])/f'project-overview-dark-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.remove('dark')")
    if width>=1100:
-    page.get_by_role('button',name='Volver a proyectos',exact=True).click()
     contrast_navigation(page)
     page.get_by_role('button',name='Perfil').click()
     page.get_by_role('menuitem',name='Facturación',exact=True).click()

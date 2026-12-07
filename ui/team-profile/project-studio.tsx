@@ -1,6 +1,6 @@
 import { ProjectPlanSidebar } from "./project-plan-sidebar";
 import { Pattern as ProjectPlansEmpty } from "./project-plans-empty";
-import { ProjectToolsTabs } from "./project-tools-tabs";
+import { ProjectToolsDock } from "./project-tools-dock";
 import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
 import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
@@ -51,7 +51,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='finance-back')return <Button size="sm" variant="outline" onClick={p.onBack}><ArrowLeftIcon/>Volver al resumen</Button>;
  if(p.kind==='finance-chat-error')return <div className="flex items-center justify-between gap-3 p-4" role="alert"><span>No se pudo abrir la conversación.</span><Button variant="outline" onClick={p.onBack}>Reintentar</Button></div>;
  if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
- if(p.kind==='project-tools')return <ProjectToolsTabs {...p}/>;
+ if(p.kind==='project-tools')return <ProjectToolsDock {...p}/>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
  if(p.kind==='plan-sidebar')return <ProjectPlanSidebar {...p}/>;
  if(p.kind==='plans-empty')return <ProjectPlansEmpty onUpload={p.onUpload}/>;

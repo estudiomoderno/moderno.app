@@ -130,7 +130,6 @@ var ModernoDesktopShell=(()=>{
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
    settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
    resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
-   projectTools:projectSidebarEnabled()?window.ModernoProjectStudio?.navigation():undefined,
    officeTrail:officeTrail().map(item=>({...item,href:item.view?ModernoRouter.path({view:item.view}):undefined})),
    navigateCrumb,
    officeHome:{view:'oficina',label:'Ver Oficina',current:state.view==='oficina'},
@@ -146,7 +145,6 @@ var ModernoDesktopShell=(()=>{
    navigate,openProject,mountContent,
   };
  }
- const projectSidebarEnabled=()=>window.MODERNO_PROJECT_SIDEBAR_ENABLED!==false;
  function notify(){document.dispatchEvent(new Event('moderno:app-shell'));}
  function unmount(){
   mounted?.unmount();mounted=null;
@@ -165,7 +163,6 @@ var ModernoDesktopShell=(()=>{
    if(!content)return;
    position=document.createComment('workspace');content.before(position);
    host=document.createElement('div');host.id='moderno-reui-shell';host.className='reui-shell-ui';
-   if(projectSidebarEnabled())host.dataset.projectSidebarEnabled='';
    popups=document.createElement('div');popups.id='moderno-shell-popups';popups.className='reui-shell-ui';
    app.append(host);document.body.append(popups);
    document.body.classList.remove('sbopen');

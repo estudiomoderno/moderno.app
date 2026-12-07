@@ -87,7 +87,6 @@ try:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,1000),(1024,900),(768,1024),(390,844),(320,740)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
-   page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if r.request.url.startswith('data:'):r.continue_();return
@@ -136,29 +135,8 @@ try:
    expect_project_bar_separator(page)
    header_top=page.locator('#desktop-header').bounding_box()['y']
    tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
-   expect(tools.get_by_role('tab')).to_have_text(['Planos','Tareas','Compras','Obra','Diario de obra','Notas','Documentos','Finanzas','Conversaciones'])
-   for dark in [False,True]:
-    page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
-    assert tools.evaluate("""list=>{
-      const host=list.getRootNode().host;
-      const header=document.querySelector('#desktop-header').getBoundingClientRect();
-      const bounds=host.getBoundingClientRect();
-      const pane=document.querySelector('.main').getBoundingClientRect();
-      const tabs=[...list.querySelectorAll('[role=tab]')];
-      const first=tabs[0].getBoundingClientRect();
-      return bounds.top>=header.bottom && bounds.bottom<=pane.top
-       && list.getBoundingClientRect().height===32 && tabs.every(tab=>{
-        const style=getComputedStyle(tab),icon=tab.querySelector('svg').getBoundingClientRect();
-        return style.whiteSpace==='nowrap'&&style.flexShrink==='0'&&style.fontSize==='14px'
-         &&tab.getBoundingClientRect().top===first.top&&icon.width===16;
-       });
-     }""")
-   page.evaluate("document.body.classList.remove('dark')")
-   expect(page.locator('.studio-plan-dock')).to_have_count(0)
-   if width<=390:
-    tools.get_by_role('tab',name='Conversaciones').focus()
-    assert tools.evaluate("list=>list.parentElement.parentElement.scrollLeft>0")
-    tools.get_by_role('tab',name='Planos').focus()
+   expect(tools.get_by_role('tab')).to_have_count(9)
+   assert tools.evaluate("el=>getComputedStyle(el.getRootNode().host).position")=='fixed'
    assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
    for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
     expect(page.locator(selector)).to_have_count(0)

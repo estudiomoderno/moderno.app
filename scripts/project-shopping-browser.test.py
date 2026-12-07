@@ -243,7 +243,6 @@ try:
         widths = [int(value) for value in os.environ.get("MODERNO_SHOPPING_TEST_WIDTHS", "1440,768,390,320").split(",")]
         for width in widths:
             page = browser.new_page(viewport={"width": width, "height": 900}, locale="es-ES")
-            page.add_init_script('window.MODERNO_PROJECT_SIDEBAR_ENABLED=false;')
             page.set_default_timeout(6000)
             errors = []
             writes = []
