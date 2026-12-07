@@ -27,7 +27,8 @@ def expect_project_bar_separator(page):
 def expect_independent_project_tabs(page, count):
  windows=page.locator('#project-window-bar')
  expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
- expect(windows.get_by_role('tab')).to_have_count(count)
+ expect(windows.locator('[role=tab][data-project]')).to_have_count(count)
+ expect(windows.get_by_role('tab',name='Inicio',exact=True)).to_be_visible()
  expect(windows.locator('.pw-folder-track, [data-folder-raised]')).to_have_count(0)
  for dark in [False,True]:
   page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
@@ -35,7 +36,7 @@ def expect_independent_project_tabs(page, count):
   page.wait_for_function("""({count,dark})=>{
    const host=document.querySelector('#project-window-bar .pw-window-host');
    const root=host?.shadowRoot;
-   const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger]')||[]];
+   const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger][data-project]')||[]];
    const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
    if(tabs.length!==count||!active||host.classList.contains('dark')!==dark)return false;
    const reference=active.appendChild(document.createElement('span'));
@@ -151,13 +152,14 @@ try:
     }""",dark), (width,dark,empty.bounding_box(),page.locator('.studio-plans-empty').bounding_box())
    page.evaluate("document.body.classList.remove('dark')")
    windows=page.locator('#project-window-bar')
-   add=windows.get_by_role('button',name='Abrir otro proyecto',exact=True)
+   add=windows.get_by_role('button',name='Nuevo proyecto',exact=True)
    expect(add).to_be_visible()
    expect(windows.locator('.pw-all, .pw-tools, .project-options-control')).to_have_count(0)
    expect(page.locator('#project-tab-panel > .studio-toolbar-host')).to_have_count(0)
    tab_box=windows.get_by_role('tab',selected=True).bounding_box()
    bar_box=windows.bounding_box()
-   assert abs(tab_box['x']-bar_box['x'])<=4 and tab_box['x']<add.bounding_box()['x']
+   home_box=windows.get_by_role('tab',name='Inicio',exact=True).bounding_box()
+   assert abs(home_box['x']-bar_box['x'])<=4 and home_box['x']<tab_box['x']<add.bounding_box()['x']
    expect_project_bar_separator(page)
    header_top=page.locator('#desktop-header').bounding_box()['y']
    tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
@@ -302,11 +304,8 @@ try:
    for _ in range(10):page.get_by_role('button',name='Acercar',exact=True).click()
    page.locator('.plan-viewport').evaluate('e=>{e.scrollLeft=80;e.scrollTop=50}')
    position=page.evaluate('projectPlanDialog.context()')
-   page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
-   page.get_by_role('combobox',name='Buscar proyecto para abrir',exact=True).fill('9002')
-   page.locator('.pw-project-choice').first.click()
+   page.evaluate('projectOpen(9002)')
    page.wait_for_function('state.currentProject===9002')
-   expect(page.get_by_role('button',name='Abrir otro proyecto',exact=True)).to_have_attribute('aria-expanded','false')
    expect(page.locator('#project-window-9002')).to_be_visible()
    if width in [1440,390]:expect_independent_project_tabs(page,2)
    page.evaluate('projectOpen(9001)');page.wait_for_function('state.currentProject===9001&&!!projectPlanDialog?.details()')
@@ -329,7 +328,7 @@ try:
    for id in range(9003,9015):
     page.evaluate('id=>projectOpen(id)',id);page.wait_for_function('id=>state.currentProject===id',arg=id)
     if width in [1440,390] and id==9003:expect_independent_project_tabs(page,3)
-   expect(windows.get_by_role('tab')).to_have_count(14)
+   expect(windows.locator('[role=tab][data-project]')).to_have_count(14)
    expect(windows.get_by_role('tab',selected=True)).to_have_count(1)
    expect(windows.get_by_role('tab').last).to_have_attribute('data-project','9002')
    page.wait_for_function("""()=>{
@@ -353,10 +352,10 @@ try:
    total=page.evaluate('state.projects.length')
    active.press('Delete')
    page.wait_for_function('state.currentProject===9014')
-   expect(windows.get_by_role('tab')).to_have_count(13)
+   expect(windows.locator('[role=tab][data-project]')).to_have_count(13)
    assert page.evaluate('state.projects.length')==total
    windows.locator('button.pw-close[data-project="9012"]').click()
-   expect(windows.get_by_role('tab')).to_have_count(12)
+   expect(windows.locator('[role=tab][data-project]')).to_have_count(12)
    assert page.evaluate('[state.currentProject,state.projects.length]')==[9014,total]
    page.evaluate("""()=>{
     const p=state.projects.find(p=>p.id===state.currentProject);

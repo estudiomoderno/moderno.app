@@ -243,9 +243,7 @@ try:
             expect(dock(page)).to_be_visible()
 
             if width in (1440, 390):
-                page.get_by_role('button', name='Abrir otro proyecto', exact=True).click()
-                page.get_by_role('combobox', name='Buscar proyecto para abrir', exact=True).fill('9002')
-                page.get_by_role('option', name='PR-9002 Estudio Norte', exact=True).click()
+                page.evaluate('projectOpen(9002)')
                 expect(page.get_by_role('tab', name='PR-9002 Estudio Norte')).to_have_attribute('aria-selected', 'true')
                 expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
                 page.get_by_role('tab', name='PR-9001 Casa Olivo').click()

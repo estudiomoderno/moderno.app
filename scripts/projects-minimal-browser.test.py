@@ -54,15 +54,15 @@ try:
    links=overview.get_by_role('link',name=re.compile('^Abrir proyecto PR-'))
    expect(cards).to_have_count(27)
    expect(overview.get_by_role('heading',name='Proyectos',exact=True)).to_have_count(1)
-   expect(page.get_by_role('button',name='Nuevo proyecto',exact=True)).to_have_count(1)
-   expect(modes.get_by_role('button',name='Compacta')).to_have_attribute('aria-pressed','true')
-   expect(cards.first.locator('[data-slot=item]')).to_be_visible()
+   expect(overview.get_by_role('button',name='Nuevo proyecto',exact=True)).to_have_count(1)
+   expect(modes.get_by_role('button',name='Compacta')).to_have_count(0)
+   expect(modes.get_by_role('button',name='Visual')).to_have_attribute('aria-pressed','true')
    expect(cards.first.locator('[data-slot=badge]').first).to_have_text('En progreso')
    expect(cards.first).to_contain_text('1/2 tareas')
    expect(cards.nth(1)).not_to_contain_text('Sin tareas')
    assert cards.first.evaluate("e=>getComputedStyle(e).fontFamily.includes('Moderno ReUI Inter')")
    assert search.evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
-   assert modes.get_by_role('button',name='Compacta').evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
+   assert modes.get_by_role('button',name='Visual').evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
 
    ids=links.evaluate_all("items=>items.map(a=>a.getAttribute('href'))")
@@ -71,7 +71,7 @@ try:
    assert links.evaluate_all("items=>items.map(a=>a.getAttribute('href'))")==ids
    photo=cards.first.locator('img')
    expect(photo).to_have_css('object-position','35% 70%')
-   assert photo.evaluate('e=>Math.round(e.parentElement.getBoundingClientRect().height)')==192
+   assert photo.evaluate('e=>{const b=e.getBoundingClientRect();return Math.abs(b.width/b.height-4/3)<0.02}')
    assert cards.first.locator('[data-slot=card-content]').evaluate('e=>getComputedStyle(e).gap')=='16px'
    assert page.evaluate("coverReads.length>0&&coverReads.every(path=>path.includes(ESTUDIO_ID))")
    expect(cards.nth(1).locator('img')).to_have_count(0)
@@ -88,7 +88,7 @@ try:
    expect(links.first).to_have_attribute('href',ids[-1])
    search.fill('CLIENTE FICTICIO')
    expect(links).to_have_count(14)
-   for label in ['Compacta','Visual','Lista']:
+   for label in ['Visual','Lista']:
     modes.get_by_role('button',name=label).click()
     expect(links).to_have_count(14)
     expect(search).to_have_value('CLIENTE FICTICIO')
@@ -106,14 +106,14 @@ try:
    expect(links).to_have_count(18)
    overview.get_by_role('menuitem',name='Quitar filtros').click()
    expect(links).to_have_count(27)
-   modes.get_by_role('button',name='Compacta').click()
+   modes.get_by_role('button',name='Visual').click()
    assert page.evaluate('JSON.stringify(state.projects)===before')
    assert links.first.evaluate("e=>{const click=new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true});e.dispatchEvent(click);return !click.defaultPrevented}")
    links.first.focus()
    links.first.press('Space')
    page.wait_for_function('state.currentProject===9126')
    page.evaluate("go('proyectos')")
-   expect(modes.get_by_role('button',name='Compacta')).to_have_attribute('aria-pressed','true')
+   expect(modes.get_by_role('button',name='Visual')).to_have_attribute('aria-pressed','true')
    page.locator('#project-window-bar .pw-close[data-project="9126"]').click()
    expect(page.locator('#project-window-9126')).to_have_count(0)
    assert page.evaluate('JSON.stringify(state.projects)===before')
@@ -130,7 +130,7 @@ try:
     assert cards.first.evaluate('e=>getComputedStyle(e).backgroundColor!==getComputedStyle(e).color')
     modes.get_by_role('button',name='Lista').click()
     expect(overview.locator('[data-slot=data-grid-table]')).to_be_visible()
-    modes.get_by_role('button',name='Compacta').click()
+    modes.get_by_role('button',name='Visual').click()
     page.evaluate("document.body.classList.remove('dark')")
 
    page.evaluate("makeProjects(360)")
@@ -147,7 +147,7 @@ try:
    for count in [0,1]:
     page.evaluate('(n)=>makeProjects(n)',count);expect(links).to_have_count(count)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
-   modes.get_by_role('button',name='Compacta').click()
+   modes.get_by_role('button',name='Visual').click()
 
    if width in [1440,390]:
     page.evaluate("makeProjects(3);window.before=JSON.stringify(state.projects)")
@@ -158,6 +158,8 @@ try:
     action=row.get_by_role('button',name=re.compile('^Acciones de'))
     action.click()
     overview.get_by_role('menuitem',name='Archivar proyecto',exact=True).click()
+    confirmation=page.get_by_role('alertdialog',name='Archivar proyecto')
+    confirmation.get_by_role('button',name='Archivar proyecto',exact=True).click()
     expect(cards).to_have_count(2)
     search.fill('PR-9100')
     expect(links).to_have_count(1)
@@ -187,7 +189,7 @@ try:
     expect(overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True)).to_have_count(0)
     expect(overview.get_by_role('menuitem',name='Archivar proyecto',exact=True)).to_have_count(0)
     overview.get_by_role('menuitem',name='Editar datos',exact=True).click()
-    drawer=page.locator('.new-project-sheet-host [data-slot=sheet-content]')
+    drawer=page.locator('.new-project-sheet-host [data-project-form]')
     expect(drawer).to_have_accessible_name('Editar proyecto')
     drawer.get_by_role('button',name='Cancelar',exact=True).click()
     expect(drawer).to_have_count(0)
@@ -195,12 +197,12 @@ try:
     if width==1440:
      cards.nth(1).get_by_role('button',name=re.compile('^Acciones de')).click()
      overview.get_by_role('menuitem',name='Duplicar proyecto',exact=True).click()
-     expect(page.locator('#dpName')).to_have_value('Casa ficticia 2 (copia)')
-     page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+     expect(page.locator('#project-copy-name')).to_have_value('Casa ficticia 2 (copia)')
+     page.locator('.new-project-sheet-host').get_by_role('button',name='Cancelar',exact=True).click()
      cards.nth(1).get_by_role('button',name=re.compile('^Acciones de')).click()
      overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True).click()
-     expect(page.locator('#modalBox')).to_contain_text('Papelera')
-     page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+     expect(page.get_by_role('alertdialog',name='Eliminar proyecto')).to_contain_text('Papelera')
+     page.locator('.new-project-sheet-host').get_by_role('button',name='Cancelar',exact=True).click()
      assert page.evaluate('state.projects.some(project=>project.id===9101)')
     overview.get_by_role('button',name='Nuevo proyecto',exact=True).click()
     expect(drawer).to_have_accessible_name('Nuevo proyecto')
@@ -209,7 +211,7 @@ try:
 
    assert not writes,writes;assert not errors,errors
    assert not any('otro-estudio.invalid' in url for url in external),external
-   print(width,'PASS: Nova, compacta/visual/lista, portada, búsqueda, filtros, orden, paginación y permisos',flush=True)
+   print(width,'PASS: Nova, visual/lista, portada, búsqueda, filtros, orden, paginación y permisos',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

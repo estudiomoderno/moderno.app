@@ -11,7 +11,7 @@ files.push('unsaved-changes.js','agenda-grid.js','document-editor.js','document-
  'gestoria.js', ...['pdf.js','pdf.worker.js','writer.js','LiberationSans-Regular.ttf','LiberationSans-Bold.ttf','LiberationSerif-Regular.ttf','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm','cmaps/UniJIS-UCS2-H.bcmap'].map(name=>'brand/document-pdf/'+name));
 files.push('project-shopping.js','project-studio.js','brand/project-studio.css','project-work-gantt.js','project-task-detail.js','brand/planos/check-square-offset-light.svg','brand/planos/integraciones/rayon.avif');
 files.push('project-notes.js','brand/project-notes/frame.html','brand/project-notes/index.js','brand/project-notes/index.css','brand/project-notes/style.css');
-files.push('projects-overview.js','project-insights.js');
+files.push('projects-overview.js','project-management.js','new-project.js','project-insights.js');
 files.push('catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css');
 files.push('router.js','retire-project-trial.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');

@@ -1,29 +1,27 @@
 import {Button} from './vendor/reui/button';
 import {Separator} from './vendor/reui/separator';
 import {createPortal} from 'react-dom';
-import {Autocomplete,AutocompleteContent,AutocompleteEmpty,AutocompleteInput,AutocompleteItem,AutocompleteList} from './vendor/reui/autocomplete';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
-import {PlusIcon,XIcon} from 'lucide-react';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
+import {HouseIcon,PlusIcon,XIcon} from 'lucide-react';
+import {useEffect,useRef} from 'react';
 
-type ProjectTab = {id:string;title:string;selected:boolean};
-type ProjectOption = {id:string;value:string;search:string};
+type ProjectTab = {id:string;title:string;selected:boolean;color:string|null;icon:string};
 type ProjectWindowsProps = {
  tabs:ProjectTab[];
- projects:ProjectOption[];
- searchOpen:boolean;
- onSearchToggle:()=>void;
- onSearchClose:(focus?:boolean)=>void;
+ homeSelected:boolean;
+ onHome:()=>boolean;
+ onCreate:()=>void;
  onOpen:(id:string)=>boolean;
  onClose:(id:string)=>boolean;
  container:HTMLElement;
  separatorTarget?:HTMLElement|null;
 };
 
-function OpenProjectTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'onOpen'|'onClose'>){
+function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'homeSelected'|'onHome'|'onOpen'|'onClose'>){
  const viewport=useRef<HTMLDivElement>(null);
  const activeIndex=tabs.findIndex(tab=>tab.selected);
- const selected=tabs[activeIndex]?.id;
+ const selected=homeSelected?'home':tabs[activeIndex]?.id;
  useEffect(()=>{
   const scrollport=viewport.current;
   const track=scrollport?.firstElementChild;
@@ -33,8 +31,10 @@ function OpenProjectTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'
    if(!active||!scrollport.clientWidth)return;
    const bounds=scrollport.getBoundingClientRect();
    const tab=active.getBoundingClientRect();
+   if(active.hasAttribute('data-home')){scrollport.scrollLeft=0;return;}
+   const pinned=scrollport.querySelector('[data-home]')?.getBoundingClientRect().width??0;
    if(tab.right>bounds.right)scrollport.scrollLeft+=tab.right-bounds.right;
-   else if(tab.left<bounds.left)scrollport.scrollLeft+=tab.left-bounds.left;
+   else if(tab.left<bounds.left+pinned)scrollport.scrollLeft+=tab.left-bounds.left-pinned;
   };
   const observer=new ResizeObserver(reveal);
   observer.observe(track);
@@ -42,14 +42,19 @@ function OpenProjectTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'
   return ()=>observer.disconnect();
  },[activeIndex,selected,tabs.length]);
  if(!tabs.length)return null;
- return <Tabs ref={viewport} value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!onOpen(value))event.cancel();}}
+ return <Tabs ref={viewport} value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!(value==='home'?onHome():onOpen(value)))event.cancel();}}
   className="pw-tabs">
   <TabsList aria-label="Proyectos abiertos" className="h-auto! w-max justify-start gap-1 bg-transparent px-0 py-1">
+   <TabsTrigger value="home" id="project-window-home" data-home="" aria-controls="view"
+    aria-label="Inicio" title="Inicio" className="sticky start-0 z-10 h-8 w-8 shrink-0 bg-muted data-active:border-border dark:data-active:border-input">
+    <HouseIcon aria-hidden="true"/>
+   </TabsTrigger>
    {tabs.map(tab=><div key={tab.id} role="presentation" className="pw-tab relative w-36 flex-none sm:w-48">
     <TabsTrigger value={tab.id} id={'project-window-'+tab.id} data-project={tab.id} aria-controls="view"
      title={tab.title} aria-label={tab.title}
      className="h-8 w-full justify-start bg-muted ps-3 pe-8 data-active:border-border dark:data-active:border-input"
      onClick={()=>{if(tab.selected)onOpen(tab.id);}}>
+     {(tab.color||tab.icon)&&<span className="size-3 shrink-0 rounded-sm text-[10px] leading-3" style={{backgroundColor:tab.color||undefined}} aria-hidden="true">{tab.icon}</span>}
      <span className="truncate">{tab.title}</span>
     </TabsTrigger>
     <Button type="button" variant="ghost" size="icon-xs" className="pw-close"
@@ -62,34 +67,21 @@ function OpenProjectTabs({tabs,onOpen,onClose}:Pick<ProjectWindowsProps,'tabs'|'
  </Tabs>;
 }
 
-export function ProjectWindows({tabs,projects,searchOpen,onSearchToggle,onSearchClose,onOpen,onClose,container,separatorTarget}:ProjectWindowsProps){
- const [query,setQuery]=useState(''),input=useRef<HTMLInputElement>(null);
- const norm=(value:string)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const matches=useMemo(()=>projects.filter(item=>norm(item.search).includes(norm(query))).slice(0,50),[projects,query]);
- useEffect(()=>{setQuery('');if(searchOpen)input.current?.focus();},[searchOpen]);
- return <div className="pw-window-controls flex items-center gap-1" data-search-open={searchOpen}>
-  <OpenProjectTabs tabs={tabs} onOpen={onOpen} onClose={onClose}/>
-  {separatorTarget&&createPortal(
-   <Separator className="pw-bar-separator" data-orientation="horizontal" aria-hidden="true"/>,
-   separatorTarget
-  )}
-  <div className="pw-search-group">
-   <Button variant="ghost" size="icon" className="pw-add" aria-label="Abrir otro proyecto" title="Abrir otro proyecto" aria-expanded={searchOpen} aria-controls="project-inline-search" onClick={onSearchToggle}>
-    <PlusIcon aria-hidden="true"/>
-   </Button>
-   <div id="project-inline-search" className="pw-search-collapse" data-open={String(searchOpen)} inert={!searchOpen}>
-    <div className="pw-search-inner w-full max-w-xs">
-     <Autocomplete items={matches} filter={null} value={query} onValueChange={setQuery} itemToStringValue={(item:any)=>item.value} autoHighlight onOpenChange={(open,details)=>{if(!open&&details.reason==='escape-key')onSearchClose(true);}}>
-      <AutocompleteInput ref={input} placeholder="Buscar proyecto" aria-label="Buscar proyecto para abrir" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();onSearchClose(true);}}}/>
-      {searchOpen&&<AutocompleteContent container={container}>
-       <AutocompleteEmpty>No hay proyectos que coincidan.</AutocompleteEmpty>
-       <AutocompleteList>
-        {(item:ProjectOption)=><AutocompleteItem key={item.id} value={item} className="pw-project-choice" onClick={()=>onOpen(item.id)}>{item.value}</AutocompleteItem>}
-       </AutocompleteList>
-      </AutocompleteContent>}
-     </Autocomplete>
-    </div>
-   </div>
+export function ProjectWindows({tabs,homeSelected,onHome,onCreate,onOpen,onClose,container,separatorTarget}:ProjectWindowsProps){
+ return <TooltipProvider>
+  <div className="pw-window-controls flex items-center gap-1">
+   <OpenProjectTabs {...{tabs,homeSelected,onHome,onOpen,onClose}}/>
+   {separatorTarget&&createPortal(
+    <Separator className="pw-bar-separator" data-orientation="horizontal" aria-hidden="true"/>,
+    separatorTarget
+   )}
+   <Tooltip>
+    <TooltipTrigger render={<Button type="button" variant="ghost" size="icon" className="pw-add"
+     aria-label="Nuevo proyecto" onClick={onCreate}/>}>
+     <PlusIcon aria-hidden="true"/>
+    </TooltipTrigger>
+    <TooltipContent container={container}>Nuevo proyecto</TooltipContent>
+   </Tooltip>
   </div>
- </div>;
+ </TooltipProvider>;
 }

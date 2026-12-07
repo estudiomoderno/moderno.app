@@ -343,41 +343,17 @@ function projectClientCard(name){
  projectDrawerOpen();
  const close=document.createElement('button');close.type='button';close.className='btn btn-ghost project-drawer-close';close.setAttribute('aria-label','Cerrar ficha del cliente');close.textContent='×';close.onclick=closeModal;mb.prepend(close);
 }
-function projectClientSearch(query){
- if(!cz)return;
- const box=document.getElementById('czClientMatches');if(!box)return;
- const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(),q=norm(query),E=ModernoDaily.escape;
- const matches=(state.clients||[]).filter(c=>c.type==='Cliente'&&norm(c.name).includes(q));
- box.innerHTML=`<button type="button" class="project-client-choice" data-name="" onclick="projectClientChoose(this.dataset.name)">Sin cliente</button>`+matches.map(c=>`<button type="button" class="project-client-choice ${cz.client===c.name?'is-selected':''}" data-name="${E(c.name)}" onclick="projectClientChoose(this.dataset.name)">${E(c.name)}</button>`).join('')+(matches.length?'':'<p>No hay clientes que coincidan.</p>');
-}
-function projectClientChoose(name){
- if(!cz)return;cz.client=name;
- const input=document.getElementById('czClient');if(input)input.value=name;
- projectClientSearch(name);
-}
-function projectClientValidate(){
- const input=document.getElementById('czClient');if(!input)return true;
- const name=input.value.trim();
- if(!name){cz.client='';return true;}
- // An unchanged historical contact is retained even if no longer in the agenda.
- if(name===cz.client)return true;
- const found=state.clients.find(c=>c.type==='Cliente'&&c.name===name);
- if(found){cz.client=found.name;return true;}
- toast('Selecciona un cliente existente de la lista.');input.focus();return false;
-}
 let projectClientDraft=null;
-function projectClientCreate(id){
- const draft={...cz,folderPhotos:[...(cz.folderPhotos||[])]},query=document.getElementById('czClient')?.value.trim()||'';
- projectClientDraft={id,draft};state.afterClient='projectedit';clientModal(-1,'Cliente');
- const name=document.getElementById('clName');if(name)name.value=query;
- // Keep the existing contact form and validation; return explicitly to the project draft.
+function projectClientCreate(id,draft){
+ projectClientDraft={id,draft:{...draft},owner:fileViewIdentity()};state.afterClient='projectedit';clientModal(-1,'Cliente');
+ const name=document.getElementById('clName');if(name)name.value=draft.client||'';
  const cancel=mb.querySelector('.modal-foot .btn-ghost');if(cancel)cancel.onclick=()=>projectClientCreateReturn();
 }
 function projectClientCreateReturn(name){
  const saved=projectClientDraft;projectClientDraft=null;state.afterClient=null;
- if(!saved)return;
+ if(!saved||saved.owner!==fileViewIdentity())return;
  if(name)saved.draft.client=name;
- customizeModal(saved.id,saved.draft.mode,saved.draft);
+ customizeModal(saved.id,'data',saved.draft);
 }
 if(typeof document!=='undefined'){
  document.addEventListener('click',event=>{const picker=document.querySelector('.shopping-room-picker');if(picker&&!picker.contains(event.target))shoppingRoomPickerClose();});
@@ -613,71 +589,56 @@ async function projectDiaryPhoto(pid,id,index){
  modal(`<h3>Foto de la visita</h3><img ${fileImageAttrs(file.data)} alt="${ModernoDaily.escape(file.name)}" style="display:block;width:100%;max-height:70vh;object-fit:contain"><div class="btn-row"><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
 }
 
-/* Data editor: original Sheet, existing cz validation and save implementation. */
+/* Shared project dialog edit transaction and unsaved change guard. */
 var ModernoProjectEdit=(()=>{
  let entry=null;
- const ids={name:'czName',status:'czStatus',client:'czClient',addr:'czAddr',tags:'czTags',street:'czStreet',number:'czNumber',address2:'czAddress2',city:'czCity',province:'czProvince',cp:'czCp',country:'czCountry',placeId:'czPlaceId'};
- const identity=()=>JSON.stringify([typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole]);
- const allowed=()=>!_accessLoading&&['admin','colaborador','miembro'].includes(_accessRole)&&canView('proyecto');
- const current=()=>entry&&entry.owner===identity()&&entry.draft===cz&&allowed()&&state.projects.some(p=>String(p.id)===String(entry.id));
- function cleanup(){const old=entry;entry=null;if(old){old.component?.unmount();old.host?.remove();}document.getElementById('overlay')?.classList.remove('new-project-enhanced-overlay','new-project-native-overlay');const box=document.getElementById('modalBox');box?.classList.remove('new-project-enhanced','new-project-native');box?.removeAttribute('aria-hidden');}
- function change(key,value){if(!current()||!Object.hasOwn(ids,key))return;value=String(value);if(key!=='client')cz[key]=value;if(['street','number','address2','city','province','cp','country','placeId'].includes(key)){cz.addressChanged=true;if(key!=='placeId')cz.placeId='';cz.addr=ModernoNewProject.formatAddress(cz);}const input=document.getElementById(ids[key]);if(input&&input.value!==value)input.value=value;}
- function save(keepOpen=false){
-  if(!current()){toast('La sesión ha cambiado. Vuelve a abrir Editar proyecto.');return false;}
-  if(!cz.name.trim()){toast('Escribe el nombre del proyecto.');return false;}
-  if(!projectClientValidate()){entry.host?.shadowRoot?.querySelector('#ep-client')?.focus();return false;}
-  return saveCustomize(entry.id,keepOpen);
+ const addressKeys=['street','number','address2','city','province','cp','country','placeId'];
+ const allowed=p=>p&&!p.tpl&&!_accessLoading&&['admin','colaborador','miembro'].includes(_accessRole)&&canView('proyecto')&&byBrand([p]).includes(p);
+ function project(){return entry&&entry.owner===fileViewIdentity()?state.projects.find(p=>p.id===entry.id&&allowed(p)):null;}
+ function cleanup(){entry=null;}
+ function change(key,value){
+  if(!project()||!['name','status','client','type','tags',...addressKeys].includes(key))return;
+  if(addressKeys.includes(key)){entry.draft.addressChanged=true;if(key!=='placeId')entry.draft.placeId='';}
+  entry.draft[key]=String(value);
  }
- function data(values,client=values.client){
-  const keys=['name','status','tags','street','number','address2','city','province','cp','country','placeId'];
-  return JSON.stringify([String(client||'').trim(),...keys.map(key=>String(values[key]??'').trim())]);
+ function data(values){return JSON.stringify(['name','status','tags','client','type',...addressKeys].map(key=>String(values[key]??'').trim()));}
+ async function save(){
+  const p=project(),active=entry;
+  if(!p||!active)throw Error('La sesión o el proyecto han cambiado.');
+  const draft=active.draft, name=draft.name.trim(),client=draft.client.trim();
+  if(!name||name.length>200)throw Error('Escribe un nombre de hasta 200 caracteres.');
+  if(client&&client!==active.originalClient&&!ModernoNewProject.clientNames().includes(client))throw Error('Selecciona un cliente existente de la lista.');
+  const changeBefore=projectChangeStart(p);
+  const values={name,client:client||null,type:draft.type,status:p.status==='Archivado'?p.status:draft.status,tags:draft.tags.split(',').map(tag=>tag.trim()).filter(Boolean)};
+  if(draft.addressChanged)Object.assign(values,{
+   addr:ModernoNewProject.formatAddress(draft),city:draft.city.trim(),cp:draft.cp.trim(),country:draft.country.trim(),
+   placeId:draft.placeId&&window.ModernoPlaces?.canPersistLocation?.()?draft.placeId:undefined,
+  });
+  return ModernoProjectManagement.persistFields(p,values,changeBefore,()=>entry===active&&Boolean(project()));
  }
  function navigate(next=render){
-  if(!current())return false;
+  if(!project())return false;
   const active=entry;
-  const valid=()=>entry===active&&current();
+  const valid=()=>entry===active&&Boolean(project());
   const leave=()=>{if(valid()){closeModal();next();}};
-  if(data(cz,document.getElementById(ids.client)?.value??cz.client)===active.baseline){leave();return true;}
-  return ModernoUnsavedChanges.show({
-    primaryLabel:'Guardar cambios',valid,leave,
-    async save(){
-      const project=state.projects.find(item=>item.id===active.id);
-      if(!project)return false;
-      const keys=['name','status','tags','client','addr','city','cp','country','placeId'];
-      const previous=new Map(keys.map(key=>[key,{exists:Object.hasOwn(project,key),value:project[key]}]));
-      const hadComments=Object.hasOwn(project,'comments'),comments=project.comments?.length||0;
-      if(!save(true))throw Error('Revisa el nombre y el cliente del proyecto antes de guardar.');
-      const added=project.comments?.[comments];
-      try{await persistEditorCopy();}
-      catch(error){
-        for(const [key,value] of previous){if(value.exists)project[key]=value.value;else delete project[key];}
-        if(added&&project.comments?.includes(added))project.comments.splice(project.comments.indexOf(added),1);
-        if(!hadComments&&!project.comments?.length)delete project.comments;
-        throw error;
-      }
-      if(!valid())return false;
-      cloudDirty();
-      toast('Cambios guardados ✓');
-      return true;
-    },
-  });
+  if(data(active.draft)===active.baseline){leave();return true;}
+  return ModernoUnsavedChanges.show({primaryLabel:'Guardar cambios',valid,leave,save});
  }
  function open(id,saved){
-  if(!allowed())return;const p=state.projects.find(p=>p.id===id);if(!p)return;
-  const baseline={mode:'data',folderPhotos:[...folderPhotoSources(p)],busy:false,color:p.color||null,icon:p.icon||'',tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',status:p.status||'En progreso',addr:p.addr||'',...ModernoNewProject.addressFields(p),addressChanged:false};cz={...baseline,...saved,mode:'data'};
-  const E=ModernoDaily.escape,clients=[...new Set(state.clients.filter(c=>c.type==='Cliente').map(c=>c.name))];
-  const field=(key,label,extra='')=>`<div class="new-project-field"><label for="${ids[key]}">${E(label)}</label><input id="${ids[key]}" name="${key}" autocomplete="off" value="${E(cz[key])}" ${extra}></div>`;
-  modal(`<form id="project-edit-native-form" onsubmit="event.preventDefault();ModernoProjectEdit.save()"><header class="edit-project-native-header"><h3 class="sr-only">Editar proyecto</h3><button type="button" class="new-project-close" aria-label="Cerrar edición" onclick="ModernoProjectEdit.navigate()">×</button></header><div class="new-project-native-body"><div class="new-project-field"><label for="ep-native-code">PR</label><input id="ep-native-code" value="${E(p.num||'')}" readonly></div>${field('name','Nombre del proyecto','required maxlength="200"')}<div class="new-project-field"><label for="czStatus">Estado</label><select id="czStatus" name="status">${['En progreso','En revisión','Entregado','Archivado'].map(s=>`<option ${cz.status===s?'selected':''}>${E(s)}</option>`).join('')}</select></div>${field('client','Cliente','list="ep-native-clients" placeholder="Buscar cliente"')}<datalist id="ep-native-clients">${clients.map(c=>`<option value="${E(c)}"></option>`).join('')}</datalist><fieldset><legend>Dirección del proyecto</legend>${field('street','Calle')}<div class="new-project-two-col">${field('number','Número')}${field('city','Ciudad')}</div>${field('address2','Dirección 2','placeholder="Portal, piso, puerta…"')}<div class="new-project-two-col">${field('province','Provincia')}${field('cp','Código postal')}</div>${field('country','País')}</fieldset>${field('tags','Etiquetas')}</div><footer class="modal-foot"><button type="button" class="btn btn-ghost" onclick="ModernoProjectEdit.navigate()">Cancelar</button><button type="submit" class="btn projects-new">Guardar cambios</button></footer></form>`);
-  const box=document.getElementById('modalBox'),overlay=document.getElementById('overlay');box.classList.add('new-project-native');overlay.classList.add('new-project-native-overlay');
-  const form=document.getElementById('project-edit-native-form');for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target?.name)change(e.target.name,e.target.value);});
-  const active={id,owner:identity(),draft:cz,baseline:data(baseline),component:null,host:null};entry=active;
-  if(!window.ModernoProfileComponent?.mountEditProject){document.getElementById('czName')?.focus();return;}
-  const host=document.createElement('span');host.className='new-project-sheet-host';document.body.append(host);active.host=host;
-  const recover=()=>queueMicrotask(()=>{if(entry!==active)return;active.component?.unmount();active.component=null;active.host?.remove();active.host=null;box.classList.remove('new-project-enhanced');box.removeAttribute('aria-hidden');box.setAttribute('aria-modal','true');overlay.classList.remove('new-project-enhanced-overlay');document.getElementById('czName')?.focus();});
-  const ready=()=>{if(entry!==active||!active.component)return;box.classList.add('new-project-enhanced');box.removeAttribute('aria-modal');box.setAttribute('aria-hidden','true');overlay.classList.add('new-project-enhanced-overlay');active.component.update({draft:{...cz},code:p.num||'',clients,onChange:(key,value)=>{if(entry===active)change(key,value);},onSave:()=>queueMicrotask(()=>{if(entry===active)save();}),onCancel:()=>queueMicrotask(()=>{if(entry===active&&!globalThis.ModernoUnsavedChanges?.active())navigate();})});};
-  try{active.component=ModernoProfileComponent.mountEditProject(host,recover,ready);}catch{recover();}
+  const p=state.projects.find(item=>item.id===id);if(!allowed(p))return;
+  const baseline={tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',type:p.type||'',status:p.status||'En progreso',...ModernoNewProject.addressFields(p),addressChanged:false};
+  const active={id,owner:fileViewIdentity(),draft:{...baseline,...saved},baseline:data(baseline),originalClient:baseline.client};
+  if(!ModernoNewProject.mount('mountNewProject',{
+   mode:'edit',draft:{...active.draft},brands:[],code:p.num||'',types:ModernoNewProject.types,clients:ModernoNewProject.clientNames(),
+   cover:folderPhotoSources(p)[0],onChange:change,
+   onSave:async()=>{if(await save()&&entry===active){closeModal();render();}},
+   onCancel:()=>queueMicrotask(()=>{if(entry!==active||ModernoUnsavedChanges.active())return;
+    if(!navigate())closeModal();}),
+   onNewClient:()=>queueMicrotask(()=>{if(entry===active)projectClientCreate(id,active.draft);}),
+  }))return;
+  entry=active;
  }
- return {open,cleanup,change,save,navigate,active:()=>!!current()};
+ return {open,cleanup,change,save,navigate,active:()=>Boolean(project())};
 })();
 
 /* Task phases use compact dialog actions and a reversible confirmation step. */
@@ -737,7 +698,7 @@ function projectSettingsHtml(p){return `<div class="project-options-control"><de
       <button class="btn btn-ghost" onclick="customizeModal(${p.id},'appearance')">${ico('personalizar')} Personalizar proyecto</button>
       <button id="project-client-access" class="btn btn-ghost" onclick="projTab('cliente')">${ico('portal')} Portal del cliente</button>
       <button class="btn btn-ghost" onclick="duplicateProject(${p.id})">${ico('dup_proyecto')} Duplicar proyecto</button>
-      ${_accessRole==='colaborador'?'':`<button class="btn btn-ghost project-delete-action" onclick="deleteProject(${p.id})">${ico('eliminar')} Eliminar proyecto</button>`}
+      ${_accessRole==='colaborador'||p.status==='Archivado'?'':`<button class="btn btn-ghost project-delete-action" onclick="deleteProject(${p.id})">${ico('eliminar')} Eliminar proyecto</button>`}
     </div></details></div>`;}
 
 /* Native product accordions keep their contents mounted while opening and closing. */

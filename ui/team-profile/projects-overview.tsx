@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState,type MouseEvent,type KeyboardEvent,typ
 import {type ColumnDef,useTable} from '@tanstack/react-table';
 import {
  ArchiveIcon,ArchiveRestoreIcon,ArrowDownUpIcon,ArrowRightIcon,BellIcon,CalendarDaysIcon,
- ChevronDownIcon,Columns2Icon,CopyIcon,EllipsisIcon,FolderIcon,LayoutGridIcon,ListFilterIcon,
+ ChevronDownIcon,CopyIcon,EllipsisIcon,FolderIcon,LayoutGridIcon,ListFilterIcon,
  ListIcon,PaletteIcon,PencilIcon,PlusIcon,Trash2Icon,XIcon,
 } from 'lucide-react';
 import {Badge,type BadgeProps} from './vendor/reui/badge';
@@ -15,7 +15,6 @@ import {
 } from './vendor/reui/dropdown-menu';
 import {Empty,EmptyContent,EmptyDescription,EmptyHeader,EmptyMedia,EmptyTitle} from './vendor/reui/empty-nova';
 import {Input} from './vendor/reui/input';
-import {Item,ItemActions,ItemContent,ItemDescription,ItemMedia,ItemTitle} from './vendor/reui/item';
 import {ToggleGroup,ToggleGroupItem} from './vendor/reui/toggle-group';
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
 import {DataGrid,dataGridFeatures,type DataGridFeatures} from './vendor/reui/data-grid/data-grid';
@@ -24,13 +23,13 @@ import {DataGridScrollArea} from './vendor/reui/data-grid/data-grid-scroll-area'
 import {DataGridTable} from './vendor/reui/data-grid/data-grid-table';
 import {deadlineCard} from './licensed/project-deadline-styles';
 
-type Display='compact'|'visual'|'list';
+type Display='visual'|'list';
 type Order='reference'|'reference-desc'|'name'|'name-desc'|'client'|'status';
 type Action='new'|'archive-view'|'open'|'task'|'edit'|'appearance'|'duplicate'|'archive'|'delete';
 type Cover={source:string;private:boolean;x:number;y:number};
 type ProjectRow={
  id:number;num:string;name:string;client:string;status:string;href:string;search:string;
- cover:Cover|null;notices:{index:number;title:string;date:string}[];
+ color:string|null;icon:string;cover:Cover|null;notices:{index:number;title:string;date:string}[];
  progress:{done:number;total:number;percent:number}|null;nextDue:string|null;
 };
 type OverviewProps={
@@ -44,7 +43,6 @@ type ProjectActionsProps=Pick<OverviewProps,'canArchive'|'canDelete'|'container'
 type ProjectPresentationProps=ProjectActionsProps & Pick<OverviewProps,'resolveCover'> & {row:ProjectRow};
 
 const modes=[
- {id:'compact',label:'Compacta',Icon:Columns2Icon},
  {id:'visual',label:'Visual',Icon:LayoutGridIcon},
  {id:'list',label:'Lista',Icon:ListIcon},
 ] as const;
@@ -83,7 +81,7 @@ function ProjectProgress({progress}:{progress:ProjectRow['progress']}){
  </span>;
 }
 
-function ProjectPhoto({cover,resolveCover,large=false}:{cover:Cover|null;resolveCover:OverviewProps['resolveCover'];large?:boolean}){
+function ProjectPhoto({cover,resolveCover,large=false,color=null,icon=''}:{cover:Cover|null;resolveCover:OverviewProps['resolveCover'];large?:boolean;color?:string|null;icon?:string}){
  const frame=useRef<HTMLSpanElement>(null);
  const [loaded,setLoaded]=useState('');
  const [failed,setFailed]=useState('');
@@ -101,8 +99,8 @@ function ProjectPhoto({cover,resolveCover,large=false}:{cover:Cover|null;resolve
   return ()=>{alive=false;observer.disconnect();};
  },[cover?.private,source,resolveCover]);
 
- return <span ref={frame} className={large?'relative flex h-full w-full items-center justify-center bg-muted':'relative flex h-full w-full items-center justify-center'} aria-hidden="true">
-  <FolderIcon className={large?'size-8 text-muted-foreground':undefined}/>
+ return <span ref={frame} className={large?'relative flex h-full w-full items-center justify-center bg-muted':'relative flex h-full w-full items-center justify-center'} aria-hidden="true" style={{backgroundColor:color||undefined}}>
+  {icon?<span className={large?'text-3xl':'text-base'}>{icon}</span>:<FolderIcon className={large?'size-8 text-foreground/65':undefined}/>}
   {url&&failed!==url&&<img src={url} alt="" width={1000} height={800} loading="lazy" decoding="async"
    className="absolute inset-0 h-full w-full object-cover" style={{objectPosition:cover?.x+'% '+cover?.y+'%'}}
    onError={()=>setFailed(url)}/>}
@@ -146,7 +144,7 @@ function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectP
      {row.status==='Archivado'?'Desarchivar proyecto':'Archivar proyecto'}
     </DropdownMenuItem>}
    </DropdownMenuGroup>
-   {canDelete&&<><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onClick={()=>onAction('delete',row.id)}>
+   {canDelete&&row.status!=='Archivado'&&<><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onClick={()=>onAction('delete',row.id)}>
     <Trash2Icon/>Eliminar proyecto
    </DropdownMenuItem></>}
   </DropdownMenuContent>
@@ -160,53 +158,50 @@ function ProjectDue({date}:{date:string|null}){
  </span>:null;
 }
 
-function CompactProject(props:ProjectPresentationProps){
- const {row,resolveCover,onAction}=props;
- return <Card className="min-w-0 has-data-[slot=item]:py-0" size="sm" data-project-id={row.id}>
-  <Item size="sm" className="min-w-0 flex-nowrap">
-   {row.cover?<ItemMedia variant="image"><ProjectPhoto key={row.cover.source} cover={row.cover} resolveCover={resolveCover}/></ItemMedia>:
-    <ItemMedia variant="icon" className={'p-0 '+deadlineCard.icon}><FolderIcon aria-hidden="true"/></ItemMedia>}
-   <ItemContent className="min-w-0">
-    <ItemTitle className="max-w-full">
-     <ProjectLink row={row} onAction={onAction} className={deadlineCard.title+' min-w-0 truncate'}>{row.name}</ProjectLink>
-    </ItemTitle>
-    <div className={deadlineCard.details+' min-w-0 flex-wrap'}>
-     {row.num&&<span className="text-muted-foreground text-xs">{row.num}</span>}
-     {row.num&&row.client&&<span className={deadlineCard.separator} aria-hidden="true"/>}
-     {row.client&&<ItemDescription className={deadlineCard.client+' min-w-0 truncate'} title={row.client}>{row.client}</ItemDescription>}
-    </div>
-    <div className="flex flex-wrap items-center gap-1.5">
-     <ProjectStatus status={row.status}/><ProjectProgress progress={row.progress}/><ProjectDue date={row.nextDue}/>
-    </div>
-   </ItemContent>
-   <ItemActions className="shrink-0 flex-col items-end gap-1">
-    <ProjectMenu {...props}/><ProjectNotices {...props}/>
-   </ItemActions>
-  </Item>
- </Card>;
+function ProjectCardText({text,container}:{text:string;container:HTMLElement}){
+ const ref=useRef<HTMLSpanElement>(null);
+ const [truncated,setTruncated]=useState(false);
+ useEffect(()=>{
+  if(!ref.current)return;
+  const element=ref.current,check=()=>setTruncated(element.scrollWidth>element.clientWidth);
+  const observer=new ResizeObserver(check);
+  observer.observe(element);
+  check();
+  return ()=>observer.disconnect();
+ },[text]);
+ return <Tooltip>
+  <TooltipTrigger render={<span ref={ref} className="block h-5 min-w-0 truncate" tabIndex={truncated?0:undefined}/>}>{text}</TooltipTrigger>
+  {truncated&&<TooltipContent className="max-w-72 wrap-anywhere" container={container}>{text}</TooltipContent>}
+ </Tooltip>;
 }
 
-/* Card 7 keeps its inset image, rhythm, metadata row and full-width action. */
+/* Card 7 preserves its inset media, metadata, typography and full-width action. */
 function VisualProject(props:ProjectPresentationProps){
- const {row,resolveCover,onAction}=props;
- return <Card className="w-full max-w-xs" data-project-id={row.id}>
+ const {row,resolveCover,onAction,container}=props;
+ return <Card className="h-full w-full min-w-0 max-w-xs" data-project-id={row.id}>
   <CardContent className="flex h-full flex-col gap-4">
-   <div className="relative h-48 w-full overflow-hidden rounded-lg">
-    <ProjectPhoto key={row.cover?.source} cover={row.cover} resolveCover={resolveCover} large/>
+   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg" style={{backgroundColor:row.color||undefined}}>
+    <ProjectPhoto key={row.cover?.source} cover={row.cover} resolveCover={resolveCover} large color={row.color} icon={row.icon}/>
    </div>
-   <div className="flex items-center justify-between gap-5">
-    <div className="flex min-w-0 flex-wrap items-center gap-1">
-     <ProjectStatus status={row.status}/><span className="text-secondary-foreground text-xs font-medium">{row.num}</span>
+   <div className="grid h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+    <div className="flex min-w-0 flex-col items-start gap-0.5">
+     <div className="h-5"><ProjectStatus status={row.status}/></div>
+     <div className="flex min-w-0 items-center gap-1">
+      <span className="size-2 shrink-0 rounded-full" style={{backgroundColor:row.color||undefined}} aria-hidden="true"/>
+      <span className="text-secondary-foreground truncate text-xs font-medium">{row.num}</span>
+     </div>
     </div>
-    <div className="flex shrink-0 items-center gap-1"><ProjectNotices {...props}/><ProjectMenu {...props}/></div>
+    <div className="grid grid-cols-[2.75rem_1.75rem] items-center justify-items-end gap-1">
+     <div><ProjectNotices {...props}/></div><ProjectMenu {...props}/>
+    </div>
    </div>
    <div className="text-foreground min-w-0 text-sm">
-    <h2 className="line-clamp-2 font-medium wrap-anywhere" title={row.name}>{row.name}</h2>
-    {row.client&&<p className="text-muted-foreground truncate" title={row.client}>{row.client}</p>}
-    <div className="flex flex-wrap items-center gap-2"><ProjectProgress progress={row.progress}/><ProjectDue date={row.nextDue}/></div>
+    <h2 className="font-medium"><ProjectCardText text={row.name} container={container}/></h2>
+    <div className="text-muted-foreground"><ProjectCardText text={row.client} container={container}/></div>
+    <div className="flex h-5 min-w-0 items-center gap-2 whitespace-nowrap"><ProjectProgress progress={row.progress}/><ProjectDue date={row.nextDue}/></div>
    </div>
    <ProjectLink row={row} onAction={onAction}
-    className={buttonVariants({className:'mt-auto'})}>Abrir proyecto<ArrowRightIcon aria-hidden="true"/></ProjectLink>
+    className={buttonVariants({className:'mt-auto w-full'})}>Abrir proyecto<ArrowRightIcon aria-hidden="true"/></ProjectLink>
   </CardContent>
  </Card>;
 }
@@ -224,7 +219,8 @@ function ProjectToolbar({query,setQuery,statuses,selectedStatuses,onStatus,atten
    <Button type="button" onClick={()=>onAction('new')}><PlusIcon aria-hidden="true"/>Nuevo proyecto</Button>
   </div>
   <div className="flex min-w-0 flex-wrap items-center gap-2">
-   <ButtonGroup className="w-full max-w-xs" role="search" aria-label="Buscar proyectos">
+   <div className="flex min-w-0 flex-[1_1_29rem] flex-wrap items-center gap-2">
+   <ButtonGroup className="min-w-[min(100%,17rem)] flex-1" role="search" aria-label="Buscar proyectos">
     <DropdownMenu>
      <DropdownMenuTrigger render={<Button variant="outline" aria-label={filterCount?'Filtros ('+filterCount+')':'Filtros'}/>}>
       <ListFilterIcon aria-hidden="true"/>Filtros{filterCount>0&&<Badge size="xs" variant="secondary">{filterCount}</Badge>}
@@ -257,6 +253,8 @@ function ProjectToolbar({query,setQuery,statuses,selectedStatuses,onStatus,atten
      </DropdownMenuRadioGroup>
     </DropdownMenuContent>
    </DropdownMenu>
+   </div>
+   <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
    <Button type="button" variant={archived?'secondary':'outline'} aria-pressed={archived}
     onClick={()=>{clear();onAction('archive-view');}}>
     <ArchiveIcon aria-hidden="true"/>{archived?'Proyectos activos':'Archivados'}
@@ -270,14 +268,15 @@ function ProjectToolbar({query,setQuery,statuses,selectedStatuses,onStatus,atten
      <TooltipContent container={container}>{label}</TooltipContent>
     </Tooltip>)}
    </ToggleGroup>
+   </div>
   </div>
  </header>;
 }
 
-function projectColumns(actions:ProjectActionsProps):ColumnDef<DataGridFeatures,ProjectRow>[]{
+function projectColumns(actions:ProjectActionsProps & Pick<OverviewProps,'resolveCover'>):ColumnDef<DataGridFeatures,ProjectRow>[]{
  return [
   {accessorKey:'name',header:'Proyecto',size:230,cell:({row})=><ProjectLink row={row.original} onAction={actions.onAction}
-   className="text-foreground hover:text-primary block truncate font-medium">{row.original.name}</ProjectLink>},
+   className="text-foreground hover:text-primary flex min-w-0 items-center gap-2 font-medium"><span className="size-5 shrink-0 overflow-hidden rounded-sm border bg-muted" style={{borderColor:row.original.color||undefined}}><ProjectPhoto key={row.original.cover?.source} cover={row.original.cover} resolveCover={actions.resolveCover} color={row.original.color} icon={row.original.icon}/></span><span className="truncate">{row.original.name}</span></ProjectLink>},
   {accessorKey:'num',header:'Referencia',size:100},
   {accessorKey:'client',header:'Cliente',size:164},
   {accessorKey:'status',header:'Estado',size:120,cell:({row})=><ProjectStatus status={row.original.status}/>},
@@ -318,7 +317,7 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
   return {matched:hits.length?[...active,...hits]:active,activeCount:active.length,archiveMatches:hits.length};
  },[rows,statuses,attention,archived,order,term]);
  const actions={onAction,canArchive,canDelete,container};
- const columns=useMemo(()=>projectColumns({onAction,canArchive,canDelete,container}),[onAction,canArchive,canDelete,container]);
+ const columns=useMemo(()=>projectColumns({onAction,canArchive,canDelete,container,resolveCover}),[onAction,canArchive,canDelete,container,resolveCover]);
  const pageCount=Math.max(1,Math.ceil(matched.length/pageSize));
  const pagination={pageIndex:Math.min(page,pageCount-1),pageSize};
  const table=useTable({
@@ -333,10 +332,7 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
  const visible=table.getRowModel().rows.map(row=>row.original);
  const active=archived?visible:visible.filter(row=>row.status!=='Archivado');
  const archivedRows=archived?[]:visible.filter(row=>row.status==='Archivado');
- const Tile=mode==='visual'?VisualProject:CompactProject;
- const grid=mode==='visual'
-  ?'grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] justify-items-center gap-4'
-  :'grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3';
+ const grid='grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-stretch justify-items-center gap-4 p-px';
  function search(value:string){setQuery(value);onQuery(value);setPage(0);}
  function clearFilters(){setStatuses([]);setAttention(false);setPage(0);}
  return <TooltipProvider>
@@ -361,10 +357,10 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
      {mode==='list'?<Card aria-label="Lista de proyectos" className="min-w-0 has-data-[slot=data-grid-table]:py-0">
       <DataGridScrollArea orientation="horizontal"><DataGridTable/></DataGridScrollArea>
      </Card>:<>
-      {active.length>0&&<div className={grid}>{active.map(row=><Tile key={row.id} {...{row,resolveCover,...actions}}/>)}</div>}
+      {active.length>0&&<div className={grid}>{active.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>}
       {archivedRows.length>0&&<div className="flex flex-col gap-3">
        <h2 className="text-sm font-medium">Archivados <Badge variant="outline">{archiveMatches}</Badge></h2>
-       <div className={grid}>{archivedRows.map(row=><Tile key={row.id} {...{row,resolveCover,...actions}}/>)}</div>
+       <div className={grid}>{archivedRows.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>
       </div>}
      </>}
      <DataGridPagination sizes={[]} moreLimit={3}/>

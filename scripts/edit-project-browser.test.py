@@ -1,4 +1,4 @@
-"""Original edit Sheet, fictitious records, no remote app/backend writes."""
+"""Original edit Dialog 9, fictitious records, no remote app/backend writes."""
 from pathlib import Path
 import ast,os,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
@@ -29,12 +29,12 @@ try:
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("Object.assign(state.projects[0],{addr:'Calle ficticia 12, Portal B 2º A, Ciudad, Provincia, 00123, España',cp:'00123',city:'Ciudad',country:'España',tags:['Reforma'],color:'#abcabc'});state.clients.push({name:'Cliente alternativo ficticio',type:'Cliente'});window.editBaseline=JSON.stringify(state.projects[0]);newProject()")
-   dialog=page.locator('[data-slot=sheet-content]');expect(dialog).to_be_visible();dialog.evaluate('e=>Promise.all(e.getAnimations().map(a=>a.finished))');new_width=dialog.bounding_box()['width'];input_style=dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')
+   dialog=page.locator('[data-project-form]');expect(dialog).to_be_visible();dialog.evaluate('e=>Promise.all(e.getAnimations().map(a=>a.finished))');new_width=dialog.bounding_box()['width'];input_style=dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')
    page.evaluate('closeModal();customizeModal(9001,"data")');expect(dialog).to_be_visible();dialog.evaluate('e=>Promise.all(e.getAnimations().map(a=>a.finished))')
    assert dialog.bounding_box()['width']==new_width
    assert dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')==input_style
    assert 'Editar datos del proyecto' not in dialog.inner_text() and 'Nombre, estado, cliente y etiquetas.' not in dialog.inner_text()
-   expect(dialog.get_by_role('button',name='Crear cliente nuevo',exact=True)).to_have_count(0);expect(dialog.get_by_role('button',name='Sin cliente',exact=True)).to_have_count(0)
+   expect(dialog.get_by_role('button',name='Crear cliente nuevo',exact=True)).to_have_count(1);expect(dialog.get_by_role('button',name='Sin cliente',exact=True)).to_have_count(0)
    expect(page.locator('.project-client-matches,.project-create-client')).to_have_count(0)
    address=dialog.get_by_label('Calle',exact=True);expect(address).to_have_value('Calle ficticia')
    for label,value in [('Número','12'),('Dirección 2','Portal B 2º A'),('Ciudad','Ciudad'),('Provincia','Provincia'),('Código postal','00123'),('País','España')]:expect(dialog.get_by_label(label,exact=True)).to_have_value(value)
@@ -45,11 +45,11 @@ try:
    if output:page.screenshot(path=str(output/f'edit-project-{width}.png'))
    name=dialog.get_by_label('Nombre del proyecto',exact=True);name.fill('abcd');name.press('End');name.press('Backspace');expect(name).to_have_value('abc')
    name.press('Escape');expect(dialog).to_be_visible();assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
-   dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0);assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
+   page.get_by_role('button',name='Salir sin guardar',exact=True).click();expect(dialog).to_have_count(0);assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
    page.evaluate('customizeModal(9001,"data")');expect(dialog).to_be_visible()
    client=dialog.get_by_label('Cliente',exact=True);client.fill('Cliente inexistente ficticio')
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_be_visible();assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
-   client.fill('Cliente alternativo ficticio');dialog.get_by_label('Nombre del proyecto',exact=True).fill('Proyecto editado ficticio');dialog.get_by_label('Estado',exact=True).select_option('En revisión');dialog.get_by_label('Etiquetas',exact=True).fill('Reforma, Piso');fill_address('Dirección editada, Portal B, 00123, España')
+   client.fill('Cliente alternativo ficticio');dialog.get_by_label('Nombre del proyecto',exact=True).fill('Proyecto editado ficticio');dialog.get_by_label('Estado',exact=True).click();page.get_by_role('option',name='En revisión',exact=True).click();dialog.get_by_label('Etiquetas',exact=True).fill('Reforma, Piso');fill_address('Dirección editada, Portal B, 00123, España')
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    saved=page.evaluate('state.projects[0]');assert saved['name']=='Proyecto editado ficticio' and saved['addr']=='Dirección editada, Portal B, 00123, España' and saved['client']=='Cliente alternativo ficticio' and saved['status']=='En revisión' and saved['tags']==['Reforma','Piso']
    assert saved['id']==9001 and saved['color']=='#abcabc' and saved['cp']=='' and saved['rooms'][0]['id']==8001
@@ -65,22 +65,17 @@ try:
    dialog.get_by_label('Dirección 2',exact=True).fill('Portal D, 4º A');dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    page.evaluate("customizeModal(9001,'data')");expect(dialog).to_be_visible();expect(dialog.get_by_label('Dirección 2',exact=True)).to_have_value('Portal D, 4º A');dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0)
    # Address-only change schedules persistence, and an unchanged historical client remains valid.
-   page.evaluate("state.projects[0].client='Cliente histórico ficticio';window.oldPersist=persistSoon;window.editPersistCount=0;persistSoon=()=>{editPersistCount++};customizeModal(9001,'data')")
+   page.evaluate("state.projects[0].client='Cliente histórico ficticio';window.oldPersist=persistEditorCopy;window.editPersistCount=0;persistEditorCopy=async()=>{editPersistCount++;await oldPersist()};customizeModal(9001,'data')")
    expect(dialog).to_be_visible();fill_address('Solo cambia la dirección')
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    assert page.evaluate("editPersistCount>0&&state.projects[0].addr==='Solo cambia la dirección'&&state.projects[0].client==='Cliente histórico ficticio'")
-   page.evaluate('persistSoon=oldPersist;customizeModal(9001,"data")');expect(dialog).to_be_visible()
-   fill_address('Borrador de dirección conservado')
-   page.evaluate("document.querySelector('.new-project-sheet-host').shadowRoot.querySelector('link').dispatchEvent(new Event('error'))")
-   expect(dialog).to_have_count(0);expect(page.locator('#czStreet')).to_be_visible();expect(page.locator('#czStreet')).to_have_value('Borrador de dirección conservado')
-   page.get_by_role('button',name='Guardar cambios',exact=True).click();expect(page.locator('#czStreet')).not_to_be_visible()
-   assert page.evaluate("state.projects[0].addr==='Borrador de dirección conservado'")
+   page.evaluate('persistEditorCopy=oldPersist')
    # The same fields are available to collaborators; stale identity cannot save.
    page.evaluate("_accessRole='colaborador';customizeModal(9001,'data')");expect(dialog).to_be_visible();fill_address('Dirección colaboradora ficticia');dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    assert page.evaluate("state.projects[0].addr==='Dirección colaboradora ficticia'")
    page.evaluate("customizeModal(9001,'data')");expect(dialog).to_be_visible();fill_address('No se debe guardar');page.evaluate("state.sessionUser.id='otra-sesion-ficticia'");dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_be_visible();assert page.evaluate("state.projects[0].addr==='Dirección colaboradora ficticia'")
    dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0);assert not errors,errors;assert not writes,writes
-   print(width,'PASS: shared Sheet, saved address, clean client field, validation, save/cancel, address-only persistence, fallback, collaborator and session isolation; no remote writes',flush=True)
+   print(width,'PASS: shared Dialog 9, saved address, clean client field, validation, save/cancel, address-only persistence, collaborator and session isolation; no remote writes',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)
