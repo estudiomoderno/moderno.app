@@ -31,6 +31,7 @@ on:
       - scripts/project-shopping-browser.test.py
       - app/brand/project-studio.css
       - app/project-workspace.js
+      - app/project-management.js
       - app/projects-overview.js
       - app/project-insights.js
       - app/project-documents.js
@@ -77,6 +78,7 @@ on:
       - ui/team-profile/finance*.tsx
       - scripts/finance-redesign-browser.test.py
       - scripts/projects-minimal-browser.test.py
+      - scripts/project-management-browser.test.py
       - scripts/browser_failure_capture.py
       - scripts/dev-server.mjs
       - .github/workflows/projects-views-browser.yml
@@ -139,6 +141,9 @@ jobs:
 
       - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
         run: python scripts/studio-login-browser.test.py
+
+      - name: Validar gestión de proyectos con datos ficticios
+        run: python scripts/project-management-browser.test.py
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios
         run: |

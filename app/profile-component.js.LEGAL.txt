@@ -117,7 +117,6 @@ lucide-react/dist/esm/icons/circle-plus.mjs:
 lucide-react/dist/esm/icons/clipboard-list.mjs:
 lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
-lucide-react/dist/esm/icons/columns-2.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
 lucide-react/dist/esm/icons/download.mjs:
@@ -140,6 +139,7 @@ lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
 lucide-react/dist/esm/icons/history.mjs:
+lucide-react/dist/esm/icons/house.mjs:
 lucide-react/dist/esm/icons/image.mjs:
 lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/italic.mjs:

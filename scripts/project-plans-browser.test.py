@@ -72,7 +72,7 @@ def check_project_reload(page,pdf):
   render();
  }""",pdf)
  header=page.locator('#project-window-bar')
- tabs=header.get_by_role('tab')
+ tabs=header.locator('[role=tab][data-project]')
  current_plan=page.locator('.studio-plan-display h2')
  sidebar=page.locator('.studio-plan-sidebar')
  toggle=page.locator('.studio-project-tools').get_by_role('tab',name='Planos',exact=True)

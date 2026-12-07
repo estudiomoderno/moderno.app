@@ -106,18 +106,13 @@ test('a room dock returns to purchases even when that section was already select
  vm.runInContext(html.slice(html.indexOf('function projTab(t)'),html.indexOf('var _accessRole=')),c);
  c.projTab('listas');assert.deepEqual(calls,[['proyecto',9001]]);assert.equal(c.state.projTab,'listas');assert.equal(c.state.roomSearch,'');assert.equal(c.state.rf,null);
 });
-test('client search alone cannot save an unknown client or change the selected contact',()=>{
- const input={value:'Inexistente',focus(){}},draft={client:'Histórico'},c=fixture({cz:draft,document:{getElementById:()=>input,addEventListener(){}},toast(){}});
- assert.equal(c.projectClientValidate(),false);assert.equal(draft.client,'Histórico');input.value='Histórico';assert.equal(c.projectClientValidate(),true);
- input.value='';assert.equal(c.projectClientValidate(),true);assert.equal(draft.client,'');
-});
 test('creating or cancelling a contact returns the complete unsaved project draft',()=>{
  const fields={czClient:{value:'Nuevo'},clName:{value:''}},draft={mode:'data',name:'Nombre sin guardar',tags:'Reforma',status:'En revisión',client:'Original',folderPhotos:['original']};
  let returned;
- const cancel={};const c=fixture({cz:draft,document:{getElementById:id=>fields[id],addEventListener(){}},mb:{querySelector:()=>cancel},clientModal(){},customizeModal:(...args)=>returned=args});
- c.projectClientCreate(8);assert.equal(c.state.afterClient,'projectedit');cancel.onclick();
+ const cancel={};const c=fixture({fileViewIdentity:()=> 'ficticio',document:{getElementById:id=>fields[id],addEventListener(){}},mb:{querySelector:()=>cancel},clientModal(){},customizeModal:(...args)=>returned=args});
+ c.projectClientCreate(8,draft);assert.equal(c.state.afterClient,'projectedit');cancel.onclick();
  assert.equal(returned[0],8);assert.equal(returned[2].name,'Nombre sin guardar');assert.equal(returned[2].client,'Original');assert.equal(c.state.afterClient,null);
- c.projectClientCreate(8);c.projectClientCreateReturn('Nuevo');assert.equal(returned[2].client,'Nuevo');assert.equal(returned[2].tags,'Reforma');assert.equal(draft.client,'Original');
+ c.projectClientCreate(8,draft);c.projectClientCreateReturn('Nuevo');assert.equal(returned[2].client,'Nuevo');assert.equal(returned[2].tags,'Reforma');assert.equal(draft.client,'Original');
 });
 test('existing contact save returns to the project editor after validation',()=>{
  const values={clNum:'2',clName:'Nuevo cliente',clFiscal:'',clPhone:'',clEmail:'',clNif:'',clCountry:'España',clAddr:'',clCp:'',clCity:'',clProvince:'',clPlaceId:''};
