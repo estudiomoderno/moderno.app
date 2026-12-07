@@ -23,6 +23,11 @@ body.project-studio-active.dark {
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
 html body.project-studio-active #moderno-reui-shell .main:not(:has(.studio-panel-canvas)){padding-bottom:var(--project-dock-clearance)!important;scroll-padding-bottom:var(--project-dock-clearance)}
+/* A conversation opened in the central area shares the workspace with the dock. */
+html body.project-studio-active.secretary-home #moderno-reui-shell .main{
+ padding-bottom:calc(var(--project-dock-clearance) + var(--project-chat-clearance,52px))!important;
+}
+body.project-studio-active.secretary-home :is(.main>#view,#moderno-secretary.is-home){height:100%;min-height:0}
 #desktop-header [data-reui-project-actions]:has(#project-window-bar){min-width:0}
 body.project-studio-active #desktop-header [data-reui-project-actions]{flex:1}
 #project-window-bar{display:flex;align-items:center;justify-content:flex-start}
@@ -137,6 +142,7 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 
 @media(max-width:767px){
  body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
+ body.project-studio-active:has(.is-plans-workspace){--project-chat-clearance:96px}
  body.project-studio-active #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
  }
