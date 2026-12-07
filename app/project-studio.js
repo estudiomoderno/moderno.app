@@ -602,7 +602,11 @@ window.ModernoProjectStudio=(()=>{
   return addFiles(p.id,plans,'planos');
  }
  function toolContentBottom(bottom){
-  return toolsHost?.isConnected?Math.min(bottom,toolsHost.getBoundingClientRect().top-8):bottom;
+  if(!toolsHost?.isConnected)return bottom;
+  const dockTop=toolsHost.getBoundingClientRect().top;
+  const status=document.getElementById('syncTag');
+  const statusLimit=status?.getClientRects().length?status.getBoundingClientRect().top-8:bottom;
+  return Math.min(bottom,dockTop-8,statusLimit);
  }
  function sizeLayout(){
   const work=document.querySelector('.studio-work-gantt');
