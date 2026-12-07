@@ -72,16 +72,21 @@ try:
     page.locator('.project-settings-host').wait_for(state='detached')
     page.locator('.project-options>summary').click()
     page.get_by_role('button',name='Editar datos',exact=True).click()
-    page.locator('[data-project-form=edit]').get_by_role('textbox',name='Nombre del proyecto',exact=True).wait_for(state='visible');assert page.locator('[data-project-form=edit]').get_by_role('textbox',name='Nombre del proyecto',exact=True).is_visible();page.evaluate('closeModal()')
+    page.locator('[data-slot=sheet-content]').get_by_role('textbox',name='Nombre del proyecto',exact=True).wait_for(state='visible');assert page.locator('[data-slot=sheet-content]').get_by_role('textbox',name='Nombre del proyecto',exact=True).is_visible();page.evaluate('closeModal()')
     assert page.evaluate('records()===baseline')
     assert not errors,errors;assert not writes,writes
     print(width,'PASS: original mobile navigation and project heading unchanged');page.close();continue
-   tabs=page.locator('#project-window-bar [role=tab][data-project]')
+   tabs=page.locator('#project-window-bar [role=tab]')
    assert tabs.count()==1
-   home=page.locator('.pw-window-host [data-home]')
+   home=page.locator('.pw-window-host .pw-all')
    assert home.evaluate('(e)=>getComputedStyle(e).height')=='32px'
    assert home.locator('svg').evaluate('(e)=>getComputedStyle(e).width')=='16px'
    assert home.locator('svg.lucide-house').count()==1
+   badge=page.locator('.pw-window-host [data-slot=badge]')
+   assert badge.count()==1 and badge.evaluate('(e)=>getComputedStyle(e).height')=='32px'
+   assert badge.evaluate('(e)=>getComputedStyle(e).fontSize')=='12px'
+   assert badge.locator('.pw-close').evaluate('(e)=>getComputedStyle(e).width')=='12px'
+   assert badge.locator('.pw-close svg').evaluate('(e)=>getComputedStyle(e).width')=='12px'
    home.click();assert page.evaluate('state.view')=='proyectos'
    page.locator('#project-window-9001').click()
    assert page.evaluate('state.currentProject')==9001 and page.evaluate('state.projTab')=='planos'
@@ -111,14 +116,39 @@ try:
    assert page.get_by_label('Información del proyecto',exact=True).count()==0
    assert page.locator('.pw-info').count()==0
    assert page.locator('.pw-retained-head .project-detail-head').is_hidden()
-   controls=page.locator('.pw-window-host [data-home],.pw-window-host .pw-tab,.pw-window-host .pw-add,[data-project-settings-trigger],.ha-notification-host button,[data-profile-trigger]')
+   controls=page.locator('.pw-window-host .pw-all,.pw-window-host .pw-tab,.pw-window-host .pw-add,[data-project-settings-trigger],.ha-notification-host button,[data-profile-trigger]')
    boxes=controls.evaluate_all('(es)=>es.map(e=>({top:e.getBoundingClientRect().top,height:e.getBoundingClientRect().height}))')
    assert len(boxes)==6 and max(b['top'] for b in boxes)-min(b['top'] for b in boxes)<1,boxes
    assert all(b['height']==32 for b in boxes),boxes
-   page.locator('#project-window-bar').get_by_role('button',name='Nuevo proyecto',exact=True).press('Enter')
-   page.locator('[data-project-form=create]').get_by_role('button',name='Cancelar').click()
-   page.evaluate('projectOpen(9002)')
-   assert tabs.count()==2
+   page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
+   search=page.get_by_role('combobox',name='Buscar proyecto para abrir',exact=True)
+   panel=page.locator('.pw-search-collapse')
+   panel.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
+   assert panel.evaluate('(e)=>getComputedStyle(e).transitionProperty').startswith('width')
+   assert search.evaluate('(e)=>getComputedStyle(e).height')=='32px'
+   assert search.evaluate('(e)=>getComputedStyle(e).fontSize')=='14px'
+   add=page.get_by_role('button',name='Abrir otro proyecto',exact=True).bounding_box();field=search.bounding_box()
+   assert field['x']>=add['x']+add['width'] and abs(field['y']-add['y'])<1,(add,field)
+   assert field['x']+field['width']<trigger.bounding_box()['x'],field
+   assert page.locator('.pw-picker').count()==0
+   search.fill('ningun-proyecto-ficticio-coincide')
+   page.get_by_text('No hay proyectos que coincidan.',exact=True).wait_for(state='visible')
+   search.press('Escape');search.wait_for(state='hidden')
+   assert page.get_by_role('button',name='Abrir otro proyecto',exact=True).get_attribute('aria-expanded')=='false'
+   assert page.evaluate('(()=>{const s=document.querySelector(".pw-window-host").shadowRoot;return s.activeElement===s.querySelector(".pw-add");})()')
+   page.emulate_media(reduced_motion='reduce')
+   page.get_by_role('button',name='Abrir otro proyecto',exact=True).press('Enter')
+   assert panel.evaluate('(e)=>getComputedStyle(e).transitionDuration')=='0s'
+   search.fill('9001');page.locator('.pw-project-choice').click()
+   assert page.evaluate('state.currentProject')==9001
+   page.emulate_media(reduced_motion='no-preference')
+   page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
+   search.fill('alvaro')
+   panel.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
+   choices=page.locator('.pw-project-choice');assert choices.count()==1
+   if output:page.screenshot(path=str(output/f'project-autocomplete-{width}.png'),full_page=True)
+   search.press('Enter');assert page.evaluate('state.currentProject')==9002 and page.evaluate('state.projTab')=='proyecto'
+   assert tabs.count()==2;assert page.locator('.pw-tab-title').last.evaluate('e=>e.scrollWidth>e.clientWidth')
    page.locator('#project-tab-tareas').click()
    page.locator('#project-window-9001').click();assert page.evaluate('state.projTab')=='planos'
    assert page.url.endswith('/es/proyecto/9001')
@@ -133,9 +163,9 @@ try:
    page.locator('#project-window-9002').click();page.locator('#project-window-9001').click();assert page.evaluate('state.view')=='estancia' and page.evaluate('state.currentRoom')==9101
    page.evaluate("go('proyecto',9001);projTab('planos')")
    page.locator('[data-project-settings-trigger]').click();page.get_by_role('menuitem',name='Editar datos',exact=True).click()
-   page.locator('[data-project-form=edit]').get_by_role('textbox',name='Nombre del proyecto',exact=True).fill('Nombre ficticio sin guardar')
+   page.locator('[data-slot=sheet-content]').get_by_role('textbox',name='Nombre del proyecto',exact=True).fill('Nombre ficticio sin guardar')
    assert not page.evaluate('ModernoProjectWorkspace.open(9002)');assert not page.evaluate('ModernoProjectWorkspace.close(9001)')
-   assert page.locator('[data-project-form=edit]').get_by_role('textbox',name='Nombre del proyecto',exact=True).input_value()=='Nombre ficticio sin guardar';assert tabs.count()==2
+   assert page.locator('[data-slot=sheet-content]').get_by_role('textbox',name='Nombre del proyecto',exact=True).input_value()=='Nombre ficticio sin guardar';assert tabs.count()==2
    assert page.evaluate('state.currentProject')==9001 and page.evaluate('records()===baseline')
    page.wait_for_function('!document.querySelector(".project-options").open');page.evaluate('closeModal()')
    page.locator('[data-project-settings-trigger]').click();page.get_by_role('menuitem',name='Portal del cliente',exact=True).click()
@@ -154,15 +184,14 @@ try:
    page.evaluate('projectOpen(9002)');assert tabs.count()==2
    page.locator('#project-window-9002').press('ArrowLeft');assert page.evaluate('state.currentProject')==9001
    page.locator('#project-window-9001').press('End');assert page.evaluate('state.currentProject')==9002
-   page.locator('#project-window-9002').press('Home');assert page.evaluate('state.view')=='proyectos'
-   page.locator('#project-window-9001').click()
+   page.locator('#project-window-9002').press('Home');assert page.evaluate('state.currentProject')==9001
    if output:
     page.wait_for_function('!document.querySelector("#view").getAnimations().some(a=>a.playState==="running")')
     page.wait_for_function('getComputedStyle(document.querySelector("#toast")).opacity==="0"')
     page.mouse.move(0,0);page.screenshot(path=str(output/f'project-windows-light-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.add('dark')");page.screenshot(path=str(output/f'project-windows-dark-{width}.png'),full_page=True);page.evaluate("document.body.classList.remove('dark')")
    page.locator('#project-window-9001').press('Delete');assert page.evaluate('state.currentProject')==9002 and tabs.count()==1
-   page.locator('#project-window-9002').press('Delete');assert page.evaluate('state.view')=='proyectos' and page.locator('#project-window-bar').count()==1 and page.locator('#project-window-bar [role=tab][data-project]').count()==0 and page.get_by_role('button',name='Ver todos los proyectos',exact=True).is_visible() and page.evaluate('state.projects.length')==2
+   page.locator('#project-window-9002').press('Delete');assert page.evaluate('state.view')=='proyectos' and page.locator('#project-window-bar').count()==1 and page.locator('#project-window-bar [role=tab]').count()==0 and page.get_by_role('button',name='Ver todos los proyectos',exact=True).is_visible() and page.evaluate('state.projects.length')==2
    assert page.evaluate('records()===baseline')
    # Many tabs remain inside the viewport; untrusted names are text, never markup.
    page.evaluate("""()=>{const base=structuredClone(state.projects[0]);for(let i=0;i<12;i++)state.projects.push({...structuredClone(base),id:9020+i,num:'PR-'+(9020+i),name:i===11?'<img src=x onerror=window.attacked=1>':'Proyecto adicional ficticio '+i});for(let i=0;i<12;i++)projectOpen(9020+i);} """)

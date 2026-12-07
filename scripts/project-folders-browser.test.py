@@ -82,7 +82,10 @@ try:
    lower=page.get_by_role('textbox',name='Buscar por proyecto o cliente',include_hidden=True)
    if width>=1100:
     expect(lower).to_be_hidden()
-    page.evaluate('projectOpen(9002)');page.wait_for_function('state.currentProject===9002')
+    page.get_by_role('button',name='Abrir otro proyecto',exact=True).click()
+    search=page.get_by_role('combobox',name='Buscar proyecto para abrir',exact=True)
+    search.fill('PR-9002');expect(page.locator('.pw-project-choice')).to_have_count(1)
+    page.locator('.pw-project-choice').click();page.wait_for_function('state.currentProject===9002')
     page.evaluate("go('proyectos')");expect(cards).to_have_count(27)
     page.evaluate('ModernoProjectWorkspace.setEnabled(false)');expect(lower).to_be_visible()
     lower.fill('PR-9002');expect(cards).to_have_count(1)
