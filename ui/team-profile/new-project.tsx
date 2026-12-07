@@ -93,7 +93,7 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
 }
 
 type ManagementProps={
- mode:'appearance'|'duplicate'|'archive'|'delete';
+ mode:'appearance'|'duplicate'|'archive'|'delete'|'purge';
  project:{num:string;name:string};draft:any;brands:Choice[];palette:string[];
  onCancel:()=>void;onSave:(values:any)=>Promise<void>;preparePhoto:(file:File)=>Promise<string>;container:HTMLElement;
 }
@@ -101,30 +101,35 @@ const identity=(project:ManagementProps['project'])=>[project.num,project.name].
 export function ProjectManagement(props:ManagementProps){
  const {mode,project,onCancel,onSave,container}=props;
  const [values,setValues]=useState(props.draft);
- const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmation,setConfirmation]=useState('');
  const [photosBusy,setPhotosBusy]=useState(false);
  const change=(patch:any)=>setValues((prior:any)=>({...prior,...patch}));
  const run=async()=>{
   if(busy||photosBusy)return;
   setBusy(true);setError('');
-  try{await onSave(values);}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la operación.');}
+  try{await onSave({...values,confirmation});}catch(e){setError(e instanceof Error?e.message:'No se pudo completar la operación.');}
   finally{setBusy(false);}
  };
  const close=(open:boolean,details:{cancel:()=>void})=>{if(!open){details.cancel();if(!busy&&!photosBusy)onCancel();}};
- if(mode==='archive'||mode==='delete'){
-  const archive=mode==='archive';
+ if(mode==='archive'||mode==='delete'||mode==='purge'){
+  const archive=mode==='archive',purge=mode==='purge';
   const title=archive?'Archivar proyecto':'Eliminar proyecto';
-  const action=archive?'Archivar proyecto':'Eliminar';
-  const message=archive?'El proyecto dejará de aparecer entre los proyectos activos. Podrás recuperarlo posteriormente desde Proyectos archivados.':'El proyecto se moverá a la Papelera y podrás recuperarlo desde allí.';
+  const action=archive?'Archivar proyecto':purge?'Eliminar definitivamente':'Eliminar';
+  const message=archive?'El proyecto dejará de aparecer entre los proyectos activos. Podrás recuperarlo posteriormente desde Proyectos archivados.':purge?'Esta acción es irreversible. Se eliminarán definitivamente el proyecto y sus datos exclusivos. No podrás recuperar el proyecto una vez completada la eliminación.':'El proyecto se moverá a la Papelera y podrás recuperarlo desde allí.';
   return <AlertDialog open onOpenChange={close}>
    <AlertDialogContent container={container} size={archive?'default':'sm'} finalFocus={false}>
     <AlertDialogHeader>
      <AlertDialogMedia className={archive?undefined:'bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive'}>{archive?<ArchiveIcon aria-hidden="true"/>:<Trash2Icon aria-hidden="true"/>}</AlertDialogMedia>
-     <AlertDialogTitle>{title}</AlertDialogTitle>
+     <AlertDialogTitle>{title}{purge?' definitivamente':''}</AlertDialogTitle>
      <AlertDialogDescription><strong className="block wrap-anywhere text-foreground">{identity(project)}</strong>{message}</AlertDialogDescription>
     </AlertDialogHeader>
+    {purge&&<Field>
+     <p className="text-muted-foreground text-xs">Los documentos contables y archivos compartidos se conservarán. Las copias de seguridad pueden permanecer durante su periodo de retención.</p>
+     <FieldLabel htmlFor="project-purge-reference">Escribe {project.num} para confirmar</FieldLabel>
+     <Input id="project-purge-reference" autoComplete="off" value={confirmation} onChange={event=>setConfirmation(event.currentTarget.value)}/>
+    </Field>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-    <AlertDialogFooter><AlertDialogCancel variant={archive?'outline':'ghost'} disabled={busy}>Cancelar</AlertDialogCancel><AlertDialogAction variant={archive?'default':'destructive'} disabled={busy} onClick={run}>{busy?'Procesando…':action}</AlertDialogAction></AlertDialogFooter>
+    <AlertDialogFooter><AlertDialogCancel variant={archive?'outline':'ghost'} disabled={busy}>Cancelar</AlertDialogCancel><AlertDialogAction variant={archive?'default':'destructive'} disabled={busy||purge&&confirmation!==project.num} onClick={run}>{busy?'Procesando…':action}</AlertDialogAction></AlertDialogFooter>
    </AlertDialogContent>
   </AlertDialog>
  }

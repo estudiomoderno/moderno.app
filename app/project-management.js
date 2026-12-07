@@ -1,11 +1,13 @@
-/* Project metadata and recoverable lifecycle operations. */
+/* Project metadata and lifecycle. Permanent removal is authorized by the database. */
 var ModernoProjectManagement=(()=>{
  'use strict';
+ let deletionStatus={owner:'',pending:[],available:false,loading:false};
  const palette=['#F5F2EC','#E4E1DA','#D3DDC8','#C9DFF2','#F2D3BE','#F6CBDD','#F8E88F','#3A2C27'];
  const current=id=>byBrand(state.projects.filter(p=>!p.tpl&&p.id===id))[0];
  const allowed=(project,mode)=>Boolean(project&&!_accessLoading&&canView('proyecto')&&['admin','miembro','colaborador'].includes(_accessRole)
-  &&(!(mode==='archive'||mode==='restore')||_accessRole==='admin')
-  &&(mode!=='delete'||_accessRole!=='colaborador'&&project.status!=='Archivado'));
+  &&(!(mode==='archive'||mode==='restore'||mode==='purge')||_accessRole==='admin')
+  &&(mode!=='delete'||_accessRole!=='colaborador'&&project.status!=='Archivado')
+  &&(mode!=='purge'||deletionStatus.owner===fileViewIdentity()&&deletionStatus.available&&Boolean(sb)&&project.status==='Archivado'&&typeof project.num==='string'&&project.num.length>0&&project.num.length<=80));
  function normalizedColor(value){
   if(!value)return null;
   const color='#'+String(value).replace(/^#/,'').toUpperCase();
@@ -78,9 +80,47 @@ var ModernoProjectManagement=(()=>{
    render();toast('Proyecto recuperado');return true;
   }catch(error){toast(error.message);return false;}
  }
+ async function finishPurge(id,owner){
+  const params={p_estudio:ESTUDIO_ID,p_proyecto:String(id)};
+  const result=await sb.rpc('app_archivos_borrado_proyecto',params);
+  if(result.error)throw Error(result.error.message);
+  if(owner!==fileViewIdentity())throw Error('La sesión ha cambiado.');
+  const paths=Array.isArray(result.data)?result.data:[];
+  for(let offset=0;offset<paths.length;offset+=100){
+   if(owner!==fileViewIdentity())throw Error('La sesión ha cambiado.');
+   const {error}=await sb.storage.from('archivos').remove(paths.slice(offset,offset+100));
+   if(error)throw Error('El proyecto se eliminó. Quedan archivos pendientes de retirar. '+error.message);
+  }
+  if(owner!==fileViewIdentity())throw Error('La sesión ha cambiado.');
+  const done=await sb.rpc('app_fin_borrado_proyecto',params);
+  if(done.error)throw Error(done.error.message);
+ }
+ async function purgeRun(project,confirmation,valid){
+  if(!valid()||confirmation!==project.num)throw Error('Escribe la referencia exacta del proyecto archivado.');
+  if(_cloudBusy)throw Error('Espera a que termine el guardado en nube.');
+  await cloudFlush();
+  if(!valid()||_cloudBusy||_cloudHash.proyectos!==canon(state.projects)||!_cloudSeen.proyectos)throw Error('Guarda y sincroniza los cambios pendientes antes de eliminar el proyecto.');
+  const owner=valid.owner,study=ESTUDIO_ID;
+  const {data,error}=await sb.rpc('app_borrar_proyecto_archivado',{p_estudio:study,p_proyecto:String(project.id),p_referencia:confirmation,p_version:_cloudSeen.proyectos});
+  if(error)throw Error(error.code==='PGRST202'?'La eliminación definitiva aún no está disponible en este entorno.':error.message);
+  if(owner!==fileViewIdentity())return;
+  if(!Array.isArray(data?.proyectos)||!data?.updated_at)throw Error('El servidor no pudo confirmar los cambios. Actualiza el listado.');
+  deletionStatus.pending=[...deletionStatus.pending.filter(item=>item.id!==String(project.id)),{id:String(project.id),referencia:confirmation}];
+  const removedByServer=state.projects.filter(item=>item.id!==project.id);
+  if(_cloudHash.proyectos===canon(state.projects)){
+   cloudApplyRemote('proyectos',data.proyectos,data.updated_at);
+  }else{
+   state.projects=removedByServer;
+   _cloudHash.proyectos=canon(data.proyectos);_cloudSeen.proyectos=data.updated_at;_cloudCount.proyectos=data.proyectos.length;
+  }
+  state.trash=state.trash.filter(item=>(item.kind!=='Proyecto'||item.data?.id!==project.id)&&(item.kind!=='Archivo'||item.data?.pid!==project.id));
+  persistSoon();closeModal();go('proyectos');
+  try{await finishPurge(project.id,owner);if(owner===fileViewIdentity()){void cloudPoll(['agenda']);deletionStatus.pending=deletionStatus.pending.filter(item=>item.id!==String(project.id));ModernoProjectsOverview.refresh();toast('Proyecto eliminado definitivamente');}}
+  catch(error){if(owner===fileViewIdentity())toast(error.message);}
+ }
  function open(id,mode){
   const project=current(id);
-  if(!['appearance','archive','delete','duplicate'].includes(mode)||!allowed(project,mode))return;
+  if(!allowed(project,mode))return;
   const owner=fileViewIdentity();
   const valid=()=>owner===fileViewIdentity()&&current(id)===project&&allowed(project,mode);
   valid.owner=owner;
@@ -99,9 +139,39 @@ var ModernoProjectManagement=(()=>{
      case 'archive':await archive(project,valid);break;
      case 'delete':await softDelete(project,valid);break;
      case 'duplicate':await duplicate(project,values,valid);break;
+     case 'purge':await purgeRun(project,values.confirmation,valid);break;
     }
    }});
  }
- return {open,restore,trashed,persistFields};
+ function stateForOverview(){
+  const owner=fileViewIdentity();
+  if(deletionStatus.owner===owner)return deletionStatus;
+  const status=deletionStatus={owner,pending:[],available:false,loading:false};
+  if(_accessRole!=='admin'||!sb||!ESTUDIO_ID||_accessLoading)return status;
+  status.loading=true;
+  queueMicrotask(async()=>{
+   if(deletionStatus!==status||fileViewIdentity()!==owner)return;
+   try{
+    const {data,error}=await sb.rpc('app_proyectos_borrado_estado',{p_estudio:ESTUDIO_ID});
+    if(!error&&Array.isArray(data)){status.available=true;status.pending=data;}
+   }catch{}
+   finally{status.loading=false;if(deletionStatus===status&&fileViewIdentity()===owner)ModernoProjectsOverview.refresh();}
+  });
+  return status;
+ }
+ async function retryFiles(){
+  const status=stateForOverview(),owner=status.owner;if(!status.available||status.loading)return;
+  status.loading=true;ModernoProjectsOverview.refresh();
+  try{
+   for(const item of [...status.pending]){
+    await finishPurge(item.id,owner);
+    if(owner!==fileViewIdentity())return;
+    status.pending=status.pending.filter(pending=>pending!==item);
+   }
+   toast('Archivos pendientes retirados');
+  }catch(error){if(owner===fileViewIdentity())toast(error.message);}
+  finally{status.loading=false;if(owner===fileViewIdentity())ModernoProjectsOverview.refresh();}
+ }
+ return {open,restore,trashed,persistFields,purge:id=>open(id,'purge'),stateForOverview,retryFiles};
 
 })();

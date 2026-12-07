@@ -25,7 +25,7 @@ import {deadlineCard} from './licensed/project-deadline-styles';
 
 type Display='visual'|'list';
 type Order='reference'|'reference-desc'|'name'|'name-desc'|'client'|'status';
-type Action='new'|'archive-view'|'open'|'task'|'edit'|'appearance'|'duplicate'|'archive'|'delete';
+type Action='new'|'archive-view'|'open'|'task'|'edit'|'appearance'|'duplicate'|'archive'|'delete'|'purge'|'retry-purge';
 type Cover={source:string;private:boolean;x:number;y:number};
 type ProjectRow={
  id:number;num:string;name:string;client:string;status:string;href:string;search:string;
@@ -34,12 +34,12 @@ type ProjectRow={
 };
 type OverviewProps={
  scope:string;rows:ProjectRow[];query:string;archived:boolean;view:Display;
- canArchive:boolean;canDelete:boolean;container:HTMLElement;
+ canArchive:boolean;canDelete:boolean;canPurge:boolean;pendingPurge:number;checkingPurge:boolean;container:HTMLElement;
  onQuery:(query:string)=>void;onView:(view:Display)=>void;
  onAction:(action:Action,id?:number,index?:number)=>void;
  resolveCover:(source:string)=>Promise<string|false|null>;
 };
-type ProjectActionsProps=Pick<OverviewProps,'canArchive'|'canDelete'|'container'|'onAction'>;
+type ProjectActionsProps=Pick<OverviewProps,'canArchive'|'canDelete'|'canPurge'|'container'|'onAction'>;
 type ProjectPresentationProps=ProjectActionsProps & Pick<OverviewProps,'resolveCover'> & {row:ProjectRow};
 
 const modes=[
@@ -126,7 +126,7 @@ function ProjectNotices({row,container,onAction}:Pick<ProjectPresentationProps,'
  </DropdownMenu>;
 }
 
-function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectPresentationProps,'resolveCover'>){
+function ProjectMenu({row,container,onAction,canArchive,canDelete,canPurge}:Omit<ProjectPresentationProps,'resolveCover'>){
  return <DropdownMenu>
   <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon-sm"
    aria-label={'Acciones de '+identityLabel(row)}/>}>
@@ -144,8 +144,8 @@ function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectP
      {row.status==='Archivado'?'Desarchivar proyecto':'Archivar proyecto'}
     </DropdownMenuItem>}
    </DropdownMenuGroup>
-   {canDelete&&row.status!=='Archivado'&&<><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onClick={()=>onAction('delete',row.id)}>
-    <Trash2Icon/>Eliminar proyecto
+   {(row.status==='Archivado'?canPurge:canDelete)&&<><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onClick={()=>onAction(row.status==='Archivado'?'purge':'delete',row.id)}>
+    <Trash2Icon/>{row.status==='Archivado'?'Eliminar definitivamente':'Eliminar proyecto'}
    </DropdownMenuItem></>}
   </DropdownMenuContent>
  </DropdownMenu>;
@@ -298,7 +298,7 @@ function ordered(rows:ProjectRow[],order:Order){
  });
 }
 
-function Overview({rows,query:initialQuery,archived,view,container,onQuery,onView,onAction,canArchive,canDelete,resolveCover}:OverviewProps){
+function Overview({rows,query:initialQuery,archived,view,container,onQuery,onView,onAction,canArchive,canDelete,canPurge,pendingPurge,checkingPurge,resolveCover}:OverviewProps){
  const [query,setQuery]=useState(initialQuery);
  const [mode,setMode]=useState(view);
  const [order,setOrder]=useState<Order>('reference');
@@ -316,8 +316,8 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
   const hits=!archived&&term?ordered(visible.filter(row=>row.status==='Archivado'),order):[];
   return {matched:hits.length?[...active,...hits]:active,activeCount:active.length,archiveMatches:hits.length};
  },[rows,statuses,attention,archived,order,term]);
- const actions={onAction,canArchive,canDelete,container};
- const columns=useMemo(()=>projectColumns({onAction,canArchive,canDelete,container,resolveCover}),[onAction,canArchive,canDelete,container,resolveCover]);
+ const actions={onAction,canArchive,canDelete,canPurge,container};
+ const columns=useMemo(()=>projectColumns({onAction,canArchive,canDelete,canPurge,container,resolveCover}),[onAction,canArchive,canDelete,canPurge,container,resolveCover]);
  const pageCount=Math.max(1,Math.ceil(matched.length/pageSize));
  const pagination={pageIndex:Math.min(page,pageCount-1),pageSize};
  const table=useTable({
@@ -342,6 +342,10 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
     attention={attention} onAttention={checked=>{setAttention(checked);setPage(0);}} clear={clearFilters}
     archived={archived} mode={mode} setMode={value=>{setMode(value);onView(value);}} order={order}
     setOrder={value=>{setOrder(value);setPage(0);}} {...{container,onAction}}/>
+   {archived&&pendingPurge>0&&<div className="flex items-center justify-between gap-2">
+    <p className="text-muted-foreground text-sm">Hay archivos pendientes de retirar de {pendingPurge} {pendingPurge===1?'proyecto eliminado':'proyectos eliminados'}.</p>
+    <Button variant="outline" type="button" disabled={checkingPurge} onClick={()=>onAction('retry-purge')}>Reintentar retirada</Button>
+   </div>}
    <section ref={results} aria-label="Resultados de proyectos" className="flex min-w-0 flex-col gap-4">
     {!matched.length?<Empty role="status" className="border">
      <EmptyHeader><EmptyMedia variant="icon"><FolderIcon aria-hidden="true"/></EmptyMedia>
