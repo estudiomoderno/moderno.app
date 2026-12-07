@@ -24,7 +24,17 @@ try:
   for width,height in [(1440,1000),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height})
    errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-   page.route('**/*',lambda route:route.continue_() if route.request.url.startswith((origin+'/', 'data:', 'blob:')) and route.request.method in ('GET','HEAD') else route.abort())
+   def route_fixture(route):
+    request=route.request
+    if not request.url.startswith((origin+'/', 'data:', 'blob:')) or request.method not in ('GET','HEAD'):
+     route.abort();return
+    if width==1440 and request.url==origin+'/':
+     response=route.fetch()
+     html=response.text()
+     assert html.count('const sb =')==1
+     route.fulfill(response=response,body=html.replace('const sb =','let sb =',1));return
+    route.continue_()
+   page.route('**/*',route_fixture)
    page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("""()=>{
     ESTUDIO_ID='management-study';state.trash=[];
@@ -110,7 +120,9 @@ try:
     alert.get_by_role('button',name='Archivar proyecto',exact=True).click();expect(alert).to_have_count(0)
     overview.get_by_role('button',name='Archivados',exact=True).click()
     expect(first).to_be_visible()
-    menu();overview.get_by_role('menuitem',name='Desarchivar proyecto',exact=True).click()
+    menu()
+    expect(overview.get_by_role('menuitem',name='Eliminar definitivamente',exact=True)).to_have_count(0)
+    overview.get_by_role('menuitem',name='Desarchivar proyecto',exact=True).click()
     expect(first).to_have_count(0)
     overview.get_by_role('button',name='Proyectos activos',exact=True).click()
     menu();overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True).click()
@@ -126,19 +138,52 @@ try:
     page.evaluate('closeModal()')
     expect(first).to_be_visible()
     page.evaluate('''()=>{
-      window.purgeIntent=null;
-      ModernoNewProject.mount('mountProjectManagement',{mode:'purge',project:{num:'PR-88',name:'Archivado ficticio'},draft:{},
-       onCancel:()=>queueMicrotask(closeModal),onSave:async value=>{window.purgeIntent=value.confirmation;closeModal();}});
+      const project=state.projects.find(p=>p.id===9001);
+      const originalVersion='2026-12-07T10:00:00Z';
+      const exclusiveFile='management-study/archivo-exclusivo-ficticio.pdf';
+      project.status='Archivado';
+      _cloudSeen.proyectos=originalVersion;
+      _cloudHash.proyectos=canon(state.projects);
+      cloudFlush=async()=>{};
+      cloudPoll=async()=>{};
+      window.purgeCalls=[];
+      sb={
+       rpc:async(name,args)=>{
+        purgeCalls.push([name,args]);
+        if(args?.p_estudio!=='management-study')throw Error('Estudio ficticio incorrecto');
+        if(name==='app_proyectos_borrado_estado')return {data:[]};
+        if(args?.p_proyecto!=='9001')throw Error('Identificador ficticio incorrecto');
+        if(name==='app_borrar_proyecto_archivado'){
+         if(args.p_referencia!=='PR-1'||args.p_version!==originalVersion)throw Error('Confirmación ficticia incorrecta');
+         return {data:{proyectos:structuredClone(state.projects.filter(p=>p.id!==9001)),updated_at:'2026-12-07T10:01:00Z'}};
+        }
+        if(name==='app_archivos_borrado_proyecto')return {data:[exclusiveFile]};
+        if(name==='app_fin_borrado_proyecto')return {data:null};
+        throw Error('RPC inesperada');
+       },
+       storage:{from:bucket=>({remove:async paths=>{
+        if(bucket!=='archivos'||paths.length!==1||paths[0]!==exclusiveFile)throw Error('Inventario ficticio incorrecto');
+        purgeCalls.push(['storage.remove',paths]);return {data:[]};
+       }})}
+      };
+      _accessAttempt++;
+      render();
     }''')
+    page.wait_for_function('ModernoProjectManagement.stateForOverview().available')
+    overview.get_by_role('button',name='Archivados',exact=True).click()
+    menu();overview.get_by_role('menuitem',name='Eliminar definitivamente',exact=True).click()
     purge=page.get_by_role('alertdialog',name='Eliminar proyecto definitivamente')
     confirm=purge.get_by_role('button',name='Eliminar definitivamente',exact=True)
     expect(confirm).to_be_disabled()
-    reference=purge.get_by_label('Escribe PR-88 para confirmar')
-    reference.fill('pr-88');expect(confirm).to_be_disabled()
-    reference.fill('PR-88');expect(confirm).to_be_enabled()
+    reference=purge.get_by_label('Escribe PR-1 para confirmar')
+    reference.fill('pr-1');expect(confirm).to_be_disabled()
+    reference.fill('PR-1');expect(confirm).to_be_enabled()
     screenshot('eliminacion-definitiva')
     confirm.click();expect(purge).to_have_count(0)
-    assert page.evaluate("purgeIntent==='PR-88'")
+    expect(first).to_have_count(0)
+    page.wait_for_function("purgeCalls.some(([name])=>name==='app_fin_borrado_proyecto')")
+    assert page.evaluate("purgeCalls.slice(-4).map(([name])=>name).join(',')==='app_borrar_proyecto_archivado,app_archivos_borrado_proyecto,storage.remove,app_fin_borrado_proyecto'")
+    assert page.evaluate("!state.projects.some(p=>p.id===9001)&&state.projects.some(p=>p.id===9002)&&state.invoices.some(f=>f.ref==='FC-99')")
 
    assert not errors,errors
    print(width,'PASS gestión de proyectos, alturas, temas y guardado local aislado',flush=True)
