@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { PlusIcon } from "lucide-react"
 import { Pattern as ProjectPlansEmpty } from "./project-plans-empty"
 import { Button } from "./vendor/reui/button"
@@ -15,7 +15,6 @@ const providers = [
 // ReUI Base Nova c-item-11. The demo content is replaced with the two plan providers.
 // https://reui.io/r/base-nova/c-item-11.json · SHA-256: 4be1997087941964bb31c3e359bb1b5f71790468189be9c2e2118e3c7bcb0bed
 function PlanIntegrationOptions() {
-  const status = useId()
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-2">
       <div className="text-muted-foreground flex items-center gap-3 text-xs">
@@ -23,27 +22,26 @@ function PlanIntegrationOptions() {
         <span>O vincula tus planos</span>
         <Separator className="min-w-0 flex-1" data-horizontal="" />
       </div>
-      <ItemGroup aria-label="Integraciones de planos">
+      <ItemGroup className="@container" aria-label="Integraciones de planos">
         {providers.map(provider => (
-          <Item key={provider.name} variant="outline" size="xs" role="listitem">
+          <Item key={provider.name} variant="outline" size="xs" role="listitem" className="flex-nowrap">
             {provider.logo && (
-              <ItemMedia variant="icon">
-                <img src={provider.logo} alt="" width={16} height={16} className="size-4 object-contain" />
+              <ItemMedia variant="icon" className="relative min-w-4 max-w-10 grow basis-0 self-stretch! translate-y-0!">
+                <img src={provider.logo} alt="" className="absolute inset-0 size-full object-contain" />
               </ItemMedia>
             )}
-            <ItemContent>
+            <ItemContent className="min-w-0 @min-[290px]:grow-0 @min-[290px]:basis-[max-content]">
               <ItemTitle>{provider.name}</ItemTitle>
               <ItemDescription>{provider.description}</ItemDescription>
             </ItemContent>
-            <ItemActions>
-              <Button variant="outline" size="sm" disabled aria-label={"Vincular " + provider.name} aria-describedby={status}>
+            <ItemActions className="ml-auto">
+              <Button variant="outline" size="sm" disabled aria-label={"Vincular " + provider.name}>
                 Vincular
               </Button>
             </ItemActions>
           </Item>
         ))}
       </ItemGroup>
-      <p id={status} className="text-muted-foreground text-center text-xs">Vinculación aún no disponible.</p>
     </div>
   )
 }
