@@ -1,5 +1,5 @@
 import { ProjectPlanSidebar } from "./project-plan-sidebar";
-import { Pattern as ProjectPlansEmpty } from "./project-plans-empty";
+import { ProjectPlansStart } from "./project-plan-integrations";
 import { ProjectToolsDock } from "./project-tools-dock";
 import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
@@ -54,7 +54,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='project-tools')return <ProjectToolsDock {...p}/>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
  if(p.kind==='plan-sidebar')return <ProjectPlanSidebar {...p}/>;
- if(p.kind==='plans-empty')return <ProjectPlansEmpty onUpload={p.onUpload}/>;
+ if(p.kind==='plans-empty')return <ProjectPlansStart onUpload={p.onUpload}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">
    <CardHeader><CardTitle>Planos del proyecto</CardTitle><CardDescription>PDF, imágenes y planos CAD compatibles.</CardDescription></CardHeader>

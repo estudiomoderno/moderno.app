@@ -52,6 +52,7 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 .studio-canvas{position:relative;min-width:0;min-height:0;overflow:hidden;background:#fff}
 .studio-layout:has(>.studio-plans-empty){min-height:0}
 .studio-plans-empty{display:grid;align-content:safe center;overflow:auto;background:var(--app-surface,#fff)}
+@media(max-height:650px){.studio-plans-empty{padding-block-end:var(--project-dock-clearance)}}
 .studio-original{min-width:0}
 .studio-library{overflow:auto;padding:16px}
 .studio-shopping{height:100%;overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--ui-line,#ddd);padding:16px;box-sizing:border-box;background:var(--app-surface,#fff)}

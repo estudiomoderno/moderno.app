@@ -99,6 +99,18 @@ try:
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
    empty=page.locator('.studio-plans-empty [data-slot=empty]')
    expect(empty).to_be_visible()
+   start=page.locator('.studio-plans-empty [data-plan-start]')
+   expect(start.get_by_text('O vincula tus planos',exact=True)).to_be_visible()
+   options=start.get_by_role('list',name='Integraciones de planos')
+   expect(options.get_by_role('listitem')).to_have_count(2)
+   expect(options.locator('[data-slot=item-title]')).to_have_text(['Rayon Design','AutoCAD'])
+   expect(options.locator('[data-slot=item-description]')).to_have_text(['Vincula tus planos de Rayon.','Vincula tus planos de AutoCAD.'])
+   expect(start.get_by_text('Vinculación aún no disponible.',exact=True)).to_be_visible()
+   for provider in ['Rayon Design','AutoCAD']:
+    expect(options.get_by_role('button',name='Vincular '+provider,exact=True)).to_be_disabled()
+   logo=options.get_by_role('listitem').first.locator('img')
+   expect(logo).to_have_attribute('src','/brand/planos/integraciones/rayon.avif')
+   assert logo.evaluate('async image=>{await image.decode();return image.naturalWidth===1024&&image.naturalHeight===1024&&getComputedStyle(image).objectFit==="contain"}')
    expect(empty.locator('[data-slot=empty-title]')).to_have_text('No hay planos activos.')
    expect(empty.locator('[data-slot=empty-description]')).to_have_text(['Sube aquí los planos del proyecto.','PDF, DWG'])
    expect(empty.locator('.lucide-cloud-upload')).to_have_count(1)
@@ -116,11 +128,12 @@ try:
     assert empty.evaluate("""(element,dark)=>{
       const host=element.getRootNode().host;
       const card=element.getBoundingClientRect(), canvas=host.getBoundingClientRect();
+      const start=element.closest('[data-plan-start]').getBoundingClientRect();
       const style=getComputedStyle(element);
       return host.classList.contains('dark')===dark && style.borderTopStyle==='dashed'
         && style.fontFamily.includes('Moderno ReUI Inter') && style.paddingBlock==='48px'
         && card.width<=448 && Math.abs(card.x+card.width/2-canvas.x-canvas.width/2)<2
-        && Math.abs(card.y+card.height/2-canvas.y-canvas.height/2)<2
+        && Math.abs(start.y+start.height/2-canvas.y-canvas.height/2)<2
         && Math.abs(canvas.bottom-innerHeight)<2;
     }""",dark), (width,dark,empty.bounding_box(),page.locator('.studio-plans-empty').bounding_box())
    page.evaluate("document.body.classList.remove('dark')")
