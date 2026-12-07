@@ -108,7 +108,6 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
 @media(max-width:760px){
  .studio-shopping .shopping-room-picker{flex:1 1 160px;min-width:120px}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
- body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
 }
 /* The Planos workspace uses the secondary column of App Shell 16. */
 .studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
@@ -137,6 +136,7 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 }
 
 @media(max-width:767px){
+ body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
  body.project-studio-active #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
  }

@@ -142,7 +142,7 @@ try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),
                                     headless=True, args=['--no-sandbox'])
-        for width, height in [(1440, 900), (1024, 800), (768, 1024), (390, 844), (320, 700)]:
+        for width, height in [(1440, 900), (1024, 800), (768, 1024), (767, 1024), (390, 844), (320, 700)]:
             mobile = width < 768
             page = browser.new_page(viewport={'width': width, 'height': height}, has_touch=mobile)
             page.emulate_media(reduced_motion='reduce')
