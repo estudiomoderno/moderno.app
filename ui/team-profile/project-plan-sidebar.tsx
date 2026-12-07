@@ -1,8 +1,9 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
+import { ProjectPlanAdd } from "./project-plan-integrations"
 import { Button } from "./vendor/reui/button"
 import { Checkbox } from "./vendor/reui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./vendor/reui/collapsible"
@@ -13,7 +14,6 @@ import {
 } from "./vendor/reui/dropdown-menu"
 import { ScrollArea } from "./vendor/reui/scroll-area"
 import { Separator } from "./vendor/reui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "./vendor/reui/tooltip"
 import { Tree, TreeItem, TreeItemLabel } from "./vendor/reui/tree"
 
 type Version = { key: string; name: string; version: number; available: boolean }
@@ -129,7 +129,6 @@ function PlanActions({ plan, busy, onUpdate, onEdit, onSelect, container }: Pick
 }
 
 export function ProjectPlanSidebar(props: SidebarProps) {
-  const input = useRef<HTMLInputElement>(null)
   const content = (
     <div className="max-h-full min-h-0 grow">
       <ScrollArea className="h-full grow">
@@ -138,17 +137,7 @@ export function ProjectPlanSidebar(props: SidebarProps) {
             <div className="text-muted-foreground flex h-6 items-center px-2 text-xs">
               <span>Planos</span>
               <span className="ml-auto flex items-center">
-                <Tooltip>
-                  <TooltipTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label="Añadir plano" className="text-muted-foreground hover:text-foreground" disabled={props.busy} onClick={() => input.current?.click()} />}>
-                    <PlusIcon aria-hidden="true" />
-                  </TooltipTrigger>
-                  <TooltipContent container={props.container}>Añadir plano</TooltipContent>
-                </Tooltip>
-                <input ref={input} type="file" accept=".pdf,.dwg" aria-label="Añadir archivos de planos" multiple hidden onChange={event => {
-                  const files = Array.from(event.currentTarget.files ?? [])
-                  event.currentTarget.value = ""
-                  props.onAdd(files)
-                }} />
+                <ProjectPlanAdd busy={props.busy} onAdd={props.onAdd} container={props.container} />
               </span>
             </div>
             <div className="flex flex-col gap-0.5">

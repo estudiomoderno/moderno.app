@@ -9,6 +9,19 @@ setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.As
 dwg=(repo/'scripts/fixtures/plano-ficticio-2018.dwg').read_bytes() # Generated two-layer model, without project or user data.
 older=(repo/'scripts/fixtures/plano-ficticio-2000.dwg').read_bytes()
 architecture=(repo/'scripts/fixtures/plano-arquitectura-ficticio.dwg').read_bytes()
+def open_plan_uploader(page,sidebar):
+ sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
+ dialog=page.get_by_role('dialog',name='Añadir plano',exact=True)
+ expect(dialog).to_be_visible()
+ expect(dialog.get_by_text('O vincula tus planos',exact=True)).to_be_visible()
+ for provider in ['Rayon Design','AutoCAD']:
+  expect(dialog.get_by_role('button',name='Vincular '+provider,exact=True)).to_be_disabled()
+ expect(dialog.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
+ with page.expect_file_chooser() as picker:
+  dialog.get_by_role('button',name='Subir archivos',exact=True).click()
+ assert picker.value.is_multiple()
+ return picker.value
+
 def check_wheel_zoom(page,nav):
  for _ in range(4):
   nav.get_by_role('button',name='Acercar',exact=True).click()
@@ -366,9 +379,7 @@ try:
    toggle.click()
    sidebar_zoom.get_by_role('button',name='Ajustar',exact=True).click()
    expect(sidebar_zoom).to_contain_text('100%')
-   with page.expect_file_chooser() as adder:
-    sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
-   adder.value.set_files({'name':'Plano de capas.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
+   open_plan_uploader(page,sidebar).set_files({'name':'Plano de capas.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
    sidebar.get_by_role('button',name='Plano de capas.dwg',exact=True).click()
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_be_visible()
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
@@ -469,15 +480,11 @@ try:
     expect(page.get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
     assert page.evaluate('JSON.stringify(state.projects[0].files)')==previous_files
     page.evaluate('persistEditorCopy=fixtureSave')
-    with page.expect_file_chooser() as historic_picker:
-     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
-    historic_picker.value.set_files({'name':'AutoCAD 2000.dwg','mimeType':'application/acad','buffer':older})
+    open_plan_uploader(page,sidebar).set_files({'name':'AutoCAD 2000.dwg','mimeType':'application/acad','buffer':older})
     sidebar.get_by_role('button',name='AutoCAD 2000.dwg',exact=True).click()
     expect(vector).to_be_visible()
     expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
-    with page.expect_file_chooser() as architecture_picker:
-     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
-    architecture_picker.value.set_files({'name':'Arquitectura de prueba.dwg','mimeType':'application/octet-stream','buffer':architecture})
+    open_plan_uploader(page,sidebar).set_files({'name':'Arquitectura de prueba.dwg','mimeType':'application/octet-stream','buffer':architecture})
     sidebar.get_by_role('button',name='Arquitectura de prueba.dwg',exact=True).click()
     expect(nav).to_contain_text('1 de 2')
     expect(vector).to_have_attribute('alt','Modelo')
@@ -516,9 +523,7 @@ try:
     for name in ['Muros ficticios','Rótulos ficticios']:
      sidebar.get_by_role('checkbox',name=name).click()
     expect(page.get_by_text('La geometría de esta vista está oculta por sus capas.')).to_be_visible()
-    with page.expect_file_chooser() as broken_picker:
-     sidebar.get_by_role('button',name='Añadir plano',exact=True).click()
-    broken_picker.value.set_files({'name':'Archivo inválido.dwg','mimeType':'application/vnd.dwg','buffer':b'AC9999'+bytes(120)})
+    open_plan_uploader(page,sidebar).set_files({'name':'Archivo inválido.dwg','mimeType':'application/vnd.dwg','buffer':b'AC9999'+bytes(120)})
     sidebar.get_by_role('button',name='Archivo inválido.dwg',exact=True).click()
     expect(page.locator('.studio-plan-display [role=alert]')).to_contain_text('AC9999 no es compatible')
     expect(vector).to_have_count(0)

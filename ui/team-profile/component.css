@@ -21,6 +21,7 @@
 @source "./new-project.tsx";
 @source "./project-windows.tsx";
 @source "./project-tools-dock.tsx";
+@source "./project-plan-integrations.tsx";
 @source "./projects-overview.tsx";
 @source "./licensed/project-deadline-styles.ts";
 @source "./licensed/project-plan-sidebar.tsx";
