@@ -197,6 +197,9 @@ try:
                     if mobile:
                         tool(page, 'Planos').click()
                         expect(page.locator('.studio-plan-sidebar')).to_be_hidden()
+                        if dark:
+                            zoom_host = page.locator('.studio-plan-display .studio-plan-navigation')
+                            expect(zoom_host).not_to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                     capture(page, f'proyectos-{theme}-{width}')
                     if mobile:
                         tool(page, 'Planos').click()

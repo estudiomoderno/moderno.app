@@ -126,6 +126,7 @@ body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!impor
 .studio-plan-display .plan-viewport{inset:0!important}
 .studio-plan-display .plan-status{top:8px}
 .studio-layout .studio-plan-navigation{bottom:var(--project-dock-clearance)}
+body.dark .studio-plan-display .studio-plan-navigation{background:var(--app-surface);border-radius:8px}
 body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:var(--project-dock-clearance)}
 @media(max-width:960px){
  body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:var(--project-dock-clearance)}
