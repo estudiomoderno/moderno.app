@@ -31,22 +31,18 @@ function adaptShell(source) {
   const layout = source.slice(source.indexOf('      {/* Sidebar */}'), source.indexOf('    </SidebarProvider>'));
   const provider = source.replace('export function AppShell()', 'export function AppShell({ workspace }: { workspace: Workspace })')
     .replace('import { SidebarInset, SidebarProvider }', 'import { SidebarInset, SidebarProvider, useSidebar }')
-    .replace('  return (', `  const [mainMenuProject, setMainMenuProject] = useState("")
-  useEffect(() => setMainMenuProject(""), [workspace.projectId])
-  const projectMenu = Boolean(workspace.projectTools && mainMenuProject !== workspace.projectId)
+    .replace('  return (', `  const projectMenu = Boolean(workspace.projectTools)
   return (`)
     .replace('    <SidebarProvider\n', '    <SidebarProvider\n      style={projectMenu ? undefined : { "--sidebar-width": "260px" } as CSSProperties}\n')
     .replace('className={cn(', 'className={projectMenu ? "relative h-dvh min-h-0 w-full overflow-hidden" : cn(')
-    .replace(layout, `      <ShellContent workspace={workspace} projectMenu={projectMenu}
-        onMainMenu={() => setMainMenuProject(workspace.projectId)} onProjectMenu={() => setMainMenuProject("")} />
+    .replace(layout, `      <ShellContent workspace={workspace} projectMenu={projectMenu} />
 `);
   const content = between(layout, '          <div className="grid auto-rows-min', '        </div>\n      </SidebarInset>')
     .replace('<div className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2">\n        </div>',
       '<WorkspaceContent className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2" mount={workspace.mountContent} />')
     .replace('<AppSidebar />', `{projectMenu && workspace.projectTools
-        ? <ProjectSidebar workspace={workspace} navigation={workspace.projectTools} run={run} onBack={onMainMenu} mobileProps={mobileProps} />
-        : <AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps}
-            showProjectMenu={workspace.projectTools ? onProjectMenu : undefined} />}`)
+        ? <ProjectSidebar workspace={workspace} navigation={workspace.projectTools} run={run} onBack={() => workspace.navigate("proyectos")} mobileProps={mobileProps} />
+        : <AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps} />}`)
     .replace('<SidebarInset>', '<SidebarInset role="presentation" className="min-w-0">')
     .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} projectMenu={projectMenu} />');
   return `import { useEffect, useRef, useState, type CSSProperties } from "react"
@@ -55,11 +51,9 @@ import { SearchDialog } from "./search-form"
 import { ProjectSidebar } from "./c-sidebar-2"
 
 ` + provider + `
-function ShellContent({ workspace, projectMenu, onMainMenu, onProjectMenu }: {
+function ShellContent({ workspace, projectMenu }: {
   workspace: Workspace
   projectMenu: boolean
-  onMainMenu: () => void
-  onProjectMenu: () => void
 }) {
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -107,15 +101,14 @@ function adaptSidebar(source) {
     .replace('import { SearchForm } from "./search-form"\n', '')
     .replace('import { NavWorkspace } from "./nav-workspace"', `import { AccountMenu } from "./c-sidebar-1"
 import { navItems, type RunAction, type Workspace } from "@/moderno-workspace"`)
-    .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps, showProjectMenu }: {
+    .replace('export function AppSidebar() {', `export function AppSidebar({ workspace, run, requestSearch, mobileProps }: {
   workspace: Workspace
   run: RunAction
   requestSearch: () => void
   mobileProps: { onOpenChangeComplete?: (open: boolean) => void }
-  showProjectMenu?: () => void
 }) {
   const { isMobile, open, openMobile } = useSidebar()
-  const { home, main, secondary } = navItems(workspace, run, requestSearch, showProjectMenu)`)
+  const { home, main, secondary } = navItems(workspace, run, requestSearch)`)
     .replace('<Sidebar collapsible="icon" variant="floating">', '<Sidebar collapsible="icon" variant="floating" {...mobileProps}>')
     .replace('            ReUI\n', '            Moderno.app\n')
     .replace('<SidebarTrigger className=', `<SidebarTrigger aria-expanded={isMobile ? openMobile : open}
@@ -162,8 +155,8 @@ function adaptProjectSidebar(source) {
   const brand = source.slice(source.indexOf('function BrandMark('), source.indexOf('// The same collapsed-rail treatment')).trim()
     .replace(/      <svg[\s\S]*?<\/svg>/, '      <ArrowLeftIcon className="size-3" aria-hidden="true" />')
     .replace('function BrandButton()', 'function BrandButton({ onBack }: { onBack: () => void })')
-    .replace('tooltip="ReUI Labs"\n          render={<a href="#" />}', 'tooltip="Volver al menú principal"\n          aria-label="Volver al menú principal"\n          type="button"\n          onClick={onBack}')
-    .replace('>ReUI Labs<', '>Volver al menú principal<')
+    .replace('tooltip="ReUI Labs"\n          render={<a href="#" />}', 'tooltip="Volver a proyectos"\n          aria-label="Volver a proyectos"\n          type="button"\n          onClick={onBack}')
+    .replace('>ReUI Labs<', '>Volver a proyectos<')
     .replace(/            <span className="text-sidebar-foreground\/70 truncate text-xs">\n              Production\n            <\/span>\n/, '');
   const sidebar = source.slice(source.indexOf('      <Sidebar collapsible='), source.indexOf('      <SidebarInset className=')).trim()
     .replace('className="absolute h-full"', 'className="absolute h-full" {...mobileProps}')

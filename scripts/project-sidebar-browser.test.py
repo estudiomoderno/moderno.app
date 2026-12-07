@@ -83,6 +83,7 @@ def tool(page, name):
 
 def expect_sections(page):
     expect(drawer(page).locator('[data-slot=sidebar-menu-button]')).to_have_text(tools)
+    expect(page.get_by_role('navigation', name='Menú principal', exact=True)).to_have_count(0)
     expect(page.locator('.studio-project-tools,.studio-plan-dock')).to_have_count(0)
     expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
     expect(page.get_by_role('tablist', name='Proyectos abiertos', exact=True, include_hidden=True)).to_be_visible()
@@ -96,6 +97,17 @@ def set_expanded(page, expanded):
         "width=>Math.abs(document.querySelector('[data-reui-workspace]').getBoundingClientRect().left-width)<1",
         arg=256 if expanded else 48,
     )
+
+def return_to_projects(page, open_projects):
+    page.get_by_role('button', name='Volver a proyectos', exact=True).click()
+    expect(page).to_have_url(origin + '/es/proyectos')
+    expect(page.locator('#projects-overview')).to_be_visible()
+    expect(drawer(page)).to_have_count(0)
+    expect(page.get_by_role('navigation', name='Menú principal', exact=True)).to_be_visible()
+    tabs = page.locator('#project-window-bar').get_by_role('tab', include_hidden=True)
+    expect(tabs).to_have_text(open_projects)
+    for tab in tabs.all():
+        expect(tab).to_have_attribute('aria-selected', 'false')
 
 try:
     http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -152,13 +164,14 @@ try:
                 expect(page.locator('.studio-project-shopping').get_by_text('Mesa de roble', exact=True)).to_be_visible()
                 opener.click()
                 expect(tool(page, 'Compras')).to_have_attribute('aria-current', 'page')
-                page.get_by_role('button', name='Volver al menú principal', exact=True).click()
-                expect(page.get_by_role('navigation', name='Menú principal', exact=True)).to_be_visible()
-                page.get_by_role('button', name='Herramientas del proyecto', exact=True).click()
+                return_to_projects(page, ['PR-9001 Casa Olivo'])
+                page.get_by_role('button', name='Cerrar menú', exact=True).click()
+                page.get_by_role('tab', name='PR-9001 Casa Olivo').click()
+                expect(page.locator('.studio-project-shopping').get_by_text('Mesa de roble', exact=True)).to_be_visible()
+                opener.click()
+                expect_sections(page)
                 expect(tool(page, 'Compras')).to_have_attribute('aria-current', 'page')
                 page.get_by_role('button', name='Cerrar menú', exact=True).click()
-                expect(drawer(page)).to_have_count(0)
-                expect(page.get_by_role('tablist', name='Proyectos abiertos', exact=True)).to_be_visible()
             else:
                 expect_sections(page)
                 expect(tool(page, 'Planos')).to_have_attribute('aria-current', 'page')
@@ -199,19 +212,25 @@ try:
                 tool(page, 'Obra').click()
                 tool(page, 'Compras').click()
                 expect(search).to_have_value('lámpara')
-                page.get_by_role('button', name='Volver al menú principal', exact=True).click()
-                expect(page.get_by_role('navigation', name='Menú principal', exact=True)).to_be_visible()
-                expect(search).to_have_value('lámpara')
-                page.get_by_role('button', name='Herramientas del proyecto', exact=True).click()
-                expect(tool(page, 'Compras')).to_have_attribute('aria-current', 'page')
-
                 page.get_by_role('button', name='Abrir otro proyecto', exact=True).click()
                 page.get_by_role('combobox', name='Buscar proyecto para abrir', exact=True).fill('9002')
                 page.get_by_role('option', name='PR-9002 Estudio Norte', exact=True).click()
                 expect(page.get_by_role('tab', name='PR-9002 Estudio Norte')).to_have_attribute('aria-selected', 'true')
-                expect(drawer(page)).to_be_visible()
+                tool(page, 'Obra').click()
+                expect(tool(page, 'Obra')).to_have_attribute('aria-current', 'page')
+                set_expanded(page, False)
+                expect_sections(page)
+                titles = ['PR-9001 Casa Olivo', 'PR-9002 Estudio Norte']
+                return_to_projects(page, titles)
                 page.get_by_role('tab', name='PR-9001 Casa Olivo').click()
+                expect_sections(page)
+                expect(tool(page, 'Compras')).to_have_attribute('aria-current', 'page')
                 expect(search).to_have_value('lámpara')
+                set_expanded(page, True)
+                return_to_projects(page, titles)
+                page.get_by_role('tab', name='PR-9002 Estudio Norte').click()
+                expect(tool(page, 'Obra')).to_have_attribute('aria-current', 'page')
+                expect(page.locator('.studio-work-gantt')).to_be_visible()
 
                 for name, target in [
                     ('Tareas', '.studio-task-board'), ('Diario de obra', '.studio-diary-host'),

@@ -14,7 +14,7 @@ def expand_group(page,label):
  group=page.get_by_role('navigation',name='Menú principal').get_by_role('button',name=label,exact=True)
  if group.get_attribute('aria-expanded')=='false':group.click()
 def open_projects(page):
- back=page.get_by_role('button',name='Volver al menú principal',exact=True)
+ back=page.get_by_role('button',name='Volver a proyectos',exact=True)
  if back.is_visible():back.click()
  expand_group(page,'Proyectos')
  page.get_by_role('navigation',name='Menú principal').get_by_role('button',name='Ver todos los proyectos',exact=True).click()
@@ -548,7 +548,8 @@ try:
    expect(page.locator('#project-tab-panel> .client-project-editor')).to_be_visible()
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'
    if width>=1100:
-    page.get_by_role('button',name='Volver al menú principal',exact=True).click()
+    page.get_by_role('button',name='Volver a proyectos',exact=True).click()
+    expect(page).to_have_url(origin+'/es/proyectos')
     expect(page.locator('#moderno-reui-shell img[src*="moderno_app_simbolo_negro.svg"]:visible').first).to_be_visible()
     assert page.locator('#themeBtn').is_hidden() and page.locator('#brandSwitch').is_hidden()
     expand_group(page,'Oficina')
@@ -573,8 +574,6 @@ try:
    page.get_by_role('button',name='Cerrar',exact=True).click()
    assert page.evaluate('fixtureRecords()===fixtureBaseline')
    if width>=1100:
-    page.get_by_role('button',name='Volver al menú principal',exact=True).click()
-    contrast_navigation(page)
     contrast_total(page)
     cards=page.locator('.project-overview>div').all()
     bounds=[card.bounding_box() for card in cards]
@@ -592,10 +591,11 @@ try:
     if project_tab_icon.count():
      assert project_tab_icon.evaluate('(icon)=>getComputedStyle(icon).stroke===getComputedStyle(document.body).color')
     if width>=1100:contrast_total(page)
-    if width>=1100:contrast_navigation(page)
     page.screenshot(path=str(Path(sys.argv[1])/f'project-overview-dark-{width}.png'),full_page=True)
     page.evaluate("document.body.classList.remove('dark')")
    if width>=1100:
+    page.get_by_role('button',name='Volver a proyectos',exact=True).click()
+    contrast_navigation(page)
     page.get_by_role('button',name='Perfil').click()
     page.get_by_role('menuitem',name='Facturación',exact=True).click()
     page.evaluate("SettingsUI.open('cuenta')")
