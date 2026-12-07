@@ -2,23 +2,24 @@ import { Tabs } from '@base-ui/react/tabs';
 import { projectToolIcons, type ProjectTool, type ProjectTools } from './project-tool-icons';
 
 const toolGroups = [
-  ['planos', 'tareas'],
-  ['listas', 'fin'],
-  ['obra', 'diario'],
-  ['notas', 'archivos'],
-  ['conversaciones'],
+  ['planos', 'obra', 'diario'],
+  ['tareas', 'listas'],
+  ['fin', 'notas', 'conversaciones', 'archivos'],
 ] as const;
 
 export function ProjectToolsDock({ section, tools }: ProjectTools) {
   const available = new Map(tools.map(tool => [tool.key, tool]));
-  const groups = toolGroups.filter(group => group.some(key => available.has(key)));
+  const groups = toolGroups.map(group => group
+    .map(key => available.get(key))
+    .filter((tool): tool is ProjectTool => tool !== undefined))
+    .filter(group => group.length > 0);
   const selected = tools.some(tool => tool.key === section) ? section : null;
 
-  function button(tool: ProjectTool, column: number, row: number) {
+  function button(tool: ProjectTool) {
     const Icon = projectToolIcons[tool.key];
     return (
       <Tabs.Tab key={tool.key} value={tool.key} id={'project-tab-' + tool.key}
-        className="workbench-tool" style={{ gridColumn: column, gridRow: row }}
+        className="workbench-tool"
         aria-label={tool.label} aria-controls="project-tab-panel" aria-expanded={tool.expanded}
         aria-description={tool.unread ? tool.unread + ' sin leer' : undefined}
         onClick={tool.key === 'planos' && selected === 'planos' ? tool.open : undefined}>
@@ -35,16 +36,10 @@ export function ProjectToolsDock({ section, tools }: ProjectTools) {
       event.cancel();
       available.get(key as ProjectTool['key'])?.open();
     }}>
-      <Tabs.List className="workbench-dock" aria-label="Herramientas del proyecto"
-        style={{ gridTemplateColumns: `repeat(${groups.length}, var(--project-dock-tile))` }}>
-        {groups.slice(1).map((group, index) => (
-          <span key={group[0]} className="workbench-divider" aria-hidden="true" style={{ gridColumn: index + 2 }} />
+      <Tabs.List className="workbench-dock" aria-label="Herramientas del proyecto">
+        {groups.map(group => (
+          <div className="workbench-group" key={group[0].key}>{group.map(button)}</div>
         ))}
-        {[0, 1].flatMap(row => groups.map((group, column) => {
-          const key = group[row];
-          const tool = key && available.get(key);
-          return tool ? button(tool, column + 1, row + 1) : null;
-        }))}
       </Tabs.List>
     </Tabs.Root>
   );

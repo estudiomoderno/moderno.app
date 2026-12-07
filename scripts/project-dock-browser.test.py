@@ -30,8 +30,11 @@ server = subprocess.Popen(
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
 )
 
-top_tools = ['Planos', 'Compras', 'Obra', 'Notas', 'Conversaciones']
-bottom_tools = ['Tareas', 'Finanzas', 'Diario de obra', 'Documentos']
+tool_groups = [
+    ['Planos', 'Obra', 'Diario de obra'],
+    ['Tareas', 'Compras'],
+    ['Finanzas', 'Notas', 'Conversaciones', 'Documentos'],
+]
 records = """()=>{
     ESTUDIO_ID='fixture-sidebar-project';
     const p=state.projects[0];
@@ -102,15 +105,18 @@ def check_geometry(page):
     return bounds
 
 
-def check_columns(page):
-    expect(dock(page).get_by_role('tab')).to_have_text(top_tools + bottom_tools)
-    expect(dock(page).locator('.workbench-divider')).to_have_count(4)
-    top = [tool(page, name).bounding_box() for name in top_tools]
-    bottom = [tool(page, name).bounding_box() for name in bottom_tools]
-    assert len({round(box['y']) for box in top}) == len({round(box['y']) for box in bottom}) == 1
-    assert top[0]['y'] + top[0]['height'] < bottom[0]['y']
-    assert [box['x'] for box in top[:-1]] == [box['x'] for box in bottom]
-    assert all(box['width'] >= (44 if page.viewport_size['width'] <= 520 else 34) for box in top + bottom)
+def check_row(page):
+    names = [name for group in tool_groups for name in group]
+    expect(dock(page).get_by_role('tab')).to_have_text(names)
+    groups = dock(page).locator('.workbench-group')
+    expect(groups).to_have_count(3)
+    for index, names_in_group in enumerate(tool_groups):
+        expect(groups.nth(index).get_by_role('tab')).to_have_text(names_in_group)
+        expect(groups.nth(index)).to_have_css('border-inline-start-width', '0px' if index == 0 else '1px')
+    boxes = [tool(page, name).bounding_box() for name in names]
+    assert len({round(box['y']) for box in boxes}) == 1
+    assert all(left['x'] + left['width'] <= right['x'] for left, right in zip(boxes, boxes[1:]))
+    assert all(box['width'] >= 28 for box in boxes)
     active = dock(page).get_by_role('tab', selected=True)
     inactive = dock(page).get_by_role('tab', selected=False).first
     assert active.evaluate('e=>getComputedStyle(e).backgroundColor') != inactive.evaluate('e=>getComputedStyle(e).backgroundColor')
@@ -191,7 +197,7 @@ try:
 
             for dark, theme in [(False, 'claro'), (True, 'oscuro')]:
                 page.evaluate("dark=>document.body.classList.toggle('dark',dark)", dark)
-                check_columns(page)
+                check_row(page)
                 check_geometry(page)
                 if width in (1440, 390):
                     if mobile:
@@ -212,10 +218,10 @@ try:
                 compras.hover()
                 expect(tip).to_be_visible()
                 page.mouse.move(width - 1, 1)
-                tool(page, 'Planos').focus()
-                tool(page, 'Planos').press('ArrowRight')
-                expect(compras).to_be_focused()
-                expect(tip).to_be_visible()
+                tool(page, 'Diario de obra').focus()
+                tool(page, 'Diario de obra').press('ArrowRight')
+                expect(tool(page, 'Tareas')).to_be_focused()
+                expect(tool(page, 'Tareas').locator('.workbench-tooltip')).to_be_visible()
                 compras.press('Enter')
             else:
                 tool(page, 'Compras').click()
