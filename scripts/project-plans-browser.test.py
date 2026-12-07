@@ -14,6 +14,7 @@ def open_plan_uploader(page,sidebar):
  dialog=page.get_by_role('dialog',name='Añadir plano',exact=True)
  expect(dialog).to_be_visible()
  expect(dialog.get_by_text('O vincula tus planos',exact=True)).to_be_visible()
+ expect(dialog.get_by_text('Vinculación aún no disponible.',exact=True)).to_have_count(0)
  for provider in ['Rayon Design','AutoCAD']:
   expect(dialog.get_by_role('button',name='Vincular '+provider,exact=True)).to_be_disabled()
  expect(dialog.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
