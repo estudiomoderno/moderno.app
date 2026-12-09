@@ -35,7 +35,8 @@ def fill_task(page):
       p.tasks=[{id:101,title:'Tarea ficticia de visita',type:'Diseño',due:'2026-12-09',col:'pend',files:[{name:file.name,type:file.type,src:ref}]},
        {id:102,title:'Dependencia ficticia',col:'prog',deps:[101]}, {id:103,title:'Revisión ficticia',col:'rev'}, {id:104,title:'Terminada ficticia',col:'listo'}];
       state.projects.push({...p,id:9002,name:'Ajenas',brand:'other',tasks:[{id:101,title:'Tarea de otro ámbito',col:'pend'}]});
-      state.brandFilter='cm';projTab('tareas');
+      state.brandFilter='cm';state.view='proyecto';state.currentProject=p.id;state.projTab='tareas';render();
+      ModernoProjectStudio.refresh();
     }''', 'data:image/png;base64,' + base64.b64encode(image).decode())
 
 
@@ -79,6 +80,12 @@ def exercise(page, width):
     with page.expect_download() as downloaded:
         sheet.get_by_role('button',name='Descargar Hoja ficticia.txt').click()
     assert downloaded.value.path().read_bytes() == b'Solo datos ficticios'
+    sheet.locator('div.border-dashed').first.evaluate('''element=>{
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(['Prueba de arrastre'], 'Arrastrado.txt', {type:'text/plain'}));
+      for (const type of ['dragenter','dragover','drop']) element.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer}));
+    }''')
+    expect(sheet.get_by_role('button',name='Descargar Arrastrado.txt')).to_be_visible()
     sheet.get_by_role('button',name='Quitar Visita ficticia.png').click()
     expect(sheet.get_by_role('button',name='Quitar Visita ficticia.png')).to_have_count(0)
     assert page.evaluate("state.projects[0].events[0].files[0].name") == 'Visita ficticia.png'
@@ -116,6 +123,13 @@ def exercise(page, width):
     create.get_by_role('button',name='Cerrar detalle').click()
     expect(create).to_have_count(0)
     assert page.evaluate("state.projects[0].tasks.every(task=>!task.files?.some(file=>file.name==='Borrador ficticio.txt'))")
+    board.get_by_role('button',name='Nueva tarea',exact=True).click()
+    create.get_by_role('textbox',name='Nombre de la tarea').fill('Tarea creada con adjunto')
+    create.locator('input[type=file]').set_input_files({'name':'Creación ficticia.txt','mimeType':'text/plain','buffer':b'Adjunto confirmado'})
+    create.get_by_role('button',name='Crear tarea',exact=True).click()
+    expect(create).to_have_count(0)
+    expect(board.get_by_role('button',name='Tarea creada con adjunto',exact=True)).to_be_visible()
+    page.wait_for_function("JSON.parse(localStorage.getItem(LS_KEY)||'{}').state?.projects[0]?.tasks.some(task=>task.title==='Tarea creada con adjunto'&&task.files[0]?.name==='Creación ficticia.txt')")
 
 
 try:
@@ -143,7 +157,7 @@ try:
             try:
                 exercise(page, width)
             except Exception:
-                print(f'{width} page errors: {errors}', flush=True)
+                print(f'{width} page errors: {errors}', page.evaluate('({view:state.view, project:state.currentProject, tab:state.projTab, role:_accessRole, pending:_accessLoading, board:!!document.querySelector(".studio-task-board")})'), flush=True)
                 raise
             assert not errors, errors
             page.close()
