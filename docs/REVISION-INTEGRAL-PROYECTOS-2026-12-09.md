@@ -29,7 +29,21 @@
 
 El guardado versionado de Moderno Prueba confirmó con identidades ficticias la lectura de un proyecto editado, la asociación de una visita con una incidencia, la conservación de la foto cuando se retira la tarea, los cobros y pagos parciales, y el cierre de una factura. Una repetición con el mismo identificador devolvió el recibo anterior. El servidor rechazó la versión obsoleta y el acceso de otro estudio. Todas las escrituras de comprobación se revirtieron. Una transacción separada verificó los cuadernos y el lienzo editable con la misma separación entre estudios.
 
-La interfaz se comprobó en Chromium con datos ficticios y tráfico remoto bloqueado. El bucket privado de Moderno Prueba carece de las políticas de archivos instaladas en producción. La prueba de navegador ejercita el transporte de archivos en un entorno aislado. La revisión de producción se limita a metadatos de acceso y a los recursos públicos del despliegue. La comprobación de presión y rechazo de palma con Apple Pencil, Safari de iPadOS y tablets Android físicas queda pendiente.
+El guardado de Compras se comprobó en una transacción revertida. Una edición conservó la misma referencia y el servidor devolvió el mismo recibo al reintentarlo. Un colaborador autorizado pudo leer el precio sin coste ni margen y el servidor mantuvo el aislamiento del estudio.
+
+La interfaz se comprobó en Chromium con datos ficticios y tráfico remoto bloqueado. El bucket privado de Moderno Prueba carece de las políticas de archivos instaladas en producción. El entorno de pruebas tampoco dispone de la tabla y los procedimientos que utiliza el extractor de productos por URL. Los recorridos de navegador ejercitan ambos transportes con datos ficticios, incluidos los bytes de descarga. La revisión de producción se limita a metadatos de acceso y a los recursos públicos del despliegue. La comprobación de presión y rechazo de palma con Apple Pencil, Safari de iPadOS y tablets Android físicas queda pendiente. El centro conserva el historial de lectura por usuario y estudio en el navegador.
+
+## Recursos de diseño
+
+- Planos utiliza el separador y el área de desplazamiento de ReUI con el control de zoom existente.
+- Diario utiliza Sheet 8, Gallery File Upload 4 y Timeline 4. La creación de tareas e incidencias abre el mismo Sheet 9 que Tareas.
+- Tareas conserva Kanban Board 6 y Sheet 9 e incorpora Calendar, File Upload, Attachment, Dropdown Menu y Alert Dialog 5.
+- Compras utiliza Dialog 3 para el importador, Dialog 2 y Carousel para la vista de producto, y Sheet 8 con los campos de Form 12 para la edición y el alta manual.
+- Finanzas conserva Dashboard 8, utiliza Sheet 8 para los movimientos, y Data Grid, Dialog 3 y Alert Dialog 5 para el Plan de pagos.
+- Notas utiliza el motor de Whiteboard 1, con Tree y los controles Base Nova. Las páginas de documento conservan Rich Text Editor 1.
+- Documentos conserva Solution Files 1 como explorador.
+- Avisos utiliza Notifications Dropdown 17, Spinner 9, Alert 4 y Sonner 19.
+- Editar proyecto utiliza Sheet 8 y el diálogo de cambios pendientes que comparte Moderno.app.
 
 ## Integración y reversión
 

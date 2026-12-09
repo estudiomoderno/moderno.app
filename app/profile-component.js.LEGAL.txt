@@ -102,6 +102,7 @@ lucide-react/dist/esm/icons/bell.mjs:
 lucide-react/dist/esm/icons/bold.mjs:
 lucide-react/dist/esm/icons/calendar-days.mjs:
 lucide-react/dist/esm/icons/calendar.mjs:
+lucide-react/dist/esm/icons/camera.mjs:
 lucide-react/dist/esm/icons/card-sim.mjs:
 lucide-react/dist/esm/icons/chart-no-axes-combined.mjs:
 lucide-react/dist/esm/icons/check.mjs:
@@ -180,6 +181,7 @@ lucide-react/dist/esm/icons/rotate-cw.mjs:
 lucide-react/dist/esm/icons/save.mjs:
 lucide-react/dist/esm/icons/scan.mjs:
 lucide-react/dist/esm/icons/search.mjs:
+lucide-react/dist/esm/icons/send.mjs:
 lucide-react/dist/esm/icons/settings-2.mjs:
 lucide-react/dist/esm/icons/share-2.mjs:
 lucide-react/dist/esm/icons/shopping-cart.mjs:
@@ -189,6 +191,7 @@ lucide-react/dist/esm/icons/sticky-note.mjs:
 lucide-react/dist/esm/icons/stretch-horizontal.mjs:
 lucide-react/dist/esm/icons/trash-2.mjs:
 lucide-react/dist/esm/icons/trash.mjs:
+lucide-react/dist/esm/icons/triangle-alert.mjs:
 lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:
 lucide-react/dist/esm/icons/upload.mjs:
@@ -197,6 +200,7 @@ lucide-react/dist/esm/icons/wallet.mjs:
 lucide-react/dist/esm/icons/wrench.mjs:
 lucide-react/dist/esm/icons/x.mjs:
 lucide-react/dist/esm/icons/zap.mjs:
+lucide-react/dist/esm/icons/zoom-in.mjs:
 lucide-react/dist/esm/lucide-react.mjs:
   /**
    * @license lucide-react v1.17.0 - ISC

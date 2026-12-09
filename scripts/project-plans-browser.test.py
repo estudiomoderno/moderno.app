@@ -414,7 +414,10 @@ try:
      assert a['x']+a['width']<=b['x'] or b['x']+b['width']<=a['x'] or a['y']+a['height']<=b['y'] or b['y']+b['height']<=a['y'],(selector,a,b)
     toggle.click()
     expect(canvas_zoom).to_be_visible()
-    assert abs(canvas_zoom.bounding_box()['x']-initial_zoom['x'])<1
+    navigation_box=nav.bounding_box()
+    canvas_box=page.locator('.studio-plan-display').bounding_box()
+    assert 0<=navigation_box['x']-canvas_box['x']<=16,(navigation_box,canvas_box)
+    assert abs(canvas_zoom.bounding_box()['x']-navigation_box['x'])<1
     page.evaluate('projectPlanDialog.details=realPlanDetails')
     page.set_viewport_size({'width':width,'height':height})
     toggle.click()
