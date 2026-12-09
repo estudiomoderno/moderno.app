@@ -30,3 +30,10 @@ html,body,#notes-root{height:100%;margin:0;overflow:hidden}
 body{font-family:"Moderno ReUI Inter",sans-serif;background:var(--background);color:var(--foreground)}
 .tiptap img{max-width:100%;object-fit:contain;display:block}
 .tiptap{overflow-wrap:anywhere}
+.note-paper{position:absolute;top:0;left:0;pointer-events:none;--note-gap:20px;--note-line:color-mix(in srgb,var(--foreground) 15%,transparent);background-color:var(--background);background-size:var(--note-gap) var(--note-gap);background-position:var(--note-x,0) var(--note-y,0)}
+.note-paper[data-format=infinite]{inset:0}
+.note-paper:not([data-format=infinite]){box-shadow:0 0 0 1px var(--border)}
+.note-paper[data-pattern=grid]{background-image:linear-gradient(to right,var(--note-line) 1px,transparent 1px),linear-gradient(to bottom,var(--note-line) 1px,transparent 1px)}
+.note-paper[data-pattern=ruled]{background-image:linear-gradient(to bottom,var(--note-line) 1px,transparent 1px)}
+.note-paper[data-pattern=dots]{background-image:radial-gradient(circle,var(--note-line) 1px,transparent 1px)}
+.note-drawing canvas.interactive{touch-action:none}

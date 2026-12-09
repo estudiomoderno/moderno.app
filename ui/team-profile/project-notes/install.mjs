@@ -30,9 +30,10 @@ async function write(path,source){
  await mkdir(new URL('./',new URL(path,output)),{recursive:true});
  await writeFile(new URL(path,output),source,{mode:0o600});
 }
-const [block,rich,board,sidebar,mobile]=await Promise.all(Object.keys(expected).map(registry));
+const [block,rich,board,sidebar,mobile,colorPicker]=await Promise.all(Object.keys(expected).map(registry));
 await write('sidebar/sidebar.tsx',sidebar['sidebar.tsx']);
 await write('sidebar/use-mobile.ts',mobile['use-mobile.ts']);
+await write('color-picker.tsx',colorPicker['color-picker.tsx']);
 let navigation=block['c-sidebar-3.tsx'];
 navigation=navigation.replace(/const SECTIONS: DocSection\[\] = \[[\s\S]*?\n\]/,'')
  .replace('import { useState } from "react"','import { useEffect, useState } from "react"')
@@ -136,7 +137,8 @@ for(const [file,original] of Object.entries(rich)){
    .replace('{DOCUMENT_META.title}','{title}').replace('{DOCUMENT_META.kind}','Documento')
    .replace('{edited ? "just now" : EDITED_ON}','{edited ? "en esta sesión" : "anteriormente"}').replace('Edited {edited','Editado {edited')
    .replace('{saveState === "saving" ? "Saving…" : "Saved"}','{{saving:"Guardando…",saved:"Guardado",pending:"Cambios pendientes",error:"Error de guardado"}[saveState]}')
-   .replace(/      \{\/\* One reveal[\s\S]*?      <DocumentActions/, '      {!readOnly && <Button type="button" size="sm" variant="outline" disabled={saveState === "saving" || saveState === "saved"} onClick={save}>Guardar</Button>}\n      <DocumentActions')
+   .replace(/            <span className="inline-flex items-center gap-1\.5">\n              <Dot \/>\n              <span aria-live="polite">[\s\S]*?\n            <\/span>/,'')
+   .replace(/      \{\/\* One reveal[\s\S]*?      <DocumentActions/, '      <DocumentActions')
    .replace('        onEditableChange={onEditableChange}','        onEditableChange={next => { if (!readOnly) onEditableChange(next) }}')
    .replace('View only','Solo lectura');
  }
@@ -152,6 +154,6 @@ for(const file of ['whiteboard.tsx','whiteboard-canvas.tsx','whiteboard-controls
 const toast=board['data.tsx'].match(/export const TOAST_SUCCESS_ICON[\s\S]*?(?=\nexport (?:type|const) (?!TOAST_ERROR_ICON)|$)/)?.[0];
 if(!toast||!toast.includes('TOAST_ERROR_ICON'))throw Error('Faltan los iconos de exportación del bloque original.');
 await write('board/data.tsx',`import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"\nexport const BOARD={title:"Lienzo",fileName:"lienzo"}\n${toast}\n`);
-for(const icon of ['PenToolIcon','FileTextIcon'])icons.add(icon);
+for(const icon of ['PenToolIcon','FileTextIcon','PlusIcon','MinusIcon','ChevronDownIcon'])icons.add(icon);
 const names=[...icons].sort();
 await write('icons.tsx',`import { ${names.join(', ')} } from "lucide-react"\nimport type { ComponentProps } from "react"\nconst icons={${names.join(', ')}}\nexport function IconPlaceholder({lucide,tabler,hugeicons,phosphor,remixicon,...props}:ComponentProps<typeof FileTextIcon>&{lucide:string;tabler?:string;hugeicons?:string;phosphor?:string;remixicon?:string}){const Icon=icons[lucide as keyof typeof icons];return Icon?<Icon {...props}/>:null;}\n`);

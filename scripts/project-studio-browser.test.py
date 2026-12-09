@@ -256,12 +256,13 @@ try:
    expect(page.locator('.studio-task-board [data-slot=kanban-board]')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
    page.evaluate("projTab('notas')");field.fill('Nota de prueba guardada')
-   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
-   expect(notes_frame.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
+   expect(notes_frame.get_by_role('button',name='Guardar notas',exact=True)).to_have_count(0)
+   page.wait_for_function("state.projects[0].notes==='Nota de prueba guardada'&&!ModernoProjectStudio.dirty()")
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    assert not page.evaluate('ModernoProjectStudio.dirty()')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    # Every exit uses the existing confirmation; cancelling retains both text and context.
+   page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
    field.fill('Borrador protegido')
    page.evaluate("projTab('notas')")
    page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
@@ -274,8 +275,6 @@ try:
     expect(field).to_have_value('Borrador protegido')
     assert page.evaluate('state.currentProject')==9001
    assert page.evaluate("(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})()")
-   page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
-   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
    expect(notes_frame.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    expect(field).to_have_value('Borrador protegido')

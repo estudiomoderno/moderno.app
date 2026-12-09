@@ -230,7 +230,7 @@ window.ModernoProjectStudio=(()=>{
  function dirty(){return !!notes&&(notes.busy||notes.value!==notes.base);}
  function validNotes(entry=notes){return !!entry&&entry.owner===identity()&&eligible()&&byBrand(state.projects||[]).some(p=>p.id===entry.pid);}
  function editNotes(value){
-  if(!validNotes()||notes.busy||notes.readOnly)return;
+  if(!validNotes()||notes.readOnly)return;
   const entry=notes;entry.value=value;entry.error='';entry.status='';paintNotes();
   clearTimeout(notesTimer);notesTimer=setTimeout(()=>{if(notes===entry&&dirty())saveNotes().catch(()=>{});},1200);
  }
@@ -241,13 +241,14 @@ window.ModernoProjectStudio=(()=>{
   clearTimeout(notesTimer);
   const p=state.projects.find(p=>p.id===entry.pid),previous=p.notes;
   if(String(previous??'')!==entry.base){entry.error='Las notas han cambiado desde otro lugar. Conserva tu texto y vuelve a abrirlas antes de guardar.';paintNotes();throw Error(entry.error);}
-  entry.busy=true;entry.error='';paintNotes();p.notes=entry.value;
+  const savedValue=entry.value;
+  entry.busy=true;entry.error='';paintNotes();p.notes=savedValue;
   try{
-   await persistEditorCopy();if(!validNotes(entry))throw Error('La sesión ha cambiado.');if(state.projects.find(item=>item.id===entry.pid)?.notes!==entry.value)throw Error('Las notas han cambiado mientras se guardaban. Conserva tu texto antes de continuar.');
-   entry.base=entry.value;entry.status='Copia guardada en este navegador. Consulta la sincronización en el indicador de guardado.';cloudDirty();
+   await persistEditorCopy();if(!validNotes(entry))throw Error('La sesión ha cambiado.');if(state.projects.find(item=>item.id===entry.pid)?.notes!==savedValue)throw Error('Las notas han cambiado mientras se guardaban. Conserva tu texto antes de continuar.');
+   entry.base=savedValue;entry.status='';cloudDirty();
    return true;
-  }catch(error){if(p.notes===entry.value){if(previous===undefined)delete p.notes;else p.notes=previous;}entry.error=error.message||'No se pudieron guardar las notas.';throw error;}
-  finally{entry.busy=false;paintNotes();}
+  }catch(error){if(p.notes===savedValue){if(previous===undefined)delete p.notes;else p.notes=previous;}entry.error=error.message||'No se pudieron guardar las notas.';throw error;}
+  finally{entry.busy=false;paintNotes();if(notes===entry&&!entry.error&&entry.value!==entry.base){clearTimeout(notesTimer);notesTimer=setTimeout(()=>saveNotes().catch(()=>{}),1200);}}
  }
  function navigate(action){
   if(ModernoProjectDiary.navigate(action))return true;

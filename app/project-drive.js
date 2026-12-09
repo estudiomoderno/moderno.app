@@ -140,6 +140,9 @@ var ModernoProjectDrive = (() => {
       if (item.file && !item.file.subiendo) add({ id: 'work:' + chapter + ':' + index, type: 'attachment', origin: 'work',
         file: object(item.file) }, 'otros');
     });
+    for (const file of typeof ModernoProjectNotes==='undefined'?[]:ModernoProjectNotes.documents(p)) {
+      add({ id: 'notes:' + file.id, type: 'attachment', origin: 'notes', file }, 'otros');
+    }
     (p.rooms || []).forEach((room, ri) => (room.sections || []).forEach((section, si) => (section.items || []).forEach((item, ii) => {
       (item.files || []).forEach((raw, index) => {
         if (!raw || raw.subiendo) return;
@@ -158,7 +161,7 @@ var ModernoProjectDrive = (() => {
     attachments.forEach((raw, index) => {
       if (!raw) return;
       const file = object(raw);
-      if (file.docRef || file.docKind || file.cat === 'plano' || file.subiendo) return;
+      if (file.docRef || file.docKind || ['plano','notas'].includes(file.cat) || file.subiendo) return;
       const group = contract(file.cat, file.name) ? 'contratos' : 'otros';
       const id = rowKey('files', file, index);
       add({ id, starred: starred.has(id), type: file.body != null ? 'text' : 'attachment',
@@ -378,6 +381,7 @@ var ModernoProjectDrive = (() => {
       if (state.currentProject === project.id && projectTabKey(state.projTab) === 'diario') return projectDiaryOpen(project.id, item.visit.id);
     }
     if (item.origin === 'work') return projTab('obra');
+    if (item.origin === 'notes') { ModernoProjectStudio.context().notePage=item.file.page;return projTab('notas'); }
     if (item.origin === 'purchase') return openRoom(project.id, item.room.id);
     if (item.origin === 'office') return dgLoad(state.docs.indexOf(item.document));
     if (item.origin === 'finance') return loadDoc((item.kind === 'factura' ? state.invoices : state.quotes).indexOf(item.document), item.kind);
