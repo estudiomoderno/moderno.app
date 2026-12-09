@@ -109,8 +109,10 @@ lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
+lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
+lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/funnel.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
@@ -120,6 +122,7 @@ lucide-react/dist/esm/icons/layers.mjs:
 lucide-react/dist/esm/icons/list-checks.mjs:
 lucide-react/dist/esm/icons/list-filter-plus.mjs:
 lucide-react/dist/esm/icons/list-filter.mjs:
+lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/message-square.mjs:
 lucide-react/dist/esm/icons/minus.mjs:
@@ -129,7 +132,10 @@ lucide-react/dist/esm/icons/plus.mjs:
 lucide-react/dist/esm/icons/refresh-cw.mjs:
 lucide-react/dist/esm/icons/repeat.mjs:
 lucide-react/dist/esm/icons/rotate-cw.mjs:
+lucide-react/dist/esm/icons/save.mjs:
+lucide-react/dist/esm/icons/search.mjs:
 lucide-react/dist/esm/icons/settings-2.mjs:
+lucide-react/dist/esm/icons/share-2.mjs:
 lucide-react/dist/esm/icons/sliders-horizontal.mjs:
 lucide-react/dist/esm/icons/trash-2.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:

@@ -338,7 +338,9 @@
 :host(.studio-plan-sidebar) .style-nova,
 :host(.studio-plan-sidebar) .style-nova > div:first-child {height:100%;min-height:0}
 
-:host(.studio-work-gantt) .obra-timeline{height:var(--studio-work-height,100svh)}
+:host(.studio-work-gantt) .obra-workspace:has(.obra-timeline){height:var(--studio-work-height,100svh)}
+:host(.studio-work-gantt) .obra-timeline{min-height:0;height:auto;flex:1}
+:host(.studio-work-gantt) [data-obra-actions]{min-width:max-content}
 :host(.studio-work-gantt) [data-gantt-row-id^="chapter:"] [data-slot="gantt-row-checkbox"]{display:none}
 @media (hover:none){:host(.studio-work-gantt) [data-slot="gantt-row-checkbox"]{opacity:1}}
 

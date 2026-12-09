@@ -5067,11 +5067,7 @@ function calIcsEvents(){
   (C.events||[]).forEach(e=>{ if(!e.date) return;
     evts.push({title:e.title, date:e.date, time:icsTimeOf(e.title), desc:"Evento de la agenda de Moderno.app"});
   });
-  byBrand(state.projects.filter(p=>!p.tpl&&p.status!=="Archivado"&&p.obraF)).forEach(p=>{
-    p.obraF.forEach(f=>{ if(f.start&&f.end)
-      evts.push({title:"🏗 "+f.name+" — "+p.num, date:f.start, endDate:f.end, desc:"Fase de obra del proyecto "+p.num+" "+p.name+(p.client?" · "+p.client:"")});
-    });
-  });
+  for(const p of byBrand(state.projects.filter(p=>!p.tpl&&p.status!=="Archivado")))evts.push(...obraIcsEvents(p));
   return evts;
 }
 function calIcsAll(){
@@ -5080,12 +5076,16 @@ function calIcsAll(){
   icsDownload("moderno-agenda.ics", buildICS(evts,"Moderno.app — Agenda"));
   toast("⬇ moderno-agenda.ics descargado — ábrelo con Google Calendar, Apple Calendar u Outlook ("+evts.length+" eventos)");
 }
+function obraIcsEvents(p){
+  return ModernoProjectWork.calendarRows(p).map(row=>({title:row.title+" — "+p.num,date:row.start,endDate:row.end,
+    uid:'obra-'+encodeURIComponent(String(p.id)+':'+row.key)+'@moderno.app',desc:(row.kind==='phase'?'Capítulo':'Trabajo')+" de obra · "+p.name}));
+}
 function obraIcs(pid){
-  const p=state.projects.find(x=>x.id===pid); ensureObra(p);
-  const evts=p.obraF.filter(f=>f.start&&f.end).map(f=>({title:"🏗 "+f.name+" — "+p.num, date:f.start, endDate:f.end, desc:"Fase de obra del proyecto "+p.num+" "+p.name+(p.client?" · "+p.client:"")}));
-  if(!evts.length){ toast("Esta obra no tiene fases con fechas — planifícalas primero en Planeación"); return; }
+  const p=state.projects.find(x=>x.id===pid);if(!p)return;
+  const evts=obraIcsEvents(p);
+  if(!evts.length){toast("La obra todavía no tiene fechas planificadas");return;}
   icsDownload(p.num.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")+"-obra.ics", buildICS(evts,"Obra "+p.num+" "+p.name));
-  toast("⬇ "+p.num.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")+"-obra.ics descargado — "+evts.length+" fases listas para tu calendario");
+  toast("⬇ "+p.num.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")+"-obra.ics descargado — "+evts.length+" actividades listas para tu calendario");
 }
 let _calEvt=null;
 /* Calendario por suscripción: enlace privado por usuario, servido por la Edge Function «calendario-ics» */
@@ -7730,18 +7730,9 @@ function setPhase(pid,i){
   const p = state.projects.find(x=>x.id===pid); if(!p) return;
   p.curPhase = i; render(); toast("✓ Fase actual: "+p.phases[i].name);
 }
-const OBRA_SEED = [
-  ["Demolición",["Protecciones colocadas","Demolición terminada","Retirada de escombros"]],
-  ["Albañilería",["Tabiques y trasdosados","Enfoscados","Nivelación de suelos"]],
-  ["Fontanería",["Replanteo de tomas","Instalación terminada","Prueba de presión"]],
-  ["Electricidad",["Replanteo de puntos de luz","Cableado","Mecanismos colocados"]],
-  ["Alicatado y pavimento",["Alicatado de paredes","Pavimento colocado","Rejuntado"]],
-  ["Pintura",["Preparación de paredes","Primera mano","Mano final y repasos"]],
-  ["Instalación y remates",["Montaje de mobiliario","Iluminación","Repaso de remates","Limpieza final"]]
-];
 const OBRA_COLORS = ["#E8C9B8","#E2E2E0","#B7D3F2","#F2E3B3","#CBBBF2","#F6D0DC","#BFD9C8"];
 function ensureObra(p){
-  p.obraF = p.obraF || OBRA_SEED.map(([name,items],i)=>({name, color:OBRA_COLORS[i%OBRA_COLORS.length], items:items.map(t=>({t,done:false}))}));
+  p.obraF = p.obraF || [];
   p.obraAgenda = p.obraAgenda || [];
   if(!p.obraPlanos){
     p.obraPlanos = [];
@@ -7754,6 +7745,7 @@ function obraToggle(pid,f,i,checked,redraw=render){
   if(!item||checked===Boolean(item.done))return;
   obraSnap(pid);
   item.done=checked??!item.done;
+  item.status=item.done?100:0;
   redraw();
 }
 function obraDel(pid,f,i){ obraSnap(pid); const p=state.projects.find(x=>x.id===pid); p.obraF[f].items.splice(i,1); render(); }
@@ -9319,7 +9311,7 @@ function saveAsTemplateDo(pid){
   if(vaciar){ c.tasks=[]; c.rooms=[]; c.phases=null; c.total=0; c.payPlan=[]; c.notes=""; if(ModernoProjectNotes.isWorkspace(c.note))delete c.note; c.docs=[]; c.obraPlanos=[]; c.obraAgenda=[]; }
   closeModal();
   c.tasks=cloneTasksWithDeps(c.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; });
-  (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; delete x.file; }));
+  (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; x.status=0; delete x.file; }));
   c.createdBy=meName(); c.createdAt=new Date().toISOString();
   state.projects.push(c); try{ cloudDirty(); }catch(e){}
   toast("Guardado como plantilla de proyecto — la encontrarás en Plantillas y docs");
@@ -9339,7 +9331,7 @@ async function createProject(){
   const tasks = from==="tpl" ? cloneTasksWithDeps(tpl.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; }) : [];
   const p = {id:Date.now(), num:projPre(brand)+"-"+num, brand, name, tpl:false, client, status:"En progreso", curPhase:0, tasks,addr:ModernoNewProject.formatAddress(draft),city:draft.city.trim(),country:draft.country.trim(),cp:(draft.cp||'').trim(),type:draft.type};
   if(draft.placeId&&window.ModernoPlaces?.canPersistLocation?.())p.placeId=draft.placeId;
-  if(from==="tpl" && tpl){ try{ if(tpl.rooms) p.rooms=tpl.rooms.map(r=>roomCloneData(r,-1)); if(tpl.phases) p.phases=JSON.parse(JSON.stringify(tpl.phases)); if(tpl.obraF) p.obraF=JSON.parse(JSON.stringify(tpl.obraF)).map(f=>({...f,items:(f.items||[]).map(x=>({...x,done:false}))})); }catch(e){} }
+  if(from==="tpl" && tpl){ try{ if(tpl.rooms) p.rooms=tpl.rooms.map(r=>roomCloneData(r,-1)); if(tpl.phases) p.phases=JSON.parse(JSON.stringify(tpl.phases)); if(tpl.obraF) p.obraF=JSON.parse(JSON.stringify(tpl.obraF)).map(f=>({...f,items:(f.items||[]).map(x=>({...x,done:false,status:0}))})); }catch(e){} }
   p.createdBy=meName();p.createdByMail=meMail();p.createdAt=new Date().toISOString();
   state.projects.push(p);
   try{await persistEditorCopy();}
@@ -11753,7 +11745,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.81";
+const MODERNO_VER="v2.0.82";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12186,7 +12178,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -14061,7 +14053,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2081"></script>
+<script src="/profile-component.js?v=2082"></script>
 <script src="/projects-overview.js?v=2041"></script>
 <script src="/unsaved-changes.js?v=2037"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -14076,8 +14068,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2030">
 <script src="/finance-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
-<script src="/calendar-ui.js?v=2012"></script>
-<script src="/workspace-views.js?v=2017"></script>
+<script src="/project-work.js?v=2082"></script>
+<script src="/calendar-ui.js?v=2082"></script>
+<script src="/workspace-views.js?v=2082"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -14099,6 +14092,6 @@ shoppingRoomAddEnhance();
 <script src="/project-drive.js?v=5"></script>
 <script src="/project-finance.js?v=1"></script>
 <script src="/project-finance-chat.js?v=4"></script>
-<script src="/project-studio.js?v=2077"></script>
+<script src="/project-studio.js?v=2082"></script>
 </body>
 </html>

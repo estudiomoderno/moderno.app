@@ -20,7 +20,10 @@ var ModernoCalendarUI=(()=>{
   function add(id,title,start,end,data,color,editable=false,allDay=true){if(!start||!end||end<=start)return;events.push({id,title:String(title||'Actividad'),start,end,allDay,color,draggable:editable,resizable:editable,data});}
   for(const p of visible){
    if(C.showTasks)for(const [i,t] of (p.tasks||[]).entries()){const d=date(t.due);if(d&&(!C.assignee||taskAssignees(t).includes(C.assignee)))add('task:'+p.id+':'+i,t.title,d,shift(d,1),{kind:'task',pid:p.id,index:i,ref:t},'#525252');}
-   if(C.showObra!==false)for(const [i,f] of (p.obraF||[]).entries()){const a=date(f.start),b=date(f.end);if(a&&b&&b>=a)add('phase:'+p.id+':'+i,f.name,a,shift(b,1),{kind:'phase',pid:p.id,index:i,ref:f,start:f.start,end:f.end},/^#[0-9a-f]{3,8}$/i.test(f.color||'')?f.color:'#64748b',true);}
+   if(C.showObra!==false)for(const row of ModernoProjectWork.calendarRows(p)){
+    const a=date(row.start),b=date(row.end),phase=row.kind==='phase';
+    if(a&&b)add('obra:'+p.id+':'+row.key,row.title,a,shift(b,1),{...row,pid:p.id,ref:phase?p.obraF[row.index]:row},row.color,phase);
+   }
    if(C.showDiary!==false&&projectDiaryAccess())for(const visit of projectDiaryEntries(p)){
     const start=date(visit.date);
     if(start&&visit.id)add('diary:'+p.id+':'+visit.id,'Visita de obra · '+p.name,start,shift(start,1),{kind:'diary',pid:p.id,ref:visit},'#0f766e');
@@ -37,7 +40,7 @@ var ModernoCalendarUI=(()=>{
   if(!data||isWork()&&data.pid!==state.currentProject)return null;
   if(data.kind==='event')return state.cal.events?.[data.index]===data.ref?data:null;
   const p=projects().find(p=>p.id===data.pid);
-  if(!p)return null;
+  if(!p||data.kind==='work')return null;
   const record=data.kind==='diary'?projectDiaryEntries(p).find(visit=>visit.id===data.ref?.id):(data.kind==='task'?p.tasks:p.obraF)?.[data.index];
   return record===data.ref?{...data,project:p}:null;
  }
