@@ -16,10 +16,11 @@ if (block.name !== 'c-file-upload-4' || !original || createHash('sha256').update
   throw Error('Cambió el código original de Gallery File Upload.');
 }
 const source = original
-  .replace('import { useState } from "react"','import { useEffect, useRef, useState } from "react"\nimport { CameraIcon, EllipsisIcon, ListChecksIcon, TriangleAlertIcon } from "lucide-react"\nimport { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../vendor/reui/dropdown-menu"')
+  .replace('import { useState } from "react"','import { useEffect, useRef, useState } from "react"\nimport { CameraIcon, EllipsisIcon, ImageIcon, ListChecksIcon, TriangleAlertIcon, UploadIcon, ZoomInIcon } from "lucide-react"\nimport { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../vendor/reui/dropdown-menu"')
   .replaceAll('"@/components/ui/','"../vendor/reui/').replace('"@/components/reui/alert"','"../vendor/reui/alert"')
   .replace('"@/hooks/use-file-upload"','"../hooks/use-file-upload"')
   .replace('"@/app/(create)/components/icon-placeholder"','"../icon-placeholder"')
+  .replace(/<IconPlaceholder\s+lucide="(ImageIcon|UploadIcon|ZoomInIcon)"\s+tabler="[^"]+"\s+hugeicons="[^"]+"\s+phosphor="[^"]+"\s+remixicon="[^"]+"/g,'<$1')
   .replace('  onFilesChange?: (files: FileWithPreview[]) => void', `  onFilesChange?: (files: FileWithPreview[]) => void
   initialFiles: FileWithPreview[]
   container: HTMLElement

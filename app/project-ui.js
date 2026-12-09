@@ -523,7 +523,7 @@ function projectDiaryTaskLinks(p){
 }
 function projectDiaryHtml(p){
  const E=ModernoDaily.escape,entries=projectDiaryEntries(p);
- return `<section class="project-diary"><header class="project-diary-heading"><div><h2 class="sec" style="margin-top:0">Diario de obra</h2><p>Visitas, observaciones y fotos de la obra, por fecha.</p></div><button type="button" class="btn btn-dark" onclick="projectDiaryOpen(${Number(p.id)})">${ico('mas')} Nueva visita</button></header>${entries.length?entries.map(e=>`<article class="project-diary-entry"><header><time datetime="${E(e.date)}">${E(String(e.date||'').split('-').reverse().join('/'))}</time><button type="button" class="btn btn-ghost" data-entry="${E(e.id)}" onclick="projectDiaryOpen(${Number(p.id)},this.dataset.entry)">Editar visita</button></header><p class="project-diary-notes">${E(e.txt)}</p><small>${E(e.createdBy||'Equipo')}</small><div class="project-diary-photos">${(e.files||[]).map((f,index)=>`<button type="button" data-entry="${E(e.id)}" onclick="projectDiaryPhoto(${Number(p.id)},this.dataset.entry,${index})" aria-label="Abrir foto ${index+1}"><img ${fileImageAttrs(f.data)} alt="${E(f.name)}" loading="lazy"></button>`).join('')}</div></article>`).join(''):'<div class="empty">Todavía no hay visitas registradas. Añade la primera visita con sus notas y fotos.</div>'}</section>`;
+ return `<section class="project-diary"><header class="project-diary-heading"><div><h2 class="sec" style="margin-top:0">Diario de obra</h2><p>Visitas, observaciones y fotos de la obra, por fecha.</p></div><button type="button" class="btn btn-dark" onclick="projectDiaryOpen(${Number(p.id)})">${ico('mas')} Nueva visita</button></header>${entries.length?entries.map(e=>`<article class="project-diary-entry"><header><time datetime="${E(e.date)}">${E(String(e.date||'').split('-').reverse().join('/'))}</time><button type="button" class="btn btn-ghost" data-entry="${E(e.id)}" onclick="projectDiaryOpen(${Number(p.id)},this.dataset.entry)">Editar visita</button></header><p class="project-diary-notes">${E(e.txt)}</p><small>${E(e.createdBy||'Equipo')}</small><div class="project-diary-photos">${(e.files||[]).map((f,index)=>`<button type="button" data-entry="${E(e.id)}" onclick="projectDiaryPhoto(${Number(p.id)},this.dataset.entry,${index})" aria-label="Abrir foto ${index+1}"><img ${fileImageAttrs(fileSrc(f))} alt="${E(f.name)}" loading="lazy"></button>`).join('')}</div></article>`).join(''):'<div class="empty">Todavía no hay visitas registradas. Añade la primera visita con sus notas y fotos.</div>'}</section>`;
 }
 function projectDiaryVisitTasks(p,visit){
  const ids=new Set((Array.isArray(visit?.items)?visit.items:[]).map(item=>String(item?.id)));
@@ -700,8 +700,9 @@ const ModernoProjectDiary=(()=>{
   });
  }
  function fileRecord(photo,prepared){
-  const source=prepared.get(photo.id)||photo.file;
-  return {...source,id:String(source.id)===photo.id?source.id:photo.id};
+  const uploaded=prepared.get(photo.id);
+  if(uploaded){const {name,type,size}=uploaded;return {id:photo.id,name,type,data:fileSrc(uploaded),...(size?{size}:{})};}
+  return {...photo.file,id:String(photo.file.id)===photo.id?photo.file.id:photo.id};
  }
  function remapTask(task,refs){
   let modified=false;
@@ -789,8 +790,8 @@ async function projectDiaryPhoto(pid,id,index){
  if(!projectDiaryAccess())return;
  const identity=fileViewIdentity(),p=state.projects.find(p=>p.id===pid),entry=(p?.events||[]).find(e=>e.id===id&&e.cat==='diario-obra'),file=entry?.files?.[index];if(!file)return;
  const source=await fileResolveForView(file);if(!source||identity!==fileViewIdentity()||!projectDiaryAccess())return;
- const current=state.projects.find(p=>p.id===pid)?.events?.find(e=>e.id===id&&e.cat==='diario-obra')?.files?.[index];if(current?.data!==file.data)return;
- modal(`<h3>Foto de la visita</h3><img ${fileImageAttrs(file.data)} alt="${ModernoDaily.escape(file.name)}" style="display:block;width:100%;max-height:70vh;object-fit:contain"><div class="btn-row"><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
+ const current=state.projects.find(p=>p.id===pid)?.events?.find(e=>e.id===id&&e.cat==='diario-obra')?.files?.[index];if(fileSrc(current)!==fileSrc(file))return;
+ modal(`<h3>Foto de la visita</h3><img ${fileImageAttrs(fileSrc(file))} alt="${ModernoDaily.escape(file.name)}" style="display:block;width:100%;max-height:70vh;object-fit:contain"><div class="btn-row"><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
 }
 
 /* Shared project dialog edit transaction and unsaved change guard. */
