@@ -24,7 +24,7 @@ type Filters = { label: string; supplier: string; min: string; max: string; stat
 type Choice = { id: string; label: string }
 type AddSource = "url" | "library" | "manual"
 type ProductAction = "edit" | "photo"
-type RoomAction = "overview" | "create" | "settings" | "export" | "board" | "refresh" | "margin" | "section"
+type RoomAction = "overview" | "create" | "settings" | "export" | "refresh" | "margin" | "section"
 type SectionAction = "rename" | "delete" | "up" | "down"
 type Product = {
   key: string; section: number; index: number; name: string; supplier: string; image: string;
@@ -34,7 +34,7 @@ type Product = {
 }
 type Section = { id: string; index: number; name: string; description: string; count: number; total: string; products: Product[] }
 type Props = {
-  container: HTMLElement; name: string; room: string; rooms: Choice[]; moods: Choice[]; onMood: (id: string | null) => void; total: string; count: number;
+  container: HTMLElement; name: string; room: string; rooms: Choice[]; total: string; count: number;
   cost: string; gain: string; margin: string; initial: { filters: Filters; query: string; view: string; sort: string; closed: string[]; limit: number };
   labels: Choice[]; suppliers: Choice[]; statuses: Choice[]; sorts: Choice[]; canRefresh: boolean; canOrganize: boolean;
   onRoom: (id: string) => void; onAction: (action: RoomAction) => void;
@@ -279,18 +279,7 @@ export function ProjectShopping(props: Props) {
     </p>
     {props.cost && <p className="text-muted-foreground text-xs tabular-nums">Coste {props.cost} · Beneficio {props.gain}{props.margin && ` · Margen general ${props.margin}`}</p>}
   </>;
-  const actions = <div className="flex flex-wrap items-center gap-2">
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
-        <ImageIcon aria-hidden="true" /> Visuales y moodboards <ChevronDownIcon aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent container={container} className="w-56">
-        <DropdownMenuItem onClick={() => onAction("board")}>Visual de la lista</DropdownMenuItem>
-        {(props.moods.length > 0 || props.canOrganize) && <DropdownMenuSeparator />}
-        {props.moods.map(mood => <DropdownMenuItem key={mood.id} onClick={() => props.onMood(mood.id)}>{mood.label}</DropdownMenuItem>)}
-        {props.canOrganize && <DropdownMenuItem onClick={() => props.onMood(null)}>Nuevo moodboard</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
+  const actions = <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
     <Button type="button" variant="outline" size="icon" aria-label="Exportar lista" title="Exportar lista" onClick={() => onAction("export")}><FileDownIcon aria-hidden="true" /></Button>
     <Button type="button" variant="outline" size="icon" aria-label="Ajustes de la lista" title="Ajustes de la lista" onClick={() => onAction("settings")}><Settings2Icon aria-hidden="true" /></Button>
   </div>;

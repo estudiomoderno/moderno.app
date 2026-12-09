@@ -21,5 +21,6 @@ test('room mode action changes only the chosen room using the existing persisten
 test('removed project blocks do not delete notes, messages or accounting functions',()=>{
  const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');assert.doesNotMatch(html,/<h2 class="sec">Notas del proyecto|Vinculado a Contabilidad\.|El cliente nunca ve costes internos|<h2 class="sec">Respuestas del cliente|id="pj-chat"/);
  assert.match(html,/function sendChat\(pid\)/);assert.match(html,/function cliChatSend\(pid\)/);assert.match(html,/hitoInvoiceDraft\(\$\{p.id\}/);assert.match(html,/ClientPortalSite.sharedDocumentsEditor\(p\)/);
- const start=html.indexOf('${tb!=="cliente"'),end=html.indexOf('${tb!=="fin"',start),editor=html.slice(start,end);assert.doesNotMatch(editor,/max-width:820px|cChatIn|Por cada lista|Conversaci/);assert.match(editor,/client-project-editor/);assert.ok(editor.indexOf('ClientPortalSite.coverEditor(p)')<editor.indexOf('cliLink(p)'));
+ const start=html.indexOf('${tb!=="cliente"'),end=html.indexOf('${tb==="proyecto"',start);assert.ok(start>=0&&end>start);
+ const editor=html.slice(start,end);assert.doesNotMatch(editor,/max-width:820px|cChatIn|Por cada lista|Conversaci/);assert.match(editor,/client-project-editor/);assert.ok(editor.indexOf('ClientPortalSite.coverEditor(p)')<editor.indexOf('cliLink(p)'));
 });

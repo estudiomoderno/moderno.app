@@ -43,6 +43,16 @@ for a,b in {
     'onTuneBuffer={() => announce("Buffer policy opened.")}':'onTuneBuffer={session.manage}','entries={rangeEntries}':'entries={summary.moves}'
 }.items():s=s.replace(a,b)
 s=s.replace('h2 className="truncate text-2xl','h2 className="break-words text-2xl')
+s=s.replace('mx-auto flex w-full max-w-7xl flex-col', 'flex w-full min-w-0 flex-col')
+s=s.replace('lg:flex-row lg:items-start lg:justify-between', 'lg:flex-row lg:items-end lg:justify-between')
+s=s.replace('border-border flex min-w-0 flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end sm:justify-between lg:w-[360px] lg:border-t-0 lg:pt-0',
+            'border-border flex min-w-0 flex-wrap items-end justify-between gap-3 border-t pt-4 lg:shrink-0 lg:gap-6 lg:border-t-0 lg:pt-0')
+s=s.replace('min-w-0 lg:text-right', 'min-w-0').replace('mt-1 text-3xl font-semibold', 'mt-1 whitespace-nowrap text-3xl font-semibold')
+s=s.replace('grid w-full grid-cols-2 gap-2 sm:w-60 lg:w-full', 'grid w-full grid-cols-2 gap-2 sm:w-auto')
+s=s.replace('text-muted-foreground w-full truncate text-xs', 'text-muted-foreground w-full text-xs').replace('className="truncate text-xs"','className="text-xs"')
+s=s.replace('text-sm leading-none font-semibold tabular-nums','whitespace-nowrap text-sm leading-none font-semibold tabular-nums')
+s=s.replace('formatCurrency(summary[chip.id])', 'summary[chip.id] == null ? "—" : formatCurrency(summary[chip.id])')
+s=s.replace('sm:grid-cols-2 xl:grid-cols-4', 'sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5')
 put('royalty-dashboard',s)
 
 s=read('royalty-navbar').replace('import { format, parseISO,','import { format,').replace('import { type DateRange }','import { es } from "date-fns/locale"\nimport { type DateRange }')
@@ -56,8 +66,13 @@ s=s.replace('aria-label={`Royalty range, ${formatReportRange(committedRange)}`}'
 s=s.replace('{formatReportRange(committedRange)}','{range ? formatReportRange(range) : "Todos los movimientos"}')
 s=s.replace('              startMonth={HISTORY_START}\n','').replace('disabled={[{ before: HISTORY_START }, { after: TODAY }]}','disabled={{ after: TODAY }}\n              locale={es}')
 s=s.replace('onClick={() => showRange(DEFAULT_REPORT_RANGE)}','onClick={() => { onRangeChange(null); setOpen(false) }}')
-s=s.replace('<BreadcrumbLink render={<a href="#" />}>Home</BreadcrumbLink>', '<span>Proyecto</span>')
-s=s.replace('<BreadcrumbLink render={<a href="#" />}>Finance</BreadcrumbLink>', '<span>Control económico</span>')
+start=s.index('import {\n  Breadcrumb,')
+end=s.index('import { Button }',start)
+s=s[:start]+s[end:]
+start=s.index('function RoyaltyNavbarBreadcrumb()')
+end=s.index('function RoyaltyNavbarActions',start)
+s=s[:start]+s[end:]
+s=s.replace('<RoyaltyNavbarBreadcrumb />','<p className="font-medium text-sm">Finanzas</p>')
 s=s.replace('onClick={onExport}\n        aria-label="Export royalty report"', 'onClick={onExport}\n        disabled={!onExport}\n        aria-label="Exportar movimientos"')
 for a,b in {'"Today"':'"Hoy"','"Yesterday"':'"Ayer"','"Last 7 days"':'"Últimos 7 días"','"Last 30 days"':'"Últimos 30 días"','"Month to date"':'"Este mes"','"Last month"':'"Mes anterior"','"Year to date"':'"Este año"','"Last year"':'"Año anterior"','              Reset':'              Todo','                Cancel':'                Cancelar','                Apply':'                Aplicar','Payout Studio':'Finanzas','Royalty command header':'Controles de Finanzas','>Export<':'>Exportar<'}.items():s=s.replace(a,b)
 s=s.replace('disabled={{ after: TODAY }}\n              locale={es}', 'disabled={{ after: TODAY }}\n              locale={es}')
@@ -98,10 +113,10 @@ end=s.index('  return (',start)
 s=s[:start]+'''  const total = summary.receivedForEntries + summary.due
   const reservePercent = total > 0 ? Math.max(0, Math.min(100, Math.round(100 * summary.receivedForEntries / total))) : 0
   const rows = [
-    { id: "received", icon: <ArrowDownLeftIcon />, label: "Cobros realizados", amount: summary.received, detail: "Por fecha de cobro cuando consta" },
-    { id: "in", icon: <ArrowDownLeftIcon />, label: "Cobros pendientes", amount: summary.due, detail: "Importe por cobrar" },
-    { id: "out", icon: <ArrowUpRightIcon />, label: "Pagos realizados", amount: summary.paid, detail: "Gastos marcados como pagados" },
-    { id: "due", icon: <ArrowUpRightIcon />, label: "Pagos pendientes", amount: summary.payables, detail: "Gastos pendientes de pagar" },
+    { id: "received", icon: <ArrowDownLeftIcon />, label: "Cobrado", amount: summary.received, detail: "Con impuestos y retenciones aplicados" },
+    { id: "in", icon: <ArrowDownLeftIcon />, label: "Pendiente de cobro", amount: summary.due, detail: "Saldo de ingresos del periodo" },
+    { id: "out", icon: <ArrowUpRightIcon />, label: "Pagado", amount: summary.paid, detail: "Con impuestos y retenciones aplicados" },
+    { id: "due", icon: <ArrowUpRightIcon />, label: "Pendiente de pago", amount: summary.payables, detail: "Saldo de gastos del periodo" },
     { id: "profit", icon: <ChartNoAxesCombinedIcon />, label: "Beneficio", amount: summary.benefit, detail: "Ingresos menos gastos, sin IVA" },
   ]
 
@@ -112,6 +127,7 @@ s=s.replace('            Tune Buffer','            Gestionar plan de pagos').rep
 s=s.replace('{rail.handle}','{rail.detail}').replace('                    <span\n                      aria-hidden\n                      className="bg-muted-foreground/40 size-1 shrink-0 rounded-full"\n                    />\n                    <span className="shrink-0">{rail.eta}</span>\n','')
 s=s.replace('{formatCurrency(rail.available)}','{rail.amount == null ? "—" : formatCurrency(rail.amount)}').replace('**** {rail.masked}', '''{rail.id === "profit" && (summary.margin === null ? "Rentabilidad —" :
                     "Rentabilidad " + new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(summary.margin) + " %")}''')
+s=s.replace('className="text-sm font-semibold tabular-nums"', 'className="whitespace-nowrap text-sm font-semibold tabular-nums"')
 put('payout-control',s)
 
 s=read('recent-moves-columns')
@@ -134,12 +150,22 @@ function SourceCell({ entry }: { entry: LedgerEntry }) {
 }
 
 '''+s[end:]
+s=s.replace('  return (\n    <Badge variant={state.variant}>','  return (\n    <div className="flex flex-wrap gap-1"><Badge variant={state.variant}>')
+s=s.replace('      {entry.status}\n    </Badge>', '      {entry.status}\n    </Badge>\n    {entry.overdue && entry.status !== "Vencido" && <Badge variant="warning-light">Vencido</Badge>}\n    </div>')
 s=s.replace('Actions for royalty ${entry.id}','Opciones de ${entry.reference || entry.title}')
-s=s.replace('            View','            Abrir movimiento')
+s=s.replace('<DropdownMenuItem onClick={() => onAction("view", entry)}>','{(entry.document || entry.attachment) && <DropdownMenuItem onClick={() => onAction("view", entry)}>')
+s=s.replace('            View\n          </DropdownMenuItem>', '            {entry.document ? "Ver factura" : "Ver documento o justificante"}\n          </DropdownMenuItem>}')
 s=s.replace('          <DropdownMenuItem onClick={() => onAction("receipt", entry)}>','          {entry.attachment && <DropdownMenuItem onClick={() => onAction("receipt", entry)}>')
 start=s.index('            Receipt'); end=s.index('        </DropdownMenuGroup>',start)
 s=s[:start]+'''            Ver justificante
           </DropdownMenuItem>}
+          {entry.outstanding > 0 && <>
+            <DropdownMenuItem onClick={() => onAction("register", entry)}>{entry.channel === "in" ? "Registrar cobro" : "Registrar pago"}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onAction("partial", entry)}>{entry.channel === "in" ? "Registrar cobro parcial" : "Registrar pago parcial"}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onAction("full", entry)}>{entry.channel === "in" ? "Cobrar importe pendiente" : "Pagar importe pendiente"}</DropdownMenuItem>
+          </>}
+          <DropdownMenuItem onClick={() => onAction("history", entry)}>{entry.channel === "in" ? "Consultar historial de cobros" : "Consultar historial de pagos"}</DropdownMenuItem>
+          {entry.canIssue && <DropdownMenuItem onClick={() => onAction("issue", entry)}>Convertir en factura</DropdownMenuItem>}
 '''+s[end:]
 start=s.index('          <span className="text-muted-foreground text-xs">\n            {formatCurrency(row.original.fee)}')
 end=s.index('        </div>',start)

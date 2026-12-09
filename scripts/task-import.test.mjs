@@ -8,7 +8,7 @@ function fixture(){
  const original=[{id:10,title:'Revisión de planos',type:'Diseño',col:'listo',done:true,subs:[{txt:'Comprobar medidas',done:true}],deps:[],assignee:'Persona ficticia',assignees:['Persona ficticia'],comments:[{txt:'Ejemplo'}],due:'2030-01-01'},{id:11,title:'Preparar compra',type:'Compras',col:'progreso',deps:[10],subs:[]}];
  const fields={tiP:{value:'2'},tiQ:{value:''},tiProjectQ:{value:''},tiSource:{},tiProjects:{},tiList:{},tiN:{},tiAdd:{style:{}}};
  const c={state:{projects:[{id:1,tasks:[]},{id:2,num:'PR-02',name:'Proyecto de prueba',client:'Cliente ficticio',tasks:original},{id:3,num:'PR-03',name:'Otro proyecto',tasks:[{id:30,title:'Otra tarea'}]}],_tiSel:{}},document:{getElementById:id=>fields[id]},mb:{querySelector:()=>({dataset:{target:'1'}})},ModernoDaily:{escape:v=>String(v??'').replaceAll('<','&lt;').replaceAll('>','&gt;')},projectChangeStart(){},projectChangeEnd(){},persistSoon(){},closeModal(){},render(){},toast(){}};
- vm.createContext(c);vm.runInContext(section('function ensureTaskIds(','function taskById(')+section('function cloneTasksWithDeps(','/* Salir de Pendientes')+section('function taskImportModal(','function tkToggleDep('),c);
+ vm.createContext(c);vm.runInContext(section('function ensureTaskIds(','function taskById(')+section('function cloneTasksWithDeps(','/* Salir de Pendientes')+section('function taskImportModal(','function taskModal('),c);
  return {c,fields,original};
 }
 test('imported completed tasks become pending and dependencies point to new copies',()=>{

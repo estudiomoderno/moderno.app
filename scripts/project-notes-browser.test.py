@@ -1,7 +1,7 @@
 """Project notebooks, complete ReUI editors and local recovery with synthetic records."""
 from pathlib import Path
 import ast,base64,os,re,shutil,socket,subprocess,time,urllib.request
-from playwright.sync_api import sync_playwright,expect
+from playwright.sync_api import sync_playwright,expect,TimeoutError as BrowserTimeout
 
 repo=Path(__file__).resolve().parents[1]
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
@@ -37,8 +37,18 @@ try:
                 elif request.request.method not in ['GET','HEAD']:
                     writes.append(request.request.method);request.abort()
                 else:request.continue_()
-            page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(fixture)
+            page.route('**/*',route)
+            for attempt in range(2):
+                page.goto(origin,wait_until='load')
+                try:page.wait_for_function('Boolean(window.ModernoProjectStudio)',timeout=5000);break
+                except BrowserTimeout:
+                    if attempt==1:raise
+            page.evaluate(fixture)
             page.evaluate("ESTUDIO_ID='fixture-notes';state.projects[0].notes='Nota previa sin cambios';projTab('planos')")
+            page.wait_for_function("""()=>{
+              if(!document.querySelector('.studio-project-tools')){render();ModernoProjectStudio.refresh();}
+              return Boolean(document.querySelector('.studio-project-tools')?.shadowRoot?.querySelector('[role=tab]'));
+            }""",polling=250)
             dock=page.locator('.studio-project-tools')
             dock.get_by_role('tab',name='Notas',exact=True).click()
             expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
@@ -91,6 +101,27 @@ try:
             else:
                 page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+72,y+62,steps=6);page.mouse.up()
             page.wait_for_function("("+workbooks+")().some(b=>b.pages.some(p=>p.content.elements?.some(element=>element.type==='rectangle')))" )
+            if width==768:
+                frame.get_by_role('button',name='Lápiz',exact=True).click()
+                pen_mode=frame.get_by_role('button',name='Escribir solo con lápiz digital',exact=True)
+                if pen_mode.get_attribute('aria-pressed')!='true':pen_mode.click()
+                expect(pen_mode).to_have_attribute('aria-pressed','true')
+                for kind,dx,dy,pressure in [('mousePressed',5,4,.28),('mouseMoved',24,10,.45),('mouseMoved',52,24,.75),('mouseReleased',52,24,0)]:
+                    cdp.send('Input.dispatchMouseEvent',{'type':kind,'button':'left','buttons':0 if kind=='mouseReleased' else 1,
+                        'clickCount':1,'pointerType':'pen','x':x+dx,'y':y+dy,'force':pressure})
+                page.wait_for_function("("+workbooks+")().some(b=>b.pages.some(p=>p.content.elements?.some(e=>e.type==='freedraw'&&e.simulatePressure===false&&e.pressures.length>1)))")
+                strokes=page.evaluate("("+workbooks+")().flatMap(b=>b.pages).flatMap(p=>p.content.elements||[]).length")
+                paper=frame.locator('.note-paper')
+                original=float(paper.evaluate("e=>parseFloat(e.style.width)"))
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'id':1,'x':x-32,'y':y},{'id':2,'x':x+32,'y':y}]})
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'id':1,'x':x-60,'y':y},{'id':2,'x':x+60,'y':y}]})
+                cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+                expect(paper).to_have_attribute('data-position',re.compile('width:'))
+                assert float(paper.evaluate("e=>parseFloat(e.style.width)"))>original
+                assert page.evaluate("("+workbooks+")().flatMap(b=>b.pages).flatMap(p=>p.content.elements||[]).length")==strokes
+                page.set_viewport_size({'width':1024,'height':768})
+                expect(drawing).to_be_visible()
+                page.set_viewport_size({'width':width,'height':900})
             with page.expect_file_chooser() as picker:
                 board.get_by_role('button',name='Imagen',exact=False).first.click()
             picker.value.set_files({'name':'foto-ficticia.png','mimeType':'image/png','buffer':image})
@@ -100,9 +131,28 @@ try:
                 board.get_by_role('button',name='Dibujar',exact=False).first.click()
                 page.mouse.move(x+18,y+74);page.mouse.down();page.mouse.move(x+55,y+108,steps=8);page.mouse.up()
                 page.wait_for_function("("+workbooks+")().some(b=>b.pages.some(p=>p.content.elements?.some(element=>element.type==='freedraw')))" )
+                pdf=page.evaluate("""async ()=>{
+                 const canvas=document.createElement('canvas');canvas.width=160;canvas.height=120;
+                 const ctx=canvas.getContext('2d');ctx.fillStyle='#ffde00';ctx.fillRect(0,0,160,120);
+                 const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+                 return await _readDataURL(ModernoPlanEditor.pdf([{width:160,height:120,jpeg:new Uint8Array(await jpg.arrayBuffer())}]));
+                }""")
+                frame.locator('input[aria-label="Elegir PDF del lienzo"]').set_input_files({'name':'Ficha ficticia.pdf','mimeType':'application/pdf','buffer':base64.b64decode(pdf.split(',',1)[1])})
+                dialog=frame.get_by_role('dialog',name='Importar PDF como fondo',exact=True)
+                expect(dialog.get_by_role('spinbutton',name='Página del PDF')).to_have_value('1')
+                try:expect(dialog.get_by_role('button',name='Incorporar fondo',exact=True)).to_be_enabled(timeout=15000)
+                except AssertionError:raise AssertionError(dialog.inner_text())
+                dialog.get_by_role('button',name='Incorporar fondo',exact=True).click()
+                expect(dialog).to_have_count(0,timeout=20000)
+                page.wait_for_function("ModernoProjectNotes.documents(state.projects[0]).some(f=>f.name==='Ficha ficticia.pdf')")
+                assert page.evaluate("("+workbooks+")().some(b=>b.pages.some(p=>p.content.files?.some(f=>f.dataURL.startsWith('moderno-notas-pdf/1:1:'))))")
+                frame.get_by_role('button',name='Formato de papel',exact=True).click()
+                choose('Formato de la página','A4 horizontal')
+                choose('Fondo del papel','Puntos')
+                expect(frame.locator('.note-paper')).to_have_attribute('data-pattern','dots')
+                page.keyboard.press('Escape')
             frame.get_by_role('button',name='Exportar',exact=True).click()
-            expect(frame.get_by_role('dialog')).to_be_visible()
-            download_button=frame.get_by_role('dialog').get_by_role('button',name='Download',exact=True)
+            download_button=frame.get_by_role('menuitem',name='Exportar página como imagen',exact=True)
             expect(download_button).to_be_enabled(timeout=12000)
             with page.expect_download() as downloaded:download_button.click()
             assert downloaded.value.path().read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
@@ -113,10 +163,10 @@ try:
             dock.get_by_role('tab',name='Notas',exact=True).click()
             expect(board).to_have_attribute('aria-busy','false',timeout=20000)
             show_sidebar()
-            section=frame.get_by_role('button',name='Cuaderno de muestra',exact=True)
+            section=frame.get_by_role('treeitem',name='Cuaderno de muestra',exact=True)
             section.click();expect(section).to_have_attribute('aria-expanded','false')
             section.click();expect(section).to_have_attribute('aria-expanded','true')
-            frame.get_by_role('button',name='Acta ficticia',exact=True).click()
+            frame.get_by_role('treeitem',name='Acta ficticia',exact=True).click()
             expect(editor.locator('strong')).to_have_text('Nota con formato')
             expect(editor.get_by_role('img',name='archivo-ficticio.png')).to_be_visible()
             dock.get_by_role('tab',name='Planos',exact=True).click()
@@ -125,25 +175,46 @@ try:
             expect(editor.locator('strong')).to_have_text('Nota con formato')
             assert page.evaluate('state.projects[0].notes')=='Nota previa sin cambios'
             if width==1440:
+                show_sidebar()
+                frame.get_by_role('button',name='Acciones del cuaderno Cuaderno de muestra',exact=True).click()
+                with page.expect_download() as downloaded:frame.get_by_role('menuitem',name='Exportar cuaderno en PDF',exact=True).click()
+                file=downloaded.value.path().read_bytes();assert file.startswith(b'%PDF')
+                assert page.evaluate("""async data=>{
+                  const module=await import('/brand/document-pdf/pdf.js');module.GlobalWorkerOptions.workerSrc='/brand/document-pdf/pdf.worker.js';
+                  const task=module.getDocument({data:Uint8Array.from(atob(data),c=>c.charCodeAt(0)),isEvalSupported:false});
+                  const pdf=await task.promise;const pages=pdf.numPages;await task.destroy();return pages;
+                }""",base64.b64encode(file).decode())==2
+                frame.get_by_role('button',name='Acciones de Croquis ficticio',exact=True).click()
+                original_actions=frame.get_by_role('menu',name='Acciones de Croquis ficticio',exact=True)
+                original_actions.get_by_role('menuitem',name='Duplicar página',exact=True).click()
+                expect(frame.get_by_role('treeitem',name='Croquis ficticio (copia)',exact=True)).to_be_visible()
+                expect(original_actions).to_be_hidden()
+                frame.get_by_role('button',name='Acciones de Croquis ficticio (copia)',exact=True).click()
+                copy_actions=frame.get_by_role('menu',name='Acciones de Croquis ficticio (copia)',exact=True)
+                copy_actions.get_by_role('menuitem',name='Eliminar página',exact=True).click()
+                frame.get_by_role('alertdialog',name='Eliminar página').get_by_role('button',name='Eliminar',exact=True).click()
+                expect(frame.get_by_role('treeitem',name='Croquis ficticio (copia)',exact=True)).to_have_count(0)
+                assert len(page.evaluate('ModernoProjectNotes.documents(state.projects[0]).filter(f=>f.name==="Ficha ficticia.pdf")'))==1
                 page.wait_for_function("(localStorage.getItem(LS_KEY)||'').includes('moderno-notas/1')")
+                page.wait_for_function('!ModernoProjectNotes.dirty()')
                 page.reload(wait_until='networkidle')
                 page.evaluate("""()=>{ESTUDIO_ID='fixture-notes';_accessRole='admin';_accessLoading=false;
                  state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fixture'};
                  applySessionUI();showLogin(false);projectOpen(9001);projTab('notas');render();}""")
                 expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
                 show_sidebar()
-                section=frame.get_by_role('button',name='Cuaderno de muestra',exact=True)
+                section=frame.get_by_role('treeitem',name='Cuaderno de muestra',exact=True)
                 if section.get_attribute('aria-expanded')=='false':section.click()
-                frame.get_by_role('button',name='Acta ficticia',exact=True).click()
+                frame.get_by_role('treeitem',name='Acta ficticia',exact=True).click()
                 expect(editor.locator('strong')).to_have_text('Nota con formato')
-                show_sidebar();frame.get_by_role('button',name='Croquis ficticio',exact=True).click()
+                show_sidebar();frame.get_by_role('treeitem',name='Croquis ficticio',exact=True).click()
                 expect(board).to_have_attribute('aria-busy','false',timeout=20000)
-                assert page.evaluate("("+workbooks+")().some(b=>b.pages.some(p=>p.content.elements?.some(element=>element.type==='image')&&p.content.files?.length===1))")
+                assert page.evaluate("("+workbooks+")().some(b=>b.pages.some(p=>p.content.elements?.some(element=>element.type==='image')&&p.paper?.format==='landscape'))")
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
             assert not writes,writes
             assert not errors,errors
             assert not external,external
-            print(width,'PASS: Notas anteriores, Sidebar 3, Tiptap, Excalidraw, guarda y recupera ambas páginas',flush=True)
+            print(width,'PASS: Notas anteriores, Tree, Tiptap, Excalidraw, PNG y persistencia',flush=True)
             page.close()
         browser.close()
 finally:

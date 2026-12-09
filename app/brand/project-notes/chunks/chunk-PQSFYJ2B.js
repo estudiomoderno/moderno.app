@@ -1,0 +1,2 @@
+/*! Moderno.app. Original ReUI Sidebar 3, Rich Text Editor 1 and Whiteboard 1. Licensed end product. https://reui.io/legal/license */
+import{_ as s}from"./chunk-E6ZLFGO2.js";import{d as e}from"./chunk-RT7B7MVF.js";import{a as n}from"./chunk-WOQADJW6.js";var a=n(t=>{let{securityLevel:c}=s(),o=e("body");if(c==="sandbox"){let m=e(`#i${t}`).node()?.contentDocument??document;o=e(m.body)}return o.select(`#${t}`)},"selectSvgElement");export{a};

@@ -59,6 +59,7 @@ for(const folder of [...new Set(modules)].sort()){
   if(meta.name==='@excalidraw/excalidraw')terms.push('Ver el aviso Excalidraw y Excalifont.');
   else if(meta.name.startsWith('@radix-ui/'))terms.push('Ver el aviso Radix UI.');
   else if(meta.name==='react-remove-scroll-bar')terms.push('Ver el aviso React Remove Scroll Bar.');
+  else if(['@headless-tree/core','@headless-tree/react'].includes(meta.name)&&meta.version==='1.8.1')terms.push(await readFile(path.join(vendor,'LICENSE-Headless-Tree.txt'),'utf8'));
   else if(meta.name==='fastdom')terms.push((await readFile(path.join(folder,'README.md'),'utf8')).split('## License').at(-1).trim());
   else throw Error('Falta el aviso de licencia de '+meta.name);
  }

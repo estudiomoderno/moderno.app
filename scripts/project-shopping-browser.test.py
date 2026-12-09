@@ -30,6 +30,7 @@ server = subprocess.Popen(
 )
 
 def check_shop(page, width):
+    page.wait_for_function("!!window.ModernoProjectStudio")
     page.evaluate(fixture_setup)
     page.evaluate("""() => {
       if(sb!==null)throw Error('Backend must be disabled');
@@ -53,6 +54,7 @@ def check_shop(page, width):
       state.library=[{id:10,name:'Aplique de biblioteca',supplier:'Fábrica ficticia',price:45,qty:1,unit:'ud',files:[]}];
       state.roomSearch='';state.rf=null;shoppingRoomViewMode='cards';shoppingRoomSort='manual';
       projTab('planos');
+      ModernoProjectStudio.refresh();
       window.roomsBefore=JSON.stringify(p.rooms);
     }""")
     dock = page.locator(".studio-project-tools")
@@ -136,17 +138,12 @@ def check_shop(page, width):
         shop.get_by_role("menuitemradio", name="Orden manual", exact=True).click()
         expect(shop.locator(".shopping-product-row").first).to_contain_text("Mesa de roble")
         box = page.locator("#modalBox")
+        editor = page.locator('[data-shopping-panel="editor"]')
         mesa.get_by_role("button", name="Editar Mesa de roble", exact=True).click()
-        expect(page.locator("#itName")).to_have_value("Mesa de roble")
-        box.get_by_role("button", name="Cancelar", exact=True).click()
-        shop.get_by_role("button", name="Visuales y moodboards", exact=True).click()
-        shop.get_by_role("menuitem", name="Visual de la lista", exact=True).click()
-        expect(box.get_by_role("heading", name="Board de la estancia")).to_be_visible()
-        box.get_by_role("button", name="Cerrar", exact=True).click()
-        shop.get_by_role("button", name="Visuales y moodboards", exact=True).click()
-        shop.get_by_role("menuitem", name="Paleta del salón", exact=True).click()
-        expect(box.get_by_text(re.compile("Paleta del salón"))).to_be_visible()
-        page.evaluate("closeModal()")
+        expect(editor.locator("#itName")).to_have_value("Mesa de roble")
+        editor.get_by_role("button", name="Cancelar", exact=True).click()
+        expect(shop.get_by_role("button", name="Visuales y moodboards", exact=True)).to_have_count(0)
+        assert page.evaluate("state.projects[0].moods[0].name") == "Paleta del salón"
         shop.get_by_role("button", name="Exportar lista", exact=True).click()
         expect(box.get_by_text("Exportar", exact=False).first).to_be_visible()
         page.evaluate("closeModal()")
@@ -156,7 +153,8 @@ def check_shop(page, width):
         expect(page.locator("#itLabel")).to_have_value("Iluminación")
         page.locator("#itName").fill("Luz manual")
         page.locator("#itPrice").fill("60")
-        box.get_by_role("button", name="Guardar", exact=True).click()
+        editor.get_by_role("button", name="Guardar", exact=True).click()
+        expect(editor).to_have_count(0)
         assert page.evaluate("getRoom().r.sections[2].items[0].name") == "Luz manual"
         section.get_by_role("button", name="Añadir producto de la biblioteca", exact=True).click()
         box.get_by_role("button", name="Añadir Aplique de biblioteca", exact=True).click()
@@ -197,7 +195,7 @@ def check_shop(page, width):
             client,transport,'sb_publishable_ficticia');
         }""", (repo / "app/product-clipper.js").read_text())
         section.get_by_role("button", name="Añadir producto desde un enlace", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Importar producto desde una tienda")
+        dialog = page.get_by_role("dialog", name="Añadir producto desde URL")
         expect(dialog).to_be_visible()
         dialog.get_by_role("textbox", name="Enlace del producto").fill("https://tienda.example.invalid/aplique")
         dialog.get_by_role("button", name="Obtener datos", exact=True).click()
@@ -208,8 +206,8 @@ def check_shop(page, width):
         assert page.evaluate("getRoom().r.sections[2].items.map(item=>item.name)") == [
             "Luz manual", "Aplique de biblioteca", "Aplique de tienda",
         ]
-        if box.is_visible():
-            box.get_by_role("button", name="Cancelar", exact=True).click()
+        expect(editor.locator("#itName")).to_have_value("Aplique de tienda")
+        editor.get_by_role("button", name="Cancelar", exact=True).click()
         expect(shop.locator("[data-shopping-total]")).to_contain_text("485")
         shop.get_by_role("button", name="Mover Mesa de roble", exact=True).press("ArrowDown")
         assert page.evaluate("getRoom().r.sections[0].items.map(item=>item.id)") == ["silla", "mesa"]

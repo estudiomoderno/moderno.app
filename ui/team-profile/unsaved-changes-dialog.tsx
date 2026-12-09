@@ -8,7 +8,8 @@ import {
 
 type Props = {
   container: HTMLElement;
-  primaryLabel: string;
+  primaryLabel: string | null;
+  discardLabel: string;
   busy: boolean;
   error: string;
   onSave: () => void;
@@ -16,7 +17,7 @@ type Props = {
   onDiscard: () => void;
 };
 
-export function UnsavedChangesDialog({ container, primaryLabel, busy, error, onSave, onContinue, onDiscard }: Props) {
+export function UnsavedChangesDialog({ container, primaryLabel, discardLabel, busy, error, onSave, onContinue, onDiscard }: Props) {
   const stay = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog open onOpenChange={(open, details) => {
@@ -33,9 +34,9 @@ export function UnsavedChangesDialog({ container, primaryLabel, busy, error, onS
                 <CardSimIcon className="size-5" />
               </div>
               <div className="flex flex-col justify-center gap-1">
-                <AlertDialogTitle className="text-sm font-semibold">¿Quieres guardar los cambios?</AlertDialogTitle>
+                <AlertDialogTitle className="text-sm font-semibold">{primaryLabel ? '¿Quieres guardar los cambios?' : '¿Descartar cambios?'}</AlertDialogTitle>
                 <AlertDialogDescription className="text-muted-foreground text-sm">
-                  {primaryLabel === 'Guardar como borrador'
+                  {!primaryLabel ? 'Tienes cambios sin guardar. Puedes seguir editando o descartarlos.' : primaryLabel === 'Guardar como borrador'
                     ? 'Tienes cambios sin guardar. Puedes continuar editando, guardarlos como borrador o descartarlos.'
                     : 'Tienes cambios sin guardar. Puedes continuar editando, guardarlos o descartarlos.'}
                 </AlertDialogDescription>
@@ -44,14 +45,14 @@ export function UnsavedChangesDialog({ container, primaryLabel, busy, error, onS
             {error && <p className="text-destructive mt-3 text-sm" role="alert">{error}</p>}
             {busy && <p className="text-muted-foreground mt-3 text-sm" role="status">Guardando…</p>}
             <AlertDialogFooter className="mt-6 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-end">
-              <AlertDialogAction type="button" className="w-full sm:order-last sm:w-auto" disabled={busy} onClick={onSave}>
+              {primaryLabel&&<AlertDialogAction type="button" className="w-full sm:order-last sm:w-auto" disabled={busy} onClick={onSave}>
                 {primaryLabel}
-              </AlertDialogAction>
+              </AlertDialogAction>}
               <AlertDialogCancel ref={stay} type="button" className="w-full sm:w-auto" disabled={busy}>
                 Seguir editando
               </AlertDialogCancel>
               <AlertDialogAction type="button" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive w-full sm:order-first sm:w-auto" disabled={busy} onClick={onDiscard}>
-                Salir sin guardar
+                {discardLabel}
               </AlertDialogAction>
             </AlertDialogFooter>
           </FramePanel>

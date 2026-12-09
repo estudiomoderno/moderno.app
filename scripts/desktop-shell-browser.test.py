@@ -1,6 +1,6 @@
 """Exercise the licensed layout in the actual app with synthetic records."""
 from pathlib import Path
-import os,socket,subprocess,time,urllib.request
+import os,re,socket,subprocess,time,urllib.request
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
@@ -111,16 +111,21 @@ try:
    expect(search_button).to_have_count(0)
    projects.click()
    expect(search_button).to_be_visible()
-   expect(menu.get_by_role('button',name='Notificaciones',exact=True)).to_have_count(0)
+   center=page.locator('#moderno-notifications')
+   bell=center.locator('button[data-notification-trigger]')
+   expect(bell).to_be_visible()
+   expect(bell).to_have_attribute('aria-label',re.compile(r'^Notificaciones \([1-9]\d*\)$'))
    profile.click()
    expect(page.get_by_role('menuitem',name='Cerrar sesión')).to_be_visible()
    page.get_by_role('menuitem',name='Notificaciones',exact=True).click()
-   expect(page.locator('#modalBox')).to_contain_text('Aviso ficticio')
-   page.get_by_role('button',name='Marcar leídas y cerrar').click()
+   expect(center.get_by_role('menu')).to_contain_text('Aviso ficticio')
+   center.get_by_role('menuitem',name='Marcar todas como leídas').click()
+   expect(center.get_by_role('button',name='Notificaciones',exact=True)).to_be_visible()
    expect(header.locator('[data-slot=breadcrumb-link]')).to_have_count(0)
    assert 'Geist Variable' in header.evaluate('e=>getComputedStyle(e).fontFamily')
    assert page.evaluate("document.querySelector('.main')===originalMain")
-   assert header.locator('.ha-team-group,.ha-component-host,[data-profile-trigger],button[aria-label^=Notificaciones]').count()==0
+   assert header.locator('.ha-team-group,.ha-component-host,[data-profile-trigger]').count()==0
+   expect(header.locator('#moderno-notifications')).to_have_count(0 if width>=768 else 1)
    assert page.locator('.topbar button:has(#nBadge)').is_hidden()
    if width>=768:
     gap=menu.locator('[data-slot=sidebar-gap]')

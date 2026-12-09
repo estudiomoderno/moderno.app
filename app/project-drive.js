@@ -15,6 +15,13 @@ var ModernoProjectDrive = (() => {
   const contract = (...text) => /contrato|hoja de encargo|acuerdo|autorizaci[oó]n/i.test(text.join(' '));
   const signature = file => JSON.stringify([file.name, file.type, reference(file), file.body]);
   const categoryId = group => 'category:' + group;
+  function purchaseArtwork(file) {
+    // Product attachments are independent from files explicitly added to Documents.
+    if (folderId(file.folder) || /^(plano|ficha[- ]t[eé]cnica|documento[- ]t[eé]cnico)$/i.test(file.cat || '')) return false;
+    return /^(photo|foto|cover|portada|gallery|galer[ií]a|thumbnail|miniatura)$/i.test(file.cat || file.kind || '') ||
+      /^image\//i.test(file.type || '') || /^data:image\//i.test(reference(file)) ||
+      [file.name, reference(file)].some(value => /\.(avif|gif|heic|heif|jpe?g|png|svg|tiff?|webp)(?:[?#].*)?$/i.test(value || ''));
+  }
 
   function readFolders(raw) {
     if (typeof raw !== 'string' || !raw.startsWith(prefix)) return { folders: [], previous: raw };
@@ -96,10 +103,17 @@ var ModernoProjectDrive = (() => {
       });
     }
     finance.entries.forEach((entry, index) => {
-      if (!entry?.file || !sources.visible(entry)) return;
-      const file = { ...object(entry.file), date: entry.date };
-      add({ id: rowKey('entry', entry, index), type: 'attachment', origin: 'entry', entry, file },
-        entry.kind === 'out' ? 'gastos' : 'facturas');
+      if (!entry || !sources.visible(entry)) return;
+      const id = rowKey('entry', entry, index), category = entry.kind === 'out' ? 'gastos' : 'facturas';
+      if (entry.file) {
+        const file = { ...object(entry.file), date: entry.date };
+        add({ id, type: 'attachment', origin: 'entry', entry, file }, category);
+      }
+      (entry.kind === 'out' ? entry.pagos : entry.cobros || [])?.forEach((movement, i) => {
+        if (!movement?.file) return;
+        const file = { ...object(movement.file), date: movement.date, createdBy: movement.author?.name };
+        add({ id: rowKey(id + ':receipt', movement, i), type: 'attachment', origin: 'settlement', entry, file }, category);
+      });
     });
     for (const collection of ['files', 'obraPlanos']) (p[collection] || []).forEach((raw, index) => {
       if (!raw) return;
@@ -126,10 +140,14 @@ var ModernoProjectDrive = (() => {
       if (item.file && !item.file.subiendo) add({ id: 'work:' + chapter + ':' + index, type: 'attachment', origin: 'work',
         file: object(item.file) }, 'otros');
     });
+    for (const file of typeof ModernoProjectNotes==='undefined'?[]:ModernoProjectNotes.documents(p)) {
+      add({ id: 'notes:' + file.id, type: 'attachment', origin: 'notes', file }, 'otros');
+    }
     (p.rooms || []).forEach((room, ri) => (room.sections || []).forEach((section, si) => (section.items || []).forEach((item, ii) => {
       (item.files || []).forEach((raw, index) => {
         if (!raw || raw.subiendo) return;
         const file = object(raw);
+        if (purchaseArtwork(file)) return;
         add({ id: rowKey('purchase:' + [ri, si, ii].join(':'), file, index), type: 'attachment', origin: 'purchase', room, file }, 'otros');
       });
     })));
@@ -143,7 +161,7 @@ var ModernoProjectDrive = (() => {
     attachments.forEach((raw, index) => {
       if (!raw) return;
       const file = object(raw);
-      if (file.docRef || file.docKind || file.cat === 'plano' || file.subiendo) return;
+      if (file.docRef || file.docKind || ['plano','notas'].includes(file.cat) || file.subiendo) return;
       const group = contract(file.cat, file.name) ? 'contratos' : 'otros';
       const id = rowKey('files', file, index);
       add({ id, starred: starred.has(id), type: file.body != null ? 'text' : 'attachment',
@@ -257,12 +275,14 @@ var ModernoProjectDrive = (() => {
     const options = { signal: entry.abort.signal };
     window.addEventListener('resize', () => position(entry), options);
     window.addEventListener('scroll', () => position(entry), { ...options, capture: true });
+    window.visualViewport?.addEventListener('resize', () => position(entry), options);
+    document.addEventListener('moderno:sync-feedback', () => position(entry), options);
     frame.addEventListener('load', () => {
       entry.loaded = true;
       connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=3';
+    frame.src = '/brand/project-drive/frame.html?v=4';
     document.body.append(frame);
     position(entry);
   }
@@ -274,7 +294,7 @@ var ModernoProjectDrive = (() => {
     const top = Math.max(box.top, area?.top || 0);
     const bottom = Math.min(innerHeight, area?.bottom ?? innerHeight);
     const end = window.ModernoProjectStudio?.toolContentBottom?.(bottom) ?? bottom;
-    const height = Math.max(0, Math.min(end, bottom - 68) - top);
+    const height = Math.max(0, end - top);
     Object.assign(entry.frame.style, { top: top + 'px', left: box.left + 'px', width: box.width + 'px', height: height + 'px' });
     entry.anchor.style.minHeight = height + 'px';
   }
@@ -361,9 +381,14 @@ var ModernoProjectDrive = (() => {
       if (state.currentProject === project.id && projectTabKey(state.projTab) === 'diario') return projectDiaryOpen(project.id, item.visit.id);
     }
     if (item.origin === 'work') return projTab('obra');
+    if (item.origin === 'notes') { ModernoProjectStudio.context().notePage=item.file.page;return projTab('notas'); }
     if (item.origin === 'purchase') return openRoom(project.id, item.room.id);
     if (item.origin === 'office') return dgLoad(state.docs.indexOf(item.document));
     if (item.origin === 'finance') return loadDoc((item.kind === 'factura' ? state.invoices : state.quotes).indexOf(item.document), item.kind);
+    if (item.origin === 'settlement') {
+      projTab('fin');
+      if (state.currentProject === project.id && projectTabKey(state.projTab) === 'fin') return ModernoProjectFinanceChat.openSettlement(item.entry.id, 'history');
+    }
     if (item.origin === 'entry') {
       projTab('fin');
       if (state.currentProject === project.id && projectTabKey(state.projTab) === 'fin') return gastoFile(item.entry.id);

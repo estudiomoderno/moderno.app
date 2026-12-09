@@ -3,17 +3,17 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon, FileTextIcon, TrendingUpIcon } fro
 
 export type ReportDateRange = { from: Date; to: Date }
 export type ChannelFilter = "all" | "in" | "out"
-export type LedgerAction = "view" | "receipt"
-export type LedgerStatus = "Cobrado" | "Pagado" | "Pendiente" | "Facturado" | "Parcial" | "Registrado"
+export type LedgerAction = "view" | "receipt" | "register" | "partial" | "full" | "history" | "issue"
+export type LedgerStatus = "Cobrado" | "Pagado" | "Pendiente" | "Facturado" | "Parcial" | "Vencido" | "Registrado"
 export type SelectOption<T> = { value: T; label: string }
 export type LedgerEntry = {
   id: string; reference: string; title: string; counterparty: string; channel: "in" | "out"
-  amount: number; status: LedgerStatus; postedAt: string; document: boolean; attachment: boolean
+  amount: number; outstanding: number; status: LedgerStatus; postedAt: string; document: boolean; attachment: boolean; canIssue: boolean; overdue: boolean
 }
-export type SummaryChipId = "income" | "expenses" | "invoiced" | "forecast"
+export type SummaryChipId = "income" | "invoicedBase" | "expenses" | "invoiced" | "forecast"
 export type SummaryChip = { id: SummaryChipId; label: string; detail: string; icon: React.ReactNode }
 export type FinanceSummary = {
-  budget: number | null; forecast: number; income: number; expenses: number; invoiced: number
+  budget: number | null; forecast: number; income: number; expenses: number; invoiced: number; invoicedBase: number | null
   received: number; receivedForEntries: number; due: number; paid: number; payables: number; benefit: number | null; margin: number | null
   moves: LedgerEntry[]; points: { month: string; receipts: number; held: number }[]
 }
@@ -24,7 +24,17 @@ export type FinanceSession = {
   documents: () => void
   export: (from: string, to: string) => void
   movement: (id: string, action: LedgerAction) => void
+  paymentPlan: () => PaymentPlan
+  updatePlan: (change: PlanChange) => Promise<PaymentPlan | null>
+  consumePlan: () => boolean
+  milestone: (id: string, action: 'issue' | 'view' | 'receipt') => void
 }
+export type Milestone = { id: string; concept: string; amount: number; date: string; invoice: string;
+  hasDocument: boolean; entry: string; status: 'Previsto' | 'Facturado' | 'Cobrado parcialmente' | 'Cobrado';
+  received: number | null; pending: number | null; late: boolean; locked: boolean }
+export type PaymentPlan = { budget: number | null; date: string; version: string; items: Milestone[] }
+export type PlanChange = ({type: 'edit'; id?: string; concept: string; amount: string; date: string} |
+  {type: 'remove'; id: string} | {type: 'distribute'; amount: string; date: string; count: string; split: boolean}) & {version: string}
 export const CHANNEL_OPTIONS: SelectOption<ChannelFilter>[] = [
   { value: "all", label: "Todos los tipos" },
   { value: "in", label: "Ingresos" },
@@ -32,9 +42,10 @@ export const CHANNEL_OPTIONS: SelectOption<ChannelFilter>[] = [
 ]
 export const SUMMARY_CHIPS: SummaryChip[] = [
   { id: "income", label: "Ingresos", detail: "Asientos de ingreso", icon: <ArrowDownLeftIcon /> },
-  { id: "expenses", label: "Gastos", detail: "Asientos de gasto", icon: <ArrowUpRightIcon /> },
-  { id: "invoiced", label: "Facturado", detail: "Facturas emitidas", icon: <FileTextIcon /> },
-  { id: "forecast", label: "Previsto", detail: "Hitos por facturar", icon: <TrendingUpIcon /> },
+  { id: "invoicedBase", label: "Facturado sin impuestos", detail: "Base de las facturas emitidas", icon: <ArrowDownLeftIcon /> },
+  { id: "invoiced", label: "Facturado con impuestos", detail: "Total antes de retenciones", icon: <FileTextIcon /> },
+  { id: "expenses", label: "Gastos", detail: "Asientos con impuestos", icon: <ArrowUpRightIcon /> },
+  { id: "forecast", label: "Previsto sin facturar", detail: "Hitos del contrato sin IVA", icon: <TrendingUpIcon /> },
 ]
 export const ROYALTY_CHART_CONFIG = {
   receipts: { label: "Ingresos", color: "var(--success)" },
@@ -46,6 +57,7 @@ export const STATUS_BADGES: Record<LedgerStatus, { variant: BadgeProps["variant"
   Pendiente: { variant: "warning-light", dotClassName: "bg-warning" },
   Facturado: { variant: "info-light", dotClassName: "bg-info" },
   Parcial: { variant: "warning-light", dotClassName: "bg-warning" },
+  Vencido: { variant: "destructive-light", dotClassName: "bg-destructive" },
   Registrado: { variant: "secondary", dotClassName: "bg-muted-foreground" },
 }
 export const formatPostedDate = (date: string) => date ? date.split("-").reverse().join("/") : "—"

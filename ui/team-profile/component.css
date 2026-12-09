@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @source not "./licensed/project-finance-chat";
 @import "tw-animate-css";
+@import "sonner/dist/styles.css";
 @import "./vendor/reui/theme.css";
 @import "./vendor/reui/style-nova.css" layer(base);
 @source not "./project-finance-chat";
@@ -29,6 +30,9 @@
 @source "./licensed/project-task-board/*.tsx";
 @source "./licensed/project-task-detail/*.tsx";
 @source "./licensed/project-shopping/*.tsx";
+@source "./project-shopping-form.tsx";
+@source "./licensed/project-shopping-form/*.tsx";
+@source "./licensed/relay-sheet.tsx";
 @source "./licensed/project-work-gantt/*.tsx";
 @source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";
@@ -61,6 +65,7 @@
 :host {display:inline-block;font-family:"Moderno ReUI Inter",sans-serif;font-size:16px;line-height:1.5;color:var(--foreground);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .style-nova {font:inherit;color:inherit}
 .reui-portals {position:relative;z-index:100}
+:host(#moderno-action-toasts) [data-sonner-toaster] {font-family:inherit;--normal-bg:var(--popover);--normal-border:var(--border);--normal-text:var(--popover-foreground)}
 :host(.studio-split-host) .style-nova,
 :host(.studio-split-host) .style-nova > :first-child {height:100%}
 .finance-grid-pattern{width:100%}
@@ -225,9 +230,10 @@
 .new-project-search-status{font-size:12px;color:var(--muted-foreground)}
 .new-project-google-attribution{display:block;text-align:right;font-family:Arial,sans-serif;font-size:14px;color:#5f6368;letter-spacing:0;white-space:nowrap}
 
-.new-project-form .edit-project-sheet-header{min-height:64px}
-
-.new-project-form .edit-project-address{display:block;height:auto;min-height:84px;padding:8px 12px;line-height:20px;resize:vertical}
+[data-slot=sheet-content].project-edit-panel{top:calc(var(--project-edit-top,0px) + 1rem);bottom:auto;height:calc(var(--project-edit-height,100dvh) - 2rem)}
+@media(max-width:639px){
+ [data-slot=sheet-content].project-edit-panel{top:var(--project-edit-top,0px);right:auto;width:var(--project-edit-width,100vw);height:var(--project-edit-height,100dvh)}
+}
 
 /* Exact project rail reused from the main desktop navigation, without its + action. */
 .mail-project-nav{display:flex;min-height:0;flex-direction:column;gap:2px;padding:8px 10px;border-right:1px solid var(--border);background:#fff;color:#202020}

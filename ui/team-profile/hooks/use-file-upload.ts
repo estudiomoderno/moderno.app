@@ -22,6 +22,7 @@ interface UseFileUploadOptions {
   multiple?: boolean
   initialFiles?: FileWithPreview[]
   onFilesChange?: (files: FileWithPreview[]) => void
+  validateFile?: (file: File) => string | undefined
 }
 
 export function formatBytes(bytes: number) {
@@ -38,6 +39,7 @@ export function useFileUpload({
   multiple = true,
   initialFiles = [],
   onFilesChange,
+  validateFile,
 }: UseFileUploadOptions = {}) {
   const [files, setFiles] = useState<FileWithPreview[]>(initialFiles)
   const [isDragging, setIsDragging] = useState(false)
@@ -58,6 +60,11 @@ export function useFileUpload({
   function addFiles(incoming: File[]) {
     const nextErrors: string[] = []
     const accepted = incoming.filter((file) => {
+      const error = validateFile?.(file)
+      if (error) {
+        nextErrors.push(error)
+        return false
+      }
       if (accept === "image/*" && !file.type.startsWith("image/")) {
         nextErrors.push(`${file.name}: selecciona un archivo de imagen.`)
         return false
@@ -89,6 +96,12 @@ export function useFileUpload({
     setErrors([])
   }
 
+  function clearFiles() {
+    for (const item of files) if (item.preview?.startsWith("blob:")) URL.revokeObjectURL(item.preview)
+    commit([])
+    setErrors([])
+  }
+
   function handleDragEnter(event: React.DragEvent) {
     event.preventDefault()
     setIsDragging(true)
@@ -114,6 +127,8 @@ export function useFileUpload({
     { files, isDragging, errors },
     {
       removeFile,
+      clearFiles,
+      addFiles,
       handleDragEnter,
       handleDragLeave,
       handleDragOver,

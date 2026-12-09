@@ -130,8 +130,8 @@ function PlanActions({ plan, busy, onUpdate, onEdit, onSelect, container }: Pick
 
 export function ProjectPlanSidebar(props: SidebarProps) {
   const content = (
-    <div className="max-h-full min-h-0 grow">
-      <ScrollArea className="h-full grow">
+    <div data-plan-scroll className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <ScrollArea className="min-h-0 flex-1 overscroll-contain">
         <nav className="flex flex-col gap-2.5 px-2 pt-4 pb-3" aria-label="Planos y capas">
           <div className="flex flex-col gap-1">
             <div className="text-muted-foreground flex h-6 items-center px-2 text-xs">
@@ -171,9 +171,9 @@ export function ProjectPlanSidebar(props: SidebarProps) {
         <InnerSidebar label="Planos">{content}</InnerSidebar>
         <div className="bg-muted dark:bg-background border-border/60 flex flex-1 grow flex-col overflow-hidden border-l md:hidden">{content}</div>
       </div>
-      <div className="shrink-0 pb-[var(--studio-plan-zoom-clearance,0px)] has-[[data-plan-zoom]:empty]:hidden">
+      <div data-plan-zoom-footer className="shrink-0 has-[[data-plan-zoom]:empty]:hidden">
         <Separator data-horizontal="" />
-        <div data-plan-zoom className="flex justify-center p-2" />
+        <div data-plan-zoom className="flex w-full p-2" />
       </div>
     </div>
   )

@@ -1380,7 +1380,7 @@ var ModernoSecretary=(()=>{
   function position(){
     if(!panel?.isConnected||home||collapsed)return;
     const projectDocks='.project-tabs.project-dock,.studio-project-tools';
-    const sources=[...document.querySelectorAll('#syncTag,#project-window-bar,#desktop-header,#mHeader,'+projectDocks)];
+    const sources=[...document.querySelectorAll('#moderno-sync-feedback,#project-window-bar,#desktop-header,#mHeader,'+projectDocks)];
     if(positionResize){
       for(const node of positionSources)if(!sources.includes(node))positionResize.unobserve(node);
       for(const node of sources)if(!positionSources.includes(node))positionResize.observe(node);
@@ -1392,7 +1392,7 @@ var ModernoSecretary=(()=>{
       const style=getComputedStyle(node),box=node.getBoundingClientRect();
       if(style.display==='none'||style.visibility==='hidden'||!box.width||!box.height)continue;
       const overlapsHorizontally=rect.left<box.right&&rect.right>box.left;
-      if(node.id==='syncTag'||node.matches(projectDocks)&&box.bottom>screenMiddle){
+      if(node.matches(projectDocks)&&box.bottom>screenMiddle){
         if(overlapsHorizontally)bottom=Math.max(bottom,window.innerHeight-box.top+12);
       }else if(overlapsHorizontally&&box.bottom<screenMiddle)top=Math.max(top,box.bottom+14);
     }
@@ -1523,6 +1523,7 @@ var ModernoSecretary=(()=>{
     });
   },true);
   window.addEventListener('resize',schedulePosition);
+  document.addEventListener('moderno:sync-feedback',schedulePosition);
   financeDesktopMedia?.addEventListener?.('change',()=>requestAnimationFrame(()=>{if(panel?.isConnected)drawThread();}));
   if(window.visualViewport){window.visualViewport.addEventListener('resize',schedulePosition);window.visualViewport.addEventListener('scroll',schedulePosition);}
   function completeMotion(){

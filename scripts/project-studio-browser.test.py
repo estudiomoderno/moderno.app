@@ -135,7 +135,7 @@ try:
    assert picker.value.is_multiple()
    expect(empty.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
    picker.value.set_files({'name':'archivo.txt','mimeType':'text/plain','buffer':b'Formato ajeno'})
-   expect(page.get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
+   expect(page.locator('#moderno-action-toasts').get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
    assert page.evaluate('state.projects[0].files.length')==0
    for dark in [False,True]:
     page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
@@ -256,12 +256,13 @@ try:
    expect(page.locator('.studio-task-board [data-slot=kanban-board]')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Notas anteriores que deben conservarse'
    page.evaluate("projTab('notas')");field.fill('Nota de prueba guardada')
-   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
-   expect(notes_frame.get_by_role('status').filter(has_text='Copia guardada')).to_be_visible()
+   expect(notes_frame.get_by_role('button',name='Guardar notas',exact=True)).to_have_count(0)
+   page.wait_for_function("state.projects[0].notes==='Nota de prueba guardada'&&!ModernoProjectStudio.dirty()")
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    assert not page.evaluate('ModernoProjectStudio.dirty()')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    # Every exit uses the existing confirmation; cancelling retains both text and context.
+   page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
    field.fill('Borrador protegido')
    page.evaluate("projTab('notas')")
    page.locator('#project-window-bar [role=tab][aria-selected=true]').click()
@@ -274,8 +275,6 @@ try:
     expect(field).to_have_value('Borrador protegido')
     assert page.evaluate('state.currentProject')==9001
    assert page.evaluate("(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented})()")
-   page.evaluate("()=>{window.realPersistEditorCopy=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo ficticio de almacenamiento')};}")
-   notes_frame.get_by_role('button',name='Guardar notas',exact=True).click()
    expect(notes_frame.get_by_role('alert').filter(has_text='Fallo ficticio')).to_be_visible()
    assert page.evaluate('state.projects[0].notes')=='Nota de prueba guardada'
    expect(field).to_have_value('Borrador protegido')
@@ -372,7 +371,8 @@ try:
    columns=board.locator('[data-slot=kanban-column]')
    expect(columns).to_have_count(4)
    expect(board.locator('[data-slot=kanban-item]')).to_have_count(2)
-   assert columns.first.evaluate('node=>node.getBoundingClientRect().width')==256
+   widths=columns.evaluate_all('nodes=>nodes.map(node=>node.getBoundingClientRect().width)')
+   assert min(widths)>=256 and max(widths)-min(widths)<1, (width,widths)
    assert board.locator('[data-slot=kanban-board]').evaluate('node=>getComputedStyle(node).gap')=='20px'
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    task=board.get_by_role('button',name='Revisión ficticia',exact=True)
@@ -383,8 +383,10 @@ try:
    detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
    expect(detail).to_have_count(0)
    board.get_by_role('button',name='Nueva tarea',exact=True).click()
-   expect(page.get_by_role('heading',name='Nueva tarea',exact=True)).to_be_visible()
-   page.evaluate('closeModal()')
+   new_task=page.get_by_role('dialog',name='Nueva tarea',exact=True)
+   expect(new_task).to_be_visible()
+   new_task.get_by_role('button',name='Cerrar detalle',exact=True).click()
+   expect(new_task).to_have_count(0)
    for dark in [True,False]:
     page.evaluate('(dark)=>document.body.classList.toggle("dark",dark)',dark)
     if dark: expect(board).to_have_class(re.compile(r'\bdark\b'))
@@ -420,9 +422,9 @@ try:
    row=task_list.get_by_role('button',name='Revisión ficticia')
    expect(row).to_be_visible()
    row.click()
-   expect(page.get_by_role('heading',name='Editar tarea',exact=True)).to_be_visible()
-   expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
-   page.evaluate('closeModal()')
+   expect(detail.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
+   detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
+   expect(detail).to_have_count(0)
    task_views.get_by_role('tab',name='Tablero',exact=True).click()
    expect(board.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
    filters.click()

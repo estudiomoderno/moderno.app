@@ -11,8 +11,8 @@ test('interactive saves use a short coalescing window before cloud confirmation'
 });
 
 test('saving a product always starts persistence after applying the draft',()=>{
-  const start=html.indexOf('function saveItem(si,ii)');
-  const end=html.indexOf('function refreshPrices()',start);
+  const start=html.indexOf('function saveItem(si,ii,draft)');
+  const end=html.indexOf('function exHead(',start);
   const source=html.slice(start,end);
-  assert.match(source,/closeModal\(\);render\(\);persistSoon\(\);/);
+  assert.match(source,/r\.sections\[target\]\.items\.push\(item\);[\s\S]*persistSoon\(\);\s*return item;/);
 });

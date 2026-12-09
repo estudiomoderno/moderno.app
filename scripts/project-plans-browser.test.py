@@ -93,10 +93,11 @@ def check_project_reload(page,pdf):
   page.reload(wait_until='networkidle')
   assert page.url==address
   expect(header).to_have_count(0)
+  page.wait_for_function('!!window.ModernoProjectStudio')
   page.evaluate("""()=>{
    if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
    ESTUDIO_ID='fixture-study';_accessRole='admin';_accessLoading=false;
-   applySessionUI();showLogin(false);render();
+   applySessionUI();showLogin(false);render();ModernoProjectStudio.refresh();
   }""")
  open_project(9100)
  choose_plan(9100)
@@ -161,7 +162,9 @@ def check_task_location(page,pdf):
  description=detail.get_by_role('button',name='Editar Descripción',exact=True)
  expect(description).to_have_text('Descripción original')
  expect(detail.get_by_text('Comentario previo',exact=True)).to_be_visible()
- expect(detail.get_by_role('button',name='Acta de prueba.pdf',exact=True)).to_be_disabled()
+ attachments=detail.get_by_role('region',name='Archivos adjuntos',exact=True)
+ expect(attachments.get_by_text('Acta de prueba.pdf',exact=True)).to_be_visible()
+ expect(attachments.get_by_role('button',name='Abrir Acta de prueba.pdf',exact=True)).to_have_count(0)
  detail.get_by_role('button',name='Editar Descripción',exact=True).click()
  detail.get_by_role('textbox',name='Descripción',exact=True).fill('Descripción actualizada')
  page.evaluate("state.projects[0]=structuredClone(state.projects[0]);render()")
@@ -270,7 +273,7 @@ def check_task_location(page,pdf):
  linked=viewer.get_by_role('button',name='Abrir tarea: Revisar encuentro desde Diario',exact=True)
  expect(linked).to_be_visible()
  linked.click()
- expect(detail.get_by_role('button',name='Encuentro.png',exact=True)).to_be_enabled()
+ expect(detail.get_by_role('button',name='Abrir Encuentro.png',exact=True)).to_be_enabled()
  detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
  expect(detail).to_have_count(0)
  dock.get_by_role('tab',name='Diario de obra',exact=True).click()
@@ -318,7 +321,9 @@ try:
     return await _readDataURL(ModernoPlanEditor.pdf(pages));
    }""")
    pdf_bytes=base64.b64decode(pdf.split(',',1)[1])
-   expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
+   page.wait_for_function('!!window.ModernoProjectStudio')
+   page.evaluate('ModernoProjectStudio.refresh()')
+   expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible(timeout=12000)
    expect(page.locator('.studio-project-tools').get_by_role('tab')).to_have_count(9)
    with page.expect_file_chooser() as picker:
     page.get_by_role('button',name='Subir archivos',exact=True).click()
@@ -385,6 +390,47 @@ try:
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_be_visible()
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
    expect(sidebar.get_by_role('checkbox',name='Referencias ficticias')).to_be_checked()
+   if width in (1440,390):
+    layers_button=sidebar.get_by_role('button',name='Capas DWG',exact=True)
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_have_count(0)
+    page.evaluate('''()=>{
+      window.realPlanDetails=projectPlanDialog.details;
+      projectPlanDialog.details=()=>{
+       const current=realPlanDetails();
+       return {...current,layers:[...current.layers,...Array.from({length:250},(_,i)=>({name:'Capa de prueba '+i,visible:true}))]};
+      };
+    }''')
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Capa de prueba 249',exact=True)).to_have_count(1)
+    layer_scroll=sidebar.locator('[data-plan-scroll]:visible').locator('[data-slot=scroll-area-viewport]')
+    zoom_before=sidebar_zoom.bounding_box()
+    layer_scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;}')
+    assert layer_scroll.evaluate('element=>element.scrollHeight>element.clientHeight*5&&element.scrollTop>0')
+    assert sidebar_zoom.bounding_box()==zoom_before
+    page.set_viewport_size({'width':width,'height':560})
+    page.wait_for_function('document.querySelector(".studio-plan-sidebar").getBoundingClientRect().bottom<=innerHeight')
+    for selector in ('.studio-project-tools','#moderno-secretario-corner button.fixed.bottom-4','#syncTag'):
+     obstacle=page.locator(selector).first
+     if not obstacle.is_visible():continue
+     a,b=sidebar_zoom.bounding_box(),obstacle.bounding_box()
+     assert a['x']+a['width']<=b['x'] or b['x']+b['width']<=a['x'] or a['y']+a['height']<=b['y'] or b['y']+b['height']<=a['y'],(selector,a,b)
+    toggle.click()
+    expect(canvas_zoom).to_be_visible()
+    navigation_box=nav.bounding_box()
+    canvas_box=page.locator('.studio-plan-display').bounding_box()
+    assert 0<=navigation_box['x']-canvas_box['x']<=16,(navigation_box,canvas_box)
+    pages_group=nav.get_by_role('group',name='Páginas del plano')
+    pages_box=pages_group.bounding_box() if pages_group.count() else None
+    expected_x=pages_box['x']+pages_box['width']+8 if pages_box else navigation_box['x']
+    assert abs(canvas_zoom.bounding_box()['x']-expected_x)<1,(canvas_zoom.bounding_box(),navigation_box,pages_box)
+    page.evaluate('projectPlanDialog.details=realPlanDetails')
+    page.set_viewport_size({'width':width,'height':height})
+    toggle.click()
+    layer_scroll.evaluate('element=>{element.scrollTop=0;}')
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_have_count(0)
+    layers_button.click()
    vector=page.locator('.studio-plan-display .plan-vector')
    expect(vector).to_be_visible()
    expect(vector).to_have_attribute('alt','Modelo')
@@ -478,7 +524,7 @@ try:
     with page.expect_file_chooser() as retry:
      sidebar.get_by_role('menuitem',name='Actualizar plano',exact=True).click()
     retry.value.set_files({'name':'Revisión no guardada.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
-    expect(page.get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
+    expect(page.locator('#moderno-action-toasts').get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
     assert page.evaluate('JSON.stringify(state.projects[0].files)')==previous_files
     page.evaluate('persistEditorCopy=fixtureSave')
     open_plan_uploader(page,sidebar).set_files({'name':'AutoCAD 2000.dwg','mimeType':'application/acad','buffer':older})

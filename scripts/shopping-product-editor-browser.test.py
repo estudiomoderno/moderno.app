@@ -1,6 +1,6 @@
 """Product editor layout, draft actions and preservation on the isolated official server."""
 from pathlib import Path
-import os,socket,subprocess,time,urllib.request,sys
+import os,shutil,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
@@ -20,9 +20,10 @@ try:
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server did not start')
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(1100,768),(390,844),(320,568)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[]
+   page.set_default_timeout(12000)
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if not r.request.url.startswith(origin+'/'):r.abort();return
@@ -62,81 +63,53 @@ try:
     state.library=[{id:7101,name:'Maestro ficticio',price:110,cost:85,unit:'ud'}];
     window.editorBaseline=records();itemModal(0,0);
    }""")
-   box=page.locator('#modalBox');body=box.locator('.product-editor-body')
-   footer=box.locator('.product-editor-footer');save=footer.get_by_role('button',name='Guardar',exact=True)
-   expect(box.get_by_role('heading',name='Editar producto',exact=True)).to_be_visible()
+   host=page.locator('[data-shopping-panel=editor]')
+   box=host.get_by_role('dialog',name='Editar producto',exact=True)
+   footer=box.locator('[data-slot=sheet-footer]');save=footer.get_by_role('button',name='Guardar',exact=True)
+   expect(box).to_be_visible();expect(footer).to_be_visible()
    delete=footer.get_by_role('button',name='Eliminar producto',exact=True)
-   expect(delete).to_be_visible();expect(delete).to_have_css('color','rgb(185, 28, 28)')
-   expect(box.locator('.shopping-editor-actions .shopping-editor-delete')).to_have_count(0)
-   delete.click();confirm=page.locator('#shopping-product-delete');expect(confirm).to_be_visible()
+   delete.click();confirm=page.get_by_role('alertdialog',name='¿Eliminar producto?',exact=True);expect(confirm).to_be_visible()
    confirm.get_by_role('button',name='Cancelar',exact=True).click()
    expect(delete).to_be_focused();assert page.evaluate('records()===editorBaseline')
-   folds=box.locator('details.product-editor-fold')
-   assert folds.count()==3 and box.locator('details.product-editor-fold[open]').count()==0
-   for el in ['itDims','itFilesBox']:expect(box.locator('#'+el)).to_be_hidden()
-   assert 'También puedes pulsar' not in box.inner_text()
-   summary=box.locator('details[aria-labelledby=product-editor-specs]>summary')
-   summary.click()
-   if width>380:assert abs(box.locator('#itDims').bounding_box()['y']-box.locator('#itMat').bounding_box()['y'])<1
-   if output:page.screenshot(path=str(output/f'product-features-{width}.png'),full_page=True)
-   summary.click()
-   box.evaluate('(e)=>Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))')
+   if output:page.screenshot(path=str(output/f'producto-claro-{width}.png'))
+   page.evaluate("document.body.classList.add('dark')")
+   expect(host).to_have_class('dark')
+   expect(box).to_have_css('background-color','oklch(0.269 0 0)')
+   if output:page.screenshot(path=str(output/f'producto-oscuro-{width}.png'))
+   page.evaluate("document.body.classList.remove('dark')")
+   box.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
    bounds=box.bounding_box();f=footer.bounding_box()
-   assert bounds['x']>=0 and bounds['y']>=0 and bounds['x']+bounds['width']<=width and bounds['y']+bounds['height']<=height,(width,bounds)
-   assert f['y']>=0 and f['y']+f['height']<=height,(width,f)
-   assert body.evaluate('(e)=>e.scrollWidth<=e.clientWidth'),width
-   assert box.evaluate('(e)=>e.scrollWidth<=e.clientWidth'),width
-   assert footer.evaluate('(e)=>e.scrollWidth<=e.clientWidth'),width
-   columns=body.evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')
-   assert columns==1,(width,columns)
-   viewport_width=page.locator('#overlay').bounding_box()['width']
-   assert abs(bounds['x']+bounds['width']-viewport_width)<1,bounds
-   assert bounds['y']==0 and abs(bounds['height']-height)<1,bounds
-   assert abs(bounds['width']-min(480,viewport_width))<1,bounds
-   expect(save).to_have_css('background-color','rgb(6, 102, 255)')
-   expect(box).to_have_css('border-top-left-radius','0px')
-   assert page.evaluate('records()===editorBaseline')
-   # The enlarged image is a keyboard-accessible upload button, with the same file control.
-   expect(box.get_by_role('button',name='Cambiar imagen del producto')).to_be_visible()
-   with page.expect_file_chooser() as chooser:box.get_by_role('button',name='Cambiar imagen del producto').click()
+   assert bounds['x']>=0 and bounds['y']>=0 and bounds['x']+bounds['width']<=width+1 and bounds['y']+bounds['height']<=height+1,(width,bounds)
+   assert f['y']>=0 and f['y']+f['height']<=height+1,(width,f)
+   assert box.evaluate('e=>e.scrollWidth<=e.clientWidth'),width
+   assert footer.evaluate('e=>e.scrollWidth<=e.clientWidth'),width
+   assert width-(bounds['x']+bounds['width'])<18
+   assert bounds['width']<=512 and bounds['height']>=height-33
+   expect(box.locator('#itDims')).to_be_attached()
+   with page.expect_file_chooser() as chooser:box.get_by_role('button',name='Subir imagen',exact=True).click()
    assert chooser.value.element.get_attribute('id')=='itImgFile'
-   if output:page.screenshot(path=str(output/f'product-editor-{width}.png'),full_page=True)
-   close=box.get_by_role('button',name='Cerrar edición de producto',exact=True)
-   close.focus();page.keyboard.press('Shift+Tab');expect(save).to_be_focused()
-   page.keyboard.press('Tab');expect(close).to_be_focused()
    footer_before=footer.bounding_box()
-   body.evaluate('(e)=>e.scrollTop=e.scrollHeight')
-   assert abs(footer.bounding_box()['y']-footer_before['y'])<1
-   expect(save).to_be_in_viewport()
-   # Library comparison remains inside the unsaved draft, and cancel discards it.
    box.get_by_role('button',name='Revisar datos de biblioteca',exact=True).click()
-   box.locator('#itMasterPick0').check()
+   box.get_by_role('checkbox',name='Nombre',exact=False).check()
    box.get_by_role('button',name='Aplicar selección al formulario',exact=True).click()
    expect(box.locator('#itName')).to_have_value('Maestro ficticio')
    assert page.evaluate('records()===editorBaseline')
+   assert abs(footer.bounding_box()['y']-footer_before['y'])<1
+   expect(save).to_be_in_viewport()
+   box.locator('[data-slot=scroll-area-viewport]').evaluate('node=>node.scrollTo({top:0,behavior:"instant"})')
    box.locator('#itName').fill('Cambio descartado')
    footer.get_by_role('button',name='Cancelar',exact=True).click()
-   assert page.evaluate('records()===editorBaseline')
-   # Width and scrolling are scoped to this editor; another native dialog keeps its size.
-   page.evaluate('modal(`<h3>Otro diálogo ficticio</h3><button onclick="closeModal()">Cerrar</button>`)')
-   box.evaluate('(e)=>Promise.all(e.getAnimations({subtree:true}).map(a=>a.finished))')
-   if width>700:assert box.bounding_box()['width']<600
-   box.get_by_role('button',name='Cerrar',exact=True).click()
-   page.evaluate('itemModal(0,0)')
-   box.get_by_role('button',name='Cerrar edición de producto',exact=True).click()
+   expect(host).to_have_count(0)
    assert page.evaluate('records()===editorBaseline')
    page.evaluate('itemModal(0,0)')
    expect(box.locator('#itName')).to_have_value('Sillón ficticio')
    box.locator('#itPrice').fill('120')
-   box.locator('#itMgPills').get_by_role('button',name='20%',exact=True).click()
+   box.get_by_role('button',name='20%',exact=True).click()
    expect(box.locator('#itCost')).to_have_value('100.00')
    box.locator('#itCost').fill('80')
    expect(box.locator('#itPrice')).to_have_value('96.00')
    box.locator('#itMgInp').fill('25')
    expect(box.locator('#itMgV')).to_have_value('25')
-   if output:page.screenshot(path=str(output/f'product-margin-{width}.png'),full_page=True)
-   pill=box.locator('#itMgPills').get_by_role('button',name='20%',exact=True)
-   assert abs(pill.bounding_box()['y']-box.locator('#itMgInp').bounding_box()['y'])<4
    box.locator('#itMgInp').fill('')
    expect(box.locator('#itMgV')).to_have_value('')
    box.locator('#itPrice').fill('111')
@@ -144,31 +117,52 @@ try:
    box.locator('#itCost').fill('80')
    box.locator('#itMgInp').fill('25')
    expect(box.locator('#itPrice')).to_have_value('100.00')
-   expect(box.locator('#itMgInfo')).to_be_empty()
    box.locator('#itQty').fill('3')
    expect(box.locator('#itSum')).to_contain_text('300,00')
    box.locator('#itName').fill('Sillón actualizado ficticio')
-   # Tab onto the action remains possible even when the last body control was scrolled to.
-   footer.get_by_role('button',name='Eliminar producto',exact=True).focus();expect(save).to_be_in_viewport()
-   save.click()
+   box.locator('#itAttachFiles').set_input_files({'name':'archivo ficticio.txt','mimeType':'text/plain','buffer':b'obra ficticia'})
+   expect(box.get_by_text('archivo ficticio.txt',exact=True)).to_be_attached()
+   save.click();expect(host).to_have_count(0)
    assert page.evaluate("""()=>{
     const it=state.projects[0].rooms[0].sections[0].items[0];
     return it.id==='product-fictional'&&it.libId===7101&&it.custom.preserve&&it.files[0].data==='archivo-ficticio'&&
+     it.files[1].name==='archivo ficticio.txt'&&it.files[1].data.startsWith('data:text/plain')&&
      it.img==='/brand/illustrations/nuevo-producto.webp'&&it.name==='Sillón actualizado ficticio'&&it.price===100&&it.cost===80&&it.qty===3&&it.margin===25&&
      it.url==='https://tienda.example.invalid/producto'&&it.sku==='FIC-001'&&it.material==='Poliéster'&&it.color==='Azul índigo'&&it.note==='Nota ficticia'&&it.plazo==='2-3 semanas'&&it.status==='Revisión Cliente';
-   }"""),'Editing must preserve the original product data and attachments'
-   page.evaluate('itemModal(0,-1)')
-   expect(footer.locator('.shopping-editor-delete')).to_have_count(0)
-   expect(box.locator('#itOrigin')).to_be_empty()
-   assert 'Ficha independiente' not in box.inner_text()
-   box.get_by_role('button',name='Cerrar edición de producto',exact=True).click()
-   page.emulate_media(reduced_motion='reduce')
-   page.evaluate('itemModal(0,0)')
-   expect(box).to_have_css('animation-name','none')
-   box.get_by_role('button',name='Cerrar edición de producto',exact=True).click()
+   }"""),'Editing must preserve the original product and save its added attachment'
+   page.evaluate("""()=>{
+    const item=getRoom().r.sections[0].items[0];item.dims='height: 76 cm; width: 79 cm';
+    item.files.push({name:'Imagen producto',type:'image/webp',data:'/brand/illustrations/nueva-estancia.webp'});imgZoom(0,0);
+   }""")
+   viewer=page.get_by_role('dialog',name='Sillón actualizado ficticio',exact=True)
+   expect(viewer).to_be_visible();expect(viewer.get_by_text('Altura: 76 cm; Ancho: 79 cm',exact=True)).to_be_visible()
+   expect(viewer.get_by_role('link',name='Abrir enlace')).to_have_attribute('href','https://tienda.example.invalid/producto')
+   expect(viewer.get_by_role('link',name='Abrir enlace')).to_be_in_viewport(ratio=1)
+   expect(viewer.get_by_role('button',name='Editar',exact=True)).to_be_in_viewport(ratio=1)
+   carousel=viewer.get_by_role('region',name='Fotografías del producto')
+   expect(carousel.locator('img')).to_have_count(2)
+   expect(carousel.get_by_role('button',name='Imagen anterior')).to_be_disabled()
+   carousel.get_by_role('button',name='Imagen siguiente').click()
+   expect(carousel.get_by_role('button',name='Imagen anterior')).to_be_enabled()
+   expect(carousel.locator('img').nth(1)).to_be_in_viewport(ratio=0.8)
+   if output:page.screenshot(path=str(output/f'galeria-claro-{width}.png'))
+   page.evaluate("document.body.classList.add('dark')")
+   expect(viewer).to_have_css('background-color','oklch(0.269 0 0)')
+   if output:page.screenshot(path=str(output/f'galeria-oscuro-{width}.png'))
+   page.evaluate("document.body.classList.remove('dark')")
+   viewer.get_by_role('button',name='Editar',exact=True).click();expect(box).to_be_visible()
+   box.get_by_role('button',name='Cerrar panel',exact=True).click();expect(host).to_have_count(0)
+   page.evaluate("_accessRole='colaborador';itemModal(0,0)")
+   expect(box).to_be_visible();expect(box.locator('#itCost')).to_have_count(0)
+   expect(box.get_by_role('button',name='Añadir a mi biblioteca',exact=True)).to_have_count(0)
+   box.get_by_role('button',name='Cancelar',exact=True).click();expect(host).to_have_count(0)
+   page.evaluate("_accessRole='admin';itemModal(0,-1)")
+   new=host.get_by_role('dialog',name='Añadir producto',exact=True)
+   expect(new.locator('#itName')).to_have_value('');expect(new.get_by_role('button',name='Eliminar producto',exact=True)).to_have_count(0)
+   new.get_by_role('button',name='Cerrar panel',exact=True).click()
    assert page.evaluate('sb===null')
    assert not writes,writes;assert not errors,errors
-   print(width,height,'PASS: responsive editor, visible footer, keyboard image action, scoped width, comparison/cancel, price/margin/quantity, preserved fields/files; no remote writes')
+   print(width,height,'PASS: responsive Sheet 8, gallery, original delete confirmation, preserved stock and references, rates, attachments, restricted role',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

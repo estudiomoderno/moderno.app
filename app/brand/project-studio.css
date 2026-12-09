@@ -63,7 +63,7 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 .studio-split-host>.studio-canvas{height:100%}
 .studio-layout.is-adjustable .studio-shopping{border:0;max-height:none}
 .studio-shopping :is(.shopping-room-header,.shopping-room-tools,.shopping-list-header){flex-wrap:wrap}
-.studio-notes-host{display:block;max-width:1000px;margin:0 auto;padding:24px;min-width:0}
+.studio-notes-host{display:block;width:100%;min-width:0}
 .studio-project-tools {
  position:fixed;
  z-index:67;
@@ -98,7 +98,6 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
  .studio-layout.is-combined.is-adjustable{height:calc(360px + min(60dvh, 420px));overflow:hidden}
  .studio-layout.is-combined .studio-canvas{grid-row:1}
  .studio-layout.is-combined .studio-shopping{grid-column:1/-1;grid-row:2;max-height:70dvh;border-left:0;border-top:1px solid var(--ui-line,#ddd)}
- .studio-notes-host{padding:16px}
  body.project-studio-active #project-window-bar{position:relative;display:flex;align-items:center;gap:4px;min-width:0;width:100%;height:40px;z-index:50}
  body.project-studio-active #project-window-bar .pw-tools{display:flex;align-items:center;flex:none}
  body.project-studio-active #project-window-bar .pw-retained-head{display:none}
@@ -116,42 +115,34 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
 }
 /* The Planos workspace uses the secondary column of App Shell 16. */
-.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
+.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;container:plan-workspace / inline-size}
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
-.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:var(--project-dock-clearance);background:var(--app-control)}
+.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);height:max(0px,calc(100% - var(--studio-plan-panel-clearance,var(--project-dock-clearance))));min-height:0;--sidebar-width-inner:240px;background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
 .plan-task-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
 .plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
 .studio-task-detail-host{position:relative;width:0;height:0;z-index:10000}
 .plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
-body.project-studio-active #toast{bottom:var(--project-dock-clearance);pointer-events:none}
-body.project-studio-active #syncTag{bottom:var(--project-dock-clearance)!important}
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!important;margin:0}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
 .studio-plan-display .plan-viewport{inset:0!important}
 .studio-plan-display .plan-status{top:8px}
-.studio-layout .studio-plan-navigation{bottom:var(--project-dock-clearance)}
+.studio-layout .studio-plan-navigation{bottom:var(--studio-plan-navigation-clearance,var(--project-dock-clearance))}
 body.dark .studio-plan-display .studio-plan-navigation{background:var(--app-surface);border-radius:8px}
 body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:var(--project-dock-clearance)}
 body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{--project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 48px)}
 @media(max-width:960px){
  body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:var(--project-dock-clearance)}
 }
-@media(min-width:761px) and (max-width:960px){
- body.project-studio-active #syncTag{bottom:calc(var(--project-dock-clearance) + 52px)!important}
-}
-
 @media(max-width:767px){
- body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
  body.project-studio-active:has(.is-plans-workspace){--project-chat-clearance:96px}
  body.project-studio-active #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
  }
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
- .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
+ .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto auto 0;width:min(var(--sidebar-width-inner),100%)}
  .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
- body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px);bottom:calc(var(--project-dock-clearance) + 44px)!important}
  body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{
   --project-secretary-bottom:calc(var(--project-dock-clearance) + 44px);
   --project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 80px);
@@ -166,6 +157,7 @@ body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding
 .studio-work-message{padding:1rem}
 body.project-studio-active #project-tab-panel.studio-panel-notes{margin:0;padding:0!important}
 .project-notes-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
+.project-notes-frame[data-notes-expanded]{inset:0!important;width:100dvw!important;height:100dvh!important;z-index:170}
 
 body.project-studio-active #project-tab-panel.studio-panel-drive{margin:0;padding:0!important}
 .project-drive-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}

@@ -3,7 +3,7 @@ Install the guarded fixture with build-collaborator-checks.mjs --persist-fixture
 """
 from pathlib import Path
 import ast,json,os,socket,subprocess,time,urllib.request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1];container='moderno-product-delete-fixture'
 e='00000000-0000-0000-0000-000000000001';user='00000000-0000-0000-0000-000000000012'
 def literal(v):return "'"+json.dumps(v,ensure_ascii=False).replace("'","''")+"'::jsonb"
@@ -63,8 +63,9 @@ try:
     page.evaluate("p=>{window[p.name]=new Function('sb','return '+p.source)(fakeClient)}",{'name':name,'source':source})
    page.evaluate('itemModal(0,0)')
    assert not page.get_by_label('Coste profesional (€)',exact=True).is_visible()
-   assert page.get_by_label('Coste profesional (€)',exact=True).is_disabled()
+   assert page.get_by_label('Coste profesional (€)',exact=True).count()==0
    page.locator('#itName').fill('Editado por compañera ficticia');page.locator('#itPrice').fill('29');page.locator('#itQty').fill('3');page.get_by_role('button',name='Guardar',exact=True).click()
+   expect(page.locator('[data-shopping-panel=editor]')).to_have_count(0)
    page.evaluate('async()=>{await cloudFlush();clearTimeout(_cloudT);clearTimeout(_saveT)}')
    assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
    # Legacy v3.65.99 pending form payload succeeds through the same existing RPC.
@@ -72,6 +73,7 @@ try:
    page.evaluate('async()=>{await cloudFlush()}');assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
    page.evaluate("newRoom(9001,'pav')");page.locator('#nrName').fill('Lista nueva de colaboradora');page.get_by_role('button',name='Crear',exact=True).click()
    page.evaluate('itemModal(0,-1)');page.locator('#itName').fill('Producto nuevo colaboradora');page.locator('#itPrice').fill('42');page.get_by_role('button',name='Guardar',exact=True).click()
+   expect(page.locator('[data-shopping-panel=editor]')).to_have_count(0)
    page.evaluate('async()=>{await cloudFlush();clearTimeout(_cloudT);clearTimeout(_saveT)}');assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
    stored=sql(f"select contenido from public.datos_estudio where estudio_id='{e}' and bloque='proyectos'")
    original=stored[0]['rooms'][0]['sections'][0]['items'][0];new=stored[0]['rooms'][-1]
@@ -79,11 +81,9 @@ try:
    assert new['kind']=='pav' and new['icon']=='wall' and new['sections'][0]['items'][0]['name']=='Producto nuevo colaboradora'
    # Explicit cancel keeps the item; confirm deletes it through the real local writer.
    page.evaluate('itemModal(0,0)')
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    page.get_by_role('button',name='Eliminar producto',exact=True).click()
    page.locator('#shopping-product-delete').get_by_role('button',name='Cancelar',exact=True).click()
    assert page.evaluate('getRoom().r.sections[0].items.length')==1
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    page.get_by_role('button',name='Eliminar producto',exact=True).click()
    page.locator('#shopping-product-delete').get_by_role('button',name='Eliminar producto',exact=True).click()
    page.evaluate('async()=>{await cloudFlush();clearTimeout(_cloudT);clearTimeout(_saveT)}')

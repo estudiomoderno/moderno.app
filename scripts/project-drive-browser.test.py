@@ -33,6 +33,9 @@ profile = """()=>{
      {id:'link',name:'Referencia financiera.pdf',docRef:'F-9001',docKind:'factura'}];
     project.events=[visit];
     project.tasks=[{id:1,title:'Tarea ficticia',files:[{src:projectDiaryPhotoRef(visit,photo,0)}]}];
+    project.rooms[0].sections[0].items[0].files=[
+     {id:'cover',name:'Portada excluida.png',type:'image/png',date:'2026-12-05',size:1024,data:image},
+     {id:'technical',name:'Croquis técnico de producto.png',cat:'ficha-tecnica',type:'image/png',date:'2026-12-04',size:64,data:image}];
     state.invoices=[{ref:'F-9001',projectId:9001,brand:'cm',client:'Cliente ficticio',date:'2026-12-04'}];
     state.quotes=[{ref:'PS-9001',projectId:9001,brand:'cm',client:'Cliente ficticio',date:'2026-12-04'}];
     state.entries=[{id:1,pid:9001,brand:'cm',kind:'out',concept:'Gasto del proyecto',date:'2026-12-04',
@@ -55,7 +58,7 @@ try:
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'), headless=True, args=['--no-sandbox'])
-        for width in map(int, os.environ.get('MODERNO_DRIVE_TEST_WIDTHS', '1440,390').split(',')):
+        for width in map(int, os.environ.get('MODERNO_DRIVE_TEST_WIDTHS', '1440,768,390').split(',')):
             page = browser.new_page(viewport={'width': width, 'height': 850})
             errors, writes = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
@@ -73,6 +76,8 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture)
             page.evaluate(profile)
+            page.wait_for_function('!!window.ModernoProjectStudio')
+            page.evaluate('ModernoProjectStudio.refresh()')
             dock = page.locator('.studio-project-tools')
             dock.get_by_role('tab', name='Documentos', exact=True).click()
             frame = page.frame_locator('.project-drive-frame')
@@ -91,12 +96,29 @@ try:
             def search(name):
                 frame.get_by_role('textbox', name='Buscar archivos').fill(name)
 
+            iframe = page.locator('.project-drive-frame')
+            assert iframe.bounding_box()['y']+iframe.bounding_box()['height'] <= dock.bounding_box()['y']-7
+            expect(item('Vista')).to_be_visible()
+            if width==1440:
+                rail=frame.locator('[data-project-drive-rail]')
+                browse=frame.locator('[data-project-drive-browse]')
+                storage=frame.locator('[data-project-drive-storage]')
+                assert abs(rail.bounding_box()['y']+rail.bounding_box()['height']-browse.bounding_box()['y']-browse.bounding_box()['height']) < 2
+                assert abs(rail.bounding_box()['y']+rail.bounding_box()['height']-storage.bounding_box()['y']-storage.bounding_box()['height']) < 2
+                expect(storage.get_by_text('8 archivos del proyecto')).to_be_visible()
+                expect(storage.get_by_text('64 B en archivos con tamaño registrado')).to_be_visible()
+
             for title in ['Plano de prueba.pdf', 'F-9001 — Cliente ficticio.pdf', 'PS-9001 — Cliente ficticio.pdf',
-                          'Hoja de encargo ficticia', 'Recibo ficticio.txt', 'Visita ficticia.png', 'Contrato previo.txt']:
+                          'Hoja de encargo ficticia', 'Recibo ficticio.txt', 'Visita ficticia.png', 'Contrato previo.txt', 'Croquis técnico de producto.png']:
                 search(title)
                 expect(item(title)).to_have_count(1)
             search('Referencia financiera')
             expect(item('Referencia financiera.pdf')).to_have_count(0)
+            search('Portada excluida')
+            expect(item('Portada excluida.png')).to_have_count(0)
+            item('Vista de cuadrícula').click()
+            expect(item('Portada excluida.png')).to_have_count(0)
+            item('Vista de lista').click()
             search('Visita ficticia')
             dock.get_by_role('tab', name='Planos', exact=True).click()
             expect(page.locator('.project-drive-frame')).to_be_hidden()

@@ -29,6 +29,8 @@ interface FileUploadCompactProps {
   emptyLabel?: string
   showCount?: boolean
   controls?: ReactNode
+  disabled?: boolean
+  renderFiles?: (files: FileWithPreview[], remove: (id: string) => void) => ReactNode
 }
 
 export function FileUploadCompact({
@@ -43,6 +45,8 @@ export function FileUploadCompact({
   emptyLabel,
   showCount = true,
   controls,
+  disabled = false,
+  renderFiles,
 }: FileUploadCompactProps) {
   const [
     { files, isDragging, errors },
@@ -78,15 +82,16 @@ export function FileUploadCompact({
             ? "border-primary bg-primary/5"
             : "border-muted-foreground/25 hover:border-muted-foreground/50"
         )}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
+        onDragEnter={disabled ? undefined : handleDragEnter}
+        onDragLeave={disabled ? undefined : handleDragLeave}
+        onDragOver={disabled ? event => event.preventDefault() : handleDragOver}
+        onDrop={disabled ? event => event.preventDefault() : handleDrop}
       >
-        <input {...getInputProps()} className="sr-only" />
+        <input {...getInputProps()} className="sr-only" disabled={disabled} />
 
         <Button
           type="button"
+          disabled={disabled}
           onClick={openFileDialog}
           size="sm"
           className={cn(isDragging && "animate-bounce")}
@@ -100,7 +105,7 @@ export function FileUploadCompact({
             <p className="text-muted-foreground text-sm">
               {emptyLabel ?? `Drop files here or click to browse (max ${maxFiles} files)`}
             </p>
-          ) : (
+          ) : renderFiles ? null : (
             files.map((fileItem) => (
               <div key={fileItem.id} className="group/item relative shrink-0">
                 {isImage(fileItem.file) && fileItem.preview ? (
@@ -142,6 +147,7 @@ export function FileUploadCompact({
           </div>
         )}
       </div>
+      {renderFiles?.(files, removeFile)}
 
       {errors.length > 0 && (
         <Alert variant="destructive" className="mt-5">

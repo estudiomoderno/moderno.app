@@ -45,5 +45,8 @@
   },
   "use-mobile": {
     "registry/base-nova/hooks/use-mobile.ts": "ad0936f84f1df79d3697bfbff9c18f8ad58431c1cbaf2359c6a853b0fcc9f28b"
+  },
+  "color-picker": {
+    "color-picker.tsx": "50675289d41d2de0be5475e3723096712ac5760314dd91803ab8126d7c9df01e"
   }
 }

@@ -14,6 +14,7 @@ const expectedAssets=[
  'brand/tasks-identity.css','brand/app-identity.css',
  'brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt',
  'secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css',
+ 'notification-center.js','brand/notification-center.css',
  ...['espera','pensando','trabajando','terminado','aviso'].flatMap(state=>['webp','png'].map(ext=>'brand/secretario/lavanda/'+state+'.'+ext)),
  'brand/finance-icons/folder-simple-star-light.svg','brand/finance-summary/charts.js','brand/finance-summary/style.css',
  'agenda-grid.js','catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css',
@@ -36,21 +37,21 @@ test('publication checks every public entry/module with no credentials and a fix
   return new Response(appAssetName(url.pathname));
  }});
  const chunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
- const notesChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url))).filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas)-[0-9A-Z]+\.js$/.test(name));
+ const notesChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url))).filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas|note-export)-[0-9A-Z]+\.js$/.test(name));
  const notesFiles=['/project-notes.js',...['frame.html','index.js','index.css','style.css'].map(name=>'/brand/project-notes/'+name)];
  const driveAssets=['/project-drive.js',...['frame.html','index.js','style.css'].map(name=>'/brand/project-drive/'+name)];
  const driveChunks=(await readdir(new URL('../app/brand/project-drive/chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(driveAssets.every(name=>seen.includes(name)));
  assert.ok(driveChunks.length&&driveChunks.every(name=>seen.includes('/brand/project-drive/chunks/'+name)));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.equal(notesChunks.length,3);
+ assert.ok(['rich-text-editor','board','whiteboard-canvas','note-export'].every(prefix=>notesChunks.some(name=>name.startsWith(prefix+'-'))));
  const toolRoot='/brand/project-finance-chat/';
  const tools=['/project-finance.js','/project-finance-chat.js','/sync-merge.js',
   ...['frame.html','index.js','style.css'].map(name=>toolRoot+name)];
  const toolChunks=(await readdir(new URL('../app'+toolRoot+'chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(tools.every(name=>seen.includes(name)));
  assert.ok(toolChunks.length&&toolChunks.every(name=>seen.includes(toolRoot+'chunks/'+name)));
- assert.equal(seen.length,225+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
+ assert.equal(seen.length,227+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
  assert.ok(notesFiles.every(name=>seen.includes(name)));
  assert.ok(notesChunks.every(name=>seen.includes('/brand/project-notes/chunks/'+name)));
  assert.ok(seen.includes('/project-task-detail.js'));

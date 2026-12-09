@@ -4,20 +4,24 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const license = process.env.REUI_LICENSE_KEY;
 if (!license) throw Error('La compilación necesita la licencia ReUI del entorno.');
 const origin = 'https://reui.io';
-let url = new URL('/r/base-nova/sheet-9.json', origin);
 const options = { headers: { Authorization: 'Bearer ' + license }, redirect: 'manual' };
-let response = await fetch(url, options);
-for (let redirects = 0; [301, 302, 303, 307, 308].includes(response.status) && redirects < 4; redirects++) {
-  url = new URL(response.headers.get('location'), url);
-  if (url.origin !== origin) throw Error('Redirección inesperada del registro ReUI.');
-  response = await fetch(url, options);
+async function getBlock(name) {
+  let url = new URL('/r/base-nova/' + name + '.json', origin);
+  let response = await fetch(url, options);
+  for (let redirects = 0; [301, 302, 303, 307, 308].includes(response.status) && redirects < 4; redirects++) {
+    url = new URL(response.headers.get('location'), url);
+    if (url.origin !== origin) throw Error('Redirección inesperada del registro ReUI.');
+    response = await fetch(url, options);
+  }
+  if (!response.ok) throw Error('Registro ReUI ' + name + ': HTTP ' + response.status);
+  const block = await response.json();
+  if (block.name !== name) throw Error('El registro no devolvió ' + name + '.');
+  return block;
 }
-if (!response.ok) throw Error('Registro ReUI sheet-9: HTTP ' + response.status);
-const block = await response.json();
-if (block.name !== 'sheet-9') throw Error('El registro no devolvió sheet-9.');
+const [block, alert] = await Promise.all(['sheet-9', 'c-alert-dialog-5'].map(getBlock));
 
-function original(path, expectedHash) {
-  const source = block.files?.find(file => file.path === path)?.content;
+function original(path, expectedHash, resource = block) {
+  const source = resource.files?.find(file => file.path === path)?.content;
   if (!source || createHash('sha256').update(source).digest('hex') !== expectedHash) {
     throw Error('Cambió la fuente de ReUI ' + path + '. Revisa la adaptación antes de compilar.');
   }
@@ -32,6 +36,24 @@ const aliases = source => source
   .replaceAll('from "@/components/ui/', 'from "../../vendor/reui/')
   .replace('from "@/app/(create)/components/icon-placeholder"', 'from "../../icon-placeholder"');
 
+const warning = original('c-alert-dialog-5.tsx', '3b07bd7feec0cedd21315e24c1153808843571d92b454d54d4f7604d45d420b1', alert);
+await save('delete-task.tsx', aliases(warning)
+  .replace('import { useState } from "react"','')
+  .replace('  AlertDialogTrigger,\n','').replace('import { Button } from "@/components/ui/button"\n','').replace('import { Button } from "../../vendor/reui/button"\n','')
+  .replace(/export function Pattern\(\) \{[\s\S]*?(?=  return)/,`export function DeleteTask({open, onOpenChange, name, onDelete, deleting, error, container}: {
+  open: boolean; onOpenChange: (open: boolean) => void; name: string; onDelete: () => void;
+  deleting: boolean; error: string; container: HTMLElement;
+}) {\n`)
+  .replace('onOpenChange={setOpen}', 'onOpenChange={next => { if (!deleting) onOpenChange(next) }}')
+  .replace(/      <AlertDialogTrigger[\s\S]*?\/>\n/, '')
+  .replace('<AlertDialogContent size="sm">','<AlertDialogContent size="sm" container={container}>')
+  .replace('Delete chat?', 'Eliminar tarea')
+  .replace(/<AlertDialogDescription>[\s\S]*?<\/AlertDialogDescription>/, '<AlertDialogDescription>Se eliminará «{name}» del proyecto y se quitarán sus vínculos en Planos, Diario de obra y Calendario. Se conservarán los archivos originales.</AlertDialogDescription>')
+  .replace('        <AlertDialogFooter>', '        {error && <p role="alert" className="text-destructive text-sm">{error}</p>}\n        <AlertDialogFooter>')
+  .replace('<AlertDialogCancel variant="ghost">Cancel', '<AlertDialogCancel variant="ghost" disabled={deleting}>Cancelar')
+  .replace('onClick={() => setOpen(false)}', 'disabled={deleting}\n            onClick={onDelete}')
+  .replace('            Delete\n', '            {deleting ? "Eliminando…" : "Eliminar tarea"}\n'));
+
 const row = original('editable-detail-row.tsx', '90d25ed5c487b64f12713094eb1d337346c358be476d8b5021e0467a67faef41');
 await save('editable-detail-row.tsx', aliases(row)
   .replaceAll('Edit ${label}', 'Editar ${label}').replaceAll('Discard ${label}', 'Cancelar ${label}')
@@ -44,6 +66,7 @@ const shell = sheet.slice(sheet.indexOf('  return (\n    <TooltipProvider delay=
   .replace(/        <SheetTrigger[\s\S]*?        \/>\n/, '')
   .replace('          side="right"', '          side="right"\n          container={container}\n          finalFocus={finalFocus}')
   .replace('                Ticket details', '                {title}')
+  .replace('              <div className="flex shrink-0 items-center gap-1">', '              <div className="flex shrink-0 items-center gap-1">\n                {headerActions}')
   .replace('Close sheet', 'Cerrar detalle').replace('Review and edit ticket details.', 'Consulta y edita los datos de la tarea.')
   .replace(/(<div className="flex min-h-full flex-col px-2 pt-2 pb-6">)[\s\S]*?(\n              <\/div>\n            <\/ScrollArea>)/, '$1{children}$2')
   .replace('disabled={!hasEditingRows || isSaving}', 'disabled={!canSave || isSaving}')
@@ -52,15 +75,22 @@ const shell = sheet.slice(sheet.indexOf('  return (\n    <TooltipProvider delay=
 
 const controls = [
   between('function getOptionLabel', 'function getRequestFormLabel'),
-  between('function formatDueDate', 'function getCollaborators').replace('DateTimeFormat("en"', 'DateTimeFormat("es-ES"'),
+  between('function formatDueDate', 'function getCollaborators')
+    .replace('function formatDueDate(value: string)', 'function formatDueDate(value: string, locale = "es-ES")')
+    .replace('DateTimeFormat("en"', 'DateTimeFormat(locale')
+    .replace('month: "short",\n    day: "numeric"', 'month: "2-digit",\n    day: "2-digit"'),
   between('function DetailValue', 'function SourceValue'),
   between('function SelectEditor', 'function RequestFormCombobox')
     .replaceAll('  onValueChange,\n}: {', '  onValueChange,\n  container,\n}: {\n  container: HTMLElement')
     .replace('<SelectContent className=', '<SelectContent container={container} className=')
     .replace('        align="start"', '        container={container}\n        align="start"')
-    .replace('Select due date', 'Seleccionar fecha límite')
+    .replace('function DatePickerEditor({', 'function DatePickerEditor({\n  locale,')
+    .replace('  value: string\n  disabled:', '  locale: string\n  value: string\n  disabled:')
+    .replace('  const selectedDate = parseDateValue(value)', '  const { calendarLocale, labels, text } = taskDateLocale(locale)\n  const selectedDate = parseDateValue(value)')
+    .replace('formatDueDate(value) : "Select due date"', 'formatDueDate(value, locale) : text.select')
+    .replace('          mode="single"', '          mode="single"\n          locale={calendarLocale}\n          labels={labels}')
     .replace(/            if \(date\) \{\n              onValueChange\(formatDateValue\(date\)\)\n              setOpen\(false\)\n            \}/, '            onValueChange(date ? formatDateValue(date) : "")\n            setOpen(false)')
-    .replace('        />\n      </PopoverContent>', '        />\n        {value ? <Button type="button" variant="ghost" size="sm" onClick={() => { onValueChange(""); setOpen(false) }}>Quitar fecha</Button> : null}\n      </PopoverContent>'),
+    .replace('        />\n      </PopoverContent>', '        />\n        {value ? <Button type="button" variant="ghost" size="sm" onClick={() => { onValueChange(""); setOpen(false) }}>{text.remove}</Button> : null}\n      </PopoverContent>'),
   between('function CollaboratorsCombobox', 'function TagList')
     .replace('  selectedMemberIds,', '  selectedMemberIds,\n  members,\n  container,')
     .replace('  selectedMemberIds: string[]', '  selectedMemberIds: string[]\n  container: HTMLElement\n  members: SupportMember[]')
@@ -79,6 +109,7 @@ const controls = [
 await save('ticket-details-sheet.tsx', aliases(`import { Fragment, useState, type FormEvent, type ReactNode } from "react"
 import { Badge, badgeVariants } from "@/components/reui/badge"
 import { cn } from "cn"
+import { taskDateLocale } from "../../project-task-date-locale"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -96,10 +127,10 @@ const FORM_ID = "sheet-9-ticket-details"
 const mutedIconButtonClassName = "text-muted-foreground hover:text-foreground"
 ${controls.join('\n')}
 export { DetailValue, PriorityValue, StatusBadge, SelectEditor, DatePickerEditor, CollaboratorsCombobox, CollaboratorList, formatDueDate }
-export function TicketDetailsSheet({ sheetOpen, onOpenChange, onOpenChangeComplete, finalFocus, canSave, isSaving, saveLabel, title, handleSubmit, container, children }: {
+export function TicketDetailsSheet({ sheetOpen, onOpenChange, onOpenChangeComplete, finalFocus, canSave, isSaving, saveLabel, title, handleSubmit, container, children, headerActions }: {
   sheetOpen: boolean; onOpenChange: (open: boolean) => void; onOpenChangeComplete: (open: boolean) => void;
   finalFocus: () => HTMLElement | null; canSave: boolean; isSaving: boolean; saveLabel: string; title: string;
-  handleSubmit: (event: FormEvent<HTMLFormElement>) => void; container: HTMLElement; children: ReactNode;
+  handleSubmit: (event: FormEvent<HTMLFormElement>) => void; container: HTMLElement; children: ReactNode; headerActions?: ReactNode;
 }) {
 ${shell}
 }

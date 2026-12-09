@@ -165,13 +165,13 @@ def wait_for_stable_view(page):
 
 def assert_secretary_clearance(page):
     page.wait_for_function("""()=>{
-      const panel=document.getElementById('moderno-secretary'),sync=document.getElementById('syncTag');
+      const panel=document.getElementById('moderno-secretary'),sync=document.getElementById('moderno-sync-feedback');
       const dock=document.querySelector('.studio-project-tools');
-      if(!panel||!sync)return false;
-      const p=panel.getBoundingClientRect(),s=sync.getBoundingClientRect(),button=panel.querySelector('button[type=submit]')?.getBoundingClientRect();
+      if(!panel)return false;
+      const p=panel.getBoundingClientRect(),s=sync?.getBoundingClientRect(),button=panel.querySelector('button[type=submit]')?.getBoundingClientRect();
       if(!button)return false;
       const disjoint=(rect, obstacle)=>rect.right<=obstacle.left||rect.left>=obstacle.right||rect.bottom<=obstacle.top-10||rect.top>=obstacle.bottom+10;
-      return panel.parentElement===document.body&&disjoint(p,s)&&disjoint(button,s)
+      return panel.parentElement===document.body&&(!s||disjoint(p,s)&&disjoint(button,s))
         &&(!dock||disjoint(p,dock.getBoundingClientRect()))&&p.top>=0&&p.bottom<=innerHeight;
     }""")
 
@@ -1155,20 +1155,15 @@ try:
             expect(page.locator("#secretary-message")).to_have_value("respuesta segura")
             wait_for_stable_view(page)
             assert_secretary_clearance(page)
-            # A growing save-status message must move the composer above it too.
-            page.evaluate("""()=>{
-              const sync=document.getElementById('syncTag');
-              window.fixtureSyncPresentation={style:sync.getAttribute('style'),text:sync.querySelector('.txt').textContent};
-              sync.style.maxWidth='200px';sync.style.whiteSpace='normal';
-              sync.querySelector('.txt').textContent='Estado ficticio de guardado con varias líneas para comprobar que todos los controles permanecen accesibles.';
-            }""")
+            # The inline sync alert remains usable while the Secretary is open.
+            page.evaluate("syncTag('err','Estado ficticio de guardado con varias líneas para comprobar que todos los controles permanecen accesibles.')")
+            sync_alert = page.locator('#moderno-sync-feedback').get_by_role('alert')
+            expect(sync_alert).to_be_visible()
             assert_secretary_clearance(page)
             if output:
                 page.screenshot(path=str(output / f"secretario-proyecto-{width}.png"), full_page=True)
-            page.evaluate("""()=>{const sync=document.getElementById('syncTag'),saved=window.fixtureSyncPresentation;
-              if(saved.style===null)sync.removeAttribute('style');else sync.setAttribute('style',saved.style);
-              sync.querySelector('.txt').textContent=saved.text;
-            }""")
+            page.evaluate("syncTag('ok')")
+            expect(sync_alert).to_have_count(0)
             assert_secretary_clearance(page)
             panel.get_by_role("button", name="Enviar", exact=True).click()
             expect(panel.locator(".secretary-bubble").get_by_text('<img src=x onerror="window.injected=true">', exact=True)).to_be_visible()

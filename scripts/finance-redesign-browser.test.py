@@ -141,8 +141,18 @@ try:
 
             page.route("**/*", route)
             page.goto(origin, wait_until="networkidle")
+            page.wait_for_function("!!window.ModernoProfileComponent")
             page.evaluate(fixture_setup)
             page.evaluate(finance_setup)
+            page.wait_for_function("""()=>{
+              if (!window.ModernoProfileComponent || !state.sessionUser) return false;
+              if (document.querySelector('#page-route-bar > .route-component-host')) return true;
+              if (!window.financeFixtureRefreshed) {
+                window.financeFixtureRefreshed=true;
+                render();
+              }
+              return !!document.querySelector('#page-route-bar > .route-component-host');
+            }""")
 
             route = page.locator("#desktop-header").get_by_role("navigation", name="Ruta de Oficina", exact=True)
             expect(route).to_be_visible()
@@ -280,8 +290,10 @@ try:
             if width in (1440, 320):
                 grid.get_by_role("button", name="Opciones de F-0101", exact=True).click()
                 page.get_by_role("menuitem", name="Cobros", exact=True).click()
-                expect(page.get_by_role("heading", name="Cobros de F-0101", exact=True)).to_be_visible()
-                page.evaluate("closeModal()")
+                settlement = page.frame_locator(".project-settlement-frame")
+                expect(settlement.get_by_role("heading", name="Cobros de F-0101", exact=True)).to_be_visible()
+                settlement.get_by_role("button", name="Cerrar panel", exact=True).click()
+                expect(page.locator(".project-settlement-frame")).to_have_count(0)
             if mobile:
                 document = grid.get_by_role("button", name="Ver documento · F-0101", exact=True)
                 expect(document).to_be_visible()

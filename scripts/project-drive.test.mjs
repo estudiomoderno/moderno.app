@@ -45,6 +45,25 @@ test('a project file link cannot reintroduce a finance record or category for a 
   assert.ok(!JSON.stringify(nodes).includes('Factura privada'));
   assert.ok(nodes.find(item=>item.id==='category:planos').children.length);
 });
+test('el catálogo excluye las imágenes de producto por su origen y mantiene los documentos vinculados explícitamente',()=>{
+  const {p,sources}=fixture();
+  p.rooms=[{sections:[{items:[{img:'https://example.invalid/media/hero',files:[
+    {id:'gallery',name:'Galería sin extensión',type:'image/png',size:500,url:'https://example.invalid/media/hero'},
+    {id:'thumbnail',name:'Miniatura sin extensión',cat:'miniatura',size:400,url:'https://example.invalid/preview'},
+    {id:'store',name:'Tienda.jpg',size:350,url:'https://example.invalid/image'},
+    {id:'technical',name:'Ficha técnica.png',cat:'ficha-tecnica',type:'image/png',size:100,url:'https://example.invalid/technical'},
+    {id:'pdf',name:'Manual de instalación.pdf',type:'application/pdf',size:200,url:'https://example.invalid/manual'},
+  ]}]}]}];
+  p.files.push({id:'explicit',name:'Foto adjunta desde Documentos.jpg',type:'image/jpeg',size:300,url:'https://example.invalid/media/hero'});
+  const before=JSON.stringify(p);
+  const records=drive.catalogue(p,sources);
+  const other=drive.tree(p,records,sources).find(item=>item.id==='category:otros').children;
+  assert.deepEqual(other.filter(node=>node.sizeBytes).map(node=>node.name),
+    ['Ficha técnica.png','Manual de instalación.pdf','Foto adjunta desde Documentos.jpg']);
+  assert.equal(other.reduce((total,row)=>total+row.sizeBytes,0),600);
+  assert.equal(records.size,11);
+  assert.equal(JSON.stringify(p),before);
+});
 test('folders preserve legacy metadata and safely reject unreadable versions',()=>{
   assert.deepEqual(drive.readFolders('Carpeta antigua'),{folders:[],previous:'Carpeta antigua'});
   assert.equal(drive.readFolders('moderno-drive/1\ntexto dañado').invalid,true);

@@ -2,12 +2,8 @@
 var gestoriaStatusText='Solo lectura';
 function gestoriaStatus(message){
   if(message)gestoriaStatusText=message;
-  let tag=document.getElementById('syncTag');
-  if(!tag&&document.body){tag=document.createElement('button');tag.id='syncTag';tag.type='button';document.body.appendChild(tag);}
-  if(!tag)return;
-  tag.className='ok';tag.innerHTML='<span class="dot" aria-hidden="true"></span><span class="txt" role="status" aria-live="polite"></span>';
-  tag.querySelector('.txt').textContent=gestoriaStatusText;
-  tag.title='Consulta de solo lectura. Pulsa para actualizar.';tag.onclick=gestoriaLoad;
+  const tag=document.getElementById('gestoria-read-status');
+  if(tag)tag.textContent=gestoriaStatusText;
 }
 async function gestoriaLoad(){
   const estudio=ESTUDIO_ID;
@@ -21,8 +17,9 @@ async function gestoriaLoad(){
 function gestoriaFiles(e){return [e.file,...(Array.isArray(e.files)?e.files:[])].filter(f=>f&&typeof f==='object'&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''))&&(f.data||f.url));}
 function vGestoria(){
   const E=ModernoDaily.escape,d=_gestoriaData;
-  if(!d)return '<h1>Finanzas y Contabilidad</h1><p>Solo lectura. No hay una consulta disponible.</p><button class="btn btn-dark" onclick="gestoriaLoad()">Reintentar</button>';
-  return '<h1>Finanzas y Contabilidad</h1><p>Gestoría · Solo lectura. Puedes consultar y descargar PDF.</p><button class="btn btn-ghost" onclick="gestoriaLoad()">Actualizar consulta</button>'+
+  const status='<p id="gestoria-read-status" role="status">'+E(gestoriaStatusText)+'</p>';
+  if(!d)return '<h1>Finanzas y Contabilidad</h1><p>No hay una consulta disponible.</p>'+status+'<button class="btn btn-dark" onclick="gestoriaLoad()">Reintentar</button>';
+  return '<h1>Finanzas y Contabilidad</h1><p>Gestoría · Solo lectura. Puedes consultar y descargar PDF.</p>'+status+'<button class="btn btn-ghost" onclick="gestoriaLoad()">Actualizar consulta</button>'+
   '<h2 class="sec">Proyectos</h2><div class="ws-table-wrap"><table class="ws-task-table"><thead><tr><th>Proyecto</th><th>Cliente</th><th>Importe</th></tr></thead><tbody>'+(d.projects||[]).map(p=>'<tr><td>'+E(p.num+' '+p.name)+'</td><td>'+E(p.client||'')+'</td><td>'+fmt(p.total||0)+'</td></tr>').join('')+'</tbody></table></div>'+
   '<h2 class="sec">Contabilidad</h2><div class="ws-table-wrap"><table class="ws-task-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Importe</th><th>Estado</th><th>PDF</th></tr></thead><tbody>'+(d.entries||[]).map((e,i)=>'<tr><td>'+E(e.date||'')+'</td><td>'+E(e.concept||'')+'</td><td>'+(e.kind==='in'?'Ingreso':'Gasto')+'</td><td>'+fmt(e.amount||0)+'</td><td>'+E(e.status||'')+'</td><td>'+gestoriaFiles(e).map((f,j)=>'<button class="btn btn-ghost" onclick="gestoriaPdf('+i+','+j+')">'+E(f.name||'Descargar PDF')+'</button>').join('')+'</td></tr>').join('')+'</tbody></table></div>'+
   '<h2 class="sec">Facturas</h2><div class="ws-table-wrap"><table class="ws-task-table"><thead><tr><th>Factura</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Documento</th></tr></thead><tbody>'+(d.invoices||[]).map((f,i)=>'<tr><td>'+E(f.ref||f.num||'')+'</td><td>'+E(f.date||'')+'</td><td>'+E(typeof f.client==='string'?f.client:'')+'</td><td>'+fmt(f.total||0)+'</td><td>'+gestoriaFiles(f).map((file,j)=>'<button class="btn btn-ghost" onclick="gestoriaPdf('+i+','+j+',&quot;invoices&quot;)">'+E(file.name||'Descargar PDF original')+'</button>').join('')+'<button class="btn btn-ghost" onclick="gestoriaInvoice('+i+')">Resumen PDF</button></td></tr>').join('')+'</tbody></table></div>';
