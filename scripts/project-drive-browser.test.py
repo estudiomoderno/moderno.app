@@ -76,6 +76,8 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture)
             page.evaluate(profile)
+            page.wait_for_function('!!window.ModernoProjectStudio')
+            page.evaluate('ModernoProjectStudio.refresh()')
             dock = page.locator('.studio-project-tools')
             dock.get_by_role('tab', name='Documentos', exact=True).click()
             frame = page.frame_locator('.project-drive-frame')

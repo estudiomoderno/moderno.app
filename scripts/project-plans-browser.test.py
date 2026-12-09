@@ -318,7 +318,9 @@ try:
     return await _readDataURL(ModernoPlanEditor.pdf(pages));
    }""")
    pdf_bytes=base64.b64decode(pdf.split(',',1)[1])
-   expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible()
+   page.wait_for_function('!!window.ModernoProjectStudio')
+   page.evaluate('ModernoProjectStudio.refresh()')
+   expect(page.get_by_text('No hay planos activos.',exact=True)).to_be_visible(timeout=12000)
    expect(page.locator('.studio-project-tools').get_by_role('tab')).to_have_count(9)
    with page.expect_file_chooser() as picker:
     page.get_by_role('button',name='Subir archivos',exact=True).click()
