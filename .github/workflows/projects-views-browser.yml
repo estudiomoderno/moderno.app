@@ -112,9 +112,21 @@ permissions:
 
 jobs:
   visual-regression:
-    name: Proyectos con datos ficticios en Chromium
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - area: navegacion
+            name: Proyectos con datos ficticios en Chromium
+          - area: planos
+            name: Planos y relaciones de proyecto en Chromium
+          - area: herramientas
+            name: Herramientas de proyecto en Chromium
+          - area: oficina
+            name: Oficina con datos ficticios en Chromium
     steps:
       - name: Obtener codigo sin credenciales persistentes
         uses: actions/checkout@v4
@@ -128,14 +140,14 @@ jobs:
           node-version: '24'
 
       - name: Comprobar la configuración pública de registro
-        if: github.event_name == 'pull_request'
+        if: matrix.area == 'navegacion' && github.event_name == 'pull_request'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/studio-login.js app/studio-onboarding.js ui/login/verify-code.tsx scripts/check-signup-configuration.mjs; then
             node scripts/check-signup-configuration.mjs
           fi
 
       - name: Comprobar el alta directa en GoTrue y un buzón ficticio
-        if: github.event_name == 'pull_request'
+        if: matrix.area == 'navegacion' && github.event_name == 'pull_request'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/studio-password.js supabase/functions/alta-directa supabase/migrations/*altas_directas_protegidas.sql scripts/alta-directa-integration.*; then
             bash scripts/alta-directa-integration.sh
@@ -153,41 +165,49 @@ jobs:
 
       - name: Validar grid unico, estados, tareas y navegacion sin escrituras
         id: browser_checks
+        if: matrix.area == 'navegacion'
         env:
           MODERNO_BROWSER_FAILURE_CAPTURE_DIR: ${{ inputs.diagnostico_visual && format('{0}/proyectos-diagnostico', runner.temp) || '' }}
         run: python scripts/projects-minimal-browser.test.py
 
       - name: Validar Login ReUI, temas y autenticación ficticia sin capturas
+        if: matrix.area == 'navegacion'
         run: python scripts/studio-login-browser.test.py
 
       - name: Validar gestión de proyectos con datos ficticios
+        if: matrix.area == 'navegacion'
         run: python scripts/project-management-browser.test.py
 
       - name: Validar la edición lateral de proyectos
+        if: matrix.area == 'navegacion'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/new-project.js app/unsaved-changes.js ui/team-profile/new-project.tsx ui/team-profile/install-relay-sheet.mjs scripts/edit-project-browser.test.py; then
             python scripts/edit-project-browser.test.py
           fi
 
       - name: Validar el centro de notificaciones y el guardado con datos ficticios
+        if: matrix.area == 'navegacion'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/notification-center.js app/brand/notification-center.css ui/team-profile/notifications.tsx scripts/notification-center-browser.test.py; then
             python scripts/notification-center-browser.test.py
           fi
 
       - name: Validar el formulario compartido de tareas y sus archivos
+        if: matrix.area == 'planos'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-task-detail.js ui/team-profile/project-task-detail.tsx ui/team-profile/install-project-task-detail.mjs scripts/project-task-detail-browser.test.py; then
             python scripts/project-task-detail-browser.test.py
           fi
 
       - name: Validar visitas, borradores y retorno desde Planos
+        if: matrix.area == 'planos'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/project-studio.js app/project-task-detail.js ui/team-profile/project-diary.tsx ui/team-profile/project-diary-editor.tsx scripts/project-diary-browser.test.py; then
             python scripts/project-diary-browser.test.py
           fi
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios
+        if: matrix.area == 'planos'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-studio.js app/project-work-gantt.js app/project-ui.js app/project-task-detail.js app/brand/project-studio.css app/project-workspace.js app/projects-overview.js app/project-documents.js app/plan-editor.js ui/team-profile/project-studio.tsx ui/team-profile/project-plan-sidebar.tsx ui/team-profile/project-work-gantt.tsx ui/team-profile/install-project-work-gantt.mjs ui/team-profile/project-diary.tsx ui/team-profile/install-project-diary.mjs ui/team-profile/project-task-detail.tsx app/dwg-preview.js app/brand/cad scripts/project-studio-browser.test.py scripts/project-plans-browser.test.py scripts/project-sections-browser.test.py scripts/fixtures/plano-ficticio-2018.dwg; then
             python scripts/project-plans-browser.test.py
@@ -197,6 +217,7 @@ jobs:
           fi
 
       - name: Validar Compras de proyecto con listas ficticias
+        if: matrix.area == 'herramientas'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/product-clipper.js app/spec-master.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/project-shopping-form.tsx ui/team-profile/install-project-shopping.mjs ui/team-profile/install-project-shopping-form.mjs scripts/project-shopping-browser.test.py scripts/shopping-product-editor-browser.test.py; then
             python scripts/project-shopping-browser.test.py
@@ -204,37 +225,42 @@ jobs:
           fi
 
       - name: Validar Cronograma y Seguimiento de Obra con datos ficticios
+        if: matrix.area == 'planos'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-work.js app/project-work-gantt.js app/project-studio.js app/workspace-views.js app/calendar-ui.js ui/team-profile/project-work-gantt.tsx ui/team-profile/project-work-form.tsx ui/team-profile/project-work-followup.tsx ui/team-profile/install-project-work-followup.mjs ui/team-profile/install-project-work-gantt.mjs scripts/project-work-browser.test.py; then
             python scripts/project-work-browser.test.py
           fi
 
       - name: Validar cuadernos, edición, exportación y recuperación de notas ficticias
+        if: matrix.area == 'herramientas'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-notes.js app/brand/project-notes app/project-studio.js ui/team-profile/project-notes scripts/project-notes-browser.test.py; then
             python scripts/project-notes-browser.test.py
           fi
 
       - name: Validar el explorador, permisos y archivos del proyecto
+        if: matrix.area == 'herramientas'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-drive.js app/brand/project-drive ui/team-profile/project-drive scripts/project-drive-browser.test.py; then
             python scripts/project-drive-browser.test.py
           fi
 
       - name: Validar Finanzas y Conversaciones del proyecto
+        if: matrix.area == 'herramientas'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-finance.js app/project-finance-chat.js app/brand/project-finance-chat ui/team-profile/project-finance-chat scripts/project-finance-chat-browser.test.py; then
             python scripts/project-finance-chat-browser.test.py
           fi
 
       - name: Validar Finanzas y Secretario local con datos ficticios
-        if: github.event_name == 'pull_request'
+        if: matrix.area == 'oficina' && github.event_name == 'pull_request'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' scripts/finance-redesign-browser.test.py; then
             python scripts/finance-redesign-browser.test.py
           fi
 
       - name: Validar editor compartido y PDF A4 con documentos ficticios
+        if: matrix.area == 'oficina'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- 'app/document-*.js' app/brand/document-editor.css app/brand/document-pdf 'ui/team-profile/document-*.tsx' ui/team-profile/document-pdf-writer.js scripts/document-editor-browser.test.py; then
             if ! command -v pdftotext >/dev/null; then
@@ -245,6 +271,7 @@ jobs:
           fi
 
       - name: Validar cambios sin guardar con editores ficticios
+        if: matrix.area == 'navegacion'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/unsaved-changes.js ui/team-profile/unsaved-changes-dialog.tsx scripts/unsaved-changes-browser.test.py; then
             python scripts/unsaved-changes-browser.test.py
@@ -252,7 +279,7 @@ jobs:
           fi
 
       - name: Validar Agenda y sus operaciones con contactos ficticios
-        if: github.event_name == 'pull_request'
+        if: matrix.area == 'oficina' && github.event_name == 'pull_request'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/agenda-grid.js app/brand/agenda-ui.css 'ui/team-profile/agenda-grid*.tsx' scripts/agenda-browser.test.py; then
             python scripts/agenda-browser.test.py

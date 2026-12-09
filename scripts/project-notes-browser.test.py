@@ -185,10 +185,13 @@ try:
                   const pdf=await task.promise;const pages=pdf.numPages;await task.destroy();return pages;
                 }""",base64.b64encode(file).decode())==2
                 frame.get_by_role('button',name='Acciones de Croquis ficticio',exact=True).click()
-                frame.get_by_role('menuitem',name='Duplicar página',exact=True).click()
+                original_actions=frame.get_by_role('menu',name='Acciones de Croquis ficticio',exact=True)
+                original_actions.get_by_role('menuitem',name='Duplicar página',exact=True).click()
                 expect(frame.get_by_role('treeitem',name='Croquis ficticio (copia)',exact=True)).to_be_visible()
+                expect(original_actions).to_be_hidden()
                 frame.get_by_role('button',name='Acciones de Croquis ficticio (copia)',exact=True).click()
-                frame.get_by_role('menuitem',name='Eliminar página',exact=True).click()
+                copy_actions=frame.get_by_role('menu',name='Acciones de Croquis ficticio (copia)',exact=True)
+                copy_actions.get_by_role('menuitem',name='Eliminar página',exact=True).click()
                 frame.get_by_role('alertdialog',name='Eliminar página').get_by_role('button',name='Eliminar',exact=True).click()
                 expect(frame.get_by_role('treeitem',name='Croquis ficticio (copia)',exact=True)).to_have_count(0)
                 assert len(page.evaluate('ModernoProjectNotes.documents(state.projects[0]).filter(f=>f.name==="Ficha ficticia.pdf")'))==1
