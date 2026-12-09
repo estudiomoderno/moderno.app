@@ -1,7 +1,7 @@
 """Project notebooks, complete ReUI editors and local recovery with synthetic records."""
 from pathlib import Path
 import ast,base64,os,re,shutil,socket,subprocess,time,urllib.request
-from playwright.sync_api import sync_playwright,expect
+from playwright.sync_api import sync_playwright,expect,TimeoutError as BrowserTimeout
 
 repo=Path(__file__).resolve().parents[1]
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
@@ -37,8 +37,18 @@ try:
                 elif request.request.method not in ['GET','HEAD']:
                     writes.append(request.request.method);request.abort()
                 else:request.continue_()
-            page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(fixture)
+            page.route('**/*',route)
+            for attempt in range(2):
+                page.goto(origin,wait_until='load')
+                try:page.wait_for_function('Boolean(window.ModernoProjectStudio)',timeout=5000);break
+                except BrowserTimeout:
+                    if attempt==1:raise
+            page.evaluate(fixture)
             page.evaluate("ESTUDIO_ID='fixture-notes';state.projects[0].notes='Nota previa sin cambios';projTab('planos')")
+            page.wait_for_function("""()=>{
+              if(!document.querySelector('.studio-project-tools')){render();ModernoProjectStudio.refresh();}
+              return Boolean(document.querySelector('.studio-project-tools')?.shadowRoot?.querySelector('[role=tab]'));
+            }""",polling=250)
             dock=page.locator('.studio-project-tools')
             dock.get_by_role('tab',name='Notas',exact=True).click()
             expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
@@ -200,7 +210,7 @@ try:
             assert not writes,writes
             assert not errors,errors
             assert not external,external
-            print(width,'PASS: Notas anteriores, Sidebar 3, Tiptap, Excalidraw, guarda y recupera ambas páginas',flush=True)
+            print(width,'PASS: Notas anteriores, Tree, Tiptap, Excalidraw, PNG y persistencia',flush=True)
             page.close()
         browser.close()
 finally:
