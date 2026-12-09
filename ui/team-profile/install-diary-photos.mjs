@@ -80,7 +80,9 @@ const source = original
 $1`)
   .replace('File upload error(s)','No se han podido añadir las fotos')
   .replace('<DialogContent className=', '<DialogContent container={container} className=')
-  .replace('Image Preview','Foto de la visita').replace('alt="Preview"','alt="Foto de la visita"')
+  .replace('[&_[data-slot=dialog-close]]:-end-7 [&_[data-slot=dialog-close]]:-top-7', '[&_[data-slot=dialog-close]]:end-2 [&_[data-slot=dialog-close]]:top-2 sm:[&_[data-slot=dialog-close]]:-end-7 sm:[&_[data-slot=dialog-close]]:-top-7')
+  .replace('h-full w-auto rounded-lg object-contain', 'h-auto max-h-[calc(100dvh-5rem)] w-auto max-w-full rounded-lg object-contain')
+  .replace('<DialogTitle>Image Preview</DialogTitle>','<DialogTitle>Foto de la visita</DialogTitle>').replace('alt="Preview"','alt="Foto de la visita"')
   .replace('                  onLoad={() => setIsPreviewLoading(false)}','                  onLoad={() => setIsPreviewLoading(false)}\n                  onError={() => setIsPreviewLoading(false)}');
 for (const marker of ['initialFiles, container', 'name="camera"', 'Crear incidencia', 'container={container}', 'validateFile(file)']) {
   if (!source.includes(marker)) throw Error('Cambió la composición original de Gallery File Upload: '+marker);

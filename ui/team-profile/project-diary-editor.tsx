@@ -31,7 +31,9 @@ function Attendees({ value, contacts, onChange, disabled, container }: {
   const enteredName = query.trim().replace(/\s+/g, ' ');
   const extra = enteredName && enteredName.length <= 160 && !all.some(name => name.toLocaleLowerCase() === enteredName.toLocaleLowerCase()) ? enteredName : '';
   return <Combobox multiple items={extra ? [extra, ...all] : all} value={value} disabled={disabled}
-    onInputValueChange={setQuery} onValueChange={value => onChange(value)}>
+    inputValue={query} onInputValueChange={setQuery}
+    onValueChange={value => { setQuery('');onChange(value); }}
+    onOpenChange={(open, details) => { if (!open && details.reason === 'item-press') details.cancel(); }}>
     <ComboboxChips ref={anchor} className="w-full">
       <ComboboxValue>
         {(selected: string[]) => <>
