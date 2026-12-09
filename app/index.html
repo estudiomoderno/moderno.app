@@ -4300,12 +4300,12 @@ const CURR = {
   CNY:{s:"¥",loc:"zh-CN",pos:"before",dec:2,n:"Yuan chino"},
   TWD:{s:"NT$",loc:"zh-TW",pos:"before",dec:0,n:"Nuevo dólar taiwanés"},
 };
-const fmt = n => { const c = CURR[state.account?.currency||"EUR"];
-  const loc=APP_LOCALE();
+const fmt = n => formatMoney(n,APP_LOCALE());
+function formatMoney(n,loc){ const c = CURR[state.account?.currency||"EUR"];
   let v = (+n||0).toLocaleString(loc,{minimumFractionDigits:c.dec,maximumFractionDigits:c.dec});
   try{ if(Math.abs(+n)>=1000 && Math.abs(+n)<10000){ const parts=new Intl.NumberFormat(loc).formatToParts(1234567); const g=(parts.find(p=>p.type==="group")||{}).value||"."; const d=(parts.find(p=>p.type==="decimal")||{}).value||",";
     const neg=v.startsWith("-"); const body=neg?v.slice(1):v; const [ip,dp]=body.split(d); if(ip.length===4 && !ip.includes(g)) v=(neg?"-":"")+ip[0]+g+ip.slice(1)+(dp!==undefined?d+dp:""); } }catch(e){}
-  return c.pos==="before" ? c.s+v : v+" "+c.s; };
+  return c.pos==="before" ? c.s+v : v+" "+c.s; }
 function wsVisible(k){
   if(!BRAND[k]) return false;
   if(state.myRole==="admin") return true;
@@ -10332,17 +10332,20 @@ function openQuoteParts(d){
     toast("No se pudo abrir la exportación de partes. Vuelve a intentarlo.");
   });
   try{
+    const displayed=quoteParts(d);
     panel.component=mount(host,failed);
     panel.component.update({
-      parts:quoteParts(d).map(({name,lines,total})=>{
+      parts:displayed.map(({name,lines,total})=>{
         const contact=quotePartContact(d,name);
-        return {name,trade:contact.trade||"",phone:contact.phone||"",lines:lines.length,total:fmt(total)};
+        return {name,trade:contact.trade||"",phone:contact.phone||"",lines:lines.length,total:formatMoney(total,'es-ES')};
       }),
       onClose:close,
       onExport:async name=>{
         if(!valid())throw Error("El presupuesto o la sesión han cambiado. Vuelve a abrir la exportación.");
         const part=quoteParts(d).find(item=>item.name===name);
         if(!part)throw Error("Este colaborador ya no tiene partidas asignadas.");
+        const shown=displayed.find(item=>item.name===name);
+        if(!shown||shown.total!==part.total||shown.lines.length!==part.lines.length)throw Error('El parte ha cambiado. Vuelve a abrir la exportación para revisar los importes.');
         const printed=await provExportPDF(name,{draft:d,part,valid,silent:true});
         if(!printed)throw Error("No se pudo preparar el PDF. Vuelve a intentarlo.");
       },
@@ -10373,6 +10376,7 @@ async function provExportPDF(prov,{draft:d=state.draft,part,valid,silent=false}=
   const pr=d.projectId?state.projects.find(x=>x.id===d.projectId):null;
   const isF=d.kind!=="presupuesto"; const ref=d.editRef||("borrador "+(isF?"factura":"presupuesto"));
   const tot=part?.total??ls.reduce((sum,row)=>sum+row.total,0);
+  const money=part?value=>formatMoney(value,'es-ES'):fmt;
   const escape=ModernoDaily.escape;
   const cell="padding:8px;vertical-align:top;line-height:1.4;word-break:break-word;border-bottom:1px solid #E2E2E0";
   const z=document.getElementById("printZone");
@@ -10383,8 +10387,8 @@ async function provExportPDF(prov,{draft:d=state.draft,part,valid,silent=false}=
     <p style="color:#5E5E5E;font-size:12px;margin:0 0 12px">${pr?`Obra: <b>${escape(pr.num)} ${escape(pr.name)}</b>${pr.client?" · "+escape(pr.client):""} · `:""}${isF?"Factura":"Presupuesto"} ${escape(ref)} · ${ls.length} partida${ls.length===1?"":"s"}</p>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px"><colgroup><col style="width:auto"><col style="width:14%"><col style="width:16%"><col style="width:18%"></colgroup>
       <tr style="text-align:left;border-bottom:2px solid #141414;font-size:10.5px;color:#5E5E5E;text-transform:uppercase"><th style="padding:6px 8px">Concepto</th><th style="padding:6px 8px;text-align:center">Cant.</th><th style="padding:6px 8px;text-align:right">Precio ud.</th><th style="padding:6px 8px;text-align:right">Importe</th></tr>
-      ${ls.map(({line,price,total,fallback})=>`<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(line)!==CAP_OTROS?`<small style="color:#9B9B9B">${escape(lineCap(line))} · </small>`:""}${escape(line.name)}${fallback?" *":""}${lineDesc(line)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${escape(lineDesc(line))}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${escape(line.qty)} ${escape(unitLabel(line.unit||"ud"))}</td><td style="${cell};text-align:right;white-space:nowrap">${fmt(price)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${fmt(total)}</td></tr>`).join("")}
-      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${escape(prov)}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${fmt(tot)}</td></tr>
+      ${ls.map(({line,price,total,fallback})=>`<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(line)!==CAP_OTROS?`<small style="color:#9B9B9B">${escape(lineCap(line))} · </small>`:""}${escape(line.name)}${fallback?" *":""}${lineDesc(line)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${escape(lineDesc(line))}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${escape(line.qty)} ${escape(unitLabel(line.unit||"ud"))}</td><td style="${cell};text-align:right;white-space:nowrap">${money(price)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${money(total)}</td></tr>`).join("")}
+      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${escape(prov)}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${money(tot)}</td></tr>
     </table>
     ${ls.some(row=>row.fallback)?`<p style="font-size:10.5px;color:#9B9B9B;margin-top:8px">* Sin coste interno: se muestra el precio de venta.</p>`:""}
     <p style="font-size:10.5px;color:#9B9B9B;margin-top:14px">Importes sin IVA. Documento interno de coordinación, no es factura.</p>

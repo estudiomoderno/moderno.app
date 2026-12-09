@@ -167,7 +167,7 @@ const CatalogUI=(()=>{
   const [p,q,k]=[fields.price,fields.qty,fields.cost].map(value=>String(value??'').trim().replace(',','.'));
   if(!name.trim()||p===''||q===''||[p,q,k].some(v=>v!==''&&(!Number.isFinite(+v)||+v<0)))throw Error('Completa concepto, cantidad y precio válidos.');
   const line={...old,name:name.trim(),desc:desc.trim(),cap:cap.trim(),price:+p,qty:+q,unit,cost:k===''?null:+k,provider:provider.trim()};
-  if(old?.price!==line.price||old.unit!==line.unit)delete line.catalogPriceIntent;
+  if(old&&(old.price!==line.price||old.unit!==line.unit))delete line.catalogPriceIntent;
   return line;
  }
  function priceChoice(draft,old,line){

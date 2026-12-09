@@ -85,6 +85,12 @@ on:
       - ui/team-profile/document-*.tsx
       - ui/team-profile/document-pdf-writer.js
       - scripts/document-editor-browser.test.py
+      - scripts/document-parts-export-browser.test.py
+      - scripts/budget-panels-browser.test.py
+      - scripts/quote-product-picker-browser.test.py
+      - app/quote-product-picker.js
+      - ui/team-profile/quote-product-picker.tsx
+      - ui/team-profile/parts-export-sheet.tsx
       - app/page-breadcrumbs.js
       - app/brand/finance-ui.css
       - app/secretario-ui.js
@@ -268,6 +274,19 @@ jobs:
               sudo apt-get install -y --no-install-recommends poppler-utils
             fi
             python scripts/document-editor-browser.test.py
+          fi
+
+      - name: Validar partidas, fechas y partes de presupuesto con datos ficticios
+        if: matrix.area == 'oficina'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- 'app/document-*.js' app/brand/document-editor.css app/index.html app/quote-product-picker.js 'ui/team-profile/document-*.tsx' ui/team-profile/quote-product-picker.tsx ui/team-profile/parts-export-sheet.tsx scripts/budget-panels-browser.test.py scripts/document-parts-export-browser.test.py scripts/quote-product-picker-browser.test.py; then
+            if ! command -v pdftotext >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends poppler-utils
+            fi
+            python scripts/budget-panels-browser.test.py
+            python scripts/document-parts-export-browser.test.py
+            python scripts/quote-product-picker-browser.test.py
           fi
 
       - name: Validar cambios sin guardar con editores ficticios

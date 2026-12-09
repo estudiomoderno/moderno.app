@@ -67,7 +67,7 @@ window.ModernoDocumentLine = (() => {
       throw error;
     }
     entry.libraryId = item.id;
-    cloudDirty();
+    if (entry.owner === fileViewIdentity()) cloudDirty();
   }
 
   function open(index) {
