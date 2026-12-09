@@ -1,7 +1,8 @@
 import {mountComponent} from './component-host';
 export {mountComponent} from './component-host';
 import {Pattern} from './pattern';
-import {Notifications} from './notifications';
+import {ActionToasts, Notifications, SyncFeedback} from './notifications';
+export {actionToast} from './notifications';
 import {ProjectSettings} from './project-settings';
 import {ProjectWindows} from './project-windows';
 import {FinanceToolbar,PageBreadcrumbs} from './page-breadcrumbs';
@@ -28,6 +29,8 @@ import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
 export function mount(host:HTMLElement,onError?:()=>void){return mountComponent(host,Pattern,onError);}
 export function mountNotifications(host:HTMLElement,onError?:()=>void){return mountComponent(host,Notifications,onError);}
+export function mountSyncFeedback(host:HTMLElement,onError?:()=>void){return mountComponent(host,SyncFeedback,onError);}
+export function mountActionToasts(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ActionToasts,onError,onReady);}
 export function mountProjectSettings(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectSettings,onError);}
 export function mountProjectWindows(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectWindows,onError,onReady);}
 

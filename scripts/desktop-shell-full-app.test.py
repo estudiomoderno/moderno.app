@@ -107,10 +107,11 @@ def check_header_actions(page,width):
  assert page.locator('.ha-team-group,.ha-component-host,.ha-notification-host,[data-profile-trigger]').count()==0
  assert page.locator('.topbar button:has(#nBadge)').is_hidden()
  page.evaluate("state.notifs=[{txt:'Aviso ficticio',when:'Hoy',read:false}];notifBadge()")
- assert page.locator('#nBadge').text_content()=='1'
+ center=page.locator('#moderno-notifications')
+ expect(center.get_by_role('button',name=re.compile('^Notificaciones'))).to_be_visible()
  page.evaluate('notifModal()')
- assert 'Aviso ficticio' in page.locator('#modalBox').inner_text()
- page.get_by_role('button',name='Marcar leídas y cerrar',exact=True).click()
+ expect(center.get_by_role('menu').get_by_text('Aviso ficticio',exact=True)).to_be_visible()
+ center.get_by_role('menuitem',name='Marcar todas como leídas',exact=True).click()
  assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
  if width<768:
   toggle=page.get_by_role('button',name='Abrir menú',exact=True)

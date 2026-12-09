@@ -11,7 +11,6 @@
  html body:not(.portalmode) .project-dock button:is(:hover,:focus-visible) .project-tab-label{position:absolute;clip:auto;clip-path:none;width:max-content;height:auto;max-width:240px;white-space:nowrap;overflow:visible;bottom:calc(100% + var(--label-rise,12px));top:auto;left:50%;transform:translateX(-50%);padding:7px 10px;border-radius:9px;background:#242424;color:#fff;font-size:12px;pointer-events:none}
  .project-dock button:focus-visible{outline:2px solid #242424;outline-offset:2px}
  body:not(.portalmode):has(#view .project-dock) .main{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))!important;scroll-padding-bottom:104px}
- body:not(.portalmode):has(#view .project-dock) #syncTag{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
  body:has(dialog[open],.overlay.open) .project-tabs.project-dock{visibility:hidden}
 }
 @media screen and (min-width:811px) and (max-width:1099px){

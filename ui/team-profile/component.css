@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @source not "./licensed/project-finance-chat";
 @import "tw-animate-css";
+@import "sonner/dist/styles.css";
 @import "./vendor/reui/theme.css";
 @import "./vendor/reui/style-nova.css" layer(base);
 @source not "./project-finance-chat";
@@ -64,6 +65,7 @@
 :host {display:inline-block;font-family:"Moderno ReUI Inter",sans-serif;font-size:16px;line-height:1.5;color:var(--foreground);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .style-nova {font:inherit;color:inherit}
 .reui-portals {position:relative;z-index:100}
+:host(#moderno-action-toasts) [data-sonner-toaster] {font-family:inherit;--normal-bg:var(--popover);--normal-border:var(--border);--normal-text:var(--popover-foreground)}
 :host(.studio-split-host) .style-nova,
 :host(.studio-split-host) .style-nova > :first-child {height:100%}
 .finance-grid-pattern{width:100%}

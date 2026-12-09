@@ -98,7 +98,7 @@ def check_geometry(page):
     assert abs((area['x'] + area['width'] / 2) - (bounds['x'] + bounds['width'] / 2)) <= 1, (bounds, area)
     assert bounds['y'] + bounds['height'] <= page.viewport_size['height'] - 10
     assert bounds['x'] >= area['x'] and bounds['x'] + bounds['width'] <= area['x'] + area['width']
-    for control in page.locator('#syncTag, #moderno-secretario-corner button.fixed, .studio-layout [data-slot=button-group]:visible, .studio-plan-navigation [role=group]:visible').all():
+    for control in page.locator('#moderno-sync-feedback:visible, #moderno-secretario-corner button.fixed, .studio-layout [data-slot=button-group]:visible, .studio-plan-navigation [role=group]:visible').all():
         if control.is_visible():
             target = control.bounding_box()
             assert target and disjoint(bounds, target), (control, bounds, target)
@@ -176,7 +176,7 @@ try:
             expect(dock(page)).to_be_visible()
             expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
             expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
-            expect(page.locator('#syncTag')).to_be_visible()
+            expect(page.locator('#moderno-sync-feedback')).to_have_count(0)
             expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
             expect(page.get_by_role('navigation', name='Herramientas del proyecto', exact=True)).to_have_count(0)
             expect(page.get_by_role('button', name='Volver a proyectos', exact=True)).to_have_count(0)

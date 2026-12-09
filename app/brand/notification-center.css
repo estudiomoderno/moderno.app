@@ -1,0 +1,11 @@
+/* The original dropdown sits inside the existing navigation chrome. */
+.moderno-notification-trigger { flex: 0 0 auto; align-self: center; }
+#desktop-header > .moderno-notification-trigger, #mHeader > .moderno-notification-trigger { margin-inline-start: auto; margin-inline-end: .75rem; }
+#moderno-sync-feedback { display: block; min-width: 0; padding: 8px 12px; }
+#moderno-action-toasts { display: contents; }
+@media (max-width:767px) {
+  #desktop-header > .moderno-notification-trigger { margin-inline-end: .5rem; }
+}
+@media print {
+  .moderno-notification-trigger, #moderno-sync-feedback, #moderno-action-toasts { display:none !important; }
+}
