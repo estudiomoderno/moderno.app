@@ -76,11 +76,11 @@ function ProductViewer({ title, url, fields, images, loadImage, container, onClo
           <div className="mt-3 flex justify-center gap-2"><CarouselPrevious className="static translate-x-0 translate-y-0" aria-label="Imagen anterior"/><CarouselNext className="static translate-x-0 translate-y-0" aria-label="Imagen siguiente"/></div>
         </Carousel> : images[0] ? media(images[0],0) : <p className="text-muted-foreground">Sin fotografías.</p>}
         <InfoList values={fields} />
-        <div className="flex flex-wrap justify-end gap-2">
-          {url && <a href={url} target="_blank" rel="noopener noreferrer" data-slot="button" className={buttonVariants({ variant: 'outline' })}><ExternalLinkIcon/> Abrir enlace</a>}
-          <Button type="button" onClick={onEdit}><PencilIcon/> Editar</Button>
-        </div>
       </div>
+      <DialogFooter>
+        {url && <a href={url} target="_blank" rel="noopener noreferrer" data-slot="button" className={buttonVariants({ variant: 'outline' })}><ExternalLinkIcon/> Abrir enlace</a>}
+        <Button type="button" onClick={onEdit}><PencilIcon/> Editar</Button>
+      </DialogFooter>
     </DialogContent>
   </Dialog>
 }
