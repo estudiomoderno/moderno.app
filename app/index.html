@@ -4478,6 +4478,7 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar [data-view]").forEach(el=>{ el.style.display = canView(el.dataset.view) ? "" : "none"; });
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
+let quotePartsPanel=null;
 function go(view, arg){
  if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
@@ -4517,6 +4518,7 @@ drawBrandSwitch();
 function render(){
   globalThis.ModernoUnsavedChanges?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
+  quotePartsPanel?.validate();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
@@ -10279,8 +10281,78 @@ function lineToLibrary(i){
 }
 /* Resumen interno por proveedor / constructor: qué le corresponde a cada uno (coste) y exportación de su parte */
 function provLines(d){ const M=new Map(); (d.lines||[]).filter(lineOn).forEach((l,i)=>{ const k=(l.provider||"").trim()||"Sin asignar"; if(!M.has(k)) M.set(k,[]); M.get(k).push({l,i}); }); return [...M.entries()].sort((a,b)=>a[0]==="Sin asignar"?1:b[0]==="Sin asignar"?-1:a[0].localeCompare(b[0],"es")); }
+function quoteParts(d){
+  const grouped=new Map();
+  for(const line of d.lines||[]){
+    const name=String(line.provider??"").trim();
+    if(!name||!lineOn(line))continue;
+    const cost=String(line.cost??"").trim();
+    const fallback=!cost||!Number.isFinite(Number(cost));
+    const price=fallback?(Number(line.price)||0):Number(cost);
+    const total=price*(Number(line.qty)||0);
+    const part=grouped.get(name)||{name,lines:[],total:0};
+    part.lines.push({line,price,total,fallback});
+    part.total+=total;
+    grouped.set(name,part);
+  }
+  return [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+}
+function quotePartContact(d,name){
+  const contacts=(state.clients||[]).filter(c=>String(c.name??"").trim()===name);
+  return contacts.find(c=>c.brand===d.brand)||contacts.find(c=>!c.brand||c.brand==="both")||{};
+}
+function openQuoteParts(d){
+  const owner=fileViewIdentity();
+  const valid=()=>state.draft===d&&state.view==="presupuestos"&&!_accessLoading&&canView("presupuestos")&&wsVisible(d.brand)&&owner===fileViewIdentity();
+  if(quotePartsPanel||!valid())return;
+  const mount=window.ModernoProfileComponent?.mountPartsExportSheet;
+  if(!mount){toast("No se pudo abrir la exportación de partes. Vuelve a intentarlo.");return;}
+  const trigger=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
+  const host=document.createElement("div");
+  host.className="document-action-sheet-host";
+  host.dataset.partsExportSheet="";
+  document.body.append(host);
+  const panel={host};
+  quotePartsPanel=panel;
+  const close=(restoreFocus=true)=>{
+    if(quotePartsPanel!==panel)return;
+    quotePartsPanel=null;
+    host.remove();
+    queueMicrotask(()=>{
+      panel.component?.unmount();
+      if(restoreFocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
+      setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60);
+    });
+  };
+  panel.close=close;
+  panel.validate=()=>{if(!valid())close(false);};
+  const failed=()=>queueMicrotask(()=>{
+    if(quotePartsPanel!==panel)return;
+    close();
+    toast("No se pudo abrir la exportación de partes. Vuelve a intentarlo.");
+  });
+  try{
+    panel.component=mount(host,failed);
+    panel.component.update({
+      parts:quoteParts(d).map(({name,lines,total})=>{
+        const contact=quotePartContact(d,name);
+        return {name,trade:contact.trade||"",phone:contact.phone||"",lines:lines.length,total:fmt(total)};
+      }),
+      onClose:close,
+      onExport:async name=>{
+        if(!valid())throw Error("El presupuesto o la sesión han cambiado. Vuelve a abrir la exportación.");
+        const part=quoteParts(d).find(item=>item.name===name);
+        if(!part)throw Error("Este colaborador ya no tiene partidas asignadas.");
+        const printed=await provExportPDF(name,{draft:d,part,valid,silent:true});
+        if(!printed)throw Error("No se pudo preparar el PDF. Vuelve a intentarlo.");
+      },
+    });
+  }catch{failed();}
+}
 function provSummaryModal(){
-  const d=state.draft; if(!d) return; const G=provLines(d);
+  const d=state.draft; if(!d) return;
+  if(d.kind==="presupuesto")return openQuoteParts(d);
+  const G=provLines(d);
   if(!G.some(([k])=>k!=="Sin asignar")){ toast("Ninguna línea tiene proveedor todavía: ponlo con el lápiz de cada línea"); return; }
   mb.classList.add("wide");
   modal(`<h3>🔒 Exportar partes a colaboradores</h3>
@@ -10289,27 +10361,35 @@ function provSummaryModal(){
     return `<div class="entry prov-row" style="background:var(--white)"><div style="min-width:0"><b style="font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${k}</b>${c?`<small style="color:var(--ink-faint);display:block">${c.type}${c.trade?" · "+c.trade:""}${c.phone?" · "+c.phone:""}</small>`:""}</div><small style="color:var(--ink-soft);white-space:nowrap">${ls.length} línea${ls.length===1?"":"s"}${sin?" · "+sin+" sin coste*":""}</small><b style="white-space:nowrap;text-align:right">${fmt(coste)}</b><div style="text-align:right">${k!=="Sin asignar"?`<button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="provExportPDF('${k.replace(/'/g,"\\'")}')">${ico("pdf")} Exportar su parte</button>`:""}</div></div>`; }).join("")}</div>
   <div class="modal-foot"><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`);
 }
-async function provExportPDF(prov){
-  const d=state.draft; if(!d) return; const ls=(provLines(d).find(([k])=>k===prov)||[prov,[]])[1]; if(!ls.length){ toast("Sin líneas para "+prov); return; }
-  const c=state.clients.find(x=>x.name===prov)||{}; const pr=d.projectId?state.projects.find(x=>x.id===d.projectId):null;
+async function provExportPDF(prov,{draft:d=state.draft,part,valid,silent=false}={}){
+  if(!d) return false;
+  const ls=part?.lines??(provLines(d).find(([k])=>k===prov)?.[1]||[]).map(({l:line})=>{
+    const fallback=line.cost==null;
+    const price=Number(fallback?line.price:line.cost);
+    return {line,price,total:line.qty*price,fallback};
+  });
+  if(!ls.length){if(!silent)toast("Sin líneas para "+prov);return false;}
+  const c=part?quotePartContact(d,prov):state.clients.find(x=>x.name===prov)||{};
+  const pr=d.projectId?state.projects.find(x=>x.id===d.projectId):null;
   const isF=d.kind!=="presupuesto"; const ref=d.editRef||("borrador "+(isF?"factura":"presupuesto"));
-  const tot=ls.reduce((s,x)=>s+x.l.qty*(x.l.cost!=null?+x.l.cost:+x.l.price),0);
+  const tot=part?.total??ls.reduce((sum,row)=>sum+row.total,0);
+  const escape=ModernoDaily.escape;
   const cell="padding:8px;vertical-align:top;line-height:1.4;word-break:break-word;border-bottom:1px solid #E2E2E0";
   const z=document.getElementById("printZone");
   z.innerHTML=`<div class="pdf-page" style="font-family:Inter,Segoe UI,sans-serif;color:#141414"><div class="pdf-body">
-    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #141414;padding-bottom:12px">${pdfBrandLogo(d.brand||wsOrder[0])}<div style="text-align:right;font-size:12px;color:#5E5E5E">${state.emitter.name||state.account.name||""}<br>${hoyEs()}</div></div>
-    <h1 style="margin:16px 0 2px;font-size:21px">Parte de ${prov}</h1>
-    <p style="color:#5E5E5E;font-size:12.5px;margin:0 0 4px">${c.type||""}${c.trade?" · "+c.trade:""}${c.phone?" · "+c.phone:""}${c.email?" · "+c.email:""}</p>
-    <p style="color:#5E5E5E;font-size:12px;margin:0 0 12px">${pr?"Obra: <b>"+pr.num+" "+pr.name+"</b>"+(pr.client?" · "+pr.client:"")+" · ":""}${isF?"Factura":"Presupuesto"} ${ref} · ${ls.length} partida${ls.length===1?"":"s"}</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #141414;padding-bottom:12px">${pdfBrandLogo(d.brand||wsOrder[0])}<div style="text-align:right;font-size:12px;color:#5E5E5E">${escape(state.emitter.name||state.account.name)}<br>${hoyEs()}</div></div>
+    <h1 style="margin:16px 0 2px;font-size:21px">Parte de ${escape(prov)}</h1>
+    <p style="color:#5E5E5E;font-size:12.5px;margin:0 0 4px">${escape([c.type,c.trade,c.phone,c.email].filter(Boolean).join(" · "))}</p>
+    <p style="color:#5E5E5E;font-size:12px;margin:0 0 12px">${pr?`Obra: <b>${escape(pr.num)} ${escape(pr.name)}</b>${pr.client?" · "+escape(pr.client):""} · `:""}${isF?"Factura":"Presupuesto"} ${escape(ref)} · ${ls.length} partida${ls.length===1?"":"s"}</p>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px"><colgroup><col style="width:auto"><col style="width:14%"><col style="width:16%"><col style="width:18%"></colgroup>
       <tr style="text-align:left;border-bottom:2px solid #141414;font-size:10.5px;color:#5E5E5E;text-transform:uppercase"><th style="padding:6px 8px">Concepto</th><th style="padding:6px 8px;text-align:center">Cant.</th><th style="padding:6px 8px;text-align:right">Precio ud.</th><th style="padding:6px 8px;text-align:right">Importe</th></tr>
-      ${ls.map(x=>{ const u=x.l.cost!=null?+x.l.cost:+x.l.price; return `<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(x.l)!==CAP_OTROS?`<small style="color:#9B9B9B">${lineCap(x.l)} · </small>`:""}${x.l.name}${x.l.cost==null?" *":""}${lineDesc(x.l)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${lineDesc(x.l).replace(/</g,"&lt;")}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${x.l.qty} ${unitLabel(x.l.unit||"ud")}</td><td style="${cell};text-align:right;white-space:nowrap">${fmt(u)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${fmt(u*x.l.qty)}</td></tr>`; }).join("")}
-      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${prov}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${fmt(tot)}</td></tr>
+      ${ls.map(({line,price,total,fallback})=>`<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(line)!==CAP_OTROS?`<small style="color:#9B9B9B">${escape(lineCap(line))} · </small>`:""}${escape(line.name)}${fallback?" *":""}${lineDesc(line)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${escape(lineDesc(line))}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${escape(line.qty)} ${escape(unitLabel(line.unit||"ud"))}</td><td style="${cell};text-align:right;white-space:nowrap">${fmt(price)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${fmt(total)}</td></tr>`).join("")}
+      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${escape(prov)}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${fmt(tot)}</td></tr>
     </table>
-    ${ls.some(x=>x.l.cost==null)?`<p style="font-size:10.5px;color:#9B9B9B;margin-top:8px">* Sin coste interno: se muestra el precio de venta.</p>`:""}
+    ${ls.some(row=>row.fallback)?`<p style="font-size:10.5px;color:#9B9B9B;margin-top:8px">* Sin coste interno: se muestra el precio de venta.</p>`:""}
     <p style="font-size:10.5px;color:#9B9B9B;margin-top:14px">Importes sin IVA. Documento interno de coordinación, no es factura.</p>
-  </div><div class="pdf-pn">${pdfFoot()}<span>Parte de ${prov}</span></div></div>`;
-  z.style.display="block"; await printAs("Parte "+prov+(pr?" – "+pr.num:"")); z.style.display="none";
+  </div><div class="pdf-pn">${pdfFoot()}<span>Parte de ${escape(prov)}</span></div></div>`;
+  return printAs("Parte "+prov+(pr?" – "+pr.num:""),{valid,silent});
 }
 function addManualDocumentLine(){
   const draft=state.draft;
@@ -10655,7 +10735,7 @@ function quoteToInvoice(i){
   return true;
 }
 /* Imprime con nombre de archivo propio (el navegador usa el título del documento al «Guardar como PDF») */
-async function printAs(title){
+async function printAs(title,{valid=()=>true,silent=false}={}){
   const z=document.getElementById("printZone");
   const children=Array.from(z.childNodes), owner=fileViewIdentity();
   try{
@@ -10667,12 +10747,12 @@ async function printAs(title){
         throw error;
       }
     }));
-    if(owner!==fileViewIdentity()||children.length!==z.childNodes.length||children.some((n,i)=>n!==z.childNodes[i]))throw Error("El documento cambió");
+    if(!valid()||owner!==fileViewIdentity()||children.length!==z.childNodes.length||children.some((n,i)=>n!==z.childNodes[i]))throw Error("El documento cambió");
     const t0=document.title,display=z.style.display;
     document.title=String(title||"Moderno.app").replace(/[\\/:*?"<>|]+/g,"-");z.style.display="block";
     try{window.print();}finally{document.title=t0;z.style.display=display;}
     return true;
-  }catch(e){toast("No se pudo preparar el PDF completo. Comprueba las imágenes y vuelve a intentarlo.");return false;}
+  }catch(e){if(!silent)toast("No se pudo preparar el PDF completo. Comprueba las imágenes y vuelve a intentarlo.");return false;}
 }
 function pdfBrandLogo(bk, h){
   h=h||44;
@@ -11437,6 +11517,7 @@ async function sbLogout(){
   if(globalThis.ModernoProjectStudio?.navigate(sbLogout))return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(sbLogout);return;}
   window.ModernoDocumentEditor?.closePreview(false);
+  quotePartsPanel?.close(false);
   teamPresence?.stop();
   _accessAttempt++;_accessConnecting=false;_accessError='';window._cloudConflicts={};
   _accessRole=null;_gestoriaData=null;_accessLoading=!!sb;
