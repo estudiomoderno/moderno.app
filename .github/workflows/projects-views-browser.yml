@@ -84,6 +84,11 @@ on:
       - scripts/finance-redesign-browser.test.py
       - scripts/projects-minimal-browser.test.py
       - scripts/project-management-browser.test.py
+      - scripts/edit-project-browser.test.py
+      - scripts/notification-center-browser.test.py
+      - app/notification-center.js
+      - app/brand/notification-center.css
+      - ui/team-profile/install-relay-sheet.mjs
       - scripts/browser_failure_capture.py
       - scripts/dev-server.mjs
       - .github/workflows/projects-views-browser.yml
@@ -149,6 +154,18 @@ jobs:
 
       - name: Validar gestión de proyectos con datos ficticios
         run: python scripts/project-management-browser.test.py
+
+      - name: Validar la edición lateral de proyectos
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/new-project.js app/unsaved-changes.js ui/team-profile/new-project.tsx ui/team-profile/install-relay-sheet.mjs scripts/edit-project-browser.test.py; then
+            python scripts/edit-project-browser.test.py
+          fi
+
+      - name: Validar el centro de notificaciones y el guardado con datos ficticios
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/notification-center.js app/brand/notification-center.css ui/team-profile/notifications.tsx scripts/notification-center-browser.test.py; then
+            python scripts/notification-center-browser.test.py
+          fi
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios
         run: |
