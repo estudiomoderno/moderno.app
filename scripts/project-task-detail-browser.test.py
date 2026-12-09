@@ -36,7 +36,7 @@ def fill_task(page):
        {id:102,title:'Dependencia ficticia',col:'prog',deps:[101]}, {id:103,title:'Revisión ficticia',col:'rev'}, {id:104,title:'Terminada ficticia',col:'listo'}];
       state.projects.push({...p,id:9002,name:'Ajenas',brand:'other',tasks:[{id:101,title:'Tarea de otro ámbito',col:'pend'}]});
       state.brandFilter='cm';state.view='proyecto';state.currentProject=p.id;state.projTab='tareas';render();
-      ModernoProjectStudio.refresh();
+      if(!document.querySelector('.studio-task-board'))ModernoProjectStudio.refresh();
     }''', 'data:image/png;base64,' + base64.b64encode(image).decode())
 
 
@@ -152,6 +152,7 @@ try:
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(('data:', 'blob:')) or route.request.url.startswith(origin + '/') and route.request.method in ('GET','HEAD') else route.abort())
             page.goto(origin, wait_until='networkidle')
+            page.wait_for_function('!!window.ModernoProjectStudio')
             page.evaluate(setup)
             fill_task(page)
             try:
