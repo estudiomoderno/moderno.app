@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
+import workCore from '../app/project-work-core.js';
 const source=fs.readFileSync(new URL('../app/calendar-ui.js',import.meta.url),'utf8');
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 const nativeDrop=html.slice(html.indexOf('function calSpanDrop('),html.indexOf('/* Filtro de proyecto del calendario:'));
@@ -14,7 +15,7 @@ function fixture({work=false}={}){
  const state={view:'calendario',sessionUser:{id:'fictional'},myRole:'admin',brandFilter:'a',account:{weekend:'vs',showWeekends:false},cal:{view:'mes',off:0,showTasks:true,showObra:true,events:[{title:'Cita ficticia 10:30',date:'2026-10-22'},{title:'Fecha inválida',date:'2026-02-31'}]},projects:[{id:1,brand:'a',num:'PR-1',name:'Ficticio',tasks:[{title:'Entrega',due:'2026-10-22'},{title:'Inválida',due:'2026-02-31'}],obraF:[{name:'Fase',start:'2026-10-20',end:'2026-10-24'}]},{id:2,brand:'b',name:'Otro ámbito',tasks:[{title:'No visible',due:'2026-10-22'}]},{id:3,brand:'a',tpl:true},{id:4,brand:'a',status:'Archivado'}]};
  if(work){state.view='proyecto';state.projTab='calobra';state.currentProject=1;}
  const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
- const ctx=vm.createContext({crypto:webcrypto,ModernoDaily:{escape:s=>String(s)},modal:s=>calls.push(['modal',s]),closeModal:()=>calls.push(['close']),state,ESTUDIO_ID:'fictional',_accessRole:'admin',_accessLoading:false,_calDrag:null,Date,console,queueMicrotask,
+ const ctx=vm.createContext({crypto:webcrypto,ModernoProjectWorkCore:workCore,ModernoDaily:{escape:s=>String(s)},modal:s=>calls.push(['modal',s]),closeModal:()=>calls.push(['close']),state,ESTUDIO_ID:'fictional',_accessRole:'admin',_accessLoading:false,_calDrag:null,Date,console,queueMicrotask,
   window:{ModernoCalendarComponent:{mount}},ModernoCalendarComponent:{mount},document:{getElementById:()=>target,querySelector:s=>s==='.calendar-native'?native:null,createElement:host,head:{append(){assert.fail('No network needed');}}},
   canView:()=>true,byBrand:items=>items.filter(p=>p.brand===state.brandFilter),WorkflowPolish:{iso,eventInfo:d=>calls.push(['event',d])},
   taskAssignees:t=>t.assignees||[],projectDiaryAccess:()=>ctx._accessRole==='admin',
@@ -64,6 +65,35 @@ test('work calendar exposes current project tasks and phases and keeps global ca
  p.onView('days');p.onDate(new Date('2027-01-03T00:00:00'));p.onFilter('');p.onToggle('showTasks');
  assert.equal(f.props().view,'days');assert.equal(JSON.stringify(f.state),before);assert.equal(f.calls.length,0);
  f.ctx.ModernoCalendarUI.setEnabled(false);assert.equal(f.hidden(),false);
+});
+test('work dates appear once in the calendar and follow Obra without changing appointments or tasks',()=>{
+ const f=fixture({work:true}),project=f.state.projects[0],phase=project.obraF[0];
+ phase.items=[
+  {id:'work-1',t:'Acabados',start:'2026-10-24',end:'2026-10-26',status:'in-progress:42',done:false},
+  {id:'work-2',t:'Sin fecha',done:false},
+ ];
+ f.ctx.render();
+ const first=f.props().events.filter(event=>event.data.kind==='work');
+ assert.equal(first.length,1);
+ assert.equal(first[0].title,'Acabados');
+ assert.equal(first[0].end.getDate(),27);
+ assert.equal(first[0].draggable,false);
+ const projectWork=workCore.snapshot(project).chapters[0].works[0];
+ const beforeCalendar=JSON.stringify(f.state.cal.events),beforeTasks=JSON.stringify(project.tasks);
+ const update=workCore.applyChanges(project,{kind:'schedule',key:projectWork.key,
+  start:'2026-10-26',end:'2026-10-27',previousStart:'2026-10-24',previousEnd:'2026-10-26'});
+ assert.equal(update.ok,true);
+ project.obraF=update.changed.obraF;
+ f.ctx.render();
+ const changed=f.props().events.filter(event=>event.data.kind==='work');
+ assert.equal(changed.length,1);
+ assert.equal(changed[0].id,first[0].id);
+ assert.equal(changed[0].start.getDate(),26);
+ assert.equal(changed[0].end.getDate(),28);
+ assert.equal(JSON.stringify(f.state.cal.events),beforeCalendar);
+ assert.equal(JSON.stringify(project.tasks),beforeTasks);
+ f.props().onToggle('showObra');
+ assert.ok(!f.props().events.some(event=>event.data.kind==='work'));
 });
 test('the diary projection uses the same visit record without exposing its contents or enabling rescheduling',()=>{
  const f=fixture({work:true});

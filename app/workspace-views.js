@@ -141,6 +141,11 @@ var ModernoWorkspaceViews=(()=>{
      {project,index,ref:phase,kind:'phase',start:phase.start,end:phase.end},
      {readOnly:false,draggable:true,resizable:true,color:/^#[0-9a-f]{3,8}$/i.test(phase.color||'')?phase.color:calendars[2].color});
    }
+   for(const work of ModernoProjectWorkCore.calendarSnapshot(project)){
+    if(work.kind!=='work')continue;
+    add('obra:'+project.id+':'+work.key,work.title,parseDate(work.start),shift(parseDate(work.end),1),'obra',
+     {project,kind:'work',key:work.key},{color:work.color});
+   }
    if(projectDiaryAccess())for(const visit of projectDiaryEntries(project)){
     const start=parseDate(visit.date);
     if(start&&visit.id)add('diary:'+project.id+':'+visit.id,'Visita de obra · '+project.name,start,shift(start,1),'diario',{project,ref:visit,kind:'diary'});
@@ -165,6 +170,7 @@ var ModernoWorkspaceViews=(()=>{
    if(record.kind==='event')return state.cal.events?.[record.index]===record.ref?record:null;
    if(!scopedProjects().includes(record.project))return null;
    if(record.kind==='diary')return projectDiaryEntries(record.project).includes(record.ref)?record:null;
+   if(record.kind==='work')return ModernoProjectWorkCore.resolve(record.project,record.key)?record:null;
    return (record.kind==='phase'?record.project.obraF:record.project.tasks)?.[record.index]===record.ref?record:null;
   }
   function change(previous,next){
@@ -207,7 +213,7 @@ var ModernoWorkspaceViews=(()=>{
    onChange:guarded('calendario',scope,change),
    onOpen:guarded('calendario',scope,event=>{
     const record=resolve(event.id);
-    if(!record||record.kind==='event')return false;
+    if(!record||record.kind==='event'||record.kind==='work')return false;
     if(record.kind==='task')taskModal(record.project.id,record.index);
     else if(record.kind==='diary')projectDiaryOpen(record.project.id,record.ref.id);
     else obraPlanModal(record.project.id,record.index);

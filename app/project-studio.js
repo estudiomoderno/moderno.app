@@ -20,7 +20,7 @@ window.ModernoProjectStudio=(()=>{
     planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingRoom:null,shoppingLists:new Map(),
     toolScroll:new Map(),shoppingNavigation:null,taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
     fileFilters:{query:'',format:'',view:'grid',page:0},
-    workTimeline:{scale:'month',date:'',closed:[],zoom:1,treeWidth:520},
+    workTimeline:{scale:'month',date:'',closed:[],zoom:1,treeWidth:Math.min(340,Math.max(180,Math.round(innerWidth*.52)))},
    });
   }
   return contexts.get(id);
@@ -434,47 +434,51 @@ window.ModernoProjectStudio=(()=>{
    status.textContent='No se pudo cargar el cronograma de obra.';
    target.replaceWith(status);
   };
-  const display=(record,title,fallbackColor)=>({
-   title:String(title||''),
-   start:String(record.start||''),end:String(record.end||''),
-   color:/^#[0-9a-f]{6}$/i.test(record.color||'')?record.color:fallbackColor,
-  });
-  const chapters=new Map(),works=new Map();
-  (p.obraF||[]).forEach((chapter,index)=>{
-   const key='chapter:'+index+':'+String(chapter.id??chapter.name??'');
-   chapters.set(key,{record:chapter,works:(chapter.items||[]).map((work,i)=>{
-    const workKey='work:'+key+':'+i;
-    works.set(workKey,{chapter,work});
-    return {key:workKey,record:work};
-   })});
-  });
-  const chapterRows=()=>[...chapters].map(([key,{record,works}])=>{
-   const chapter=display(record,record.name||'Capítulo de obra');
-   return {key,...chapter,works:works.map(({key,record})=>({
-    key,...display(record,record.t||'Trabajo',chapter.color),done:Boolean(record.done),
-   }))};
-  });
   target.setAttribute('role','status');target.textContent='Cargando cronograma…';
   sizeLayout();
   ganttModule||=import('/project-work-gantt.js?v=3').catch(error=>{ganttModule=undefined;throw error;});
   ganttModule.then(module=>{
    if(!valid())return;
    target.removeAttribute('role');target.replaceChildren();
-   let data=chapterRows();
-   const draw=()=>mount(target,{kind:'work-gantt',chapters:data,context:ctx.workTimeline,onError:failed,
+   const canShare=()=>SUPABASE_URL==='https://auth.moderno.app'&&Boolean(p.obraShare?.active&&p.obraShare?.token);
+   const commands={
+    'load-template':()=>obraImportModal(p.id),
+    'save-template':()=>obraExportModal(p.id),
+    export:()=>obraIcs(p.id),
+    share:()=>{if(canShare())obraQRModal(p.id);},
+   };
+   function change(operation){
+    if(!usable())return 'La vista de obra ha cambiado. Vuelve a abrir el elemento.';
+    const previous=JSON.stringify(p.obraF||[]);
+    const result=ModernoProjectWorkCore.applyChanges({obraF:p.obraF},operation,{allowLegacyIds:_accessRole==='admin'});
+    if(!result.ok)return result.error.message;
+    if(result.changed.obraF&&JSON.stringify(result.changed.obraF)!==previous){
+     obraSnap(p.id,previous);
+     p.obraF=result.changed.obraF;
+     persistSoon();
+     queueMicrotask(()=>{if(valid())draw();});
+    }
+    return '';
+   }
+   const draw=()=>mount(target,{kind:'work-gantt',...ModernoProjectWorkCore.snapshot(p,{today:WorkflowPolish.iso(new Date())}),context:ctx.workTimeline,onError:failed,
+    view:'timeline',trackingAvailable:false,sharingAvailable:canShare(),
+    onCommand:change,
+    onMenu:action=>{if(usable()&&Object.hasOwn(commands,action))commands[action]();},
     onContext:patch=>{if(valid()){ctx.workTimeline={...ctx.workTimeline,...patch};draw();}},
     onOpenDates:key=>{
      if(!usable())return;
-     const index=p.obraF?.indexOf(chapters.get(key)?.record)??-1;
+     const row=ModernoProjectWorkCore.resolve(p,key);
+     const index=row?.kind==='chapter'?row.chapterIndex:-1;
      if(index>=0)obraPlanModal(p.id,index);
     },
+    onSchedule:dates=>{
+     const error=change({kind:'schedule',...dates});
+     if(error&&valid())toast(error);
+     return !error;
+    },
     onToggle:(key,done)=>{
-     if(!usable()||typeof done!=='boolean')return;
-     const row=works.get(key),phaseIndex=row?p.obraF?.indexOf(row.chapter)??-1:-1;
-     const workIndex=phaseIndex>=0?row.chapter.items.indexOf(row.work):-1;
-     if(workIndex>=0)obraToggle(p.id,phaseIndex,workIndex,done,()=>{
-      persistSoon();data=chapterRows();draw();
-     });
+     const error=change({kind:'toggle',key,done});
+     if(error&&valid())toast(error);
     },
    },module.mount);
    draw();

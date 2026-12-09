@@ -5081,11 +5081,15 @@ function calIcsAll(){
   toast("⬇ moderno-agenda.ics descargado — ábrelo con Google Calendar, Apple Calendar u Outlook ("+evts.length+" eventos)");
 }
 function obraIcs(pid){
-  const p=state.projects.find(x=>x.id===pid); ensureObra(p);
-  const evts=p.obraF.filter(f=>f.start&&f.end).map(f=>({title:"🏗 "+f.name+" — "+p.num, date:f.start, endDate:f.end, desc:"Fase de obra del proyecto "+p.num+" "+p.name+(p.client?" · "+p.client:"")}));
-  if(!evts.length){ toast("Esta obra no tiene fases con fechas — planifícalas primero en Planeación"); return; }
+  const p=state.projects.find(x=>x.id===pid); if(!p)return;
+  const evts=ModernoProjectWorkCore.calendarSnapshot(p).map(row=>({
+    uid:"obra-"+encodeURIComponent(p.id)+"-"+encodeURIComponent(row.key)+"@moderno.app",
+    title:"🏗 "+row.title+" — "+p.num,date:row.start,endDate:row.end,
+    desc:(row.kind==="work"?"Trabajo":"Capítulo")+" de obra del proyecto "+p.num+" "+p.name
+  }));
+  if(!evts.length){ toast("Esta obra aún no tiene capítulos ni trabajos con fechas"); return; }
   icsDownload(p.num.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")+"-obra.ics", buildICS(evts,"Obra "+p.num+" "+p.name));
-  toast("⬇ "+p.num.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")+"-obra.ics descargado — "+evts.length+" fases listas para tu calendario");
+  toast("Cronograma de obra descargado · "+evts.length+" eventos");
 }
 let _calEvt=null;
 /* Calendario por suscripción: enlace privado por usuario, servido por la Edge Function «calendario-ics» */
@@ -5122,7 +5126,7 @@ function calAddFaseGo(pid){
   const n=(document.getElementById("cfN").value||"").trim(); const a=document.getElementById("cfS").value, b=document.getElementById("cfE").value;
   if(!n){ toast("Ponle nombre a la fase"); return; } if(!a||!b||b<a){ toast("Revisa las fechas: el fin no puede ser antes del inicio"); return; }
   const p=state.projects.find(x=>x.id===pid); obraSnap(pid);
-  p.obraF.push({name:n, color:OBRA_COLORS[p.obraF.length%OBRA_COLORS.length], items:[], start:a, end:b});
+  p.obraF.push({id:crypto.randomUUID(),name:n, color:OBRA_COLORS[p.obraF.length%OBRA_COLORS.length], items:[], start:a, end:b});
   persistSoon(); closeModal(); render(); toast("🏗 Fase «"+n+"» creada en "+p.num+" — "+a.split("-").reverse().join("/")+" → "+b.split("-").reverse().join("/"));
 }
 function calAddEvent(iso){ closeModal(); calNew(); setTimeout(()=>{ const e=document.getElementById("cvD"); if(e) e.value=iso; const t=document.getElementById("cvT"); if(t) t.focus(); },30); }
@@ -7730,18 +7734,9 @@ function setPhase(pid,i){
   const p = state.projects.find(x=>x.id===pid); if(!p) return;
   p.curPhase = i; render(); toast("✓ Fase actual: "+p.phases[i].name);
 }
-const OBRA_SEED = [
-  ["Demolición",["Protecciones colocadas","Demolición terminada","Retirada de escombros"]],
-  ["Albañilería",["Tabiques y trasdosados","Enfoscados","Nivelación de suelos"]],
-  ["Fontanería",["Replanteo de tomas","Instalación terminada","Prueba de presión"]],
-  ["Electricidad",["Replanteo de puntos de luz","Cableado","Mecanismos colocados"]],
-  ["Alicatado y pavimento",["Alicatado de paredes","Pavimento colocado","Rejuntado"]],
-  ["Pintura",["Preparación de paredes","Primera mano","Mano final y repasos"]],
-  ["Instalación y remates",["Montaje de mobiliario","Iluminación","Repaso de remates","Limpieza final"]]
-];
 const OBRA_COLORS = ["#E8C9B8","#E2E2E0","#B7D3F2","#F2E3B3","#CBBBF2","#F6D0DC","#BFD9C8"];
 function ensureObra(p){
-  p.obraF = p.obraF || OBRA_SEED.map(([name,items],i)=>({name, color:OBRA_COLORS[i%OBRA_COLORS.length], items:items.map(t=>({t,done:false}))}));
+  p.obraF = p.obraF || [];
   p.obraAgenda = p.obraAgenda || [];
   if(!p.obraPlanos){
     p.obraPlanos = [];
@@ -7754,6 +7749,8 @@ function obraToggle(pid,f,i,checked,redraw=render){
   if(!item||checked===Boolean(item.done))return;
   obraSnap(pid);
   item.done=checked??!item.done;
+  item.status=item.done?"done":"pending";
+  delete item.progress;
   redraw();
 }
 function obraDel(pid,f,i){ obraSnap(pid); const p=state.projects.find(x=>x.id===pid); p.obraF[f].items.splice(i,1); render(); }
@@ -7761,15 +7758,15 @@ function obraAdd(pid,f){
   const el=document.getElementById("obraNew-"+f); if(!el) return;
   obraSnap(pid);
   const p=state.projects.find(x=>x.id===pid);
-  p.obraF[f].items.push({t:el.value.trim()||"Nuevo punto",done:false});
+  p.obraF[f].items.push({id:crypto.randomUUID(),t:el.value.trim()||"Nuevo punto",done:false,status:"pending"});
   el.value=""; render();
   const n=document.getElementById("obraNew-"+f); if(n) n.focus();
 }
 let obraDragItem=null, obraDragFase=null, obraFileTarget=null;
 const obraHist = {};
-function obraSnap(pid){
-  const p=state.projects.find(x=>x.id===pid); if(!p||!p.obraF) return;
-  (obraHist[pid]=obraHist[pid]||[]).push(JSON.stringify(p.obraF));
+function obraSnap(pid,previous){
+  const p=state.projects.find(x=>x.id===pid); if(!p||!p.obraF&&previous===undefined) return;
+  (obraHist[pid]=obraHist[pid]||[]).push(previous??JSON.stringify(p.obraF));
   if(obraHist[pid].length>20) obraHist[pid].shift();
 }
 function obraUndo(pid){
@@ -8116,7 +8113,7 @@ function obraExportRun(pid){
   const idx=[...document.querySelectorAll(".obraExF")].filter(c=>c.checked).map(c=>+c.value);
   if(!idx.length){ toast("Elige al menos una fase"); return; }
   const name=(document.getElementById("obraTplName").value||"").trim()||("Fases · "+p.name);
-  const fases=idx.map(i=>({name:p.obraF[i].name,color:p.obraF[i].color,items:(p.obraF[i].items||[]).map(x=>({t:x.t,done:false}))}));
+  const fases=idx.map(i=>({name:p.obraF[i].name,color:p.obraF[i].color,items:(p.obraF[i].items||[]).map(obraTemplateWork)}));
   obraTplList().push({id:Date.now(),name,fases,updated:new Date().toISOString().slice(0,10)});
   persistSoon(); closeModal(); render();
   toast("✓ Plantilla «"+name+"» guardada — "+fases.length+" fase"+(fases.length===1?"":"s")+" · la tienes en Plantillas y docs");
@@ -8193,16 +8190,20 @@ function obraCopyRun(pid){
   if(!idx.length){ toast("Elige al menos una fase"); return; }
   const mode = document.querySelector("#obraCpMode button.on").dataset.v;
   const p = state.projects.find(x=>x.id===pid); ensureObra(p); obraSnap(pid);
-  const copia = idx.map(i=>({name:src.obraF[i].name, color:src.obraF[i].color, items:src.obraF[i].items.map(x=>({t:x.t,done:false}))}));
+  const copia = idx.map(i=>({id:crypto.randomUUID(),name:src.obraF[i].name,color:src.obraF[i].color,
+    items:src.obraF[i].items.map(x=>({id:crypto.randomUUID(),...obraTemplateWork(x)}))}));
   if(mode==="replace") p.obraF = copia; else p.obraF.push(...copia);
   copia.forEach((f,i)=>{ if(!f.color) f.color=OBRA_COLORS[(p.obraF.indexOf(f))%OBRA_COLORS.length]; });
   persistSoon(); closeModal(); render(); toast("✓ "+copia.length+" fase"+(copia.length===1?"":"s")+" importada"+(copia.length===1?"":"s")+" — sin marcar, listas para empezar");
+}
+function obraTemplateWork(work){
+  return {t:work.t,desc:work.desc||"",assignee:work.assignee||"",status:"pending",done:false};
 }
 function obraAddFase(pid){
   const el=document.getElementById("obraNewFase"); if(!el||!el.value.trim()) return;
   obraSnap(pid);
   const p=state.projects.find(x=>x.id===pid);
-  p.obraF.push({name:el.value.trim(), color:OBRA_COLORS[p.obraF.length%OBRA_COLORS.length], items:[]});
+  p.obraF.push({id:crypto.randomUUID(),name:el.value.trim(), color:OBRA_COLORS[p.obraF.length%OBRA_COLORS.length], items:[]});
   el.value=""; render();
 }
 function obraDelFase(pid,f){
@@ -9319,7 +9320,7 @@ function saveAsTemplateDo(pid){
   if(vaciar){ c.tasks=[]; c.rooms=[]; c.phases=null; c.total=0; c.payPlan=[]; c.notes=""; if(ModernoProjectNotes.isWorkspace(c.note))delete c.note; c.docs=[]; c.obraPlanos=[]; c.obraAgenda=[]; }
   closeModal();
   c.tasks=cloneTasksWithDeps(c.tasks, t=>{ t.col="pend"; t.done=false; t.assignee=""; t.assignees=[]; t.comments=[]; });
-  (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; delete x.file; }));
+  (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; x.status="pending"; delete x.progress; delete x.file; }));
   c.createdBy=meName(); c.createdAt=new Date().toISOString();
   state.projects.push(c); try{ cloudDirty(); }catch(e){}
   toast("Guardado como plantilla de proyecto — la encontrarás en Plantillas y docs");
@@ -14076,8 +14077,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2030">
 <script src="/finance-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
-<script src="/calendar-ui.js?v=2012"></script>
-<script src="/workspace-views.js?v=2017"></script>
+<script src="/project-work-core.js?v=1"></script>
+<script src="/calendar-ui.js?v=2013"></script>
+<script src="/workspace-views.js?v=2018"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -14099,6 +14101,6 @@ shoppingRoomAddEnhance();
 <script src="/project-drive.js?v=5"></script>
 <script src="/project-finance.js?v=1"></script>
 <script src="/project-finance-chat.js?v=4"></script>
-<script src="/project-studio.js?v=2077"></script>
+<script src="/project-studio.js?v=2078"></script>
 </body>
 </html>
