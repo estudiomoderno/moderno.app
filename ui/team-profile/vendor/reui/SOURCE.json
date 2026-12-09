@@ -327,6 +327,24 @@
       "path": "registry-reui/bases/base/reui/tree.tsx",
       "git_blob": "2c942835fbfc07c6106c900b394aa603a42e5524",
       "adaptation": "Original code from the ReUI Base Nova registry."
+    },
+    "use-mobile.ts": {
+      "path": "hooks/use-mobile.ts",
+      "commit": "34c839ca20c576c99b1eb16739509431f1e5e1aa",
+      "git_blob": "7660780bc561bb8ccf53b94e3e3c04f01fefbac9",
+      "adaptation": "Unchanged viewport hook used by the Base Nova Date Selector."
+    }
+  },
+  "budget_date_selector": {
+    "c-date-selector-2.tsx": {
+      "registry": "https://reui.io/r/base-nova/c-date-selector-2.json",
+      "source_sha256": "79c030b0e78bedf8d6cc3b07fbffc4eb4a5252a53ec6ab4110a4e46abf602b36",
+      "adaptation": "The original Popover, DateSelector and action layout is wired to one editable calendar day, Spanish date text, optional expiry, validation and the isolated portal."
+    },
+    "date-selector.tsx": {
+      "registry": "https://reui.io/r/base-nova/date-selector.json",
+      "source_sha256": "fad781690d0d5600eacbbcd7f8ec397e6ace5b83b30ce78cfda916958b161825",
+      "adaptation": "Local imports, calendar locale and limits, accessible navigation and strict date-entry options. Original calendar controls and period variants are retained."
     }
   },
   "css": "Original Avatar, Button, Button Group Dropdown Menu Scroll Area, Breadcrumb and Card sections of registry/styles/style-nova.css, in layer(base). Theme from styles/globals.css. Original Calendar, Popover, Tooltip, Select, Switch, Tabs and Label sections from the same Nova source. Original Field, Input and Sheet sections from the same Nova source. File Type utility classes are compiled directly from the original ReUI component source.",

@@ -208,7 +208,8 @@ window.ModernoDocumentEditor = (() => {
       series: serie(invoice), brand: draft.brand, issuer: state.emitter.name || state.account.name,
       emitterTaxId: state.emitter.nif, payment: ModernoSettingsCore.paymentIban(state.account, state.emitter, draft),
       customer: draft.clientIdx >= 0 ? String(draft.clientIdx) : '', project: text(draft.projectId),
-      number: draft.num, date: draft.date, endDate: text(invoice ? draft.due : draft.validUntil),
+      number: draft.num, date: text(draft.date), endDate: text(invoice ? draft.due : draft.validUntil),
+      ...budgetDateErrors(draft),
       legend: text(draft.legend), chapterSummary: !!draft.capSummary,
       chapters: groups(draft), summary: measures(draft), costs: costs(draft),
       adjustments: [['disc', 'Descuento'], ['iva', state.account.taxName || 'IVA'], ...(state.irpf ? [['irpf', retLabel()]] : [])]
@@ -243,7 +244,7 @@ window.ModernoDocumentEditor = (() => {
       brand: BRAND[doc.brand]?.name || account.name || state.account.name || 'Estudio',
       issuer: asParty(account, account.name || state.account.name),
       recipient: asParty(client, client?.fiscal || client?.name || source.client || 'Sin destinatario'),
-      dates: [{ label: 'Emisión', value: dateText(doc.date) }, { label: invoice ? 'Vencimiento' : 'Válido hasta', value: dateText(invoice ? doc.due : doc.validUntil) }],
+      dates: [{ label: invoice ? 'Emisión' : 'Fecha de emisión', value: dateText(doc.date) }, { label: invoice ? 'Vencimiento' : 'Válido hasta', value: dateText(invoice ? doc.due : doc.validUntil) }],
       chapters: groups(doc).map(chapter => ({
         ...chapter, items: chapter.items.filter(item => !item.hidden).map(item => ({
           ...item, price: fmt(item.price), quantity: item.quantity + ' ' + item.unit,
@@ -554,6 +555,13 @@ window.ModernoDocumentEditor = (() => {
   function openPreview(kind, savedDocument = null, context = {}) {
     const source = savedDocument || state.draft;
     if (!source || !accessible(kind) || savedDocument && !wsVisible(source.brand) || !savedDocument && source.kind !== kind) return false;
+    if (!savedDocument) {
+      const { dateError, endDateError } = budgetDateErrors(source);
+      if (dateError || endDateError) {
+        toast(dateError || endDateError);
+        return true;
+      }
+    }
     const identity = fileViewIdentity();
     const valid = () => identity === fileViewIdentity() && accessible(kind) && (!context.valid || context.valid())
       && (savedDocument ? (kind === 'factura' ? state.invoices : state.quotes).includes(source) && wsVisible(source.brand) : state.draft === source);

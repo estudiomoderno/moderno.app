@@ -6608,7 +6608,7 @@ function vInvoice(kind, legacy=false){
   if(isF && state.fView!=="nuevo" && !draftMeaningful("factura")) return vInvoiceList();
   const existingDraft=!!(state.draft&&state.draft.kind===kind);
   const d = existingDraft ? state.draft : (state.draft = {
-    kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null
+    kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:isF?new Date().toISOString().slice(0,10):esToIso(hoyEs()), editRef:null
   });
   const nextNum = (function(){
     let mx = isF ? (state.invCounter||0) : (state.quoteCounter||0);
@@ -10161,7 +10161,7 @@ function draftTrack(d=state.draft){ if(d&&typeof d==="object") _draftClean.set(d
 function draftDirty(){
   const d=state.draft;if(!d)return false;
   if(_draftClean.has(d))return _draftClean.get(d)!==draftComparable(d);
-  const today=new Date().toISOString().slice(0,10),vat=state.account&&state.account.vat,ret=retPct();
+  const today=d.kind==="factura"?new Date().toISOString().slice(0,10):esToIso(hoyEs()),vat=state.account&&state.account.vat,ret=retPct();
   return !!((d.lines||[]).length||d.clientIdx>=0||(d.legend||"").trim()||d.projectId!=null||d.due||d.validUntil||d.capSummary||d.editRef||d.fromEntry||d.fromHito||d._draftId||d.brand&&d.brand!=="cm"||d.date&&d.date!==today||
     d.iva&&(d.iva.on!==true||Number(d.iva.pct)!==Number(vat))||d.irpf&&(d.irpf.on!==false||Number(d.irpf.pct)!==Number(ret))||d.disc&&(d.disc.on!==false||Number(d.disc.pct)!==10));
 }
@@ -10492,10 +10492,29 @@ function documentReference(draft){
   if(currentNumber&&Number(currentNumber[1])===Number(draft.num))return draft.editRef;
   return serie(draft.kind==="factura")+"-"+String(draft.num).padStart(4,"0");
 }
+function budgetDateErrors(budget) {
+  if (budget.kind === "factura") return {};
+  function isCivilDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-")) return false;
+    const parsed = new Date(value + "T00:00:00Z");
+    return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+  }
+  const dateError = isCivilDate(budget.date) ? "" : "Introduce una fecha de emisión válida.";
+  let endDateError = "";
+  if (budget.validUntil != null && budget.validUntil !== "") {
+    if (!isCivilDate(budget.validUntil)) endDateError = "Introduce una fecha de validez válida o deja el campo vacío.";
+    else if (!dateError && budget.validUntil < budget.date) endDateError = "La fecha de validez debe ser igual o posterior a la de emisión.";
+  }
+  return { dateError, endDateError };
+}
 function saveDoc(){
   const d=state.draft;
   if(!d)return;
   const isF=d.kind==="factura";
+  if(!isF){
+    const {dateError,endDateError}=budgetDateErrors(d);
+    if(dateError||endDateError){toast(dateError||endDateError);return;}
+  }
   if(isF&&!d.editRef&&d.fromHito){
     const project=state.projects.find(item=>item.id===d.fromHito.pid);
     const milestone=project&&planHitos(project).find(item=>item.id===d.fromHito.hid);
@@ -10677,7 +10696,7 @@ function loadDoc(i,kind){
   }
   state.draft = { ...(Object.hasOwn(doc,'paymentIban')?{paymentIban:doc.paymentIban}:{}), kind, brand:doc.brand, clientIdx:doc.clientIdx, lines:doc.lines.map(l=>({...l})),
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
-    num:+doc.ref.split("-").at(-1), date:doc.date||new Date().toISOString().slice(0,10), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
+    num:+doc.ref.split("-").at(-1), date:doc.date||(isF?new Date().toISOString().slice(0,10):esToIso(hoyEs())), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
   draftTrack(state.draft);
   go(isF?"facturas":"presupuestos");
   if(!isF){ state.qView="nuevo"; render(); }
@@ -10708,7 +10727,7 @@ async function listToQuote(pid,selection){
   state.draft = { kind:"presupuesto", brand:p.brand, clientIdx:cliIdx,
     lines,projectId:pid,
     iva:{on:true,pct:selection.profile.rate}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10},
-    legend:"Presupuesto generado desde las listas de compra de "+p.num+" "+p.name, validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null };
+    legend:"Presupuesto generado desde las listas de compra de "+p.num+" "+p.name, validUntil:"", num:null, date:esToIso(hoyEs()), editRef:null };
   ProjectQuotes.finishTax(selection);
   state.qView = "nuevo";
   toast("✓ Presupuesto generado desde las listas — revisa las líneas y guarda");
@@ -10724,7 +10743,7 @@ function delQuote(i){
 }
 function duplicateQuote(i){
   const q=state.quotes[i];
-  state.draft={kind:"presupuesto",brand:q.brand,clientIdx:q.clientIdx,lines:q.lines.map(l=>({...l})),iva:{...q.iva},irpf:{...q.irpf},disc:{...(q.disc||{on:false,pct:10})},legend:q.legend||"",validUntil:"",num:null,date:new Date().toISOString().slice(0,10),editRef:null};
+  state.draft={kind:"presupuesto",brand:q.brand,clientIdx:q.clientIdx,lines:q.lines.map(l=>({...l})),iva:{...q.iva},irpf:{...q.irpf},disc:{...(q.disc||{on:false,pct:10})},legend:q.legend||"",validUntil:"",num:null,date:esToIso(hoyEs()),editRef:null};
   state.qView="nuevo"; render();
   toast("⧉ Copia de "+q.ref+" lista — cambia el cliente o las líneas y guarda");
 }
