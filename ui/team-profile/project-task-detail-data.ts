@@ -15,6 +15,12 @@ export type TicketDetailsValue = {
   priority: string
   collaboratorIds: string[]
   dueDate: string
+  type: string
+  subtasks: { txt: string; done: boolean }[]
+  dependencies: string[]
+  amount: string
+  createEntry: boolean
 }
+export const TASK_TYPES = ["Diseño", "Desarrollo", "Reunión", "Entrega", "Revisión", "Contabilidad", "Incidencia", "Otro"]
 export type TicketSelectOption<TValue> = { value: TValue; label: string }
 export type SupportMember = { id: string; name: string; role?: string; initials: string; src?: string }

@@ -66,6 +66,8 @@ type SupportAssignee = SupportTicket["assignee"]`)
   .replace(/const SLA_STATE_LABEL[\s\S]*?(?=const CARD_STATE_CLASSNAME)/, '')
   .replace('function BoardToolbar() {', 'function BoardToolbar({ filter, setFilter, ...props }: ProjectTaskBoardProps & { filter: ProjectTaskBoardProps["initialFilter"]; setFilter: ProjectTaskBoardProps["onFilter"] }) {')
   .replace('Support escalation toolbar', 'Barra de tareas').replace('Board actions', 'Acciones del tablero')
+  .replace('flex flex-col gap-3 md:flex-row md:items-center md:justify-between', 'flex min-w-0 items-center justify-between gap-3')
+  .replace('flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end', 'ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2')
   .replace('          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="FilterIcon"', '          <BoardFilters {...props} value={filter} onValueChange={setFilter}>\n          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="FilterIcon"')
   .replace('            Filters\n          </Button>', '            Filtros\n          </Button>\n          </BoardFilters>')
   .replace('          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="PlusIcon"', '          <Button type="button" variant="outline" size="sm" onClick={() => props.onNew()}>\n            <IconPlaceholder\n              lucide="PlusIcon"')
@@ -114,6 +116,10 @@ export function KanbanBoard(props: ProjectTaskBoardProps) {
   }
 `)
   .replace('<BoardToolbar />', '<BoardToolbar {...props} filter={filter} setFilter={changeFilter} />')
+  .replace('mx-auto flex w-full max-w-[1280px] flex-col gap-4', 'flex w-full min-w-0 flex-col gap-4')
+  .replace('className="min-w-max"', 'className="w-full min-w-0"')
+  .replace('className="flex w-max items-start gap-5 p-1"', 'className="grid w-full min-w-[68.25rem] grid-cols-4 items-start gap-5 p-1"')
+  .replace('w-64 shrink-0 self-start', 'w-full min-w-0 self-start')
   .replace('        onValueChange={setTicketsByColumn}', `        onValueChange={setTicketsByColumn}
         restoreOnCancel
         onValueCommit={(columns, meta) => {

@@ -1,14 +1,19 @@
-import { useState, type FormEvent, type ReactNode } from "react"
-import { CalendarIcon, MapPinIcon, PaperclipIcon } from "lucide-react"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { CalendarIcon, EllipsisIcon, MapPinIcon, PaperclipIcon, Trash2Icon } from "lucide-react"
+import { DeleteTask } from "./licensed/project-task-detail/delete-task"
 import { EditableDetailRow } from "./licensed/project-task-detail/editable-detail-row"
 import {
   CollaboratorList, CollaboratorsCombobox, DatePickerEditor, DetailValue, formatDueDate,
   PriorityValue, SelectEditor, StatusBadge, TicketDetailsSheet,
 } from "./licensed/project-task-detail/ticket-details-sheet"
 import { PRIORITY_OPTIONS, STATUS_OPTIONS, type SupportMember, type TicketDetailsValue } from "./project-task-detail-data"
+import { ProjectTaskAdvanced, type TaskDependency } from "./project-task-advanced"
+import { ProjectTaskAttachments, type TaskFile } from "./project-task-attachments"
+import type { FileWithPreview } from "./hooks/use-file-upload"
 import { Button } from "./vendor/reui/button"
 import { InputGroupInput, InputGroupTextarea } from "./vendor/reui/input-group"
 import { Textarea } from "./vendor/reui/textarea"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./vendor/reui/dropdown-menu"
 
 type Comment = { cid?: string; who: string; when: string; txt: string }
 type Field = keyof TicketDetailsValue
@@ -17,20 +22,31 @@ type Props = {
   container: HTMLElement
   initial: TicketDetailsValue
   creating: boolean
+  staging?: boolean
   fromPhoto?: boolean
+  onPlan?: boolean
+  locale: string
   members: SupportMember[]
   comments: Comment[]
-  files: { name: string; available: boolean }[]
+  files: TaskFile[]
+  pendingFiles: File[]
+  dependencies: TaskDependency[]
+  finance: boolean
   location: Location | null
   canLocate: boolean
   canEditLocation: boolean
   finalFocus: () => HTMLElement | null
   onClose: () => void
-  onSave: (changes: Partial<TicketDetailsValue>, confirmed?: boolean, locate?: boolean) => Promise<TicketDetailsValue>
+  onSave: (changes: Partial<TicketDetailsValue>, confirmed: boolean, locate: boolean, pending: File[]) => Promise<TicketDetailsValue>
   onComment: (value: string) => Promise<Comment[]>
   onFile: (index: number) => void
+  onDownload: (index: number) => void
+  onResolveFile: (index: number) => Promise<string | null>
+  onAddFiles: (files: File[]) => Promise<TaskFile[]>
+  onRemoveFile: (index: number) => Promise<TaskFile[]>
   onLocation: (action: "view" | "locate" | "remove") => Promise<Location | null>
-  onMore: () => void
+  onDelete?: () => Promise<void>
+  onCalendar: (title: string, due: string) => void
 }
 
 export function ProjectTaskDetail(props: Props) {
@@ -45,7 +61,18 @@ export function ProjectTaskDetail(props: Props) {
   const [comments, setComments] = useState(props.comments)
   const [comment, setComment] = useState("")
   const [location, setLocation] = useState(props.location)
-  const busy = pending !== null
+  const [files, setFiles] = useState(props.files)
+  const [selected, setSelected] = useState<FileWithPreview[]>([])
+  const [stagedFiles, setStagedFiles] = useState(props.pendingFiles)
+  const [uploadKey, resetUploads] = useState(0)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState("")
+  const attachLock = useRef(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState("")
+  const busy = pending !== null || uploading || deleting
+  useEffect(() => { setComments(props.comments) }, [props.comments])
 
   function update<K extends Field>(key: K, value: TicketDetailsValue[K]) {
     setDraft(current => ({ ...current, [key]: value }))
@@ -74,7 +101,7 @@ export function ProjectTaskDetail(props: Props) {
     setPending(fields)
     setError("")
     try {
-      const saved = await props.onSave(create ? draft : Object.fromEntries(fields.map(key => [key, draft[key]])), confirmed, locate)
+      const saved = await props.onSave(create ? draft : Object.fromEntries(fields.map(key => [key, draft[key]])), confirmed, locate, stagedFiles)
       setDetails(saved)
       setDraft(current => ({ ...saved, ...Object.fromEntries(editing.filter(key => !fields.includes(key)).map(key => [key, current[key]])) }))
       setEditing(current => current.filter(key => !fields.includes(key)))
@@ -85,6 +112,43 @@ export function ProjectTaskDetail(props: Props) {
     } finally {
       setPending(null)
     }
+  }
+  async function upload(selection: FileWithPreview[]) {
+    if (attachLock.current || busy || creating || selection.length === 0) return
+    attachLock.current = true
+    setUploading(true)
+    setUploadError("")
+    try {
+      const next = await props.onAddFiles(selection.flatMap(item => item.file instanceof File ? [item.file] : []))
+      setFiles(next)
+      setSelected([])
+      setStagedFiles([])
+      resetUploads(value => value + 1)
+    } catch (reason) {
+      setUploadError(reason instanceof Error ? reason.message : "No se pudieron guardar los archivos.")
+    } finally { attachLock.current = false; setUploading(false) }
+  }
+  function chooseFiles(next: FileWithPreview[]) {
+    const added = next.some(item => !selected.some(previous => previous.id === item.id)) && next.length > stagedFiles.length
+    setSelected(next)
+    setStagedFiles(next.flatMap(item => item.file instanceof File ? [item.file] : []))
+    if (added && !creating) void upload(next)
+  }
+  async function removeFile(index: number) {
+    if (busy) return
+    setPending([])
+    setUploadError("")
+    try { setFiles(await props.onRemoveFile(index)) }
+    catch (reason) { setUploadError(reason instanceof Error ? reason.message : "No se pudo quitar el adjunto.") }
+    finally { setPending(null) }
+  }
+  async function deleteTask() {
+    if (!props.onDelete || deleting) return
+    setDeleting(true)
+    setDeleteError("")
+    try { await props.onDelete(); setDeleteOpen(false); setOpen(false) }
+    catch (reason) { setDeleteError(reason instanceof Error ? reason.message : "No se pudo eliminar la tarea.") }
+    finally { setDeleting(false) }
   }
   function row(key: Field) {
     return {
@@ -125,12 +189,23 @@ export function ProjectTaskDetail(props: Props) {
   const locationActionsDisabled = busy || editing.length > 0 || Boolean(comment.trim())
   const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void save(editing, creating) }
 
-  return (
+  const incident = draft.type === "Incidencia"
+  const headerActions = props.onDelete && <DropdownMenu>
+    <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label="Acciones de la tarea" disabled={locationActionsDisabled} />}>
+      <EllipsisIcon aria-hidden="true" />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent container={container} align="end">
+      <DropdownMenuItem variant="destructive" onClick={() => { setDeleteError(""); setDeleteOpen(true) }}><Trash2Icon /> Eliminar tarea</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+
+  return (<>
     <TicketDetailsSheet sheetOpen={open} onOpenChange={next => { if (!next) close() }}
       onOpenChangeComplete={next => { if (!next) props.onClose() }} finalFocus={props.finalFocus}
-      container={container} title={creating ? props.fromPhoto ? "Crear tarea desde la foto" : "Crear tarea aquí" : "Detalle de tarea"}
+      container={container} headerActions={headerActions}
+      title={creating ? props.fromPhoto ? incident ? "Crear incidencia desde la foto" : "Crear tarea desde la foto" : props.onPlan ? "Crear tarea aquí" : incident ? "Nueva incidencia" : "Nueva tarea" : incident ? "Detalle de incidencia" : "Detalle de tarea"}
       handleSubmit={submit} canSave={creating || editing.length > 0} isSaving={busy}
-      saveLabel={creating ? "Crear tarea" : "Guardar cambios"}>
+      saveLabel={creating ? props.staging ? "Guardar en la visita" : "Crear tarea" : "Guardar cambios"}>
       <div className="flex flex-col gap-0">
         <EditableDetailRow label="Nombre de la tarea" {...row("title")}
           display={<DetailValue><span title={details.title}>{details.title || "Sin nombre"}</span></DetailValue>}
@@ -143,8 +218,8 @@ export function ProjectTaskDetail(props: Props) {
           renderEdit={active => <InputGroupTextarea aria-label="Descripción" value={draft.description} rows={3} maxLength={8000}
             disabled={!active} onChange={event => update("description", event.target.value)} />} />
         <EditableDetailRow label="Fecha límite" {...row("dueDate")}
-          display={<DetailValue icon={<CalendarIcon className="size-4" aria-hidden="true" />}>{details.dueDate ? formatDueDate(details.dueDate) : "Sin fecha"}</DetailValue>}
-          renderEdit={active => <DatePickerEditor id="sheet-9-due-date" container={container} value={draft.dueDate}
+          display={<DetailValue icon={<CalendarIcon className="size-4" aria-hidden="true" />}>{details.dueDate ? formatDueDate(details.dueDate, props.locale) : "Sin fecha"}</DetailValue>}
+          renderEdit={active => <DatePickerEditor id="sheet-9-due-date" container={container} value={draft.dueDate} locale={props.locale}
             disabled={!active} onValueChange={value => update("dueDate", value)} />} />
         <EditableDetailRow label="Estado" {...row("status")} display={<StatusBadge status={details.status} />}
           renderEdit={active => <SelectEditor id="sheet-9-status" container={container} value={draft.status}
@@ -159,15 +234,17 @@ export function ProjectTaskDetail(props: Props) {
           renderEdit={active => <CollaboratorsCombobox container={container} members={members}
             selectedMemberIds={draft.collaboratorIds} disabled={!active} onValueChange={value => update("collaboratorIds", value)} />} />
       </div>
+      <ProjectTaskAdvanced {...{ container, details, draft, row, update }} dependencies={props.dependencies} finance={props.finance}
+        onCalendar={() => props.onCalendar(details.title, details.dueDate)} />
       {error && <p role="alert" className="mx-4 mt-2 text-sm text-destructive">{error}</p>}
       {confirmFields && <Button type="button" className="mx-4 mt-2 self-start" variant="outline" size="sm"
         disabled={busy} onClick={() => { setConfirmFields(null); void save(confirmFields, creating, true) }}>Cambiar estado igualmente</Button>}
       {(location || props.canLocate) && <DetailSection title="Ubicación en plano" icon={<MapPinIcon className="size-4" aria-hidden="true" />}>
         {location && <p className="text-muted-foreground text-sm">{location.name} · Página {location.page}</p>}
-        {creating && props.fromPhoto && props.canLocate && <div className="flex flex-col items-start gap-2">
+        {creating && (props.staging || props.fromPhoto) && props.canLocate && <div className="flex flex-col items-start gap-2">
           <Button type="button" size="sm" variant="outline" disabled={busy}
             onClick={() => void save(editing, true, false, true)}>Ubicar en plano</Button>
-          <p className="text-muted-foreground text-xs">La tarea se guarda antes de elegir el punto.</p>
+          {!props.staging && <p className="text-muted-foreground text-xs">La tarea se guarda antes de elegir el punto.</p>}
         </div>}
         {!creating && <div className="flex flex-wrap gap-2">
           {location?.available && <Button type="button" size="sm" variant="secondary" disabled={locationActionsDisabled}
@@ -178,7 +255,13 @@ export function ProjectTaskDetail(props: Props) {
             onClick={() => void changeLocation("remove")}>Quitar ubicación</Button>}
         </div>}
       </DetailSection>}
-      {!creating && <DetailSection title="Comentarios">
+      <DetailSection title="Archivos adjuntos" icon={<PaperclipIcon className="size-4" aria-hidden="true" />}>
+        <ProjectTaskAttachments key={uploadKey} {...{ files, selected, creating, uploading }} pending={creating ? props.pendingFiles : []}
+          disabled={busy} error={uploadError} onFilesChange={chooseFiles} onRetry={() => void upload(selected)}
+          onRemove={index => void removeFile(index)} onOpen={props.onFile} onDownload={props.onDownload} onResolve={props.onResolveFile} />
+        {uploadError && <p role="alert" className="text-destructive text-sm">{uploadError}</p>}
+      </DetailSection>
+      <DetailSection title="Comentarios">
         {comments.map((entry, index) => <div key={entry.cid || index} className="py-0.5 text-sm leading-snug">
           <div className="flex flex-wrap items-baseline gap-2"><strong className="font-medium">{entry.who}</strong><span className="text-muted-foreground text-xs">{entry.when}</span></div>
           <p className="whitespace-pre-wrap break-words">{entry.txt}</p>
@@ -188,19 +271,11 @@ export function ProjectTaskDetail(props: Props) {
             value={comment} disabled={busy} onChange={event => setComment(event.target.value)} />
           <Button type="submit" className="self-end" size="sm" variant="secondary" disabled={busy || !comment.trim()}>Comentar</Button>
         </form>
-      </DetailSection>}
-      {props.files.length > 0 && <DetailSection title="Archivos adjuntos" icon={<PaperclipIcon className="size-4" aria-hidden="true" />}>
-        {props.files.map((file, index) => <Button key={index} type="button" size="sm" variant="ghost" className="justify-start"
-          disabled={!file.available} title={file.name} onClick={() => props.onFile(index)}>
-          <span className="truncate">{file.name}</span>
-        </Button>)}
-      </DetailSection>}
-      {!creating && <div className="mt-1 flex justify-start px-1">
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground h-8 gap-1.5"
-          disabled={locationActionsDisabled} onClick={props.onMore}>Más opciones</Button>
-      </div>}
+      </DetailSection>
     </TicketDetailsSheet>
-  )
+    {props.onDelete && <DeleteTask container={container} open={deleteOpen} onOpenChange={setDeleteOpen} deleting={deleting}
+      name={details.title} error={deleteError} onDelete={() => void deleteTask()} />}
+  </>)
 }
 
 function DetailSection({ title, icon, children }: { title: string; icon?: ReactNode; children: ReactNode }) {

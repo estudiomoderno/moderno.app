@@ -5106,8 +5106,7 @@ function calDayMenu(iso){
 }
 function calAddTask(iso){
   const pid=+document.getElementById("cdP").value; if(!pid){ toast("Elige un proyecto"); return; }
-  closeModal(); taskModal(pid,-1);
-  setTimeout(()=>{ const e=document.getElementById("tkDue"); if(e) e.value=iso; const t=document.getElementById("tkTitle"); if(t) t.focus(); },30);
+  closeModal(); taskModal(pid,-1,"pend",{due:iso});
 }
 function calAddFase(iso){
   const pid=+document.getElementById("cdP").value; if(!pid){ toast("Elige un proyecto"); return; }
@@ -9630,7 +9629,6 @@ async function portalProjFileView(pid,i){
 }
 function setStatus(id,s){ state.projects.find(p=>p.id===id).status=s; render(); }
 
-let tk = null;
 /* Asignación múltiple: t.assignees = [nombres]; t.assignee = responsable principal (el primero) por compatibilidad */
 function taskAssignees(t){
   if(!t) return [];
@@ -9667,13 +9665,6 @@ function teamOptions(sel){
   const me=meName(), mm=meMail();
   return teamMembers().map(u=>{ const yo=(mm&&(u.email||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")===mm)||u.name===me;
     return `<option value="${(u.name||"").replace(/"/g,"&quot;")}" ${sel===u.name?"selected":""}>${yo?"(Yo) ":""}${u.name}</option>`; }).join("");
-}
-function tkToggleWho(btn){
-  const tk=state._tk; if(!tk) return;
-  const name=btn.dataset.who; let arr=taskAssignees(tk);
-  if(arr.includes(name)) arr=arr.filter(x=>x!==name); else arr=arr.concat([name]);
-  taskSetAssignees(tk, arr);
-  const box=btn.parentElement; [...box.querySelectorAll("button")].forEach(b=>{ const on=arr.includes(b.dataset.who); b.classList.toggle("on",on); b.textContent=b.textContent.replace(" ★","")+((on&&arr[0]===b.dataset.who&&arr.length>1)?" ★":""); });
 }
 /* ===== Dependencias entre tareas =====
    t.id (estable) · t.deps = [ids de tareas del mismo proyecto que deben terminar antes]. Bloqueo SUAVE: avisa, nunca impide. */
@@ -9787,81 +9778,8 @@ function taskImportRun(pid){
   const before=projectChangeStart(p);p.tasks.push(...nuevas);projectChangeEnd(p,before); state._tiSel={}; persistSoon(); closeModal(); render();
   toast("＋ "+nuevas.length+" tarea"+(nuevas.length===1?"":"s")+" importada"+(nuevas.length===1?"":"s")+" de "+sp.num+" — sin asignar");
 }
-function tkToggleDep(id, el){ const S=new Set(tk.deps||[]); if(S.has(id)) S.delete(id); else S.add(id); tk.deps=[...S]; el.classList.toggle("on",S.has(id)); const c=document.getElementById("tkDepCount"); if(c) c.textContent=tk.deps.length?tk.deps.length+" seleccionada"+(tk.deps.length===1?"":"s"):""; }
-function taskModal(pid,idx,col){
-  const p = state.projects.find(x=>x.id===pid); ensureTaskIds(p);
-  const src = idx>=0 ? p.tasks[idx] : {title:"",type:"Diseño",col:col||"pend",amount:null,acc:false,id:Date.now()+Math.floor(Math.random()*1000)};
-  tk = { subs:(src.subs||[]).map(s=>({...s})), files:[...(src.files||[])], comments:(src.comments||[]).map(c=>({...c})), assignee:src.assignee||"", assignees:taskAssignees(src), due:src.due||"", deps:[...(src.deps||[])], id:src.id }; state._tk=tk; state._tkCtx={pid,idx};
-  const otras=p.tasks.filter(t=>t.id!==src.id);
-  const depsHtml = otras.length ? `<label>Depende de… <span id="tkDepCount" style="color:var(--ink-faint)">${tk.deps.length?tk.deps.length+" seleccionada"+(tk.deps.length===1?"":"s"):""}</span> <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— no debería empezar hasta que terminen</small></label>
-    <div class="opt-pills" id="tkDeps" style="flex-wrap:wrap">${otras.map(t=>{ const cyc=depWouldCycle(p,src.id,t.id) && !tk.deps.includes(t.id); const path=cyc?depCyclePath(p,src.id,t.id):[]; const on=tk.deps.includes(t.id);
-      return `<button type="button" class="${on?"on":""}" ${cyc?`disabled style="opacity:.45;cursor:not-allowed" title="Crearía un bucle: ${path.concat([src.title||"esta tarea"]).join(" → ")}. Una cadena de dependencias no puede volver a su origen."`:`title="${taskDone(t)?"Ya terminada":KCOLS.find(k=>k[0]===t.col)?.[1]||""}"`} onclick="${cyc?"":`tkToggleDep(${t.id},this)`}">${taskDone(t)?"✓ ":""}${t.title}${cyc?" ⟲":""}</button>`; }).join("")}</div>
-    ${taskBlocked(p,src)?`<p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0">🔒 En espera de: ${taskBlockers(p,src).map(d=>d.title).join(", ")}. No pasa a En progreso hasta que terminen, salvo que lo confirmes expresamente.</p>`:""}
-    ${taskDateConflicts(p,src).length?`<p style="font-size:11px;color:var(--red-ink);margin:4px 0 0">⚠ Su fecha límite es anterior a la de ${taskDateConflicts(p,src).map(d=>d.title+" ("+isoToEs(d.due)+")").join(", ")}: no cuadra con sus dependencias.</p>`:""}` : "";
-  const team = state.clients.filter(c=>c.type==="Team");
-  modal(`<h3>${idx>=0?"Editar tarea":"Nueva tarea"}</h3>
-  <label>Título</label><input id="tkTitle" value="${src.title}" placeholder="Ej: 1º pago">
-  <label class="task-important-option"><input type="checkbox" id="tkImportant" ${src.important?'checked':''}> Marcar como importante</label>
-  <label>Estado</label><div class="opt-pills" id="tkCol">${KCOLS.map(([k,l])=>`<button class="${src.col===k?'on':''}" data-v="${k}">${l}</button>`).join("")}</div>
-  <label>Tipo</label><div class="opt-pills" id="tkType">${["Diseño","Desarrollo","Reunión","Entrega","Revisión","Contabilidad","Otro"].map(x=>`<button class="${src.type===x?'on':''}" data-v="${x}">${x}</button>`).join("")}</div>
-  <div class="row2">
-    <div><label>Fecha límite</label><input id="tkDue" type="date" value="${tk.due}">
-      <button class="btn btn-ghost" style="margin-top:6px;font-size:11px;padding:5px 10px" title="Genera una invitación .ics para tu calendario" onclick="addToCalMenu((document.getElementById('tkTitle')&&document.getElementById('tkTitle').value)||'Tarea',(document.getElementById('tkDue')&&document.getElementById('tkDue').value)||null)">📅 Añadir a mi calendario</button></div>
-    <div><label>Asignado a</label>
-    <div class="opt-pills" id="tkWho" style="flex-wrap:wrap">${(function(){ const me=meName(), mm=meMail(); const sel=taskAssignees(tk);
-      return teamMembers().map(u=>{ const yo=(mm&&(u.email||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")===mm)||u.name===me; const on=sel.includes(u.name);
-        return `<button type="button" class="${on?"on":""}" data-who="${(u.name||"").replace(/"/g,"&quot;")}" onclick="tkToggleWho(this)">${yo?"(Yo) ":""}${u.name}${on&&sel[0]===u.name&&sel.length>1?" ★":""}</button>`; }).join(""); })()}</div>
-    <small style="font-size:10px;color:var(--ink-faint)">Pulsa para añadir o quitar personas · ★ responsable principal (el primero elegido)</small><small style="font-size:10px;color:var(--ink-faint)">Personas del equipo</small></div>
-  </div>
-  <label>Subtareas <span id="tkSubCount" style="color:var(--ink-faint)">${tk.subs.filter(s=>s.done).length}/${tk.subs.length}</span></label>
-  <div id="tkSubs"></div>
-  <div style="display:flex;gap:6px;margin-top:6px"><input id="tkNewSub" placeholder="Añadir subtarea…" onkeydown="if(event.key==='Enter')tkAddSub()"><button class="btn btn-ghost" onclick="tkAddSub()">＋</button></div>
-  ${depsHtml}
-  ${_accessRole==='colaborador'?'':`<label>Presupuestado (€)</label><input id="tkAmt" type="number" value="${src.amount??""}" placeholder="0">`}
-  <label>Adjuntos</label>
-  <div id="tkFiles"></div>
-  <label class="btn btn-ghost" style="width:100%;justify-content:center;cursor:pointer;background:var(--card)">${ico("adjunto")} Añadir adjunto
-    <input type="file" multiple style="display:none" onchange="tkAddFiles(this.files);this.value=''"></label>
-  ${_accessRole==='colaborador'?'':`<label style="display:flex;align-items:center;gap:10px;margin-top:14px">Generar entrada en contabilidad para esta tarea
-  <div class="switch ${src.acc?'on':''}" id="tkAcc" onclick="this.classList.toggle('on')"></div></label>`}
-  <label>💬 Comentarios</label>
-  <div id="tkComments"></div>
-  <div style="display:flex;gap:6px;margin-top:6px">
-    <span class="dot" style="background:var(--gold);border-radius:8px;width:30px;height:34px;display:grid;place-items:center;font-weight:900;flex-shrink:0">${(meName()||"?")[0].toUpperCase()}</span>
-    <input id="tkNewCom" placeholder="Añade un comentario…" onkeydown="if(event.key==='Enter')tkAddCom()">
-    <button class="btn btn-ghost" onclick="tkAddCom()">Comentar</button>
-  </div>
-  <div class="modal-foot">${idx>=0?`<button class="danger" onclick="delTask(${pid},${idx})">Eliminar tarea</button>`:""}
-  <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
-  <button class="btn btn-dark" onclick="saveTask(${pid},${idx})">Guardar</button></div>`);
-  pills("tkCol"); pills("tkType"); tkDrawSubs(); tkDrawFiles(); tkDrawComments();
-}
-function tkAddSub(){
-  const i=document.getElementById("tkNewSub");
-  if(!i.value.trim()) return;
-  tkReadSubs();
-  tk.subs.push({txt:i.value.trim(),done:false}); i.value="";
-  tk.subs.push({txt:"",done:false});            // línea siguiente lista para seguir escribiendo
-  tkDrawSubs(); tkFocusSub(tk.subs.length-1);
-}
-function tkSubEnter(i){
-  tkReadSubs();
-  if(!(tk.subs[i]&&(tk.subs[i].txt||"").trim())) return;     // línea vacía: no crea otra
-  tk.subs.splice(i+1,0,{txt:"",done:false});
-  tkDrawSubs(); tkFocusSub(i+1);
-}
-function tkFocusSub(i){
-  const el=document.querySelectorAll("#tkSubs .entry input[type=text]")[i];
-  if(el){ el.focus(); try{ el.setSelectionRange(el.value.length,el.value.length); }catch(e){} }
-}
-function tkDrawSubs(){
-  document.getElementById("tkSubs").innerHTML = tk.subs.map((s,i)=>`
-    <div class="entry" style="background:var(--white);padding:8px 10px">
-      <input type="checkbox" ${s.done?"checked":""} onchange="tkReadSubs();tk.subs[${i}].done=this.checked;tkDrawSubs()" style="width:auto">
-      <input type="text" value="${(s.txt||"").replace(/"/g,"&quot;")}" placeholder="Escribe la subtarea…" onchange="tk.subs[${i}].txt=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();tkSubEnter(${i})}" style="flex:1;border:none;background:transparent;outline:none;font-size:12.5px;${s.done?'text-decoration:line-through;color:var(--ink-faint)':''}">
-      <button style="margin-left:auto;color:var(--ink-faint)" onclick="tkReadSubs();tk.subs.splice(${i},1);tkDrawSubs()">✕</button>
-    </div>`).join("") || `<div style="font-size:12px;color:var(--ink-faint)">Sin subtareas</div>`;
-  const c=document.getElementById("tkSubCount"); if(c) c.textContent = tk.subs.filter(s=>s.done).length+"/"+tk.subs.length;
+function taskModal(pid,idx,col,defaults){
+  return window.ModernoProjectStudio?.openTask(pid,idx,col,defaults);
 }
 /* Adjuntos de tarea (v3.21): se suben a la nube como los archivos de proyecto y se abren con un clic.
    Antes solo se guardaba el nombre; esos adjuntos antiguos se muestran como «solo nombre». */
@@ -9872,36 +9790,6 @@ function tkFileObj(f,p){
   }
   return f||{name:'archivo'};
 }
-function tkDrawFiles(){
-  const box=document.getElementById("tkFiles"); if(!box) return;
-  const project=state.projects.find(p=>p.id===state._tkCtx?.pid);
-  box.innerHTML = tk.files.map((f0,i)=>{ const f=tkFileObj(f0,project); const ok=!!(f.url||f.data),label=ModernoDaily.escape(f.name||'Archivo');
-    const name=`<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>`;
-    const est = f.subiendo ? `<small style="color:var(--ink-faint)"><span class="lg-spin"></span> subiendo…</small>`
-              : ok ? `<small style="color:var(--ink-faint)">${(f.type||"").startsWith("image/")?"imagen":(f.type==="application/pdf"?"PDF":"abrir")} ↗</small>`
-              : `<small style="color:var(--ink-faint)" title="Se guardó solo el nombre en una versión anterior: vuelve a subirlo">solo nombre</small>`;
-    return `<div class="entry" style="background:var(--white);padding:7px 10px;font-size:12px;gap:8px;${ok?"cursor:pointer":""}" ${ok?`onclick="tkOpenFile(${i})" title="Abrir ${label}"`:""}>${ico("adj_archivo")} ${name} ${est}<button style="margin-left:auto;color:var(--ink-faint)" title="Quitar adjunto" onclick="event.stopPropagation();tk.files.splice(${i},1);tkDrawFiles()">✕</button></div>`; }).join("") || "";
-}
-async function tkOpenFile(i){
-  const context=state._tkCtx,raw=tk.files[i],project=state.projects.find(p=>p.id===context?.pid),f=tkFileObj(raw,project);
-  return taskOpenAttachment(f,()=>context===state._tkCtx&&tk?.files?.[i]===raw&&fileSrc(tkFileObj(raw,project))===fileSrc(f));
-}
-function tkAddFiles(list){
-  const arr=[...(list||[])]; if(!arr.length) return;
-  const ctx=state._tkCtx; const files=tk.files;
-  arr.forEach(f=>{
-    const fo={name:f.name, type:f.type||"", size:f.size||0, url:null, subiendo:true};
-    files.push(fo); tkDrawFiles();
-    fileUp(f).then(u=>{
-      if(u==null){ const k=files.indexOf(fo); if(k>=0) files.splice(k,1); toast("⚠ No se pudo guardar «"+f.name+"»"); }
-      else { fo.url=u; delete fo.subiendo; }
-      if(tk && tk.files===files) tkDrawFiles();
-      /* si la tarea ya se guardó mientras subía, el objeto es el mismo: se persiste ahora */
-      try{ const p=ctx&&state.projects.find(x=>x.id===ctx.pid); const t=p&&ctx.idx>=0&&p.tasks[ctx.idx]; if(t&&t.files===files) persistSoon(); }catch(e){}
-    });
-  });
-}
-function tkTask(){ const c=state._tkCtx; if(!c||c.idx<0) return null; const p=state.projects.find(x=>x.id===c.pid); return p&&p.tasks[c.idx]||null; }
 function tkMergeComments(a,b){
   const out=[]; const seen=new Set();
   [...(a||[]),...(b||[])].forEach(c=>{ const k=c.cid||(c.who+"|"+c.when+"|"+c.txt); if(seen.has(k)) return; seen.add(k); out.push(c); });
@@ -9912,61 +9800,9 @@ function taskComment(value){
   const now=new Date();
   return {cid:now.getTime()+"-"+Math.random().toString(36).slice(2,7), who:meName(), txt:value.trim(), when:hoyEs()+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"), ts:now.getTime()};
 }
-function tkAddCom(){
-  const i=document.getElementById("tkNewCom"); if(!i.value.trim())return;
-  const c=taskComment(i.value);
-  tk.comments.push(c); i.value="";
-  const t=tkTask();
-  if(t){ t.comments=tkMergeComments(t.comments,[c]); tk.comments=tkMergeComments(tk.comments,t.comments); persistSoon(); try{ cloudDirty(); }catch(e){} }   // se guarda al instante: los compañeros lo ven aunque no pulses Guardar
-  tkDrawComments();
+function tkRefreshFromCloud(){
+  if(typeof ModernoProjectTaskDetail!=="undefined")ModernoProjectTaskDetail.refreshComments();
 }
-/* Si llega un cambio de la nube con el modal de tarea abierto, se refrescan los comentarios sin cerrar nada */
-function tkRefreshFromCloud(){ try{ const t=tkTask(); if(!t||!document.getElementById("tkComments")) return; tk.comments=tkMergeComments(tk.comments,t.comments); tkDrawComments(); }catch(e){} }
-function tkDrawComments(){
-  document.getElementById("tkComments").innerHTML = tk.comments.map(c=>`
-    <div class="entry" style="background:var(--white);align-items:flex-start">
-      <span style="background:var(--gold);border-radius:7px;width:24px;height:24px;display:grid;place-items:center;font-weight:900;font-size:11px;flex-shrink:0">${c.who[0]}</span>
-      <div><b style="font-size:12px">${c.who}</b> <small style="color:var(--ink-faint)">· ${c.when}</small><br>${c.txt}</div>
-    </div>`).join("") || `<div style="font-size:12px;color:var(--ink-faint)">Aún no hay comentarios. Empieza la conversación.</div>`;
-}
-function tkReadSubs(){ try{ [...document.querySelectorAll("#tkSubs .entry input[type=text]")].forEach((inp,i)=>{ if(tk.subs[i]) tk.subs[i].txt=inp.value; }); }catch(e){} }
-function tkSyncSubs(){
-  /* Recoge lo escrito en los campos aunque no se haya pulsado Enter ni salido del campo */
-  try{
-    [...document.querySelectorAll("#tkSubs .entry input[type=text]")].forEach((inp,i)=>{ if(tk.subs[i]) tk.subs[i].txt=inp.value; });
-    const n=document.getElementById("tkNewSub"); if(n && n.value.trim()){ tk.subs.push({txt:n.value.trim(),done:false}); n.value=""; }
-    tk.subs=tk.subs.filter(s=>(s.txt||"").trim());
-  }catch(e){}
-}
-function saveTask(pid,idx){
-  const p = state.projects.find(x=>x.id===pid);
-  const changeBefore=typeof projectChangeStart==='function'?projectChangeStart(p):null;
-  tkSyncSubs();
-  const nt = { title:document.getElementById("tkTitle").value||"Tarea",
-    col:document.querySelector("#tkCol .on").dataset.v, type:document.querySelector("#tkType .on").dataset.v,
-    amount:+(document.getElementById("tkAmt")?.value)||null, acc:!!document.getElementById("tkAcc")?.classList.contains("on"),
-    due:document.getElementById("tkDue").value, assignee:(taskAssignees(tk)[0]||""), assignees:taskAssignees(tk), subs:tk.subs, files:tk.files, comments:tkMergeComments(idx>=0&&p.tasks[idx]?p.tasks[idx].comments:[], tk.comments),
-    id: tk.id || (idx>=0&&p.tasks[idx]&&p.tasks[idx].id) || Date.now(), deps:(tk.deps||[]).filter(d=>d!==tk.id && p.tasks.some(t=>t.id===d)) };
-  if(idx>=0)for(const key of ['description','planLocation'])if(Object.hasOwn(p.tasks[idx],key))nt[key]=p.tasks[idx][key];
-  if(_accessRole==='colaborador'){delete nt.amount;delete nt.acc;}
-  nt.deps = nt.deps.filter(d=>!depWouldCycle(p,nt.id,d) || (idx>=0&&(p.tasks[idx].deps||[]).includes(d)));
-  nt.important=Boolean(document.getElementById("tkImportant")?.checked);
-  const prevCol = idx>=0 ? p.tasks[idx].col : "pend";
-  let pedirOk=false;
-  if(nt.col!=="pend" && prevCol==="pend" && taskBlocked(p,nt)){ pedirOk=nt.col; nt.col="pend"; }
-  if(idx>=0) p.tasks[idx]=nt; else p.tasks.push(nt);
-  if(typeof projectChangeEnd==='function')projectChangeEnd(p,changeBefore);
-  state._tkCtx=null;
-  if(pedirOk){ const dest=pedirOk; closeModal(); render(); taskBlockConfirm(p,nt,()=>{ const before=projectChangeStart(p);nt.col=dest;projectChangeEnd(p,before); render(); if(dest==="listo") taskReleaseCheck(p,nt); }); return; }
-  const dc=taskDateConflicts(p,nt); if(dc.length) toast("⚠ Fecha límite anterior a la de "+dc.map(d=>d.title).join(", "));
-  if(taskDone(nt) && prevCol!=="listo") taskReleaseCheck(p,nt);
-  if(nt.acc && nt.amount && !state.entries.some(e=>e.concept.startsWith(nt.title+" · "+p.num))){
-    state.entries.push({id:Date.now(),concept:nt.title+" · "+p.num+" "+p.name,brand:p.brand,kind:"in",amount:nt.amount,status:"pend",date:hoyEs(),link:p.num});
-    toast("↺ Entrada creada en Contabilidad (Pendiente)");
-  }
-  closeModal(); render();
-}
-function delTask(pid,idx){ const p=state.projects.find(x=>x.id===pid); const before=projectChangeStart(p);const t=p.tasks[idx]; p.tasks.splice(idx,1);projectChangeEnd(p,before); if(t&&t.id) p.tasks.forEach(x=>{ if(Array.isArray(x.deps)) x.deps=x.deps.filter(d=>d!==t.id); }); closeModal(); render(); }
 
 let impRows=[];
 function importModal(){

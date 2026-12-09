@@ -5,6 +5,12 @@
   "default_font": "Inter",
   "style": "base-nova",
   "files": {
+    "attachment.tsx": {
+      "path": "registry/bases/base/ui/attachment.tsx",
+      "commit": "34c839ca20c576c99b1eb16739509431f1e5e1aa",
+      "git_blob": "be31b4b73bb15e7e080e0b63681a8cae1793261e",
+      "adaptation": "Unchanged source. The Attachment section of registry/styles/style-nova.css was also imported from this revision."
+    },
     "collapsible.tsx": {
       "path": "registry/bases/base/ui/collapsible.tsx",
       "git_blob": "488fb33af5107a94791ef3235ee58861e3ed6855",
