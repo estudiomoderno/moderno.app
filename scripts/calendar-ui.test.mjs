@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-const source=fs.readFileSync(new URL('../app/calendar-ui.js',import.meta.url),'utf8');
+const [workSource,source]=['project-work.js','calendar-ui.js'].map(file=>fs.readFileSync(new URL('../app/'+file,import.meta.url),'utf8'));
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 const nativeDrop=html.slice(html.indexOf('function calSpanDrop('),html.indexOf('/* Filtro de proyecto del calendario:'));
 function fixture({work=false}={}){
@@ -21,7 +21,7 @@ function fixture({work=false}={}){
   projectDiaryEntries:p=>(p.events||[]).filter(e=>e.cat==='diario-obra'),projectDiaryOpen:(...a)=>calls.push(['diary',...a]),
   vCalendar:()=>'<calendar-original>',render(){calls.push(['render']);},calProjMatch:q=>state.projects.find(p=>p.id===1&&q==='PR-1'),
   taskModal:(...a)=>calls.push(['task',...a]),obraPlanModal:(...a)=>calls.push(['phase',...a]),calDayMenu:d=>calls.push(['day',d]),calNew:()=>calls.push(['new']),toast:m=>calls.push(['toast',m]),persistSoon:()=>calls.push(['persist']),obraSnap:id=>calls.push(['snap',id])
- });vm.runInContext(nativeDrop,ctx);vm.runInContext(source,ctx);return {ctx,state,calls,props:()=>props,hidden:()=>hidden};
+ });vm.runInContext(nativeDrop,ctx);vm.runInContext(workSource,ctx);vm.runInContext(source,ctx);return {ctx,state,calls,props:()=>props,hidden:()=>hidden};
 }
 test('calendar adapter preserves records, inclusive phase end, timed appointments and project scope',()=>{
  const f=fixture(),before=JSON.stringify(f.state),p=f.props();

@@ -5,9 +5,14 @@ on:
     branches: [main]
     paths:
       - app/project-studio.js
+      - app/project-work.js
       - app/project-work-gantt.js
+      - ui/team-profile/project-work-form.tsx
+      - ui/team-profile/project-work-followup.tsx
       - ui/team-profile/project-work-gantt.tsx
+      - ui/team-profile/install-project-work-followup.mjs
       - ui/team-profile/install-project-work-gantt.mjs
+      - scripts/project-work-browser.test.py
       - app/project-ui.js
       - app/project-task-detail.js
       - ui/team-profile/project-diary.tsx
@@ -158,6 +163,12 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/install-project-shopping.mjs scripts/project-shopping-browser.test.py; then
             python scripts/project-shopping-browser.test.py
+          fi
+
+      - name: Validar Cronograma y Seguimiento de Obra con datos ficticios
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-work.js app/project-work-gantt.js app/project-studio.js app/workspace-views.js app/calendar-ui.js ui/team-profile/project-work-gantt.tsx ui/team-profile/project-work-form.tsx ui/team-profile/project-work-followup.tsx ui/team-profile/install-project-work-followup.mjs ui/team-profile/install-project-work-gantt.mjs scripts/project-work-browser.test.py; then
+            python scripts/project-work-browser.test.py
           fi
 
       - name: Validar cuadernos, edición, exportación y recuperación de notas ficticias
