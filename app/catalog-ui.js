@@ -162,16 +162,31 @@ const CatalogUI=(()=>{
  }
  function addOne(id,variant){if(!pickerCurrent())return;try{const raw=document.getElementById('catOnePrice').value;if(raw==='')throw Error('Introduce un precio tras medir el alcance');const c=state.catalog.find(x=>x.id===id);state.draft.lines.push(ModernoCatalog.line(c,{unitPrice:+raw,variantCode:variant||undefined}));closeModal();render();}catch(e){toast(e.message);}}
  function addId(id){try{state.draft.lines.push(ModernoCatalog.line(state.catalog.find(x=>x.id===id)));render();}catch(e){toast(e.message);}}
+ function lineFromFields(old,fields){
+  const {name,desc,cap,unit,provider}=fields;
+  const [p,q,k]=[fields.price,fields.qty,fields.cost].map(value=>String(value??'').trim().replace(',','.'));
+  if(!name.trim()||p===''||q===''||[p,q,k].some(v=>v!==''&&(!Number.isFinite(+v)||+v<0)))throw Error('Completa concepto, cantidad y precio válidos.');
+  const line={...old,name:name.trim(),desc:desc.trim(),cap:cap.trim(),price:+p,qty:+q,unit,cost:k===''?null:+k,provider:provider.trim()};
+  if(old&&(old.price!==line.price||old.unit!==line.unit))delete line.catalogPriceIntent;
+  return line;
+ }
+ function priceChoice(draft,old,line){
+  const item=old&&state.catalog.find(x=>x.id===line.catId);
+  if(!item||old.price===line.price||!canEdit()||(draft.kind==='factura'&&draft.editRef))return null;
+  let intent,error;try{intent=ModernoCatalog.priceIntent(line,item,line.price,line.unit,{role:_accessRole,studyId:ESTUDIO_ID});}catch(e){error=e.message;}
+  return {intent,error,name:item.name,current:money(item)+' / '+unitLabel(item.unit),next:fmt(line.price)+' / '+unitLabel(line.unit)};
+ }
  function saveLine(i){
-  const draft=state.draft,study=ESTUDIO_ID,old=draft?.lines[i];if(!old)return;const get=id=>document.getElementById(id).value,p=get('leP'),q=get('leQ'),k=get('leK');
-  if(!get('leN').trim()||p===''||q===''||[p,q,k].some(v=>v!==''&&(!Number.isFinite(+v)||+v<0))){toast('Completa concepto, cantidad y precio válidos');return;}
-  const l={...old,name:get('leN').trim(),desc:get('leD').trim(),cap:get('leC').trim(),price:+p,qty:+q,unit:get('leU'),cost:k===''?null:+k,provider:get('leV').trim()};delete l.catalogPriceIntent;
-  const finish=intent=>{if(ESTUDIO_ID!==study||state.draft!==draft||draft.lines[i]!==old){toast('El documento cambió; vuelve a abrir la línea');return;}if(intent)l.catalogPriceIntent=intent;draft.lines[i]=l;closeModal();render();};
-  const c=state.catalog.find(x=>x.id===l.catId),changed=old.price!==l.price;
-  if(!changed||!c||!canEdit()||(state.draft.kind==='factura'&&state.draft.editRef)){finish(!changed&&old.unit===l.unit?old.catalogPriceIntent:undefined);return;}
-  let intent,error;try{intent=ModernoCatalog.priceIntent(l,c,l.price,l.unit,{role:_accessRole,studyId:ESTUDIO_ID});}catch(e){error=e.message;}
-  modal(`<h3>¿Dónde aplicar este precio?</h3><p><b>${E(c.name)}</b></p><p>Catálogo: ${money(c)} / ${E(unitLabel(c.unit))}<br>Nuevo precio: ${fmt(l.price)} / ${E(unitLabel(l.unit))}</p><p>Se aplicará al catálogo cuando guardes el documento. Los demás documentos conservarán sus importes.</p>${error?`<p>${E(error)}</p>`:''}<div class="modal-foot"><button class="btn btn-ghost" id="catPriceOnly">Solo este documento</button>${intent?'<button class="btn btn-dark" id="catPriceStudy">Actualizar catálogo del estudio</button>':''}</div>`);
+  const draft=state.draft,study=ESTUDIO_ID,old=draft?.lines[i];if(!old)return;const get=id=>document.getElementById(id).value;
+  let line;
+  try{line=lineFromFields(old,{name:get('leN'),desc:get('leD'),cap:get('leC'),price:get('leP'),qty:get('leQ'),unit:get('leU'),cost:get('leK'),provider:get('leV')});}
+  catch(error){toast(error.message);return;}
+  const finish=intent=>{if(ESTUDIO_ID!==study||state.draft!==draft||draft.lines[i]!==old){toast('El documento cambió; vuelve a abrir la línea');return;}if(intent)line.catalogPriceIntent=intent;draft.lines[i]=line;closeModal();render();};
+  const choice=priceChoice(draft,old,line);
+  if(!choice){finish();return;}
+  const {intent,error,name,current,next}=choice;
+  modal(`<h3>¿Dónde aplicar este precio?</h3><p><b>${E(name)}</b></p><p>Catálogo: ${E(current)}<br>Nuevo precio: ${E(next)}</p><p>Se aplicará al catálogo cuando guardes el documento. Los demás documentos conservarán sus importes.</p>${error?`<p>${E(error)}</p>`:''}<div class="modal-foot"><button class="btn btn-ghost" id="catPriceOnly">Solo este documento</button>${intent?'<button class="btn btn-dark" id="catPriceStudy">Actualizar catálogo del estudio</button>':''}</div>`);
   document.getElementById('catPriceOnly').onclick=()=>finish();if(intent)document.getElementById('catPriceStudy').onclick=()=>finish(intent);
  }
- return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,closePicker,picker:pickerDraw,add,pickOne,addOne,addId,saveLine,trySeed};
+ return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,closePicker,picker:pickerDraw,add,pickOne,addOne,addId,saveLine,lineFromFields,priceChoice,trySeed};
 })();

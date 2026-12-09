@@ -53,6 +53,8 @@ El detalle de tareas compila los controles y la composición original de `@reui/
 
 La vista previa y la salida A4 comparten `app/document-pdf.js`. El diseño elegido en la sesión es una preferencia de presentación y queda fuera del registro financiero y de la revisión de Compras. Las pruebas de navegador usan documentos ficticios y bloquean las escrituras de red.
 
+En Presupuestos, `document-line-sheet.tsx`, `quote-product-picker.tsx` y `parts-export-sheet.tsx` reutilizan el adaptador Base Nova de Sheet 8. El selector aplica las filas con miniatura y datos en columnas de Table 11. Los colaboradores se presentan con Item 2. El editor utiliza Date Selector 2 para las fechas civiles y conserva el almacenamiento ISO. `scripts/budget-panels-browser.test.py` comprueba la copia de las partidas, la base imponible y la salida de cada PDF. Para revertir la presentación, revierte el cambio de interfaz. Los presupuestos guardados conservan sus propios importes y fechas porque los registros usan el mismo formato de almacenamiento.
+
 ## Pestañas de proyectos · App Shell 31
 
 `install:project-tabs` recupera **Folder Tab Workspace** en la variante Base Nova con la licencia existente. El instalador comprueba la identidad de las dos fuentes y extrae las curvas SVG, los tonos, la tipografía y los estados de `workspace-panel.tsx` en `licensed/`. La compilación integra esas piezas en el producto. [Bloque oficial](https://reui.io/blocks/application/app-shell/app-shell-31)

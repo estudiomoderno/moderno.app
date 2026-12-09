@@ -38,14 +38,15 @@ const top = between('        <SheetContent','                <FieldSet className
   .replace('Notification Relay', '{title}')
   .replace('              <SheetClose','              {headerActions}\n              <SheetClose')
   .replace('aria-label="Close sheet"', 'aria-label="Cerrar panel"\n                    disabled={busy}')
+  .replace('          </SheetHeader>', '            {description && <SheetDescription className="px-4 pt-4">{description}</SheetDescription>}\n          </SheetHeader>')
   .replace('id={FORM_ID}', 'id={formId}');
 const end = source.slice(source.indexOf('              </form>'))
-  .replace(/(<SheetFooter[^>]+>)[\s\S]*?(<\/SheetFooter>)/, `$1
+  .replace(/(<SheetFooter[^>]+>)[\s\S]*?(<\/SheetFooter>)/, `{footer !== false && $1
             {footer ?? <>
               <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onClose}>{cancelLabel}</Button>
               <Button type="submit" form={formId} className="w-full" disabled={busy || disabled}>{busy ? "Guardando…" : submitLabel}</Button>
             </>}
-          $2`);
+          $2}`);
 const dir = new URL('./licensed/', import.meta.url);
 await mkdir(dir, {recursive:true, mode:0o700});
 await writeFile(new URL('relay-sheet.tsx',dir),`// ReUI Pro Sheet 8 · Base Nova · licensed Moderno.app end product.
@@ -54,15 +55,15 @@ import { cn } from "cn"
 import { Button } from "../vendor/reui/button"
 import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from "../vendor/reui/field"
 import { ScrollArea } from "../vendor/reui/scroll-area"
-import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "../vendor/reui/sheet"
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "../vendor/reui/sheet"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../vendor/reui/tooltip"
 import { IconPlaceholder } from "../icon-placeholder"
 
 ${rows}
-export function RelaySheet({ container, title, formId, onClose, onSubmit, children, footer, headerActions, busy = false, disabled = false,
+export function RelaySheet({ container, title, formId, onClose, onSubmit, children, footer, headerActions, description, busy = false, disabled = false,
   cancelLabel = "Cancelar", submitLabel = "Guardar cambios", fullScreenMobile = false, className, finalFocus }: {
   container?: HTMLElement; title: string; formId: string; onClose: () => void; onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
-  children: ReactNode; footer?: ReactNode; headerActions?: ReactNode; busy?: boolean; disabled?: boolean; cancelLabel?: string;
+  children: ReactNode; footer?: ReactNode; headerActions?: ReactNode; description?: ReactNode; busy?: boolean; disabled?: boolean; cancelLabel?: string;
   submitLabel?: string; fullScreenMobile?: boolean; className?: string; finalFocus?: ComponentProps<typeof SheetContent>["finalFocus"];
 }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

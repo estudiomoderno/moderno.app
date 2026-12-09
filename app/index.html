@@ -1272,6 +1272,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/library-origin.js?v=3570"></script>
 <script src="/library-brands.js?v=3617"></script>
 <script src="/project-quotes.js?v=365137"></script>
+<script src="/quote-product-picker.js?v=2084"></script>
 <script src="/spec-audit.js?v=340"></script>
 <script src="/spec-master.js?v=2083"></script>
 <script src="/room-boards.js?v=342"></script>
@@ -1285,7 +1286,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/catalog-core.js?v=2033"></script>
 <link rel="stylesheet" href="/catalog.css?v=2032">
 <link rel="stylesheet" href="/select-controls.css?v=3617">
-<script src="/catalog-ui.js?v=2033"></script>
+<script src="/catalog-ui.js?v=2084"></script>
 <link rel="stylesheet" href="/contact-controls.css?v=353">
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
@@ -4299,12 +4300,12 @@ const CURR = {
   CNY:{s:"¥",loc:"zh-CN",pos:"before",dec:2,n:"Yuan chino"},
   TWD:{s:"NT$",loc:"zh-TW",pos:"before",dec:0,n:"Nuevo dólar taiwanés"},
 };
-const fmt = n => { const c = CURR[state.account?.currency||"EUR"];
-  const loc=APP_LOCALE();
+const fmt = n => formatMoney(n,APP_LOCALE());
+function formatMoney(n,loc){ const c = CURR[state.account?.currency||"EUR"];
   let v = (+n||0).toLocaleString(loc,{minimumFractionDigits:c.dec,maximumFractionDigits:c.dec});
   try{ if(Math.abs(+n)>=1000 && Math.abs(+n)<10000){ const parts=new Intl.NumberFormat(loc).formatToParts(1234567); const g=(parts.find(p=>p.type==="group")||{}).value||"."; const d=(parts.find(p=>p.type==="decimal")||{}).value||",";
     const neg=v.startsWith("-"); const body=neg?v.slice(1):v; const [ip,dp]=body.split(d); if(ip.length===4 && !ip.includes(g)) v=(neg?"-":"")+ip[0]+g+ip.slice(1)+(dp!==undefined?d+dp:""); } }catch(e){}
-  return c.pos==="before" ? c.s+v : v+" "+c.s; };
+  return c.pos==="before" ? c.s+v : v+" "+c.s; }
 function wsVisible(k){
   if(!BRAND[k]) return false;
   if(state.myRole==="admin") return true;
@@ -4477,6 +4478,7 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar [data-view]").forEach(el=>{ el.style.display = canView(el.dataset.view) ? "" : "none"; });
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
+var quotePartsPanel=null;
 function go(view, arg){
  if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
@@ -4516,6 +4518,7 @@ drawBrandSwitch();
 function render(){
   globalThis.ModernoUnsavedChanges?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
+  globalThis.quotePartsPanel?.validate();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
@@ -6605,7 +6608,7 @@ function vInvoice(kind, legacy=false){
   if(isF && state.fView!=="nuevo" && !draftMeaningful("factura")) return vInvoiceList();
   const existingDraft=!!(state.draft&&state.draft.kind===kind);
   const d = existingDraft ? state.draft : (state.draft = {
-    kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null
+    kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:isF?new Date().toISOString().slice(0,10):esToIso(hoyEs()), editRef:null
   });
   const nextNum = (function(){
     let mx = isF ? (state.invCounter||0) : (state.quoteCounter||0);
@@ -6656,11 +6659,11 @@ function vInvoice(kind, legacy=false){
         <button class="btn btn-ghost" style="flex:1;justify-content:center" title="Editar este contacto \u2014 los cambios se guardan en la Agenda" onclick="draftEditClient()">${ico("editar")} Editar</button>
         <button class="btn btn-ghost" style="flex:1;justify-content:center" title="Crear cliente nuevo en Contactos" onclick="state.afterClient='draft';clientModal(-1,'Cliente')">${ico("mas")} Nuevo</button>
       </div>
-      <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="ProjectQuotes.open()">Añadir fichas del proyecto</button>
+      <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="${isF?'ProjectQuotes.open()':"ModernoQuoteProducts.open('project')"}">Añadir fichas del proyecto</button>
       <label>Servicios</label>
       <button class="btn btn-gold" style="width:100%;justify-content:center" onclick="catPickModal()">${ico("mas")} Añadir del catálogo</button>
-      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" title="Productos de la Biblioteca: precio cliente, unidad y proveedor; entran en el capítulo «Productos» (o su categoría)" onclick="libPickModal()">${ico("mas")} Añadir de la Biblioteca</button>
-      <button class="addtask" style="margin-top:12px" onclick="state.draft.lines.push({name:'',qty:1,unit:'ud',price:0});lineEditModal(state.draft.lines.length-1,true)">${ico("mas")} Añadir línea manual</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" onclick="${isF?'libPickModal()':"ModernoQuoteProducts.open('library')"}">${ico("mas")} ${isF?'Añadir de la Biblioteca':'Añadir desde biblioteca'}</button>
+      <button class="addtask" style="margin-top:12px" onclick="addManualDocumentLine()">${ico("mas")} Añadir línea</button>
       <small style="display:block;color:var(--ink-faint);font-size:11px;margin-top:6px">Las líneas se ven en la vista previa; pulsa ${ico("editar")} en cualquiera para editarla.</small>
       <label>Impuestos</label>
       <div class="tax-row"><span style="flex:1">Descuento</span><input type="number" value="${d.disc.pct}" onchange="state.draft.disc.pct=Math.min(100,Math.max(0,+this.value||0));render()"><span>%</span><div class="switch ${d.disc.on?'on':''}" onclick="state.draft.disc.on=!state.draft.disc.on;render()"></div></div>
@@ -10158,7 +10161,7 @@ function draftTrack(d=state.draft){ if(d&&typeof d==="object") _draftClean.set(d
 function draftDirty(){
   const d=state.draft;if(!d)return false;
   if(_draftClean.has(d))return _draftClean.get(d)!==draftComparable(d);
-  const today=new Date().toISOString().slice(0,10),vat=state.account&&state.account.vat,ret=retPct();
+  const today=d.kind==="factura"?new Date().toISOString().slice(0,10):esToIso(hoyEs()),vat=state.account&&state.account.vat,ret=retPct();
   return !!((d.lines||[]).length||d.clientIdx>=0||(d.legend||"").trim()||d.projectId!=null||d.due||d.validUntil||d.capSummary||d.editRef||d.fromEntry||d.fromHito||d._draftId||d.brand&&d.brand!=="cm"||d.date&&d.date!==today||
     d.iva&&(d.iva.on!==true||Number(d.iva.pct)!==Number(vat))||d.irpf&&(d.irpf.on!==false||Number(d.irpf.pct)!==Number(ret))||d.disc&&(d.disc.on!==false||Number(d.disc.pct)!==10));
 }
@@ -10256,6 +10259,13 @@ function moveDocumentLine(source,destination){
   render();toast("↕ Orden de líneas actualizado");
 }
 /* Línea del documento → producto de la Biblioteca */
+function addDocumentLineToLibrary(line){
+  if((state.library||[]).some(item=>_capNorm(item.name)===_capNorm(line.name)))throw Error('«'+line.name+'» ya está en la Biblioteca.');
+  const item={id:newLibraryId(),name:line.name,supplier:line.provider,sku:'',price:line.price,cost:line.cost,unit:line.unit,
+    url:'',img:'',dims:'',material:line.desc.slice(0,120),color:'',cat:line.cap||'Otros',qty:line.qty,margin:null};
+  state.library=state.library||[];state.library.push(item);
+  return item;
+}
 function lineToLibrary(i){
   const l=state.draft&&state.draft.lines[i]; if(!l) return;
   const g=id=>document.getElementById(id);
@@ -10263,17 +10273,89 @@ function lineToLibrary(i){
   const price=g("leP")?(+g("leP").value||0):(+l.price||0), cost=g("leK")&&g("leK").value!==""?(+g("leK").value||0):(l.cost==null?0:+l.cost);
   const unit=g("leU")?g("leU").value:(l.unit||"ud"), prov=(g("leV")?g("leV").value:l.provider||"").trim(), desc=(g("leD")?g("leD").value:l.desc||"").trim();
   const cat=(g("leC")?g("leC").value:l.cap||"").trim()||"Otros";
-  const dup=(state.library||[]).find(x=>_capNorm(x.name)===_capNorm(name));
-  if(dup){ toast("«"+name+"» ya está en la Biblioteca"); return; }
-  state.libSeq=state.libSeq||1;
-  const x={id:state.libSeq++, name, supplier:prov, sku:"", price, cost, unit, url:"", img:"", dims:"", material:desc.slice(0,120), color:"", cat, qty:Math.max(1,+(g("leQ")?g("leQ").value:l.qty)||1), margin:null};
-  state.library=state.library||[]; state.library.push(x); l.libId=x.id;
-  persistSoon(); try{ cloudDirty(); }catch(e){} toast("🗃 «"+name+"» guardado en la Biblioteca");
+  try{
+    l.libId=addDocumentLineToLibrary({name,price,cost,unit,provider:prov,desc,cap:cat,qty:Math.max(1,+(g('leQ')?g('leQ').value:l.qty)||1)}).id;
+    persistSoon();cloudDirty();
+    toast('«'+name+'» guardado en la Biblioteca');
+  }catch(error){toast(error.message);}
 }
 /* Resumen interno por proveedor / constructor: qué le corresponde a cada uno (coste) y exportación de su parte */
 function provLines(d){ const M=new Map(); (d.lines||[]).filter(lineOn).forEach((l,i)=>{ const k=(l.provider||"").trim()||"Sin asignar"; if(!M.has(k)) M.set(k,[]); M.get(k).push({l,i}); }); return [...M.entries()].sort((a,b)=>a[0]==="Sin asignar"?1:b[0]==="Sin asignar"?-1:a[0].localeCompare(b[0],"es")); }
+function quoteParts(d){
+  const grouped=new Map();
+  for(const line of d.lines||[]){
+    const name=String(line.provider??"").trim();
+    if(!name||!lineOn(line))continue;
+    const cost=String(line.cost??"").trim();
+    const fallback=!cost||!Number.isFinite(Number(cost));
+    const price=fallback?(Number(line.price)||0):Number(cost);
+    const total=price*(Number(line.qty)||0);
+    const part=grouped.get(name)||{name,lines:[],total:0};
+    part.lines.push({line,price,total,fallback});
+    part.total+=total;
+    grouped.set(name,part);
+  }
+  return [...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+}
+function quotePartContact(d,name){
+  const contacts=(state.clients||[]).filter(c=>String(c.name??"").trim()===name);
+  return contacts.find(c=>c.brand===d.brand)||contacts.find(c=>!c.brand||c.brand==="both")||{};
+}
+function openQuoteParts(d){
+  const owner=fileViewIdentity();
+  const valid=()=>state.draft===d&&state.view==="presupuestos"&&!_accessLoading&&canView("presupuestos")&&wsVisible(d.brand)&&owner===fileViewIdentity();
+  if(quotePartsPanel||!valid())return;
+  const mount=window.ModernoProfileComponent?.mountPartsExportSheet;
+  if(!mount){toast("No se pudo abrir la exportación de partes. Vuelve a intentarlo.");return;}
+  const trigger=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
+  const host=document.createElement("div");
+  host.className="document-action-sheet-host";
+  host.dataset.partsExportSheet="";
+  document.body.append(host);
+  const panel={host};
+  quotePartsPanel=panel;
+  const close=(restoreFocus=true)=>{
+    if(quotePartsPanel!==panel)return;
+    quotePartsPanel=null;
+    host.remove();
+    queueMicrotask(()=>{
+      panel.component?.unmount();
+      if(restoreFocus&&trigger?.isConnected)trigger.focus({preventScroll:true});
+      setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60);
+    });
+  };
+  panel.close=close;
+  panel.validate=()=>{if(!valid())close(false);};
+  const failed=()=>queueMicrotask(()=>{
+    if(quotePartsPanel!==panel)return;
+    close();
+    toast("No se pudo abrir la exportación de partes. Vuelve a intentarlo.");
+  });
+  try{
+    const displayed=quoteParts(d);
+    panel.component=mount(host,failed);
+    panel.component.update({
+      parts:displayed.map(({name,lines,total})=>{
+        const contact=quotePartContact(d,name);
+        return {name,trade:contact.trade||"",phone:contact.phone||"",lines:lines.length,total:formatMoney(total,'es-ES')};
+      }),
+      onClose:close,
+      onExport:async name=>{
+        if(!valid())throw Error("El presupuesto o la sesión han cambiado. Vuelve a abrir la exportación.");
+        const part=quoteParts(d).find(item=>item.name===name);
+        if(!part)throw Error("Este colaborador ya no tiene partidas asignadas.");
+        const shown=displayed.find(item=>item.name===name);
+        if(!shown||shown.total!==part.total||shown.lines.length!==part.lines.length)throw Error('El parte ha cambiado. Vuelve a abrir la exportación para revisar los importes.');
+        const printed=await provExportPDF(name,{draft:d,part,valid,silent:true});
+        if(!printed)throw Error("No se pudo preparar el PDF. Vuelve a intentarlo.");
+      },
+    });
+  }catch{failed();}
+}
 function provSummaryModal(){
-  const d=state.draft; if(!d) return; const G=provLines(d);
+  const d=state.draft; if(!d) return;
+  if(d.kind==="presupuesto")return openQuoteParts(d);
+  const G=provLines(d);
   if(!G.some(([k])=>k!=="Sin asignar")){ toast("Ninguna línea tiene proveedor todavía: ponlo con el lápiz de cada línea"); return; }
   mb.classList.add("wide");
   modal(`<h3>🔒 Exportar partes a colaboradores</h3>
@@ -10282,29 +10364,45 @@ function provSummaryModal(){
     return `<div class="entry prov-row" style="background:var(--white)"><div style="min-width:0"><b style="font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${k}</b>${c?`<small style="color:var(--ink-faint);display:block">${c.type}${c.trade?" · "+c.trade:""}${c.phone?" · "+c.phone:""}</small>`:""}</div><small style="color:var(--ink-soft);white-space:nowrap">${ls.length} línea${ls.length===1?"":"s"}${sin?" · "+sin+" sin coste*":""}</small><b style="white-space:nowrap;text-align:right">${fmt(coste)}</b><div style="text-align:right">${k!=="Sin asignar"?`<button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="provExportPDF('${k.replace(/'/g,"\\'")}')">${ico("pdf")} Exportar su parte</button>`:""}</div></div>`; }).join("")}</div>
   <div class="modal-foot"><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`);
 }
-async function provExportPDF(prov){
-  const d=state.draft; if(!d) return; const ls=(provLines(d).find(([k])=>k===prov)||[prov,[]])[1]; if(!ls.length){ toast("Sin líneas para "+prov); return; }
-  const c=state.clients.find(x=>x.name===prov)||{}; const pr=d.projectId?state.projects.find(x=>x.id===d.projectId):null;
+async function provExportPDF(prov,{draft:d=state.draft,part,valid,silent=false}={}){
+  if(!d) return false;
+  const ls=part?.lines??(provLines(d).find(([k])=>k===prov)?.[1]||[]).map(({l:line})=>{
+    const fallback=line.cost==null;
+    const price=Number(fallback?line.price:line.cost);
+    return {line,price,total:line.qty*price,fallback};
+  });
+  if(!ls.length){if(!silent)toast("Sin líneas para "+prov);return false;}
+  const c=part?quotePartContact(d,prov):state.clients.find(x=>x.name===prov)||{};
+  const pr=d.projectId?state.projects.find(x=>x.id===d.projectId):null;
   const isF=d.kind!=="presupuesto"; const ref=d.editRef||("borrador "+(isF?"factura":"presupuesto"));
-  const tot=ls.reduce((s,x)=>s+x.l.qty*(x.l.cost!=null?+x.l.cost:+x.l.price),0);
+  const tot=part?.total??ls.reduce((sum,row)=>sum+row.total,0);
+  const money=part?value=>formatMoney(value,'es-ES'):fmt;
+  const escape=ModernoDaily.escape;
   const cell="padding:8px;vertical-align:top;line-height:1.4;word-break:break-word;border-bottom:1px solid #E2E2E0";
   const z=document.getElementById("printZone");
   z.innerHTML=`<div class="pdf-page" style="font-family:Inter,Segoe UI,sans-serif;color:#141414"><div class="pdf-body">
-    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #141414;padding-bottom:12px">${pdfBrandLogo(d.brand||wsOrder[0])}<div style="text-align:right;font-size:12px;color:#5E5E5E">${state.emitter.name||state.account.name||""}<br>${hoyEs()}</div></div>
-    <h1 style="margin:16px 0 2px;font-size:21px">Parte de ${prov}</h1>
-    <p style="color:#5E5E5E;font-size:12.5px;margin:0 0 4px">${c.type||""}${c.trade?" · "+c.trade:""}${c.phone?" · "+c.phone:""}${c.email?" · "+c.email:""}</p>
-    <p style="color:#5E5E5E;font-size:12px;margin:0 0 12px">${pr?"Obra: <b>"+pr.num+" "+pr.name+"</b>"+(pr.client?" · "+pr.client:"")+" · ":""}${isF?"Factura":"Presupuesto"} ${ref} · ${ls.length} partida${ls.length===1?"":"s"}</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #141414;padding-bottom:12px">${pdfBrandLogo(d.brand||wsOrder[0])}<div style="text-align:right;font-size:12px;color:#5E5E5E">${escape(state.emitter.name||state.account.name)}<br>${hoyEs()}</div></div>
+    <h1 style="margin:16px 0 2px;font-size:21px">Parte de ${escape(prov)}</h1>
+    <p style="color:#5E5E5E;font-size:12.5px;margin:0 0 4px">${escape([c.type,c.trade,c.phone,c.email].filter(Boolean).join(" · "))}</p>
+    <p style="color:#5E5E5E;font-size:12px;margin:0 0 12px">${pr?`Obra: <b>${escape(pr.num)} ${escape(pr.name)}</b>${pr.client?" · "+escape(pr.client):""} · `:""}${isF?"Factura":"Presupuesto"} ${escape(ref)} · ${ls.length} partida${ls.length===1?"":"s"}</p>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px"><colgroup><col style="width:auto"><col style="width:14%"><col style="width:16%"><col style="width:18%"></colgroup>
       <tr style="text-align:left;border-bottom:2px solid #141414;font-size:10.5px;color:#5E5E5E;text-transform:uppercase"><th style="padding:6px 8px">Concepto</th><th style="padding:6px 8px;text-align:center">Cant.</th><th style="padding:6px 8px;text-align:right">Precio ud.</th><th style="padding:6px 8px;text-align:right">Importe</th></tr>
-      ${ls.map(x=>{ const u=x.l.cost!=null?+x.l.cost:+x.l.price; return `<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(x.l)!==CAP_OTROS?`<small style="color:#9B9B9B">${lineCap(x.l)} · </small>`:""}${x.l.name}${x.l.cost==null?" *":""}${lineDesc(x.l)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${lineDesc(x.l).replace(/</g,"&lt;")}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${x.l.qty} ${unitLabel(x.l.unit||"ud")}</td><td style="${cell};text-align:right;white-space:nowrap">${fmt(u)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${fmt(u*x.l.qty)}</td></tr>`; }).join("")}
-      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${prov}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${fmt(tot)}</td></tr>
+      ${ls.map(({line,price,total,fallback})=>`<tr style="page-break-inside:avoid"><td style="${cell}">${lineCap(line)!==CAP_OTROS?`<small style="color:#9B9B9B">${escape(lineCap(line))} · </small>`:""}${escape(line.name)}${fallback?" *":""}${lineDesc(line)?`<div style="font-size:10.5px;color:#666;margin-top:2px;white-space:pre-line">${escape(lineDesc(line))}</div>`:""}</td><td style="${cell};text-align:center;white-space:nowrap">${escape(line.qty)} ${escape(unitLabel(line.unit||"ud"))}</td><td style="${cell};text-align:right;white-space:nowrap">${money(price)}</td><td style="${cell};text-align:right;white-space:nowrap;font-weight:700">${money(total)}</td></tr>`).join("")}
+      <tr><td colspan="3" style="padding:10px 8px;text-align:right;font-weight:800">Total ${escape(prov)}</td><td style="padding:10px 8px;text-align:right;font-weight:900;white-space:nowrap">${money(tot)}</td></tr>
     </table>
-    ${ls.some(x=>x.l.cost==null)?`<p style="font-size:10.5px;color:#9B9B9B;margin-top:8px">* Sin coste interno: se muestra el precio de venta.</p>`:""}
+    ${ls.some(row=>row.fallback)?`<p style="font-size:10.5px;color:#9B9B9B;margin-top:8px">* Sin coste interno: se muestra el precio de venta.</p>`:""}
     <p style="font-size:10.5px;color:#9B9B9B;margin-top:14px">Importes sin IVA. Documento interno de coordinación, no es factura.</p>
-  </div><div class="pdf-pn">${pdfFoot()}<span>Parte de ${prov}</span></div></div>`;
-  z.style.display="block"; await printAs("Parte "+prov+(pr?" – "+pr.num:"")); z.style.display="none";
+  </div><div class="pdf-pn">${pdfFoot()}<span>Parte de ${escape(prov)}</span></div></div>`;
+  return printAs("Parte "+prov+(pr?" – "+pr.num:""),{valid,silent});
+}
+function addManualDocumentLine(){
+  const draft=state.draft;
+  if(!draft||draft.kind==='presupuesto'&&window.ModernoDocumentLine?.open())return;
+  draft.lines.push({name:'',qty:1,unit:'ud',price:0});
+  lineEditModal(draft.lines.length-1,true);
 }
 function lineEditModal(i, nueva){
+  if(!nueva&&state.draft?.kind==='presupuesto'&&window.ModernoDocumentLine?.open(i))return;
   const l=state.draft&&state.draft.lines[i]; if(!l) return;
   modal(`<h3>${nueva?"Nueva línea":"Editar línea"}</h3>
     <label>Concepto</label><textarea id="leN" rows="2" style="width:100%" placeholder="Nombre del servicio o concepto…">${(l.name||"").replace(/</g,"&lt;")}</textarea>
@@ -10394,10 +10492,29 @@ function documentReference(draft){
   if(currentNumber&&Number(currentNumber[1])===Number(draft.num))return draft.editRef;
   return serie(draft.kind==="factura")+"-"+String(draft.num).padStart(4,"0");
 }
+function budgetDateErrors(budget) {
+  if (budget.kind === "factura") return {};
+  function isCivilDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000-")) return false;
+    const parsed = new Date(value + "T00:00:00Z");
+    return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
+  }
+  const dateError = isCivilDate(budget.date) ? "" : "Introduce una fecha de emisión válida.";
+  let endDateError = "";
+  if (budget.validUntil != null && budget.validUntil !== "") {
+    if (!isCivilDate(budget.validUntil)) endDateError = "Introduce una fecha de validez válida o deja el campo vacío.";
+    else if (!dateError && budget.validUntil < budget.date) endDateError = "La fecha de validez debe ser igual o posterior a la de emisión.";
+  }
+  return { dateError, endDateError };
+}
 function saveDoc(){
   const d=state.draft;
   if(!d)return;
   const isF=d.kind==="factura";
+  if(!isF){
+    const {dateError,endDateError}=budgetDateErrors(d);
+    if(dateError||endDateError){toast(dateError||endDateError);return;}
+  }
   if(isF&&!d.editRef&&d.fromHito){
     const project=state.projects.find(item=>item.id===d.fromHito.pid);
     const milestone=project&&planHitos(project).find(item=>item.id===d.fromHito.hid);
@@ -10579,7 +10696,7 @@ function loadDoc(i,kind){
   }
   state.draft = { ...(Object.hasOwn(doc,'paymentIban')?{paymentIban:doc.paymentIban}:{}), kind, brand:doc.brand, clientIdx:doc.clientIdx, lines:doc.lines.map(l=>({...l})),
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
-    num:+doc.ref.split("-").at(-1), date:doc.date||new Date().toISOString().slice(0,10), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
+    num:+doc.ref.split("-").at(-1), date:doc.date||(isF?new Date().toISOString().slice(0,10):esToIso(hoyEs())), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
   draftTrack(state.draft);
   go(isF?"facturas":"presupuestos");
   if(!isF){ state.qView="nuevo"; render(); }
@@ -10610,7 +10727,7 @@ async function listToQuote(pid,selection){
   state.draft = { kind:"presupuesto", brand:p.brand, clientIdx:cliIdx,
     lines,projectId:pid,
     iva:{on:true,pct:selection.profile.rate}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10},
-    legend:"Presupuesto generado desde las listas de compra de "+p.num+" "+p.name, validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null };
+    legend:"Presupuesto generado desde las listas de compra de "+p.num+" "+p.name, validUntil:"", num:null, date:esToIso(hoyEs()), editRef:null };
   ProjectQuotes.finishTax(selection);
   state.qView = "nuevo";
   toast("✓ Presupuesto generado desde las listas — revisa las líneas y guarda");
@@ -10626,7 +10743,7 @@ function delQuote(i){
 }
 function duplicateQuote(i){
   const q=state.quotes[i];
-  state.draft={kind:"presupuesto",brand:q.brand,clientIdx:q.clientIdx,lines:q.lines.map(l=>({...l})),iva:{...q.iva},irpf:{...q.irpf},disc:{...(q.disc||{on:false,pct:10})},legend:q.legend||"",validUntil:"",num:null,date:new Date().toISOString().slice(0,10),editRef:null};
+  state.draft={kind:"presupuesto",brand:q.brand,clientIdx:q.clientIdx,lines:q.lines.map(l=>({...l})),iva:{...q.iva},irpf:{...q.irpf},disc:{...(q.disc||{on:false,pct:10})},legend:q.legend||"",validUntil:"",num:null,date:esToIso(hoyEs()),editRef:null};
   state.qView="nuevo"; render();
   toast("⧉ Copia de "+q.ref+" lista — cambia el cliente o las líneas y guarda");
 }
@@ -10641,7 +10758,7 @@ function quoteToInvoice(i){
   return true;
 }
 /* Imprime con nombre de archivo propio (el navegador usa el título del documento al «Guardar como PDF») */
-async function printAs(title){
+async function printAs(title,{valid=()=>true,silent=false}={}){
   const z=document.getElementById("printZone");
   const children=Array.from(z.childNodes), owner=fileViewIdentity();
   try{
@@ -10653,12 +10770,12 @@ async function printAs(title){
         throw error;
       }
     }));
-    if(owner!==fileViewIdentity()||children.length!==z.childNodes.length||children.some((n,i)=>n!==z.childNodes[i]))throw Error("El documento cambió");
+    if(!valid()||owner!==fileViewIdentity()||children.length!==z.childNodes.length||children.some((n,i)=>n!==z.childNodes[i]))throw Error("El documento cambió");
     const t0=document.title,display=z.style.display;
     document.title=String(title||"Moderno.app").replace(/[\\/:*?"<>|]+/g,"-");z.style.display="block";
     try{window.print();}finally{document.title=t0;z.style.display=display;}
     return true;
-  }catch(e){toast("No se pudo preparar el PDF completo. Comprueba las imágenes y vuelve a intentarlo.");return false;}
+  }catch(e){if(!silent)toast("No se pudo preparar el PDF completo. Comprueba las imágenes y vuelve a intentarlo.");return false;}
 }
 function pdfBrandLogo(bk, h){
   h=h||44;
@@ -11334,7 +11451,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.83";
+const MODERNO_VER="v2.0.84";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11423,6 +11540,7 @@ async function sbLogout(){
   if(globalThis.ModernoProjectStudio?.navigate(sbLogout))return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(sbLogout);return;}
   window.ModernoDocumentEditor?.closePreview(false);
+  globalThis.quotePartsPanel?.close(false);
   teamPresence?.stop();
   _accessAttempt++;_accessConnecting=false;_accessError='';window._cloudConflicts={};
   _accessRole=null;_gestoriaData=null;_accessLoading=!!sb;
@@ -11763,7 +11881,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13634,13 +13752,14 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2083"></script>
+<script src="/profile-component.js?v=2084"></script>
 <script src="/projects-overview.js?v=2083"></script>
 <script src="/unsaved-changes.js?v=2083"></script>
 <script src="/catalog-grid.js?v=2030"></script>
-<link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">
+<link rel="stylesheet" href="/brand/document-editor.css?v=2084">
 <script src="/document-pdf.js?v=2027"></script>
-<script src="/document-editor.js?v=docs1-2029"></script>
+<script src="/document-line-editor.js?v=2084"></script>
+<script src="/document-editor.js?v=2084"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>

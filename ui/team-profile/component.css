@@ -41,6 +41,9 @@
 @source "./service-catalog.tsx";
 @source "./catalog-picker.tsx";
 @source "./document-form.tsx";
+@source "./document-line-sheet.tsx";
+@source "./quote-product-picker.tsx";
+@source "./parts-export-sheet.tsx";
 @source "./licensed/invoice-section.tsx";
 @source "./agenda-grid.tsx";
 @source "./agenda-grid-tools.tsx";

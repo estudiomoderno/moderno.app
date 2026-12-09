@@ -8,8 +8,9 @@ import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
 import { Calendar } from "./vendor/reui/calendar"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./vendor/reui/card"
+import { BudgetDateSelector } from "./vendor/reui/c-date-selector-2"
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "./vendor/reui/combobox"
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "./vendor/reui/field"
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "./vendor/reui/field"
 import { Input } from "./vendor/reui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./vendor/reui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "./vendor/reui/popover"
@@ -31,6 +32,7 @@ type DocumentFormProps = {
   customer: string; customers: Option[]; project: string; projects: Option[]
   template: string; templates: Option[]
   number: number; date: string; endDate: string; legend: string; chapterSummary: boolean
+  dateError?: string; endDateError?: string
   chapters: Chapter[]; adjustments: Adjustment[]; summary: Measure[]; costs: CostGroup[]
   onField: (field: string, value: string | number | boolean) => void
   onAction: (action: string, value?: string | number) => void
@@ -277,11 +279,20 @@ export function DocumentForm(form: DocumentFormProps) {
                 <InvoiceSection title="Fechas y pago">
                   <FieldGroup className="grid gap-4 md:grid-cols-3">
                     <FormField id="document-date" label="Fecha de emisión">
-                      <DocumentDate id="document-date" label="Fecha de emisión" value={form.date} container={container} onChange={value => onField("date", value)} />
+                      {invoice
+                        ? <DocumentDate id="document-date" label="Fecha de emisión" value={form.date}
+                            container={container} onChange={value => onField("date", value)} />
+                        : <BudgetDateSelector id="document-date" label="Fecha de emisión" value={form.date} required
+                            error={form.dateError} container={container} onChange={value => onField("date", value)} />}
+                      <FieldError id="document-date-error">{form.dateError}</FieldError>
                     </FormField>
                     <FormField id="document-end-date" label={invoice ? "Vencimiento del cobro" : "Válido hasta"}>
-                      <DocumentDate id="document-end-date" label={invoice ? "Vencimiento del cobro" : "Válido hasta"}
-                        value={form.endDate} minimum={form.date} container={container} onChange={value => onField("end", value)} />
+                      {invoice
+                        ? <DocumentDate id="document-end-date" label="Vencimiento del cobro" value={form.endDate}
+                            minimum={form.date} container={container} onChange={value => onField("end", value)} />
+                        : <BudgetDateSelector id="document-end-date" label="Válido hasta" value={form.endDate}
+                            minimum={form.date} error={form.endDateError} container={container} onChange={value => onField("end", value)} />}
+                      <FieldError id="document-end-date-error">{form.endDateError}</FieldError>
                       {invoice && <Button type="button" variant="outline" size="sm" onClick={() => onAction("due30")}>+30 días</Button>}
                     </FormField>
                     <FormField id="document-payment" label="Transferencia (IBAN)">

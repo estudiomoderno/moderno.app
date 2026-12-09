@@ -11,6 +11,28 @@ test('saving document commits intended price locally without touching historical
 test('document validation failure leaves catalog and draft intact',()=>{const c=context();c.state.draft.clientIdx=-1;c.saveDoc();assert.equal(c.state.catalog[0].price,40);assert.equal(c.state.quotes.length,1);assert.ok(c.state.draft);});
 test('concurrent catalog change blocks document and catalog mutation',()=>{const c=context();c.state.catalog[0].price=50;c.saveDoc();assert.equal(c.state.catalog[0].price,50);assert.equal(c.state.quotes.length,1);assert.ok(c.state.draft);});
 test('unknown unit price cannot be saved as a free line',()=>{const c=context();c.state.draft.lines[0].price=null;c.saveDoc();assert.equal(c.state.catalog[0].price,40);assert.equal(c.state.quotes.length,1);});
+test('budget save accepts civil dates and the optional expiry without converting their day', () => {
+ const c=context();
+ Object.assign(c.state.draft,{date:'2026-12-09',validUntil:'2027-01-05'});
+ c.saveDoc();
+ assert.equal(c.state.quotes[1].date,'2026-12-09');
+ assert.equal(c.state.quotes[1].validUntil,'2027-01-05');
+ const blank=context();
+ blank.state.draft.validUntil='';
+ blank.saveDoc();
+ assert.equal(blank.state.quotes[1].validUntil,'');
+});
+test('budget save rejects impossible dates, UTC times and inverted expiry before saving catalog changes', () => {
+ for(const [date,validUntil] of [['2026-02-29',''],['2026-12-09T00:00:00Z',''],['2026-12-09','2026-12-08'],['2026-12-09','2027-02-30']]){
+  const c=context();
+  Object.assign(c.state.draft,{date,validUntil});
+  c.saveDoc();
+  assert.equal(c.state.quotes.length,1);
+  assert.equal(c.state.catalog[0].price,40);
+  assert.deepEqual([c.state.draft.date,c.state.draft.validUntil],[date,validUntil]);
+  assert.match(c.messages[0],/fecha/);
+ }
+});
 test('real inline JavaScript remains syntactically valid',()=>{for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){if(m[1].trim())new vm.Script(m[1]);}});
 
 
