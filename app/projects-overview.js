@@ -37,7 +37,7 @@ var ModernoProjectsOverview=(()=>{
    };
   });
  }
- function run(scope,action,id,index){
+ function run(scope,action,id,index,menuScroll){
   if(scope!==identity()||!allowed()||state.view!=='proyectos')return;
   if(action==='new'){newProject();return;}
   if(action==='archive-view'){projectsArchivedToggle();return;}
@@ -46,7 +46,7 @@ var ModernoProjectsOverview=(()=>{
   switch(action){
    case 'open': projectOpen(id);break;
    case 'task': if(projectOverdueTasks(project).some(notice=>notice.index===index))openDailyTask(id,index);break;
-   case 'edit': customizeModal(id);break;
+   case 'edit': ModernoProjectEdit.open(id,null,Number.isFinite(menuScroll)?{top:menuScroll}:undefined);break;
    case 'appearance': customizeModal(id,'appearance');break;
    case 'duplicate': duplicateProject(id);break;
    case 'archive': if(_accessRole==='admin')toggleArchive(id);break;

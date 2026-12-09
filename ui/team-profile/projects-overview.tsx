@@ -36,7 +36,7 @@ type OverviewProps={
  scope:string;rows:ProjectRow[];query:string;archived:boolean;view:Display;
  canArchive:boolean;canDelete:boolean;container:HTMLElement;
  onQuery:(query:string)=>void;onView:(view:Display)=>void;
- onAction:(action:Action,id?:number,index?:number)=>void;
+ onAction:(action:Action,id?:number,index?:number,menuScroll?:number)=>void;
  resolveCover:(source:string)=>Promise<string|false|null>;
 };
 type ProjectActionsProps=Pick<OverviewProps,'canArchive'|'canDelete'|'container'|'onAction'>;
@@ -127,7 +127,8 @@ function ProjectNotices({row,container,onAction}:Pick<ProjectPresentationProps,'
 }
 
 function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectPresentationProps,'resolveCover'>){
- return <DropdownMenu>
+ const menuScroll=useRef<number|undefined>(undefined);
+ return <DropdownMenu onOpenChange={open=>{if(open)menuScroll.current=document.querySelector<HTMLElement>('.main')?.scrollTop;}}>
   <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon-sm"
    data-project-edit-origin={row.id} aria-label={'Acciones de '+identityLabel(row)}/>}>
    <EllipsisIcon aria-hidden="true"/>
@@ -136,7 +137,7 @@ function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectP
    <DropdownMenuGroup>
     <DropdownMenuLabel>Acciones</DropdownMenuLabel>
     <DropdownMenuItem onClick={()=>onAction('open',row.id)}><ArrowRightIcon/>Abrir proyecto</DropdownMenuItem>
-    <DropdownMenuItem onClick={()=>onAction('edit',row.id)}><PencilIcon/>Editar datos</DropdownMenuItem>
+    <DropdownMenuItem onClick={()=>onAction('edit',row.id,undefined,menuScroll.current)}><PencilIcon/>Editar datos</DropdownMenuItem>
     <DropdownMenuItem onClick={()=>onAction('appearance',row.id)}><PaletteIcon/>Personalizar proyecto</DropdownMenuItem>
     <DropdownMenuItem onClick={()=>onAction('duplicate',row.id)}><CopyIcon/>Duplicar proyecto</DropdownMenuItem>
     {canArchive&&<DropdownMenuItem onClick={()=>onAction('archive',row.id)}>
