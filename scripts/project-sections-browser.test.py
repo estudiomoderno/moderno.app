@@ -155,7 +155,7 @@ try:
     expect(finance.get_by_text(expected,exact=True).first).to_be_visible()
    expect(finance.get_by_role('progressbar',name='Cobrado de los ingresos del periodo')).to_be_visible()
    finance.get_by_role('button',name='Plan de pagos',exact=True).click()
-   expect(page.get_by_role('heading',name='Plan de pagos',exact=False)).to_be_visible()
+   expect(finance.get_by_role('heading',name='Plan de pagos',exact=True)).to_be_visible()
    assert page.evaluate('JSON.stringify(state.entries)===fixtureMovements')
    dock.get_by_role('tab',name='Diario de obra',exact=True).click()
    expect(dock.get_by_role('tab',name='Diario de obra',exact=True)).to_have_attribute('aria-selected','true')

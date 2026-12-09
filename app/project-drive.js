@@ -103,10 +103,17 @@ var ModernoProjectDrive = (() => {
       });
     }
     finance.entries.forEach((entry, index) => {
-      if (!entry?.file || !sources.visible(entry)) return;
-      const file = { ...object(entry.file), date: entry.date };
-      add({ id: rowKey('entry', entry, index), type: 'attachment', origin: 'entry', entry, file },
-        entry.kind === 'out' ? 'gastos' : 'facturas');
+      if (!entry || !sources.visible(entry)) return;
+      const id = rowKey('entry', entry, index), category = entry.kind === 'out' ? 'gastos' : 'facturas';
+      if (entry.file) {
+        const file = { ...object(entry.file), date: entry.date };
+        add({ id, type: 'attachment', origin: 'entry', entry, file }, category);
+      }
+      (entry.kind === 'out' ? entry.pagos : entry.cobros || [])?.forEach((movement, i) => {
+        if (!movement?.file) return;
+        const file = { ...object(movement.file), date: movement.date, createdBy: movement.author?.name };
+        add({ id: rowKey(id + ':receipt', movement, i), type: 'attachment', origin: 'settlement', entry, file }, category);
+      });
     });
     for (const collection of ['files', 'obraPlanos']) (p[collection] || []).forEach((raw, index) => {
       if (!raw) return;
@@ -374,6 +381,10 @@ var ModernoProjectDrive = (() => {
     if (item.origin === 'purchase') return openRoom(project.id, item.room.id);
     if (item.origin === 'office') return dgLoad(state.docs.indexOf(item.document));
     if (item.origin === 'finance') return loadDoc((item.kind === 'factura' ? state.invoices : state.quotes).indexOf(item.document), item.kind);
+    if (item.origin === 'settlement') {
+      projTab('fin');
+      if (state.currentProject === project.id && projectTabKey(state.projTab) === 'fin') return ModernoProjectFinanceChat.openSettlement(item.entry.id, 'history');
+    }
     if (item.origin === 'entry') {
       projTab('fin');
       if (state.currentProject === project.id && projectTabKey(state.projTab) === 'fin') return gastoFile(item.entry.id);

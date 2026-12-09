@@ -543,30 +543,19 @@ window.ModernoProjectStudio=(()=>{
   }).catch(failed);
  }
  function showFinanceChat(panel,p,ctx,sec){
-  const native=panel.querySelector('[data-project-finance-summary]')?.parentElement;
   if(sec==='fin'&&!ModernoProjectFinanceChat.canFinance()||sec==='conversaciones'&&!ModernoProjectFinanceChat.canChat()){
    ModernoProjectFinanceChat.stop();
    panel.replaceChildren();
    return;
   }
-  if(sec==='fin'&&ctx.financeDetails&&native){
-   ModernoProjectFinanceChat.suspend();
-   const toolbar=host(panel,'studio-toolbar-host');
-   panel.prepend(toolbar);
-   mount(toolbar,{kind:'finance-back',onBack:()=>{ctx.financeDetails=false;render();}});
-   return;
-  }
-  if(native)native.hidden=true;
-  else panel.replaceChildren();
+  panel.replaceChildren();
   panel.classList.add('studio-panel-finance-chat');
   const target=host(panel,'studio-finance-chat-host');
   const failure=()=>{
    target.remove();
-   if(native){native.hidden=false;return;}
    mount(host(panel,'studio-finance-chat-host'),{kind:'finance-chat-error',onBack:()=>render()});
   };
   ModernoProjectFinanceChat.show(target,p,sec,{
-   details:()=>{ctx.financeDetails=true;render();},
    read:()=>{if(inProject()===p&&section()===sec)paintTools(p,ctx);},
    failure,
   });

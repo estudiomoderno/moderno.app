@@ -50,7 +50,6 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
  if(p.kind==='diary-editor')return <ProjectDiaryEditor {...p}/>;
  if(p.kind==='files')return <ProjectFiles {...p}/>;
- if(p.kind==='finance-back')return <Button size="sm" variant="outline" onClick={p.onBack}><ArrowLeftIcon/>Volver al resumen</Button>;
  if(p.kind==='finance-chat-error')return <div className="flex items-center justify-between gap-3 p-4" role="alert"><span>No se pudo abrir la conversación.</span><Button variant="outline" onClick={p.onBack}>Reintentar</Button></div>;
  if(p.kind==='tasks-toolbar')return <Tabs value={p.mode} onValueChange={p.onMode}><TabsList aria-label="Vista de tareas"><TabsTrigger value="board">Tablero</TabsTrigger><TabsTrigger value="list">Lista</TabsTrigger></TabsList></Tabs>;
  if(p.kind==='project-tools')return <ProjectToolsDock {...p}/>;

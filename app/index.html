@@ -5883,8 +5883,9 @@ function syncObraContactos(p){
   const j=JSON.stringify(snap); if(JSON.stringify(p.obraContactos||[])!==j) p.obraContactos=snap;
 }
 function projectFinanceEntries(p){
-  const refs=new Set((state.invoices||[]).filter(f=>f.projectId===p.id).map(f=>f.ref).concat(planHitos(p).map(h=>h.invRef).filter(Boolean)));
-  return state.entries.filter(e=>e.link===p.num || e.pid===p.id || (e.link&&refs.has(e.link)));
+  const refs=new Set((state.invoices||[]).filter(f=>String(f.projectId)===String(p.id)).map(f=>f.ref).concat(
+    planHitos(p).map(h=>h.invRef).filter(Boolean), (p.files||[]).filter(file=>file?.docRef&&(!file.docKind||file.docKind==='factura')).map(file=>file.docRef)));
+  return state.entries.filter(e=>e.pid!=null&&e.pid!=='' ? String(e.pid)===String(p.id) : e.link===p.num || (e.link&&refs.has(e.link)));
 }
 function projectFinanceSpend(entries){
   return entries.filter(e=>e.kind==="out").reduce((sum,e)=>sum+e.amount,0);
@@ -5896,11 +5897,7 @@ function vProject(){
   const p = state.projects.find(x=>x.id===state.currentProject);
   if(!p) return vProjects();
   try{ syncObraContactos(p); }catch(e){}
-  const b=BRAND[p.brand], pc=folderColors(p);
-  const fin = projectFinanceEntries(p);
-  const gastosProj = projectFinanceSpend(fin);
-  const cobrado = fin.filter(e=>e.status==="cobr"&&e.kind==="in").reduce((s,e)=>s+e.amount,0);
-  const pend = fin.filter(e=>e.status==="pend"&&e.kind==="in").reduce((s,e)=>s+e.amount,0);
+  const b=BRAND[p.brand];
   const tb = projectTabKey(state.projTab||"proyecto");
   const E=ModernoDaily.escape;
   return `
@@ -6187,60 +6184,7 @@ ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ 
     ${ClientPortalSite.sharedDocumentsEditor(p)}
     </div>`;
   })()}
-  ${tb!=="fin"?"":`
-  <div>
-      <h2 class="sec" id="pj-fin" style="margin-top:0">Finanzas</h2>
-      <div data-project-finance-summary>
-      ${(()=>{ const V=projValor(p); const cobrBase=fin.filter(e=>e.status==="cobr"&&e.kind==="in").reduce((s,e)=>s+entryBase(e),0); if(!V.total&&!p.total) return ""; const tot=V.total||p.total;
-      return `<div class="fin-card" data-finance-metric="total" style="background:var(--ink);color:#fff;margin-bottom:8px">
-        <span class="lab" style="background:rgba(255,255,255,.15)">Valor del proyecto</span>
-        <div class="val">${fmt(tot)}</div>
-        <div class="progressbar" style="background:rgba(255,255,255,.2);margin-top:8px"><div style="width:${Math.min(100,tot?cobrBase/tot*100:0)}%"></div></div>
-        <div data-finance-note style="font-size:11px;opacity:.75;margin-top:3px">Facturado ${fmt(V.facturado)} + previsto ${fmt(V.previsto)} · cobrado ${fmt(cobrBase)} (base sin IVA) · ${tot?Math.round(cobrBase/tot*100):0}%${p.total&&Math.abs(p.total-tot)>0.5?` · contrato ${fmt(p.total)}`:""}</div>
-      </div>`; })()}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:14px;align-items:stretch">
-        <div class="fin-card" data-finance-metric="received" style="background:${pc.front};margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Cobrado</span><div class="val" style="font-size:21px">${fmt(cobrado)}</div></div>
-        <div class="fin-card" data-finance-metric="due" style="background:var(--card);margin:0"><span class="lab" style="background:var(--pend);color:var(--pend-ink)">Facturado pendiente</span><div class="val" style="font-size:21px">${fmt(pend)}</div></div>
-        <div class="fin-card" data-finance-metric="forecast" style="background:var(--gold-soft);margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Previsto sin facturar</span><div class="val" style="font-size:21px">${fmt(planPrevisto(p))}</div></div>
-        ${gastosProj?`<div class="fin-card" data-finance-metric="spend" style="background:#F6DBD7;margin:0"><span class="lab" style="background:rgba(255,255,255,.7)">Gastos del proyecto — interno</span><div class="val" style="font-size:21px">−${fmt(gastosProj)}</div>
-        ${p.total?`<div data-finance-note style="font-size:11px;color:var(--red-ink);margin-top:3px">Margen del proyecto: ${fmt(projectFinanceMargin(p,gastosProj))}</div>`:""}</div>`:""}
-      </div>
-      </div>
-      ${planMigrateBanner()}
-      <h2 class="sec" style="margin-top:6px">Plan de pagos <span class="sec-note">Previsión de cobros del contrato. No pasa a Contabilidad hasta que emites la factura de cada hito.</span></h2>
-      <div class="entry-col" style="margin-bottom:14px">
-        ${planHitos(p).length? planHitos(p).map(h=>{ const st=hitoStatus(h); const hoy=new Date().toISOString().slice(0,10); const late=st==="previsto"&&h.due&&h.due<hoy;
-          return `<div class="entry hito-row" style="background:var(--white)">
-          <input class="inp" value="${(h.concept||"").replace(/"/g,"&quot;")}" ${h.invRef?"disabled":""} style="padding:7px 10px;font-size:12.5px" oninput="hitoSet(${p.id},${h.id},'concept',this.value)">
-          <label class="finance-amount-field"><input class="inp" aria-label="Importe (${projectCurrencySymbol()})" type="number" step="0.01" value="${h.amount??""}" ${h.invRef?"disabled":""} style="text-align:right;padding:7px 10px;font-size:12.5px" onchange="hitoSet(${p.id},${h.id},'amount',this.value)"><span aria-hidden="true">${projectCurrencySymbol()}</span></label>
-          <input class="inp" type="date" value="${h.due||""}" title="Fecha prevista de cobro" style="padding:7px 10px;font-size:12.5px;${late?"border-color:var(--red)":""}" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
-          <div class="hito-st">${hitoChip(h)}</div>
-          <div class="hito-act">${st==="previsto"?`<button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" title="Crea la factura con estos datos (numeración normal) y enlaza el hito" onclick="hitoInvoiceDraft(${p.id},${h.id})">${ico("factura")} Emitir factura</button><button class="collbtn" title="Quitar hito" onclick="hitoDel(${p.id},${h.id})">✕</button>`
-                           :`<button class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="state.draft=null;go('facturas');toast('${h.invRef} — en la lista de facturas')">Ver ${h.invRef}</button><button class="collbtn" title="Quitar del plan (la factura no se toca)" onclick="hitoDel(${p.id},${h.id})">✕</button>`}</div>
-        </div>`; }).join("") : `<div class="empty" style="padding:14px">Sin plan de pagos. Define el valor del proyecto y repártelo en hitos con fecha prevista.</div>`}
-        ${planHitos(p).length?`<div style="display:flex;justify-content:flex-end;gap:14px;font-size:12px;color:var(--ink-soft);padding:2px 8px">Suman <b>${fmt(planHitos(p).reduce((s,h)=>s+(+h.amount||0),0))}</b>${p.total?` de ${fmt(p.total)}`:""}</div>`:""}
-        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="addtask" style="flex:1" onclick="hitoAdd(${p.id})">${ico("mas")} Añadir hito</button><button class="btn btn-gold" style="flex:1;justify-content:center" onclick="planModal(${p.id})">${projectCurrencySymbol()} Valor y reparto${p.total?"":" — definir"}</button></div>
-      </div>
-      ${(()=>{ const qs=(state.quotes||[]).map((q,i)=>({q,i})).filter(x=>x.q.projectId===p.id); const fs=(state.invoices||[]).map((f,i)=>({f,i})).filter(x=>x.f.projectId===p.id||planHitos(p).some(h=>h.invRef===x.f.ref)); if(!qs.length&&!fs.length) return "";
-        const QL={pend:["Pendiente","var(--gold-soft)"],acc:["Aceptado","#DBEBDD"],rej:["Rechazado","var(--red)"]};
-        return `<h2 class="sec">Presupuestos y facturas <span class="sec-note">Documentos vinculados a este proyecto.</span></h2>
-      <div class="entry-col" style="margin-bottom:14px">
-        ${qs.map(x=>`<div class="entry" style="background:var(--white);gap:10px;cursor:pointer" onclick="loadDoc(${x.i},'presupuesto')"><span class="chip neutral" style="font-size:10px">Presupuesto</span><b style="font-size:12.5px">${x.q.ref}</b><small style="color:var(--ink-faint)">${(x.q.date||"").split("-").reverse().join("/")}</small><span class="chip" style="font-size:10px;background:${(QL[x.q.status||"pend"]||QL.pend)[1]}">${(QL[x.q.status||"pend"]||QL.pend)[0]}</span><b style="margin-left:auto">${fmt(x.q.total||0)}</b></div>`).join("")}
-        ${fs.map(x=>{ const e=(state.entries||[]).find(z=>z.link===x.f.ref); const st=e?(e.status==="cobr"?["Cobrada","#DBEBDD"]:e.status==="env"?["Enviada","#DDE8F5"]:["Pendiente","var(--gold-soft)"]):["Emitida","var(--card)"];
-          return `<div class="entry" style="background:var(--white);gap:10px;cursor:pointer" onclick="loadDoc(${x.i},'factura')"><span class="chip neutral" style="font-size:10px">Factura</span><b style="font-size:12.5px">${x.f.ref}</b><small style="color:var(--ink-faint)">${(x.f.date||"").split("-").reverse().join("/")}</small><span class="chip" style="font-size:10px;background:${st[1]}">${st[0]}</span><b style="margin-left:auto">${fmt(x.f.total||0)}</b></div>`; }).join("")}
-      </div>`; })()}
-      <h2 class="sec">Movimientos en Contabilidad <span class="sec-note">Facturas emitidas y gastos reales de este proyecto.</span></h2>
-      <div class="entry-col">
-        ${fin.length? fin.map(e=>`
-          <div class="entry">
-            <span>${e.kind==="out"?"🧾 ":""}${e.concept.split(" · ")[0]}${e.sup?` <small style="color:var(--ink-soft)">· ${e.sup}</small>`:""}</span>
-            ${stSelect(e.id)}
-            ${e.kind==="in"&&!/^Factura /.test(e.concept||"")&&e.status==="pend"?`<button class="btn btn-ghost" style="padding:4px 10px;font-size:11px" title="Convertir este cobro pendiente en una factura" onclick="payToInvoice(${e.id},${p.id})">Convertir en Factura</button>`:""}
-            <span class="amt ${e.kind}">${e.kind==="in"?"+":"−"}${fmt(e.amount)}<br><small style="font-weight:400;color:var(--ink-faint)">${e.date}</small></span>
-          </div>`).join("") : `<div class="empty" style="padding:16px">Sin movimientos todavía: aparecerán al emitir la primera factura de un hito o al registrar un gasto del proyecto.</div>`}
-        <button class="addtask" onclick="go('contabilidad')">Ver en Contabilidad →</button>
-      </div>
-    `}
+
 ${tb==="proyecto"?`<div style="margin-top:28px;padding-top:14px;border-top:1px solid var(--ink-faint);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
     <small style="color:var(--ink-faint);flex:1">¿Este proyecto te sirve de base para otros? Guárdalo como plantilla: tareas, estancias, fases y puntos de obra, listos para reutilizar.</small>
     <button class="btn btn-ghost" onclick="saveAsTemplate(${p.id})">${ico("copiar")} Guardar como plantilla de proyecto</button>
@@ -6397,8 +6341,9 @@ function vAccounting(){
 
   const es = byBrand(state.entries).filter(inPeriod);
   const exportDates=(()=>{if(P.mode==='rango'&&accountingISODate(P.from)&&accountingISODate(P.to))return [P.from,P.to];const dates=es.map(e=>accountingISODate(e.date)).filter(Boolean).sort(),d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return [dates[0]||today,dates[dates.length-1]||today];})();
-  const ing = es.filter(e=>e.kind==="in"&&e.status==="cobr").reduce((s,e)=>s+e.amount,0);
-  const pen = es.filter(e=>e.kind==="in"&&e.status==="pend").reduce((s,e)=>s+e.amount,0);
+  const incomes = es.filter(e=>e.kind==="in");
+  const ing = incomes.reduce((sum,e)=>sum+ModernoProjectFinance.balance(e).settled,0);
+  const pen = incomes.reduce((sum,e)=>sum+ModernoProjectFinance.balance(e).pending,0);
   const gas = es.filter(e=>e.kind==="out").reduce((s,e)=>s+e.amount,0);
   const ben = ing-gas;
   const total = ing+pen;
@@ -6459,7 +6404,7 @@ function vAccounting(){
             return (propia
               ? `<button class="collbtn" style="flex-shrink:0;background:var(--gold)" title="Ver / descargar el PDF de la factura ${e.link}" onclick="portalInvoicePrint('${e.link}')">${ico("pdf")}</button>`
               : `<button class="collbtn" style="flex-shrink:0;${e.file?"background:var(--gold)":""}" title="${e.file?"Ver / descargar el archivo: "+((typeof e.file==="object"&&e.file.name)||e.file):"Adjuntar la factura o el justificante"}" onclick="gastoFile(${e.id})">${ico("factura")}</button>`)
-              + (e.kind==="in" ? `<button class="collbtn" style="flex-shrink:0;${cobrado(e)>0&&e.status!=="cobr"?"background:#F5E8CE":""}" title="${cobrado(e)>0?"Cobrado "+fmt(cobrado(e))+" · pendiente "+fmt(pendienteCobro(e)):"Registrar un cobro total o a cuenta"}" onclick="cobrosModal(${e.id})"><b style="font-size:13px">€</b></button>` : "")
+              + (e.kind==="in" ? `<button class="collbtn" style="flex-shrink:0;${cobrado(e)>0&&e.status!=="cobr"?"background:#F5E8CE":""}" title="${cobrado(e)>0?"Cobrado "+fmt(cobrado(e))+" · pendiente "+fmt(pendienteCobro(e)):"Registrar un cobro total o a cuenta"}" onclick="cobrosModal(${e.id})"><b style="font-size:13px">€</b></button>` : `<button class="collbtn" type="button" title="Pagos" aria-label="Pagos de ${ModernoDaily.escape(e.concept)}" onclick="ModernoProjectFinanceChat.openSettlement(${e.id})"><b>${projectCurrencySymbol()}</b></button>`)
               + (propia
                 ? `<button class="collbtn" style="flex-shrink:0" title="Editar la factura ${e.link}" onclick="editInvoiceRef('${e.link}')">${ico("editar")}</button>`
                 : `<button class="collbtn" style="flex-shrink:0" title="Editar asiento" onclick="editEntry(${e.id})">${ico("editar")}</button>`); })()}
@@ -6481,49 +6426,9 @@ function vAccounting(){
 
 /* ============ FACTURAS: LISTA AL ENTRAR + COBROS A CUENTA (v3.24) ============ */
 function aCobrar(e){ return (e.amount||0) - (e.irpf>0 ? (e.base||0)*e.irpf/100 : 0); }
-function cobrado(e){ return (e.cobros||[]).reduce((s,c)=>s+(+c.amount||0),0); }
+function cobrado(e){ return (e.cobros||[]).filter(c=>c&&!c.annulledAt).reduce((s,c)=>s+(+c.amount||0),0); }
 function pendienteCobro(e){ return e.status==="cobr" ? 0 : Math.max(0, Math.round((aCobrar(e)-cobrado(e))*100)/100); }
-function cobroRecalc(e){
-  if(!(e.cobros||[]).length) return;
-  if(aCobrar(e)-cobrado(e)<=0.005){ e.status="cobr"; }
-  else if(e.status==="cobr"){ e.status="env"; }
-  syncEntryToInvoice(e);
-}
-function cobrosModal(entryId){
-  const e=state.entries.find(x=>x.id===entryId); if(!e){ toast("No encuentro ese ingreso"); return; }
-  const cobros=e.cobros||[];
-  const pend=pendienteCobro(e), tot=aCobrar(e), cob=e.status==="cobr"?tot:cobrado(e);
-  const historica=e.status==="cobr" && Math.abs(tot-cobrado(e))>0.005;
-  const hoy=new Date().toISOString().slice(0,10);
-  modal(`<div class="collections-dialog"><h3>Cobros de ${e.link||e.concept.split(" — ")[0]}</h3>
-  <p class="collections-description">${e.concept}${e.client?" · "+e.client:""}</p>
-  <div class="collections-summary"><div><span>A cobrar</span><b>${fmt(tot)}</b></div><div><span>Cobrado</span><b>${fmt(cob)}</b></div><div><span>Pendiente</span><b>${fmt(pend)}</b></div></div>
-  ${e.irpf>0?`<p class="collections-description">Total ${fmt(e.amount)} menos ${retLabel()} ${e.irpf}%.</p>`:""}
-  ${historica?`<p class="collections-notice">Esta factura está marcada como cobrada. El desglose de cobros guardado no cubre el total; se conserva su estado sin crear movimientos.</p>`:""}
-  ${cobros.length?`<div class="entry-col" style="gap:6px;margin:10px 0">${cobros.map((c,i)=>`<div class="entry" style="background:var(--white);padding:7px 10px;font-size:12px;gap:10px"><b style="min-width:90px">${fmt(c.amount)}</b><span style="color:var(--ink-soft)">${(c.date||"").split("-").reverse().join("/")}</span><span style="flex:1;color:var(--ink-faint)">${c.note||""}</span><button style="color:var(--ink-faint)" title="Quitar este cobro" onclick="cobroDel(${e.id},${i})">✕</button></div>`).join("")}</div>`:`<p style="font-size:11.5px;color:var(--ink-faint);margin:8px 0">No hay un desglose de cobros registrado.</p>`}
-  ${pend>0?`<label>Nuevo cobro</label>
-  <div class="row2"><div><label style="font-size:10px">Importe (${projectCurrencySymbol()})</label><input id="cbImp" type="number" step="0.01" min="0" value="${pend.toFixed(2)}"></div><div><label style="font-size:10px">Fecha</label><input id="cbDate" type="date" value="${hoy}"></div></div>
-  <label style="font-size:10px">Nota <small style="text-transform:none;letter-spacing:0">(transferencia, Bizum, efectivo, «a cuenta»…)</small></label><input id="cbNote" placeholder="Transferencia">
-  <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${[25,50,100].map(p=>`<button class="chip neutral" onclick="document.getElementById('cbImp').value=(${tot}*${p}/100).toFixed(2)">${p} % del total</button>`).join("")}<button class="chip neutral" onclick="document.getElementById('cbImp').value='${pend.toFixed(2)}'">Todo lo pendiente</button></div>`:`<p style="font-size:12px;color:#2E6B4F;font-weight:800;margin-top:6px">✓ Cobrada del todo</p>`}
-  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cerrar</button>${pend>0?`<button class="btn btn-dark" onclick="cobroAdd(${e.id})">Registrar cobro</button>`:""}</div></div>`);
-}
-function cobroAdd(entryId){
-  const e=state.entries.find(x=>x.id===entryId); if(!e) return;
-  const imp=Math.round((+document.getElementById("cbImp").value||0)*100)/100;
-  if(!(imp>0)){ toast("Indica el importe cobrado"); return; }
-  const pend=pendienteCobro(e);
-  if(imp>pend+0.005){ toast("El importe supera lo pendiente ("+fmt(pend)+")"); return; }
-  e.cobros=e.cobros||[];
-  e.cobros.push({amount:imp, date:document.getElementById("cbDate").value||new Date().toISOString().slice(0,10), note:(document.getElementById("cbNote").value||"").trim()});
-  cobroRecalc(e); persistSoon(); closeModal(); render();
-  toast(e.status==="cobr" ? "✓ "+(e.link||"Ingreso")+" cobrada del todo" : "✓ Cobro de "+fmt(imp)+" registrado · pendiente "+fmt(pendienteCobro(e)));
-}
-function cobroDel(entryId,i){
-  const e=state.entries.find(x=>x.id===entryId); if(!e||!e.cobros) return;
-  e.cobros.splice(i,1);
-  if(!e.cobros.length && e.status==="cobr"){ e.status="env"; syncEntryToInvoice(e); } else cobroRecalc(e);
-  persistSoon(); render(); cobrosModal(entryId);
-}
+function cobrosModal(entryId){ return ModernoProjectFinanceChat.openSettlement(entryId); }
 function isoOf(dEs){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(dEs||""); return m ? m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0") : (dEs||""); }
 /* Ingresos que son facturas pero no tienen documento en la app (migradas, anteriores, hechas fuera): se listan igualmente */
 function invoiceLikeEntries(){
@@ -6561,8 +6466,9 @@ function financeGridPage(book,page){financeGridState(book).page=Math.max(0,page)
 function financeGridPageSize(book,value){const grid=financeGridState(book);grid.pageSize=+value||10;grid.page=0;render();}
 function financeGridSort(book,key){const grid=financeGridState(book);grid.dir=grid.sort===key&&grid.dir==="asc"?"desc":"asc";grid.sort=key;grid.page=0;render();}
 function financeSortButton(book,key,label,grid){return `<button type="button" class="finance-grid-sort" onclick="financeGridSort('${book}','${key}')">${label}<span aria-hidden="true">${grid.sort===key?(grid.dir==="asc"?"↑":"↓"):"↕"}</span></button>`;}
+function expenseStatus(e){ return e?.status==="cobr"?"cobr":ModernoProjectFinance.balance(e||{}).recorded>0?"parc":"pend"; }
 function financeGridStatus(key,book){
-  const values=book==="sales"?{cobr:["Cobrada","is-paid"],parc:["Cobrada en parte","is-partial"],venc:["Vencida","is-overdue"],pend:["Pendiente","is-pending"],none:["Sin estado","is-neutral"]}:{cobr:["Pagada","is-paid"],pend:["Pendiente de pago","is-pending"]};
+  const values=book==="sales"?{cobr:["Cobrada","is-paid"],parc:["Cobrada en parte","is-partial"],venc:["Vencida","is-overdue"],pend:["Pendiente","is-pending"],none:["Sin estado","is-neutral"]}:{cobr:["Pagada","is-paid"],parc:["Pagada en parte","is-partial"],pend:["Pendiente de pago","is-pending"]};
   const value=values[key]||values.none||values.pend;return `<span class="finance-grid-status ${value[1]}"><i aria-hidden="true"></i>${value[0]}</span>`;
 }
 function financeProjectButton(project){
@@ -6572,7 +6478,7 @@ function financeProjectButton(project){
 function financeGridFilters(book,filter,rows){
   const clients=[...new Set(rows.map(row=>row.client).filter(Boolean))].sort();
   const projects=[...new Map(rows.map(row=>[row.pid,state.projects.find(project=>project.id===row.pid)]).filter(([,project])=>project).map(([id,project])=>[id,project])).values()];
-  const statuses=book==="sales"?[["pend","Pendiente"],["parc","Cobrada en parte"],["cobr","Cobrada"],["venc","Vencida"]]:[["pend","Pendiente de pago"],["cobr","Pagada"]];
+  const statuses=book==="sales"?[["pend","Pendiente"],["parc","Cobrada en parte"],["cobr","Cobrada"],["venc","Vencida"]]:[["pend","Pendiente de pago"],["parc","Pagada en parte"],["cobr","Pagada"]];
   const active=Object.values(filter).filter(value=>value!==""&&value!=null).length;
   const select=(key,label,operator,options)=>`<div class="finance-filter-rule"><span class="finance-filter-grip" aria-hidden="true">⋮⋮</span><span class="finance-filter-field">${label}</span><span class="finance-filter-operator">${operator}</span><select aria-label="${label}" onchange="financeGridFilter('${book}','${key}',this.value)"><option value="">Cualquiera</option>${options.map(([value,text])=>`<option value="${String(value).replace(/"/g,"&quot;")}" ${String(filter[key]||"")===String(value)?"selected":""}>${text}</option>`).join("")}</select></div>`;
   return `<details class="finance-grid-filters"><summary class="btn btn-ghost">${ico("menu3")} Filtros${active?`<span>${active}</span>`:""}</summary><div class="finance-filter-popover" role="group" aria-label="Filtros de facturas"><div class="finance-filter-head"><div><b>Filtros</b><small>Mostrar facturas que cumplan todas las condiciones</small></div>${active?`<button class="btn btn-ghost" onclick="event.preventDefault();financeGridReset('${book}')">Restablecer</button>`:""}</div><div class="finance-filter-query"><span>Donde</span><b>Todas</b><span>las condiciones coinciden</span></div>
@@ -6587,7 +6493,7 @@ function legacyFinanceInvoiceGrid(book){
   const sales=book==="sales",all=sales?byBrand(invoiceRows()):byBrand(state.entries||[]).filter(entry=>entry.kind==="out").map(entry=>({kind:"expense",e:entry,ref:entry.concept||"Factura recibida",date:financeDateISO(entry.date),client:entry.sup||entry.client||"Sin proveedor",brand:entry.brand,total:+entry.amount||0,pid:entry.pid||null}));
   if(!all.length)return `<div class="finance-empty"><b>Sin facturas</b><span>${sales?"Todavía no has emitido ninguna factura.":"Registra un gasto y adjunta su factura o justificante para verlo aquí."}</span></div>`;
   const filter=sales?(state.fFilter=state.fFilter||{}):(state.expenseFilter=state.expenseFilter||{}),grid=financeGridState(book);
-  const status=row=>sales?(entryStKey(row.e)||"none"):(row.e?.status==="cobr"?"cobr":"pend");
+  const status=row=>sales?(entryStKey(row.e)||"none"):expenseStatus(row.e);
   let rows=all.filter(row=>(!filter.from||row.date>=filter.from)&&(!filter.to||row.date<=filter.to)&&(!filter.client||row.client===filter.client)&&(!filter.project||String(row.pid)===String(filter.project))&&(!filter.status||status(row)===filter.status)&&(!filter.min||row.total>=+filter.min)&&(!filter.max||row.total<=+filter.max)&&financeSearchMatch(row.ref,row.client,state.projects.find(project=>project.id===row.pid)?.name));
   const dir=grid.dir==="asc"?1:-1,value=(row,key)=>key==="status"?status(row):key==="project"?(state.projects.find(project=>project.id===row.pid)?.name||""):key==="total"?row.total:key==="ref"?(row.date+" "+row.ref).toLocaleLowerCase():String(row[key]||"").toLocaleLowerCase();
   rows=rows.slice().sort((a,b)=>{const av=value(a,grid.sort),bv=value(b,grid.sort);return (av>bv?1:av<bv?-1:0)*dir;});
@@ -6596,7 +6502,7 @@ function legacyFinanceInvoiceGrid(book){
   const pages=Array.from({length:pageCount},(_,index)=>index).filter(index=>pageCount<=7||index===0||index===pageCount-1||Math.abs(index-grid.page)<=1);
   let last=-2;const pagination=pages.map(index=>{const gap=index-last>1?`<span class="finance-page-ellipsis">…</span>`:"";last=index;return gap+`<button type="button" class="${index===grid.page?"is-active":""}" aria-label="Página ${index+1}" ${index===grid.page?'aria-current="page"':""} onclick="financeGridPage('${book}',${index})">${index+1}</button>`;}).join("");
   const rowHtml=visible.map(row=>{const project=row.pid&&state.projects.find(item=>item.id===row.pid),rowIndex=sales?invoiceRows().findIndex(item=>item.kind===row.kind&&item.ref===row.ref):-1;
-    const actions=sales?`<div class="finance-grid-actions"><button title="Documento" aria-label="Documento de ${row.ref}" onclick="invoiceRowAction(${rowIndex},'documento')">${ico("factura")}</button><button title="Cobros" aria-label="Cobros de ${row.ref}" ${row.e?"":"disabled"} onclick="invoiceRowAction(${rowIndex},'cobros')">€</button><button title="Editar" aria-label="Editar ${row.ref}" onclick="invoiceRowAction(${rowIndex},'editar')">${ico("editar")}</button><button title="Más opciones" aria-label="Más opciones de ${row.ref}" onclick="invoiceRowAction(${rowIndex},'mas')">•••</button></div>`:`<div class="finance-grid-actions"><button title="Documento" aria-label="Documento de ${row.ref}" onclick="gastoFile(${row.e.id})">${ico("factura")}</button><button title="Editar" aria-label="Editar ${row.ref}" onclick="editEntry(${row.e.id})">${ico("editar")}</button><button title="Eliminar" aria-label="Eliminar ${row.ref}" onclick="delEntry(${row.e.id})">${ico("eliminar")}</button></div>`;
+    const actions=sales?`<div class="finance-grid-actions"><button title="Documento" aria-label="Documento de ${row.ref}" onclick="invoiceRowAction(${rowIndex},'documento')">${ico("factura")}</button><button title="Cobros" aria-label="Cobros de ${row.ref}" ${row.e?"":"disabled"} onclick="invoiceRowAction(${rowIndex},'cobros')">€</button><button title="Editar" aria-label="Editar ${row.ref}" onclick="invoiceRowAction(${rowIndex},'editar')">${ico("editar")}</button><button title="Más opciones" aria-label="Más opciones de ${row.ref}" onclick="invoiceRowAction(${rowIndex},'mas')">•••</button></div>`:`<div class="finance-grid-actions"><button title="Documento" aria-label="Documento de ${row.ref}" onclick="gastoFile(${row.e.id})">${ico("factura")}</button><button title="Pagos" aria-label="Pagos de ${ModernoDaily.escape(row.ref)}" onclick="ModernoProjectFinanceChat.openSettlement(${row.e.id})">${projectCurrencySymbol()}</button><button title="Editar" aria-label="Editar ${row.ref}" onclick="editEntry(${row.e.id})">${ico("editar")}</button><button title="Eliminar" aria-label="Eliminar ${row.ref}" onclick="delEntry(${row.e.id})">${ico("eliminar")}</button></div>`;
     return `<tr><td><div class="finance-grid-primary"><b>${ModernoDaily.escape(row.ref||"—")}</b><small>${row.date?row.date.split("-").reverse().join("/"):"Sin fecha"}</small></div></td><td>${financeGridStatus(status(row),book)}</td><td><span class="finance-grid-client">${ModernoDaily.escape(row.client||"Sin cliente")}</span></td><td>${financeProjectButton(project)}</td><td class="finance-grid-amount"><b>${fmt(row.total)}</b></td><td>${actions}</td></tr>`;}).join("");
   return `<div class="finance-data-card"><header class="finance-data-header"><div><h2>Facturas</h2><p>${rows.length} de ${all.length} facturas</p></div><div class="finance-data-actions">${financeGridFilters(book,filter,all)}<button class="btn btn-ghost" ${Object.values(filter).some(Boolean)?"":"disabled"} onclick="financeGridReset('${book}')">Restablecer</button></div></header><div class="finance-data-scroll"><table class="finance-data-table"><thead><tr><th>${financeSortButton(book,"ref","Factura",grid)}</th><th>${financeSortButton(book,"status","Estado",grid)}</th><th>${financeSortButton(book,"client","Cliente",grid)}</th><th>${financeSortButton(book,"project","Proyecto",grid)}</th><th>${financeSortButton(book,"total","Importe (con IVA)",grid)}</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${rowHtml||`<tr><td colspan="6"><div class="finance-empty"><b>Ninguna factura coincide con estos filtros</b><span>Prueba a cambiar o restablecer las condiciones.</span></div></td></tr>`}</tbody><tfoot><tr><td colspan="4">Total filtrado</td><td class="finance-grid-amount"><b>${fmt(total)}</b></td><td></td></tr></tfoot></table></div><footer class="finance-data-footer"><span>Página <b>${grid.page+1}</b> de <b>${pageCount}</b></span><nav aria-label="Paginación de facturas"><button type="button" aria-label="Página anterior" ${grid.page===0?"disabled":""} onclick="financeGridPage('${book}',${grid.page-1})">‹ Anterior</button>${pagination}<button type="button" aria-label="Página siguiente" ${grid.page>=pageCount-1?"disabled":""} onclick="financeGridPage('${book}',${grid.page+1})">Siguiente ›</button></nav><select aria-label="Facturas por página" onchange="financeGridPageSize('${book}',this.value)"><option value="5" ${grid.pageSize===5?"selected":""}>5 / página</option><option value="10" ${grid.pageSize===10?"selected":""}>10 / página</option><option value="25" ${grid.pageSize===25?"selected":""}>25 / página</option></select></footer></div>`;
 }
@@ -6606,8 +6512,8 @@ function financeGridComponentData(book){
   const invoices=sales?invoiceRows():[];
   const invoiceIndexes=new Map(invoices.map((row,index)=>[row,index]));
   const source=sales?byBrand(invoices):byBrand(state.entries||[]).filter(entry=>entry.kind==="out").map(entry=>({kind:"expense",e:entry,ref:entry.concept||"Factura recibida",date:financeDateISO(entry.date),client:entry.sup||entry.client||"Sin proveedor",brand:entry.brand,total:+entry.amount||0,pid:entry.pid||null}));
-  const labels=sales?{cobr:["Cobrada","paid"],parc:["Cobrada en parte","partial"],venc:["Vencida","overdue"],pend:["Pendiente","pending"],none:["Sin estado","pending"]}:{cobr:["Pagada","paid"],pend:["Pendiente de pago","pending"]};
-  const status=row=>sales?(entryStKey(row.e)||"none"):(row.e?.status==="cobr"?"cobr":"pend");
+  const labels=sales?{cobr:["Cobrada","paid"],parc:["Cobrada en parte","partial"],venc:["Vencida","overdue"],pend:["Pendiente","pending"],none:["Sin estado","pending"]}:{cobr:["Pagada","paid"],parc:["Pagada en parte","partial"],pend:["Pendiente de pago","pending"]};
+  const status=row=>sales?(entryStKey(row.e)||"none"):expenseStatus(row.e);
   const actionsById=new Map();
   const rows=source.filter(row=>financeSearchMatch(row.ref,row.client,state.projects.find(project=>project.id===row.pid)?.name)).map((row,index)=>{
     const key=status(row),label=labels[key]||labels.none||labels.pend,project=row.pid&&state.projects.find(item=>item.id===row.pid);
@@ -6616,7 +6522,7 @@ function financeGridComponentData(book){
     const actions=sales?[
       {key:"documento",label:"Ver documento"}, ...(row.e?[{key:"cobros",label:"Cobros"}]:[]),
       {key:"editar",label:"Editar"},{key:"mas",label:"Más opciones"},
-    ]:[{key:"documento",label:"Ver documento"},{key:"editar",label:"Editar"},{key:"eliminar",label:"Eliminar"}];
+    ]:[{key:"documento",label:"Ver documento"},{key:"pagos",label:"Pagos"},{key:"editar",label:"Editar"},{key:"eliminar",label:"Eliminar"}];
     actionsById.set(id,{actions,invoiceIndex,entry:row.e});
     return {id,actions,ref:String(row.ref||"—"),date:String(row.date||""),dueDate:String(financeDateISO(row.e?.due||"")),status:key,statusLabel:label[0],statusTone:label[1],client:String(row.client||"Sin cliente"),projectId:project?String(project.id):"",projectCode:String(project?.num||""),projectName:String(project?.name||""),total:+row.total||0};
   });
@@ -6627,6 +6533,7 @@ function financeGridComponentData(book){
     if(sales){const current=invoiceRows()[selected.invoiceIndex],original=invoices[selected.invoiceIndex];if(current?.kind===original?.kind&&current?.ref===original?.ref&&current?.e===original?.e&&current?.f===original?.f)return invoiceRowAction(selected.invoiceIndex,action);return;}
     if(!state.entries.includes(selected.entry))return;
     if(action==="documento")return gastoFile(selected.entry.id);
+    if(action==="pagos")return ModernoProjectFinanceChat.openSettlement(selected.entry.id);
     if(action==="editar")return editEntry(selected.entry.id);
     if(action==="eliminar")return delEntry(selected.entry.id);
   }
@@ -6967,6 +6874,7 @@ function financeChartCollections(invoices,entries,range,today){
     if(!Number.isSafeInteger(collectible)||collectible<=0||!Array.isArray(payments)){excluded++;continue;}
     let received=0,upToCutoff=0,valid=true;
     for(const payment of payments){
+      if(payment?.annulledAt)continue;
       const date=financeChartDate(payment?.date),amount=Math.round(Number(payment?.amount)*100);
       if(!date||!Number.isSafeInteger(amount)||amount<=0){valid=false;break;}
       received+=amount;
@@ -7002,7 +6910,7 @@ function vInformes(){
   const spent=expenses.reduce((sum,entry)=>sum+(+entry.amount||0),0);
   const outstanding=incomes.reduce((sum,entry)=>sum+pendienteCobro(entry),0);
   const collected=entries.filter(entry=>entry.kind==="in").reduce((sum,entry)=>{
-    const payments=(entry.cobros||[]).filter(payment=>financeInRange(payment.date,range));
+    const payments=(entry.cobros||[]).filter(payment=>payment&&!payment.annulledAt&&financeInRange(payment.date,range));
     if(payments.length)return sum+payments.reduce((total,payment)=>total+(+payment.amount||0),0);
     return entry.status==="cobr"&&financeInRange(entry.date,range)?sum+aCobrar(entry):sum;
   },0);
@@ -9294,7 +9202,7 @@ function hitoStatus(h){
   if(!h.invRef) return "previsto";
   const e=(state.entries||[]).find(x=>x.link===h.invRef && x.kind==="in");
   if(e) return e.status==="cobr" ? "cobrado" : "facturado";
-  const v=hitoInvoice(h); return v&&v.status==="cobr" ? "cobrado" : "facturado";
+  const v=hitoInvoice(h); return v&&(v.status==="pag"||v.status==="cobr") ? "cobrado" : "facturado";
 }
 function hitoChip(h){ const st=hitoStatus(h), c=HITO_ST[st]; const hoy=new Date().toISOString().slice(0,10); const late=st==="previsto"&&h.due&&h.due<hoy;
   return late ? `<span class="chip" style="background:var(--red);color:var(--red-ink);font-size:10.5px;white-space:nowrap" title="Fecha prevista pasada: toca emitir la factura">Previsto · vencido</span>`
@@ -9316,13 +9224,7 @@ function projValor(p){
   return { facturado:fact, previsto:planPrevisto(p), total:Math.round((fact+planPrevisto(p))*100)/100 };
 }
 function planPrevisto(p){ return planHitos(p).filter(h=>hitoStatus(h)==="previsto").reduce((s,h)=>s+(+h.amount||0),0); }
-function hitoSet(pid,hid,k,v){ const p=state.projects.find(x=>x.id===pid); const h=planHitos(p).find(x=>x.id===hid); if(!h) return; h[k]= k==="amount" ? (+v||0) : v; persistSoon(); if(k!=="concept") render(); }
-function hitoAdd(pid){
-  const p=state.projects.find(x=>x.id===pid); const H=planHitos(p);
-  const used=H.map(h=>+(/^(\d+)º/.exec(h.concept||"")||[])[1]||0); const n=Math.max(H.length, ...used)+1; const d=new Date(); d.setMonth(d.getMonth()+H.length);
-  H.push({id:Date.now()+Math.floor(Math.random()*1000), concept:n+"º pago", amount:0, due:d.toISOString().slice(0,10)});
-  persistSoon(); render();
-}
+function hitoSet(pid,hid,k,v){ const p=state.projects.find(x=>x.id===pid); const h=p&&planHitos(p).find(x=>x.id===hid); if(!h||h.invRef||hitoStatus(h)!=='previsto') return; h[k]= k==="amount" ? (+v||0) : v; persistSoon(); if(k!=="concept") render(); }
 function hitoDel(pid,hid){
   const p=state.projects.find(x=>x.id===pid); const H=planHitos(p); const i=H.findIndex(x=>x.id===hid); if(i<0) return;
   const h=H[i];
@@ -9331,59 +9233,10 @@ function hitoDel(pid,hid){
     : `¿Quitar el hito «<b>${(h.concept||"").replace(/</g,"&lt;")}</b>» de ${fmt(h.amount||0)}? No afecta a Contabilidad.`;
   askConfirm(msg,"Quitar",()=>{ H.splice(i,1); persistSoon(); render(); toast("Hito quitado del plan"+(h.invRef?" — "+h.invRef+" sigue en Facturas y Contabilidad":"")); });
 }
-/* Reparto rápido: valor del proyecto en N hitos mensuales a partir de una fecha */
-let pp = null;
-function planModal(pid){
-  const p = state.projects.find(x=>x.id===pid);
-  const H = planHitos(p);
-  pp = { pid, total: p.total || projValor(p).total || 0, n: Math.max(1,H.length||3), start: (H[0]&&H[0].due)||new Date().toISOString().slice(0,10), rows: H.map(h=>({...h})) };
-  modal(`<h3>Plan de pagos · ${p.num}</h3>
-  <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Es una <b>previsión</b>: lo que esperas cobrar y cuándo. No toca Contabilidad. Cada hito se convierte en factura cuando toca, con «Emitir factura».</p>
-  <label>Importe del contrato (${projectCurrencySymbol()}) <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— lo que se reparte en hitos; ya facturado: ${fmt(projValor(p).facturado)}</small></label><input id="ppTotal" type="number" step="0.01" value="${pp.total||""}" onchange="pp.total=+this.value||0;ppDraw()">
-  <div class="row2"><div><label>Dividir en</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${[1,2,3,4].map(n=>`<button class="btn btn-ghost" style="padding:6px 10px" onclick="ppSplit(${n})">${n}</button>`).join("")}<input id="ppN" type="number" min="1" max="24" placeholder="N" style="width:56px"><button class="btn btn-ghost" style="padding:6px 10px" onclick="ppSplit(+document.getElementById('ppN').value||1)">Generar</button></div></div>
-  <div><label>Primer cobro previsto</label><input id="ppStart" type="date" value="${pp.start}" onchange="pp.start=this.value"></div></div>
-  <label>Hitos <span id="ppSum" style="color:var(--ink-faint)"></span></label>
-  <div id="ppRows"></div>
-  <button class="addtask" style="margin-top:6px" onclick="pp.rows.push({id:Date.now()+Math.floor(Math.random()*1000),concept:(pp.rows.length+1)+'º pago',amount:0,due:''});ppDraw()">${ico("mas")} Añadir hito</button>
-  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
-  <button class="btn btn-dark" onclick="savePlan()">Guardar plan</button></div>`);
-  ppDraw();
-}
-function ppSplit(n){
-  n = Math.max(1, Math.min(24, n));
-  const base = Math.floor(pp.total/n*100)/100;
-  const fixed = pp.rows.filter(h=>h.invRef);                       // los ya facturados no se tocan
-  const rest = Math.max(0, pp.total - fixed.reduce((s,h)=>s+(+h.amount||0),0));
-  const m = Math.max(1, n - fixed.length), b = Math.floor(rest/m*100)/100;
-  const st = pp.start ? new Date(pp.start+"T00:00:00") : new Date();
-  const nuevos = Array.from({length:m},(_,i)=>{ const d=new Date(st); d.setMonth(d.getMonth()+i);
-    return { id:Date.now()+i+Math.floor(Math.random()*1000), concept:(fixed.length+i+1)+"º pago", amount: i===m-1 ? Math.round((rest-b*(m-1))*100)/100 : b, due:d.toISOString().slice(0,10) }; });
-  pp.rows = fixed.concat(nuevos);
-  ppDraw();
-}
-function ppDraw(){
-  document.getElementById("ppRows").innerHTML = pp.rows.map((r,i)=>`
-    <div style="display:grid;grid-template-columns:1fr 100px 138px 26px;gap:6px;align-items:center;margin-bottom:6px">
-      <input value="${(r.concept||"").replace(/"/g,"&quot;")}" ${r.invRef?"disabled":""} onchange="pp.rows[${i}].concept=this.value">
-      <input type="number" step="0.01" value="${r.amount}" ${r.invRef?"disabled":""} onchange="pp.rows[${i}].amount=+this.value||0;ppDraw()">
-      ${r.invRef?`<span class="chip" style="font-size:10.5px;background:#DDE8F5;color:#2B4E7A">Facturado · ${r.invRef}</span>`:`<input type="date" value="${r.due||""}" onchange="pp.rows[${i}].due=this.value">`}
-      ${r.invRef?`<span></span>`:`<button style="color:var(--ink-faint)" onclick="pp.rows.splice(${i},1);ppDraw()">✕</button>`}
-    </div>`).join("");
-  const sum = pp.rows.reduce((s,r)=>s+(+r.amount||0),0);
-  const el = document.getElementById("ppSum");
-  el.innerHTML = !pp.total ? `suman ${fmt(sum)}` : Math.abs(sum-pp.total)<0.005 ? `suman ${fmt(sum)} ✓` : `suman ${fmt(sum)} — <span style="color:var(--red-ink)">${sum<pp.total?"faltan":"sobran"} ${fmt(Math.abs(pp.total-sum))}</span>`;
-}
-function savePlan(){
-  const p = state.projects.find(x=>x.id===pp.pid);
-  p.total = pp.total;
-  p.payPlan = pp.rows.filter(r=>r.invRef || (+r.amount||0)>0 || (r.concept||"").trim()).map(r=>({id:r.id||Date.now()+Math.floor(Math.random()*1000), concept:(r.concept||"").trim()||"Pago", amount:+r.amount||0, due:r.due||"", invRef:r.invRef||null}));
-  persistSoon(); closeModal(); render();
-  toast("Plan de pagos guardado — "+p.payPlan.length+" hito"+(p.payPlan.length===1?"":"s")+" previstos, sin tocar Contabilidad");
-}
 /* Emitir factura desde un hito: prepara el borrador con sus datos; al guardar, el hito queda enlazado */
 function hitoInvoiceDraft(pid, hid){
   const p = state.projects.find(x=>x.id===pid); const h=planHitos(p).find(x=>x.id===hid); if(!h) return;
-  if(h.invRef){ toast("Este hito ya tiene la factura "+h.invRef); return; }
+  if(h.invRef||hitoStatus(h)!=='previsto'){ toast("Este hito ya está vinculado a una factura"); return; }
   if(draftEditing() && draftDirty()){ toast("Termina o guarda el documento que tienes abierto antes de emitir otra factura"); go("facturas"); return; }
   const cliIdx = p.client ? state.clients.findIndex(c=>c.name===p.client) : -1;
   state.draft = { kind:"factura", brand:p.brand, clientIdx:cliIdx, date:new Date().toISOString().slice(0,10), due:h.due||"",
@@ -10137,6 +9990,12 @@ function saveEntry(kind){
     file:enFile};
   const ed = state._entryEdit!=null ? state.entries.find(x=>x.id===state._entryEdit) : null;
   if(ed){
+    const recorded=ModernoProjectFinance.balance(ed).recorded;
+    if(ModernoProjectFinance.history(ed).length){
+      const total=ModernoProjectFinance.balance({...ed,...datos}).total;
+      if(total<recorded){toast('El importe no puede ser menor que los movimientos ya registrados.');return;}
+      if(datos.status!==ed.status)datos.status=ed.status;
+    }
     Object.assign(ed, datos);                 // conserva id, kind y vínculo con factura
     state._entryEdit=null;
     syncEntryToInvoice(ed);
@@ -10219,7 +10078,7 @@ function autoReadInvoice(f){
 }
 const ST_LABEL = {pend:"Pendiente", env:"Factura enviada", cobr:"Cobrado"};
 function syncEntryToInvoice(e){
-  if(!e || !e.link) return;
+  if(!e || e.kind==='out' || !e.link) return;
   const v = state.invoices.find(x=>x.ref===e.link); if(!v) return;
   v.status = e.status==="cobr" ? "pag" : "env";
 }
@@ -10231,7 +10090,10 @@ function stSelect(id, extra=""){
   </select>`;
 }
 function setEntryStatus(id,st){
-  const e = state.entries.find(x=>x.id===id);
+  const e = state.entries.find(x=>x.id===id); if(!e)return;
+  if(e.status!==st&&ModernoProjectFinance.history(e).length){
+    render();ModernoProjectFinanceChat.openSettlement(id,st==='cobr'?'full':'history');return;
+  }
   e.status = st; syncEntryToInvoice(e); persistSoon(); render();
   toast(e.concept.split(" · ")[0]+" → "+ST_LABEL[st]);
 }
@@ -10536,6 +10398,11 @@ function saveDoc(){
   const d=state.draft;
   if(!d)return;
   const isF=d.kind==="factura";
+  if(isF&&!d.editRef&&d.fromHito){
+    const project=state.projects.find(item=>item.id===d.fromHito.pid);
+    const milestone=project&&planHitos(project).find(item=>item.id===d.fromHito.hid);
+    if(!milestone||milestone.invRef||hitoStatus(milestone)!=='previsto'){toast('El hito ya no admite una nueva factura');return;}
+  }
   if(isF&&!d.editRef&&d.sourceQuoteRef&&!quoteConversionSource(d.sourceQuoteRef,d.brand))return;
   try{ProjectQuotes.validate(d,ESTUDIO_ID);}catch(e){toast(e.message);return;}
   if(!d.lines.length){ toast("Añade al menos una línea"); return; }
@@ -10555,6 +10422,9 @@ function saveDoc(){
   if(!isF) doc.status = d.editRef ? (arr.find(x=>x.ref===d.editRef)?.status||"pend") : "pend";
   if(isF) doc.sourceQuoteRef=d.sourceQuoteRef || arr.find(x=>x.ref===d.editRef)?.sourceQuoteRef || null;
   if(d.editRef){
+    if(isF&&state.entries.some(entry=>entry.kind==='in'&&entry.link===d.editRef&&cobrado(entry)>total)){
+      toast('El importe no puede ser menor que los cobros ya registrados.');return;
+    }
     const i = arr.findIndex(x=>x.ref===d.editRef);
     arr[i]=doc;
     state.entries.forEach(e=>{ if(e.link===d.editRef){ e.link=ref; e.concept="Factura "+ref+" · "+cli.name; e.amount=total; e.base=base; e.iva=iva; e.brand=d.brand; e.date=dateEs; e.due=d.due?d.due.split("-").reverse().join("/"):null; }
@@ -10695,7 +10565,7 @@ function doAcceptQuote(i){
   q.status="acc"; q.projectId=p.id;
   closeModal(); go("proyecto",p.id);
   toast("✓ "+p.num+" creado desde "+q.ref+" con "+fmt(budget)+" — define ahora sus pagos");
-  setTimeout(()=>planModal(p.id),350);
+  setTimeout(()=>ModernoProjectFinanceChat.openPlan(p.id),350);
 }
 function loadDoc(i,kind){
   const isF = kind==="factura";
