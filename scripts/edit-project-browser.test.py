@@ -1,4 +1,4 @@
-"""Original edit Dialog 9, fictitious records, no remote app/backend writes."""
+"""Project editing in Sheet 8 against an isolated fictitious study."""
 from pathlib import Path
 import ast,os,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
@@ -20,7 +20,7 @@ try:
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
-  for width,height in [(1440,1000),(1100,850),(390,844)]:
+  for width,height in [(1440,1000),(1024,768),(768,1024),(390,844)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
@@ -29,9 +29,14 @@ try:
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("Object.assign(state.projects[0],{addr:'Calle ficticia 12, Portal B 2º A, Ciudad, Provincia, 00123, España',cp:'00123',city:'Ciudad',country:'España',tags:['Reforma'],color:'#abcabc'});state.clients.push({name:'Cliente alternativo ficticio',type:'Cliente'});window.editBaseline=JSON.stringify(state.projects[0]);newProject()")
-   dialog=page.locator('[data-project-form]');expect(dialog).to_be_visible();dialog.evaluate('e=>Promise.all(e.getAnimations().map(a=>a.finished))');new_width=dialog.bounding_box()['width'];input_style=dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')
+   create=page.locator('[data-project-form="create"]');expect(create).to_be_visible();input_style=create.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')
+   dialog=page.locator('.project-edit-panel')
    page.evaluate('closeModal();customizeModal(9001,"data")');expect(dialog).to_be_visible();dialog.evaluate('e=>Promise.all(e.getAnimations().map(a=>a.finished))')
-   assert dialog.bounding_box()['width']==new_width
+   expect(dialog).to_have_accessible_name('Editar proyecto')
+   expect(dialog).to_have_attribute('data-side','right')
+   box=dialog.bounding_box()
+   assert abs(box['x']+box['width']-width+(0 if width<640 else 16))<3
+   assert abs(box['width']-min(width,512))<3
    assert dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')==input_style
    assert 'Editar datos del proyecto' not in dialog.inner_text() and 'Nombre, estado, cliente y etiquetas.' not in dialog.inner_text()
    expect(dialog.get_by_role('button',name='Crear cliente nuevo',exact=True)).to_have_count(1);expect(dialog.get_by_role('button',name='Sin cliente',exact=True)).to_have_count(0)
@@ -45,11 +50,20 @@ try:
    if output:page.screenshot(path=str(output/f'edit-project-{width}.png'))
    name=dialog.get_by_label('Nombre del proyecto',exact=True);name.fill('abcd');name.press('End');name.press('Backspace');expect(name).to_have_value('abc')
    name.press('Escape');expect(dialog).to_be_visible();assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
-   page.get_by_role('button',name='Salir sin guardar',exact=True).click();expect(dialog).to_have_count(0);assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
+   alert=page.get_by_role('alertdialog',name='¿Descartar cambios?',exact=True)
+   alert.get_by_role('button',name='Seguir editando',exact=True).click();expect(alert).to_have_count(0)
+   expect(name).to_have_value('abc')
+   dialog.get_by_role('button',name='Cerrar panel',exact=True).click()
+   alert.get_by_role('button',name='Descartar cambios',exact=True).click();expect(dialog).to_have_count(0);assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
    page.evaluate('customizeModal(9001,"data")');expect(dialog).to_be_visible()
    client=dialog.get_by_label('Cliente',exact=True);client.fill('Cliente inexistente ficticio')
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_be_visible();assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
    client.fill('Cliente alternativo ficticio');dialog.get_by_label('Nombre del proyecto',exact=True).fill('Proyecto editado ficticio');dialog.get_by_label('Estado',exact=True).click();page.get_by_role('option',name='En revisión',exact=True).click();dialog.get_by_label('Etiquetas',exact=True).fill('Reforma, Piso');fill_address('Dirección editada, Portal B, 00123, España')
+   page.evaluate("()=>{window.testSave=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Fallo de guardado ficticio')};}")
+   dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog.get_by_role('alert')).to_contain_text('Fallo de guardado ficticio')
+   expect(dialog.get_by_label('Nombre del proyecto',exact=True)).to_have_value('Proyecto editado ficticio')
+   assert page.evaluate('JSON.stringify(state.projects[0])===editBaseline')
+   page.evaluate('()=>{persistEditorCopy=testSave;}')
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    saved=page.evaluate('state.projects[0]');assert saved['name']=='Proyecto editado ficticio' and saved['addr']=='Dirección editada, Portal B, 00123, España' and saved['client']=='Cliente alternativo ficticio' and saved['status']=='En revisión' and saved['tags']==['Reforma','Piso']
    assert saved['id']==9001 and saved['color']=='#abcabc' and saved['cp']=='' and saved['rooms'][0]['id']==8001
@@ -70,12 +84,45 @@ try:
    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    assert page.evaluate("editPersistCount>0&&state.projects[0].addr==='Solo cambia la dirección'&&state.projects[0].client==='Cliente histórico ficticio'")
    page.evaluate('persistEditorCopy=oldPersist')
+   if width==768:
+    page.set_viewport_size({'width':width,'height':465})
+    page.evaluate("customizeModal(9001,'data')")
+    dialog.get_by_label('País',exact=True).fill('España')
+    assert dialog.get_by_role('button',name='Guardar cambios',exact=True).bounding_box()['y']+32 <= 465
+    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
+    page.set_viewport_size({'width':width,'height':height})
+   if width in (1440,390):
+    page.evaluate("""()=>{
+      const base=structuredClone(state.projects[0]);
+      state.projects=Array.from({length:20},(_,i)=>({...base,id:i+9001,num:'PR-'+(i+1),name:'Obra ficticia '+(i+1),tasks:[]}));
+      go('proyectos');
+    }""")
+    card=page.locator('#projects-overview [data-project-id="9010"]')
+    action=card.locator('[data-project-edit-origin]')
+    action.scroll_into_view_if_needed()
+    action.click()
+    scroll=page.evaluate("document.querySelector('.main').scrollTop")
+    assert scroll>0
+    page.get_by_role('menuitem',name='Editar datos',exact=True).click()
+    dialog.get_by_label('Calle',exact=True).fill('Proyecto desde listado')
+    dialog.get_by_role('button',name='Crear cliente nuevo',exact=True).click()
+    page.locator('#modalBox').get_by_role('button',name='Cancelar',exact=True).click()
+    expect(dialog.get_by_label('Calle',exact=True)).to_have_value('Proyecto desde listado')
+    if width==1440:
+     page.mouse.click(15,100);expect(alert).to_be_visible()
+     alert.get_by_role('button',name='Seguir editando',exact=True).click()
+    dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
+    expect(action).to_be_focused()
+    page.wait_for_function("top=>Math.abs(document.querySelector('.main').scrollTop-top)<2",arg=scroll)
+    action.click();page.get_by_role('menuitem',name='Editar datos',exact=True).click()
+    expect(dialog.get_by_label('Calle',exact=True)).to_have_value('Proyecto desde listado')
+    dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0)
    # The same fields are available to collaborators; stale identity cannot save.
    page.evaluate("_accessRole='colaborador';customizeModal(9001,'data')");expect(dialog).to_be_visible();fill_address('Dirección colaboradora ficticia');dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    assert page.evaluate("state.projects[0].addr==='Dirección colaboradora ficticia'")
    page.evaluate("customizeModal(9001,'data')");expect(dialog).to_be_visible();fill_address('No se debe guardar');page.evaluate("state.sessionUser.id='otra-sesion-ficticia'");dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_be_visible();assert page.evaluate("state.projects[0].addr==='Dirección colaboradora ficticia'")
    dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0);assert not errors,errors;assert not writes,writes
-   print(width,'PASS: shared Dialog 9, saved address, clean client field, validation, save/cancel, address-only persistence, collaborator and session isolation; no remote writes',flush=True)
+   print(width,'PASS: Sheet 8, dirección guardada, cierre y fallo de guardado, persistencia, permisos y aislamiento',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

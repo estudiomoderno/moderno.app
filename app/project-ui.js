@@ -344,8 +344,8 @@ function projectClientCard(name){
  const close=document.createElement('button');close.type='button';close.className='btn btn-ghost project-drawer-close';close.setAttribute('aria-label','Cerrar ficha del cliente');close.textContent='×';close.onclick=closeModal;mb.prepend(close);
 }
 let projectClientDraft=null;
-function projectClientCreate(id,draft){
- projectClientDraft={id,draft:{...draft},owner:fileViewIdentity()};state.afterClient='projectedit';clientModal(-1,'Cliente');
+function projectClientCreate(id,draft,returnTo){
+ projectClientDraft={id,draft:{...draft},returnTo,owner:fileViewIdentity()};state.afterClient='projectedit';clientModal(-1,'Cliente');
  const name=document.getElementById('clName');if(name)name.value=draft.client||'';
  const cancel=mb.querySelector('.modal-foot .btn-ghost');if(cancel)cancel.onclick=()=>projectClientCreateReturn();
 }
@@ -353,7 +353,7 @@ function projectClientCreateReturn(name){
  const saved=projectClientDraft;projectClientDraft=null;state.afterClient=null;
  if(!saved||saved.owner!==fileViewIdentity())return;
  if(name)saved.draft.client=name;
- customizeModal(saved.id,'data',saved.draft);
+ ModernoProjectEdit.open(saved.id,saved.draft,saved.returnTo);
 }
 if(typeof document!=='undefined'){
  document.addEventListener('click',event=>{const picker=document.querySelector('.shopping-room-picker');if(picker&&!picker.contains(event.target))shoppingRoomPickerClose();});
@@ -602,6 +602,23 @@ var ModernoProjectEdit=(()=>{
   entry.draft[key]=String(value);
  }
  function data(values){return JSON.stringify(['name','status','tags','client','type',...addressKeys].map(key=>String(values[key]??'').trim()));}
+ function close(active,next){
+  if(active!==entry)return;
+  const {returnTo,id}=active;
+  closeModal();
+  next?.();
+  if(!returnTo||state.view!=='proyectos')return;
+  const main=document.querySelector('.main');
+  if(main)main.scrollTop=returnTo.top;
+  requestAnimationFrame(()=>{
+   if(state.view!=='proyectos'||active.owner!==fileViewIdentity()||entry)return;
+   const overview=document.getElementById('projects-overview');
+   const target=overview?.shadowRoot?.querySelector(`[data-project-edit-origin="${CSS.escape(String(id))}"]`);
+   const scroller=overview?.closest('.main');
+   if(scroller)scroller.scrollTop=returnTo.top;
+   target?.focus({preventScroll:true});
+  });
+ }
  async function save(){
   const p=project(),active=entry;
   if(!p||!active)throw Error('La sesión o el proyecto han cambiado.');
@@ -616,25 +633,25 @@ var ModernoProjectEdit=(()=>{
   });
   return ModernoProjectManagement.persistFields(p,values,changeBefore,()=>entry===active&&Boolean(project()));
  }
- function navigate(next=render){
+ function navigate(next){
   if(!project())return false;
   const active=entry;
   const valid=()=>entry===active&&Boolean(project());
-  const leave=()=>{if(valid()){closeModal();next();}};
+  const leave=()=>{if(valid())close(active,next);};
   if(data(active.draft)===active.baseline){leave();return true;}
-  return ModernoUnsavedChanges.show({primaryLabel:'Guardar cambios',valid,leave,save});
+  return ModernoUnsavedChanges.show({primaryLabel:null,discardLabel:'Descartar cambios',valid,leave});
  }
- function open(id,saved){
+ function open(id,saved,returnTo=state.view==='proyectos'?{top:document.querySelector('.main')?.scrollTop||0}:null){
   const p=state.projects.find(item=>item.id===id);if(!allowed(p))return;
   const baseline={tags:(p.tags||[]).join(', '),client:p.client||'',name:p.name||'',type:p.type||'',status:p.status||'En progreso',...ModernoNewProject.addressFields(p),addressChanged:false};
-  const active={id,owner:fileViewIdentity(),draft:{...baseline,...saved},baseline:data(baseline),originalClient:baseline.client};
+  const active={id,owner:fileViewIdentity(),draft:{...baseline,...saved},baseline:data(baseline),originalClient:baseline.client,returnTo};
   if(!ModernoNewProject.mount('mountNewProject',{
    mode:'edit',draft:{...active.draft},brands:[],code:p.num||'',types:ModernoNewProject.types,clients:ModernoNewProject.clientNames(),
-   cover:folderPhotoSources(p)[0],onChange:change,
-   onSave:async()=>{if(await save()&&entry===active){closeModal();render();}},
+   onChange:change,
+   onSave:async()=>{if(await save())close(active,render);},
    onCancel:()=>queueMicrotask(()=>{if(entry!==active||ModernoUnsavedChanges.active())return;
     if(!navigate())closeModal();}),
-   onNewClient:()=>queueMicrotask(()=>{if(entry===active)projectClientCreate(id,active.draft);}),
+   onNewClient:()=>queueMicrotask(()=>{if(entry===active)projectClientCreate(id,active.draft,active.returnTo);}),
   }))return;
   entry=active;
  }

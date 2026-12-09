@@ -24,6 +24,16 @@ const labels={
   'Try a different name or clear the type filter.':'Prueba con otro nombre o limpia el filtro de formato.',
   'Upload files or move them here from another folder.':'Sube archivos o muévelos desde otra carpeta.',
   'Upload failed':'Error de subida','Not uploaded':'Pendiente de subir','Uploading':'Subiendo','Uploads':'Subidas',
+  'View':'Vista','Layout':'Distribución','Density':'Densidad','Row density':'Densidad de filas',
+  'Comfortable':'Cómoda','Compact':'Compacta','Custom':'Personalizado','Display properties':'Columnas visibles',
+  'Name A to Z':'Nombre de A a Z','Name Z to A':'Nombre de Z a A','Largest First':'Mayor tamaño primero',
+  'Recently Modified':'Modificados recientemente','Search folders':'Buscar carpetas','Search Locations':'Buscar ubicaciones',
+  'Suggested':'Sugeridas','All Locations':'Todas las ubicaciones','Close search':'Cerrar búsqueda',
+  'Type a folder name to jump straight to it.':'Escribe el nombre de una carpeta para encontrarla.',
+  'Cannot move into itself':'La carpeta no se puede mover dentro de sí misma','No folders yet.':'Todavía no hay carpetas.',
+  'Star a folder to see it here.':'Destaca una carpeta para verla aquí.','Choose a new name for this item.':'Elige un nombre nuevo.',
+  'Untitled folder':'Carpeta sin título','This item':'Este elemento','Close':'Cerrar','Retry':'Reintentar',
+  'Expand uploads':'Desplegar subidas','Collapse uploads':'Contraer subidas','Close uploads':'Cerrar subidas',
 };
 function translate(source){
   for(const [from,to] of Object.entries(labels)){
@@ -32,7 +42,9 @@ function translate(source){
   }
   return source.replaceAll('Actions for ${','Acciones de ${').replaceAll('Select ${','Seleccionar ${')
     .replaceAll('Unstar ${','Quitar destacado de ${').replaceAll('Star ${','Destacar ${')
-    .replaceAll('} items','} elementos').replaceAll('} selected','} seleccionados');
+    .replaceAll('} items','} elementos').replaceAll('} selected','} seleccionados')
+    .replaceAll('Creates a folder inside ${','Se creará una carpeta en ${')
+    .replace(' and everything inside it moves to trash. You can\n            restore it for 30 days.', ' se moverá a la papelera junto con su contenido.');
 }
 
 function adaptData(code) {
@@ -74,6 +86,10 @@ function adaptExplorer(code) {
 }
 \n`);
   code=code.replace('export function DriveExplorer() {','export function DriveExplorer({ tree, session, writable }: { tree: DriveNode[]; session: DriveSession; writable: boolean }) {')
+    .replace('<Card className="relative h-full min-h-0 w-full','<Card data-project-drive-explorer className="relative h-full min-h-0 w-full')
+    .replace('<aside className="border-border hidden w-64 shrink-0 border-e lg:flex lg:flex-col">','<aside data-project-drive-rail className="border-border hidden min-h-0 w-64 shrink-0 self-stretch border-e lg:flex lg:flex-col">')
+    .replace('            <div className="flex min-h-0 min-w-0 flex-1 flex-col">','            <div data-project-drive-browse className="flex min-h-0 min-w-0 flex-1 flex-col">')
+    .replace('<SheetContent side="left" className="w-72 p-0">','<SheetContent side="left" className="flex w-72 min-h-0 flex-col overflow-hidden p-0">')
     .replace('  const [tree, setTree] = useState<DriveNode[]>(DRIVE_TREE)','  const [preview, setPreview] = useState<(Preview & {row: DriveRow}) | null>(null)\n  const [busy, setBusy] = useState(false)')
     .replace('useState<DriveViewMode>("list")','useState<DriveViewMode>(session.settings.view ?? "list")')
     .replace('const [search, setSearch] = useState("")','const [search, setSearch] = useState(session.settings.search ?? "")')
@@ -302,6 +318,8 @@ export function adapt(name, source) {
   if(name==='columns.tsx')code=adaptColumns(code);
   if(name==='folder-tree.tsx'){
     code=code.replace('usedBytes,\n  planBytes,','usedBytes,\n  fileCount,\n  writable,')
+      .replace('<ScrollArea className="min-h-0 flex-1">','<ScrollArea data-project-drive-folders className="min-h-0 flex-1 overflow-hidden">')
+      .replace('<div className="flex shrink-0 flex-col gap-2 p-3">','<div data-project-drive-storage className="flex shrink-0 flex-col gap-2 p-3">')
       .replace('planBytes: number','fileCount: number\n  writable: boolean')
       .replace('onGetStorage: () => void','onGetStorage?: () => void')
       .replace('"recent" | "starred" | "shared" | "bin"','"recent" | "starred"')

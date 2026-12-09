@@ -189,7 +189,7 @@ try:
     expect(overview.get_by_role('menuitem',name='Eliminar proyecto',exact=True)).to_have_count(0)
     expect(overview.get_by_role('menuitem',name='Archivar proyecto',exact=True)).to_have_count(0)
     overview.get_by_role('menuitem',name='Editar datos',exact=True).click()
-    drawer=page.locator('.new-project-sheet-host [data-project-form]')
+    drawer=page.locator('.new-project-sheet-host [data-slot=sheet-content],.new-project-sheet-host [data-project-form]')
     expect(drawer).to_have_accessible_name('Editar proyecto')
     drawer.get_by_role('button',name='Cancelar',exact=True).click()
     expect(drawer).to_have_count(0)

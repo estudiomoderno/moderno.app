@@ -1,7 +1,8 @@
-import {useRef,useState,type ReactNode} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ArchiveIcon,FolderIcon,PlusIcon,Trash2Icon,XIcon} from 'lucide-react'
 import {ProjectAddressFields} from './project-address-fields'
 import {dialog9} from './licensed/project-dialog-9'
+import {RelaySheet} from './licensed/relay-sheet'
 import {Button} from './vendor/reui/button'
 import {Field,FieldGroup,FieldLabel} from './vendor/reui/field'
 import {Input} from './vendor/reui/input'
@@ -27,6 +28,25 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
  const [addressBusy,setAddressBusy]=useState(false),[addressRevision,setAddressRevision]=useState(0);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const addressKeys=['street','number','address2','city','province','cp','country'];
+ useEffect(()=>{
+  const viewport=window.visualViewport;
+  if(!editing||!viewport)return;
+  function syncViewport(){
+   if(viewport&&viewport.scale===1){
+    container.style.setProperty('--project-edit-height',`${viewport.height}px`);
+    container.style.setProperty('--project-edit-top',`${viewport.offsetTop}px`);
+   }
+  }
+  syncViewport();
+  viewport.addEventListener('resize',syncViewport);
+  viewport.addEventListener('scroll',syncViewport);
+  return ()=>{
+   viewport.removeEventListener('resize',syncViewport);
+   viewport.removeEventListener('scroll',syncViewport);
+   container.style.removeProperty('--project-edit-height');
+   container.style.removeProperty('--project-edit-top');
+  };
+ },[editing,container]);
  function change(key:string,value:string){
   const address=addressKeys.includes(key);
   if(address){setAddressRevision(n=>n+1);setAddressBusy(false);}
@@ -47,24 +67,9 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
  const title=editing?'Editar proyecto':'Nuevo proyecto';
  const states=[...new Set(['En progreso','En revisión','Entregado',...(draft.status?[draft.status]:[])])];
  const typeOptions=[...new Set<string>([...types,...(draft.type?[draft.type]:[])])];
- return <Dialog open onOpenChange={(open,details)=>{if(!open){details.cancel();if(editing&&!busy&&details.reason==='escape-key')onCancel();}}}>
-  <DialogContent container={container} data-project-form={mode} className={dialog9.content} initialFocus={name} finalFocus={false} showCloseButton={false}>
-   <DialogClose render={<Button type="button" variant="ghost" size="icon-sm" className={dialog9.close+' z-10'} aria-label="Cerrar edición" disabled={busy}/>} onClick={onCancel}><XIcon aria-hidden="true"/></DialogClose>
-   <DialogTitle className="sr-only">{title}</DialogTitle>
-   <DialogDescription className="sr-only">Datos, cliente y ubicación del proyecto.</DialogDescription>
-   <div className="grid min-h-0 flex-col">
-    <ScrollArea className={dialog9.scroll}>
-     <div className="p-5 pb-0">
-      <div className="relative flex min-h-24 items-center gap-3 overflow-hidden rounded-lg border bg-muted p-4 pe-14">
-       {cover&&<img src={cover} alt="" className="absolute inset-0 size-full object-cover opacity-25"/>}
-       <FolderIcon className="relative size-5 shrink-0" aria-hidden="true"/>
-       <span className="relative text-base font-semibold">{title}</span>
-      </div>
-     </div>
-     <form id="dialog-9-project-form" className={dialog9.form} onSubmit={submit} autoComplete="on">
-      <FieldGroup className={dialog9.fields}>
+ const fields=<FieldGroup className={editing?undefined:dialog9.fields}>
        {!editing&&brands.length>1&&<Field><FieldLabel htmlFor="np-series">Serie</FieldLabel><ProjectSelect id="np-series" value={values.brand} options={brands.map((brand:any)=>({value:brand.key,label:brand.name}))} change={value=>change('brand',value)} container={container}/></Field>}
-       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+       <div className={editing?"grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3":"grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]"}>
         <Field><FieldLabel htmlFor={prefix+'-name'}>Nombre del proyecto</FieldLabel><Input ref={name} id={prefix+'-name'} value={values.name} onChange={event=>change('name',event.currentTarget.value)} autoComplete="off" maxLength={200} required/></Field>
         <Field><FieldLabel htmlFor={prefix+'-code'}>PR</FieldLabel><Input id={prefix+'-code'} value={editing?code:brands.find((b:any)=>b.key===values.brand)?.code||''} readOnly/></Field>
        </div>
@@ -80,13 +85,33 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
        <Field><FieldLabel htmlFor={prefix+'-type'}>Tipo de proyecto</FieldLabel><ProjectSelect id={prefix+'-type'} value={values.type||''} options={[{value:'',label:'Seleccionar tipo'},...typeOptions.map(value=>({value,label:value}))]} change={value=>change('type',value)} container={container}/></Field>
        {editing&&<Field><FieldLabel htmlFor="ep-tags">Etiquetas</FieldLabel><Input id="ep-tags" value={values.tags} onChange={event=>change('tags',event.currentTarget.value)} placeholder="Reforma, vivienda…"/></Field>}
        {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-      </FieldGroup>
+ </FieldGroup>;
+ if(editing)return <RelaySheet container={container} title={title} formId="edit-project-form" onClose={onCancel} onSubmit={submit}
+  className="project-edit-panel" busy={busy} disabled={!values.name.trim()||addressBusy} fullScreenMobile finalFocus={false}>
+  {fields}
+ </RelaySheet>;
+ return <Dialog open onOpenChange={(open,details)=>{if(!open)details.cancel();}}>
+  <DialogContent container={container} data-project-form={mode} className={dialog9.content} initialFocus={name} finalFocus={false} showCloseButton={false}>
+   <DialogClose render={<Button type="button" variant="ghost" size="icon-sm" className={dialog9.close+' z-10'} aria-label="Cerrar edición" disabled={busy}/>} onClick={onCancel}><XIcon aria-hidden="true"/></DialogClose>
+   <DialogTitle className="sr-only">{title}</DialogTitle>
+   <DialogDescription className="sr-only">Datos, cliente y ubicación del proyecto.</DialogDescription>
+   <div className="grid min-h-0 flex-col">
+    <ScrollArea className={dialog9.scroll}>
+     <div className="p-5 pb-0">
+      <div className="relative flex min-h-24 items-center gap-3 overflow-hidden rounded-lg border bg-muted p-4 pe-14">
+       {cover&&<img src={cover} alt="" className="absolute inset-0 size-full object-cover opacity-25"/>}
+       <FolderIcon className="relative size-5 shrink-0" aria-hidden="true"/>
+       <span className="relative text-base font-semibold">{title}</span>
+      </div>
+     </div>
+     <form id="dialog-9-project-form" className={dialog9.form} onSubmit={submit} autoComplete="on">
+      {fields}
      </form>
     </ScrollArea>
    </div>
    <DialogFooter className={dialog9.footer}>
     <DialogClose render={<Button type="button" variant="outline" disabled={busy}/>} onClick={onCancel}>Cancelar</DialogClose>
-    <Button type="submit" form="dialog-9-project-form" disabled={!values.name.trim()||addressBusy||busy}>{!editing&&<PlusIcon aria-hidden="true"/>}{busy?'Guardando…':editing?'Guardar cambios':'Crear proyecto'}</Button>
+    <Button type="submit" form="dialog-9-project-form" disabled={!values.name.trim()||addressBusy||busy}><PlusIcon aria-hidden="true"/>{busy?'Guardando…':'Crear proyecto'}</Button>
    </DialogFooter>
   </DialogContent>
  </Dialog>;

@@ -20,7 +20,7 @@ window.ModernoUnsavedChanges = (() => {
     });
   }
 
-  function show({ valid, save, discard, leave, primaryLabel = 'Guardar como borrador' }) {
+  function show({ valid, save, discard, leave, primaryLabel = 'Guardar como borrador', discardLabel = 'Salir sin guardar' }) {
     if (current) return true;
     if (!valid()) return false;
     const mount = window.ModernoProfileComponent?.mountUnsavedChanges;
@@ -40,7 +40,7 @@ window.ModernoUnsavedChanges = (() => {
     function update() {
       if (current !== entry) return;
       entry.component.update({
-        primaryLabel, busy: entry.busy, error: entry.error,
+        primaryLabel, discardLabel, busy: entry.busy, error: entry.error,
         onContinue: () => { if (!entry.busy) close(entry); },
         onSave: () => act(save),
         onDiscard: () => act(discard),

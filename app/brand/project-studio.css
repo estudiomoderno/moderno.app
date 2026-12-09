@@ -116,9 +116,9 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
  .studio-shopping .shopping-room-header>.shopping-actions{margin-left:auto}
 }
 /* The Planos workspace uses the secondary column of App Shell 16. */
-.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);container:plan-workspace / inline-size}
+.studio-layout.is-plans-workspace{grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;container:plan-workspace / inline-size}
 .studio-layout.is-plans-workspace>.studio-canvas{grid-column:2}
-.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);min-height:0;--sidebar-width-inner:240px;--studio-plan-zoom-clearance:var(--project-dock-clearance);background:var(--app-control)}
+.studio-plan-sidebar{grid-column:1;grid-row:1;width:var(--sidebar-width-inner);height:max(0px,calc(100% - var(--studio-plan-panel-clearance,var(--project-dock-clearance))));min-height:0;--sidebar-width-inner:240px;background:var(--app-control)}
 .studio-plan-sidebar[hidden]{display:none}
 .plan-task-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
 .plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
@@ -130,7 +130,7 @@ body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!impor
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
 .studio-plan-display .plan-viewport{inset:0!important}
 .studio-plan-display .plan-status{top:8px}
-.studio-layout .studio-plan-navigation{bottom:var(--project-dock-clearance)}
+.studio-layout .studio-plan-navigation{bottom:var(--studio-plan-navigation-clearance,var(--project-dock-clearance))}
 body.dark .studio-plan-display .studio-plan-navigation{background:var(--app-surface);border-radius:8px}
 body.project-studio-active #moderno-secretario-corner{--project-secretary-panel-bottom:var(--project-dock-clearance)}
 body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{--project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 48px)}
@@ -149,7 +149,7 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  }
  .studio-layout.is-plans-workspace{grid-template-columns:minmax(0,1fr)}
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
- .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto 0 0;width:min(var(--sidebar-width-inner),100%)}
+ .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto auto 0;width:min(var(--sidebar-width-inner),100%)}
  .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
  body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px);bottom:calc(var(--project-dock-clearance) + 44px)!important}
  body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{

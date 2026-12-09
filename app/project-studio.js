@@ -1,7 +1,7 @@
 /* Project workspace composition. Records, uploads, editors and save contracts stay owned by the app. */
 window.ModernoProjectStudio=(()=>{
  'use strict';
- const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolView=null,ganttModule,notesTimer;
+ const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolsMain=null,toolView=null,ganttModule,notesTimer;
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
@@ -51,14 +51,20 @@ window.ModernoProjectStudio=(()=>{
   if(current?.sidebar!==sidebar||!sidebar.isConnected)return;
   const target=!sidebar.hidden&&sidebar.dataset.reuiReady==='true'?sidebar.shadowRoot?.querySelector('[data-plan-zoom]'):null;
   projectPlanDialog?.setZoomTarget?.(target);
+  sizeLayout();
  }
  function placeTools(){
   const main=document.querySelector('.main');
   if(!main||!toolsHost)return;
   if(main.nextElementSibling!==toolsHost)main.after(toolsHost);
+  if(toolsMain!==main){
+   if(toolsMain)toolsResize?.unobserve(toolsMain);
+   toolsMain=main;
+   toolsResize?.observe(main);
+  }
  }
  function removeTools(){
-  toolsResize?.disconnect();toolsResize=null;
+  toolsResize?.disconnect();toolsResize=null;toolsMain=null;
   if(toolsHost){
    components.get(toolsHost)?.unmount();
    components.delete(toolsHost);
@@ -611,12 +617,17 @@ window.ModernoProjectStudio=(()=>{
   if(!plans.length){toast('Selecciona un archivo PDF o DWG.');return;}
   return addFiles(p.id,plans,'planos');
  }
- function toolContentBottom(bottom){
+ function toolContentBottom(bottom,span){
   if(!toolsHost?.isConnected)return bottom;
-  const dockTop=toolsHost.getBoundingClientRect().top;
-  const status=document.getElementById('syncTag');
-  const statusLimit=status?.getClientRects().length?status.getBoundingClientRect().top-8:bottom;
-  return Math.min(bottom,dockTop-8,statusLimit);
+  const secretary=document.getElementById('moderno-secretario-corner');
+  const controls=[toolsHost,document.getElementById('syncTag'),secretary?.shadowRoot?.querySelector('button.fixed.bottom-4')];
+  for(const control of controls){
+   if(!control?.getClientRects().length||getComputedStyle(control).visibility==='hidden')continue;
+   if(control.id==='syncTag'&&getComputedStyle(control).position!=='fixed')continue;
+   const box=control.getBoundingClientRect();
+   if(!span||box.right>span.left&&box.left<span.right)bottom=Math.min(bottom,box.top-8);
+  }
+  return bottom;
  }
  function sizeLayout(){
   const work=document.querySelector('.studio-work-gantt');
@@ -630,8 +641,17 @@ window.ModernoProjectStudio=(()=>{
   const main=layout.closest('.main');
   const bottom=Math.min(innerHeight,main?.getBoundingClientRect().bottom??innerHeight);
   layout.style.setProperty('--studio-height',Math.max(0,bottom-layout.getBoundingClientRect().top+(main?.scrollTop||0))+'px');
+  if(!current.sidebar)return;
+  const sidebar=current.sidebar.getBoundingClientRect(),canvas=current.canvas.getBoundingClientRect();
+  const navigation=current.canvas.querySelector('.studio-plan-navigation')?.getBoundingClientRect();
+  const span={left:canvas.left,right:Math.min(canvas.right,navigation?.right>canvas.left?Math.max(canvas.left+200,navigation.right):canvas.left+200)};
+  const clearance=range=>Math.min(Math.max(0,bottom-layout.getBoundingClientRect().top-48),Math.max(8,bottom-toolContentBottom(bottom,range)));
+  layout.style.setProperty('--studio-plan-panel-clearance',clearance(sidebar)+'px');
+  layout.style.setProperty('--studio-plan-navigation-clearance',clearance(span)+'px');
  }
  window.addEventListener('resize',sizeLayout);
+ window.visualViewport?.addEventListener('resize',sizeLayout);
+ document.addEventListener('moderno:sync-feedback',sizeLayout);
  function beforeRender(){
   if(toolView)toolView.ctx.toolScroll.set(toolView.section,document.querySelector('.main')?.scrollTop||0);
   retained=null;remember();const p=inProject(),ctx=p&&context(),same=current?.p.id===p?.id&&owner===identity();

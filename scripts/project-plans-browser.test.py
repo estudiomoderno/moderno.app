@@ -385,6 +385,35 @@ try:
    expect(sidebar.get_by_role('region',name='Capas DWG')).to_be_visible()
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
    expect(sidebar.get_by_role('checkbox',name='Referencias ficticias')).to_be_checked()
+   if width in (1440,390):
+    page.evaluate('''()=>{
+      window.realPlanDetails=projectPlanDialog.details;
+      projectPlanDialog.details=()=>{
+       const current=realPlanDetails();
+       return {...current,layers:[...current.layers,...Array.from({length:250},(_,i)=>({name:'Capa de prueba '+i,visible:true}))]};
+      };
+    }''')
+    toggle.click();toggle.click()
+    expect(sidebar.get_by_label('Capa de prueba 249',exact=True)).to_have_count(2)
+    layer_scroll=sidebar.locator('[data-plan-scroll]:visible [data-slot=scroll-area-viewport]')
+    zoom_before=sidebar_zoom.bounding_box()
+    layer_scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;}')
+    assert layer_scroll.evaluate('element=>element.scrollHeight>element.clientHeight*5&&element.scrollTop>0')
+    assert sidebar_zoom.bounding_box()==zoom_before
+    page.set_viewport_size({'width':width,'height':560})
+    page.wait_for_function('document.querySelector(".studio-plan-sidebar").getBoundingClientRect().bottom<=innerHeight')
+    for selector in ('.studio-project-tools','#moderno-secretario-corner button.fixed.bottom-4','#syncTag'):
+     obstacle=page.locator(selector).first
+     if not obstacle.is_visible():continue
+     a,b=sidebar_zoom.bounding_box(),obstacle.bounding_box()
+     assert a['x']+a['width']<=b['x'] or b['x']+b['width']<=a['x'] or a['y']+a['height']<=b['y'] or b['y']+b['height']<=a['y'],(selector,a,b)
+    toggle.click()
+    expect(canvas_zoom).to_be_visible()
+    assert abs(canvas_zoom.bounding_box()['x']-initial_zoom['x'])<1
+    page.evaluate('projectPlanDialog.details=realPlanDetails')
+    page.set_viewport_size({'width':width,'height':height})
+    toggle.click()
+    layer_scroll.evaluate('element=>{element.scrollTop=0;}')
    vector=page.locator('.studio-plan-display .plan-vector')
    expect(vector).to_be_visible()
    expect(vector).to_have_attribute('alt','Modelo')

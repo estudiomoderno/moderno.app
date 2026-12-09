@@ -129,7 +129,7 @@ function ProjectNotices({row,container,onAction}:Pick<ProjectPresentationProps,'
 function ProjectMenu({row,container,onAction,canArchive,canDelete}:Omit<ProjectPresentationProps,'resolveCover'>){
  return <DropdownMenu>
   <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon-sm"
-   aria-label={'Acciones de '+identityLabel(row)}/>}>
+   data-project-edit-origin={row.id} aria-label={'Acciones de '+identityLabel(row)}/>}>
    <EllipsisIcon aria-hidden="true"/>
   </DropdownMenuTrigger>
   <DropdownMenuContent className="w-48" align="end" container={container}>
