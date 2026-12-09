@@ -113,6 +113,8 @@ def check_header_actions(page,width):
  expect(center.get_by_role('menu').get_by_text('Aviso ficticio',exact=True)).to_be_visible()
  center.get_by_role('menuitem',name='Marcar todas como leídas',exact=True).click()
  assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
+ if center.get_by_role('menu').is_visible():page.keyboard.press('Escape')
+ expect(center.get_by_role('menu')).to_be_hidden()
  if width<768:
   toggle=page.get_by_role('button',name='Abrir menú',exact=True)
   toggle.click()

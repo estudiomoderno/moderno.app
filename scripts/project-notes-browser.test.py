@@ -193,6 +193,7 @@ try:
                 expect(frame.get_by_role('treeitem',name='Croquis ficticio (copia)',exact=True)).to_have_count(0)
                 assert len(page.evaluate('ModernoProjectNotes.documents(state.projects[0]).filter(f=>f.name==="Ficha ficticia.pdf")'))==1
                 page.wait_for_function("(localStorage.getItem(LS_KEY)||'').includes('moderno-notas/1')")
+                page.wait_for_function('!ModernoProjectNotes.dirty()')
                 page.reload(wait_until='networkidle')
                 page.evaluate("""()=>{ESTUDIO_ID='fixture-notes';_accessRole='admin';_accessLoading=false;
                  state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fixture'};
