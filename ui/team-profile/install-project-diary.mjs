@@ -75,6 +75,7 @@ const timeline = source.slice(source.indexOf('export function ActivityTimeline('
   .replace('max-w-[60ch] text-sm leading-5">', 'max-w-[60ch] text-sm leading-5 whitespace-pre-wrap wrap-anywhere" data-slot="visit-notes">')
   .replace('extra={item.extraParticipants}', 'extra={item.extraParticipants}\n                  container={container}')
   .replace(/              \{item\.detail && item\.ctaLabel[\s\S]+?(?=              \{item\.attachments)/, '')
+  .replace('              {item.attachments ? (','              {item.relatedTasks}\n              {item.attachments ? (')
   .replace('<AttachmentButtonGroup\n                      key={attachment.name}\n                      attachment={attachment}\n                    />', `
                     <div className="flex min-w-0 max-w-full flex-col items-start gap-1.5" key={attachment.key}>
                       {attachment.preview}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { NotebookPenIcon, PlusIcon } from 'lucide-react';
+import { ListChecksIcon, NotebookPenIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { ActivityTimeline } from './licensed/project-diary-activity';
 import { Button } from './vendor/reui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
@@ -12,12 +12,14 @@ export type DiaryAttachment = {
 export type DiaryActivity = {
   id: string; actor: string; avatar?: string; target: string; action: string;
   detail: string; date: string; dateTime?: string; attachments: DiaryAttachment[];
+  relatedTasks?: ReactNode;
   participants?: ActivityParticipant[]; extraParticipants?: ActivityParticipant[]; onEdit: () => void;
 };
-type Photo = { name: string; ref: string; src?: string; privateSrc?: string; task?: { title: string } };
+type Photo = { name: string; ref: string; src?: string; privateSrc?: string; task?: { id: string; title: string } };
 type Visit = {
   id: string; number: number; date: string; time: string; author: string; avatar?: string;
   notes: string; photos: Photo[]; attendees: ActivityParticipant[];
+  tasks: { id: string; title: string; incident: boolean }[];
 };
 
 function DiaryPhoto({ photo, load }: { photo: Photo; load: (image: HTMLImageElement) => void }) {
@@ -37,19 +39,26 @@ function DiaryPhoto({ photo, load }: { photo: Photo; load: (image: HTMLImageElem
   return <img ref={image} src={photo.src} data-private-file={photo.privateSrc} loading="lazy" alt={photo.name} className="aspect-square w-20 object-cover" />;
 }
 
-export function ProjectDiary({ container, visits, onEdit, onPhoto, onTask, loadPhoto }: {
+export function ProjectDiary({ container, visits, onEdit, onPhoto, onTask, onOpenTask, loadPhoto }: {
   container: HTMLElement; visits: Visit[]; onEdit: (id?: string) => void;
   onPhoto: (id: string, index: number) => void; onTask: (photoRef: string) => void;
+  onOpenTask: (id: string) => void;
   loadPhoto: (image: HTMLImageElement) => void;
 }) {
   const items = visits.map<DiaryActivity>(visit => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(visit.date) ? visit.date : '';
+    const photoTasks = new Set(visit.photos.map(photo => photo.task?.id));
+    const related = visit.tasks.filter(task => !photoTasks.has(task.id));
     return {
       id: visit.id, actor: visit.author, avatar: visit.avatar, action: 'registró la', target: `visita n.º ${visit.number}`,
       date: [date ? date.split('-').reverse().join('/') : 'Sin fecha', visit.time].filter(Boolean).join(' · '),
       dateTime: date ? date + (visit.time ? 'T' + visit.time : '') : undefined,
       detail: visit.notes, participants: visit.attendees.length ? visit.attendees.slice(0, 3) : undefined,
       extraParticipants: visit.attendees.slice(3), onEdit: () => onEdit(visit.id),
+      relatedTasks: related.length ? <div className="flex flex-wrap gap-1.5" aria-label="Incidencias y tareas de la visita">{related.map(task =>
+        <Button type="button" size="sm" variant="outline" key={task.id} onClick={() => onOpenTask(task.id)}>
+          {task.incident ? <TriangleAlertIcon aria-label="Incidencia" /> : <ListChecksIcon aria-hidden="true" />}<span className="truncate">{task.title}</span>
+        </Button>)}</div> : undefined,
       attachments: visit.photos.map((photo, index) => {
         const onOpen = () => onPhoto(visit.id, index);
         return {

@@ -12,6 +12,7 @@ import { Page as ProjectTaskBoard } from './licensed/project-task-board/page';
 import { ProjectTaskDetail } from './project-task-detail';
 import { ProjectTaskPlanLayer, ProjectTaskPlacement } from './project-task-plan-layer';
 import { ProjectDiary } from './project-diary';
+import { ProjectDiaryEditor } from './project-diary-editor';
 import { ProjectFiles } from './project-files';
 import { Textarea } from './vendor/reui/textarea';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
@@ -47,6 +48,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='task-plan-layer')return <ProjectTaskPlanLayer {...p}/>;
  if(p.kind==='task-placement')return <ProjectTaskPlacement {...p}/>;
  if(p.kind==='diary')return <ProjectDiary {...p}/>;
+ if(p.kind==='diary-editor')return <ProjectDiaryEditor {...p}/>;
  if(p.kind==='files')return <ProjectFiles {...p}/>;
  if(p.kind==='finance-back')return <Button size="sm" variant="outline" onClick={p.onBack}><ArrowLeftIcon/>Volver al resumen</Button>;
  if(p.kind==='finance-chat-error')return <div className="flex items-center justify-between gap-3 p-4" role="alert"><span>No se pudo abrir la conversación.</span><Button variant="outline" onClick={p.onBack}>Reintentar</Button></div>;

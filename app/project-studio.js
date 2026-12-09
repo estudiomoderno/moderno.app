@@ -250,6 +250,7 @@ window.ModernoProjectStudio=(()=>{
   finally{entry.busy=false;paintNotes();}
  }
  function navigate(action){
+  if(ModernoProjectDiary.navigate(action))return true;
   if(ModernoProjectNotes.navigate(action))return true;
   if(!dirty())return false;
   if(!validNotes())return false;
@@ -276,11 +277,12 @@ window.ModernoProjectStudio=(()=>{
    if(found===false&&projectPlanDialog===handle)toast('La página de la tarea no está disponible en este plano.');
   }).catch(error=>toast(error.message));
  }
- function openTaskDetail(p,id,pin=null,photoRef=''){
+ function openTaskDetail(p,id,pin=null,photoRef='',hooks={}){
   const own=identity();
   const getProject=()=>{const project=inProject();return project?.id===p.id&&own===identity()?project:null;};
   const navigate=({id,value,row,place,expected})=>{
    if(!getProject())return;
+   hooks.beforeNavigate?.();
    const ctx=context(),fromPlan=section()==='planos';
    if(place){
     ctx.taskPlacement={id,expected,busy:false};
@@ -302,8 +304,42 @@ window.ModernoProjectStudio=(()=>{
     finishTaskFocus(ctx);
    }
   };
-  void ModernoProjectTaskDetail.open(p,id,{getProject,pin,photoRef,section,findPlan:value=>{const project=getProject();return project?findTaskPlan(project,value):null;},navigate,
-   canLocate:ModernoProjectTaskDetail.canPlace()&&plans(p).some(row=>row.available&&Boolean(row.type))}).catch(error=>toast(error.message));
+  return ModernoProjectTaskDetail.open(p,id,{getProject,pin,photoRef,section,findPlan:value=>{const project=getProject();return project?findTaskPlan(project,value):null;},navigate,
+   onClose:hooks.onClose,canLocate:canLocateTask(p)}).catch(error=>{hooks.onClose?.({navigated:false});toast(error.message);});
+ }
+ function canLocateTask(p){return ModernoProjectTaskDetail.canPlace()&&plans(p).some(row=>row.available&&Boolean(row.type));}
+ function openDiaryDraftTask(p,draft){
+  const own=identity(),view=()=>state.view==='proyecto'?section():state.view;
+  const getProject=()=>eligible()&&identity()===own&&byBrand(state.projects||[]).includes(p)?p:null;
+  return ModernoProjectTaskDetail.open(p,null,{getProject,draft,section:view,canLocate:canLocateTask(p),findPlan:value=>getProject()?findTaskPlan(p,value):null});
+ }
+ function openDiarySavedTask(p,id,hooks){
+  if(inProject()===p)return openTaskDetail(p,id,null,'',hooks);
+  // Calendar readers can inspect the visit using the same Sheet and project scope.
+  const own=identity(),view=()=>state.view;
+  const getProject=()=>eligible()&&identity()===own&&byBrand(state.projects||[]).includes(p)?p:null;
+  const navigate=target=>{
+   if(!getProject())return;
+   hooks.beforeNavigate?.();projectOpen(p.id);
+   if(inProject()!==p)return;
+   const ctx=context();ctx.planPanel=true;
+   if(target.place)ctx.taskPlacement={id:target.id,expected:target.expected,busy:false};
+   else if(target.row?.available){ctx.selected=target.row.key;ctx.taskFocus={id:target.id,value:target.value,key:target.row.key};ctx.projectLayers={...ctx.projectLayers,tareas:true};}
+   if(section()==='planos')render();else projTab('planos');
+  };
+  return ModernoProjectTaskDetail.open(p,id,{getProject,section:view,canLocate:canLocateTask(p),findPlan:value=>getProject()?findTaskPlan(p,value):null,navigate,
+   onClose:hooks.onClose}).catch(error=>{hooks.onClose?.({navigated:false});toast(error.message);});
+ }
+ function placeDiaryDraftTask(p,after){
+  if(!canLocateTask(p))return false;
+  if(inProject()!==p)projectOpen(p.id);
+  if(inProject()!==p)return false;
+  const ctx=context();ctx.planPanel=true;
+  ctx.taskPlacement={busy:false,finish:value=>{
+   ctx.taskPlacement=null;ctx.diaryFinish=()=>after(value);projTab('diario');
+  }};
+  if(section()!=='planos')projTab('planos');else render();
+  return true;
  }
  function taskPlan(p,ctx,chosen,ref){
   const own=identity(),fileSource=fileSrc(chosen.file),version=String(chosen.file.planVersion||1)+':'+String(chosen.file.planAnnotations?.revision||'original');
@@ -320,10 +356,16 @@ window.ModernoProjectStudio=(()=>{
     const project=inProject();
     return project?.id===p.id&&identity()===own&&section()==='planos'&&Boolean((await findTaskPlan(project,value))?.available);
    }});},
-   onCancel:()=>{if(valid()&&!ctx.taskPlacement?.busy)ctx.taskPlacement=null;},
+   onCancel:()=>{
+    const pending=ctx.taskPlacement;
+    if(!valid()||pending?.busy)return;
+    if(pending?.finish)queueMicrotask(()=>{if(valid()&&ctx.taskPlacement===pending)pending.finish(null);});
+    else ctx.taskPlacement=null;
+   },
    async onPlace(value){
     const pending=ctx.taskPlacement;
     if(!valid()||!pending||pending.busy)return;
+    if(pending.finish){pending.finish(value);return;}
     const task=(p.tasks||[]).find(task=>String(task.id)===pending.id);
     pending.busy=true;
     try{
@@ -380,10 +422,12 @@ window.ModernoProjectStudio=(()=>{
    tasks:(p.tasks||[]).map(task=>({id:String(task.id),title:task.title||'Tarea',assignees:taskAssignees(task),due:task.due||'',state:task.col,important:!!task.important})),
    initialFilters:ctx.taskFilters,onFilters:value=>{ctx.taskFilters=value;},onOpen:edit,onNew:()=>edit()});
  }
- function showDiary(panel,p){
+ function showDiary(panel,p,ctx){
   const native=panel.querySelector('.project-diary');if(!native||!projectDiaryAccess())return;
   const own=identity(),entries=native.querySelectorAll('.project-diary-entry');
   const valid=()=>inProject()===p&&section()==='diario'&&identity()===own&&projectDiaryAccess();
+  const finish=ctx.diaryFinish;ctx.diaryFinish=null;
+  queueMicrotask(()=>{if(valid()){if(finish)finish();else ModernoProjectDiary.resumePlan(p.id);}});
   const people=new Map((state.users||[]).filter(user=>user&&!user.removed).map(user=>[user.name,user.avatar]));
   if(state.sessionUser?.avatar)people.set(meName(),state.sessionUser.avatar);
   const numbers=new Map(projectDiaryRecords(p).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||''))).map((visit,i)=>[visit,i+1]));
@@ -393,16 +437,18 @@ window.ModernoProjectStudio=(()=>{
    const images=entries[index]?.querySelectorAll('img');
    return {id:visit.id,number:numbers.get(visit),date:String(visit.date||''),time:projectDiaryTime(visit.start),avatar:people.get(author),author,notes:visit.txt||'',
     attendees:projectDiaryAttendees(visit).map(name=>({name,avatar:people.get(name)})),
+    tasks:projectDiaryVisitTasks(p,visit).map(task=>({id:String(task.id),title:task.title||'Tarea',incident:task.type==='Incidencia'})),
     photos:(visit.files||[]).map((file,i)=>{
      const ref=projectDiaryPhotoRef(visit,file,i),img=images?.[i],task=links.get(ref);
      return {name:file.name||'Foto '+(i+1),ref,src:img?.getAttribute('src')||undefined,privateSrc:img?.dataset.privateFile,
-      task:task?{title:task.title||'Tarea'}:undefined};
+      task:task?{id:String(task.id),title:task.title||'Tarea'}:undefined};
     }),
    };
   });
   mount(host(panel,'studio-diary-host'),{kind:'diary',native,visits,
    onEdit:id=>{if(valid())projectDiaryOpen(p.id,id);},
    onPhoto:(id,index)=>{if(valid())projectDiaryPhoto(p.id,id,index);},
+   onOpenTask:id=>{if(valid())openTaskDetail(p,id);},
    onTask:ref=>{
     if(!valid()||!projectDiaryAttachment(p,ref))return;
     const task=projectDiaryTaskLinks(p).get(ref);
@@ -527,7 +573,7 @@ window.ModernoProjectStudio=(()=>{
  }
  function refresh(){
   cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();removeTools();contexts.clear();notes=null;owner=next;}
-  ModernoProjectTaskDetail.validate();
+  ModernoProjectTaskDetail.validate();ModernoProjectDiary.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(!p||section()!=='notas')ModernoProjectNotes.stop();
   if(!p||toolView?.pid!==p.id){ModernoProjectDrive.stop();ModernoProjectFinanceChat.stop();}
@@ -547,7 +593,7 @@ window.ModernoProjectStudio=(()=>{
   if(sec!=='planos')paintTools(p,ctx);
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':toolLabels[sec]||'Espacio del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
-  if(sec==='diario'){showDiary(panel,p);return;}
+  if(sec==='diario'){showDiary(panel,p,ctx);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
   if(sec==='obra'){showWork(panel,p,ctx);return;}
   if(sec==='fin'||sec==='conversaciones'){showFinanceChat(panel,p,ctx,sec);return;}
@@ -660,6 +706,6 @@ window.ModernoProjectStudio=(()=>{
   if(unchanged&&hasCanvas&&current.presentation===(section()==='planos')&&projectPlanDialog?.workspace){retained=current.canvas?.querySelector('.project-plan-dialog');retained?.remove();}
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
- window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,navigation,toolContentBottom,dirty:()=>dirty()||ModernoProjectNotes.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,usesWorkTimeline:p=>project()===p};
+ window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty()){event.preventDefault();event.returnValue='';}});
+ return {refresh,navigation,toolContentBottom,dirty:()=>dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,openDiaryDraftTask,openDiarySavedTask,placeDiaryDraftTask,usesWorkTimeline:p=>project()===p};
 })();

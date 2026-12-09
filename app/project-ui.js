@@ -489,7 +489,6 @@ var ModernoShoppingFeedback=(()=>{
 
 /* Work diary uses the existing project events collection and private file resolver.
    Entries are distinct from agenda events and are never added to client files. */
-let projectDiaryDraft=null;
 function projectDiaryRecords(p){return (Array.isArray(p?.events)?p.events:[]).filter(e=>e?.cat==='diario-obra');}
 function projectDiaryEntries(p){
  return projectDiaryRecords(p).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||
@@ -526,61 +525,266 @@ function projectDiaryHtml(p){
  const E=ModernoDaily.escape,entries=projectDiaryEntries(p);
  return `<section class="project-diary"><header class="project-diary-heading"><div><h2 class="sec" style="margin-top:0">Diario de obra</h2><p>Visitas, observaciones y fotos de la obra, por fecha.</p></div><button type="button" class="btn btn-dark" onclick="projectDiaryOpen(${Number(p.id)})">${ico('mas')} Nueva visita</button></header>${entries.length?entries.map(e=>`<article class="project-diary-entry"><header><time datetime="${E(e.date)}">${E(String(e.date||'').split('-').reverse().join('/'))}</time><button type="button" class="btn btn-ghost" data-entry="${E(e.id)}" onclick="projectDiaryOpen(${Number(p.id)},this.dataset.entry)">Editar visita</button></header><p class="project-diary-notes">${E(e.txt)}</p><small>${E(e.createdBy||'Equipo')}</small><div class="project-diary-photos">${(e.files||[]).map((f,index)=>`<button type="button" data-entry="${E(e.id)}" onclick="projectDiaryPhoto(${Number(p.id)},this.dataset.entry,${index})" aria-label="Abrir foto ${index+1}"><img ${fileImageAttrs(f.data)} alt="${E(f.name)}" loading="lazy"></button>`).join('')}</div></article>`).join(''):'<div class="empty">Todavía no hay visitas registradas. Añade la primera visita con sus notas y fotos.</div>'}</section>`;
 }
-function projectDiaryOpen(pid,id=null){
- if(!projectDiaryAccess())return;
- const p=state.projects.find(p=>p.id===pid),entry=id?(p?.events||[]).find(e=>e.id===id&&e.cat==='diario-obra'):null;if(!p||id&&!entry)return;
- const E=ModernoDaily.escape,now=new Date(),date=entry?.date||[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
- projectDiaryDraft={pid,id,identity:fileViewIdentity(),base:entry?JSON.stringify(entry):null,files:structuredClone(entry?.files||[]),pending:[],busy:false};
- modal(`<h3>${id?'Editar visita':'Nueva visita'}</h3><form id="project-diary-form" onsubmit="event.preventDefault();projectDiarySave(this)"><label class="field">Fecha de la visita<input name="date" type="date" required value="${E(date)}"></label><label class="field">Hora de la visita<input name="visitTime" type="time" value="${E(projectDiaryTime(entry?.start))}"></label><label class="field">Asistentes<input name="attendees" type="text" maxlength="1200" placeholder="Nombres separados por comas" value="${E(projectDiaryAttendees(entry).join(', '))}"></label><label class="field">Notas<textarea name="notes" required maxlength="20000" rows="7" placeholder="Qué se ha revisado, incidencias y próximos pasos">${E(entry?.txt||'')}</textarea></label><label class="field">Galería o archivos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="projectDiaryQueuePhotos(this)"></label><label class="field">Cámara<input name="camera" type="file" accept="image/*" capture="environment" onchange="projectDiaryQueuePhotos(this)"></label><small>Hasta 6 fotos JPG, PNG o WebP · 8 MB por foto.</small><p data-diary-photo-count aria-live="polite">${projectDiaryDraft.files.length} fotos guardadas</p><p id="project-diary-error" role="alert"></p><div class="btn-row"><button type="button" class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button type="submit" class="btn btn-dark">Guardar visita</button></div></form>`);
+function projectDiaryVisitTasks(p,visit){
+ const ids=new Set((Array.isArray(visit?.items)?visit.items:[]).map(item=>String(item?.id)));
+ const photos=new Set((visit?.files||[]).map((file,index)=>projectDiaryPhotoRef(visit,file,index)).filter(Boolean));
+ return (p.tasks||[]).filter(task=>ids.has(String(task.id))||(task.files||[]).some(file=>photos.has(file?.src)));
 }
-function projectDiaryPhotoSelection(draft,files){
- return draft.files.length+draft.pending.length+files.length<=6&&files.every(f=>['image/jpeg','image/png','image/webp'].includes(f.type)&&f.size<=8*1024*1024);
-}
-const projectDiaryPhotoLimit='Elige hasta 6 imágenes JPG, PNG o WebP, de un máximo de 8 MB cada una.';
-function projectDiaryPhotoCount(form,draft){
- const count=form.querySelector('[data-diary-photo-count]');
- if(count)count.textContent=draft.files.length+' fotos guardadas · '+draft.pending.length+' por añadir';
-}
-function projectDiaryQueuePhotos(input){
- const draft=projectDiaryDraft,form=input.form;
- if(!draft||draft.busy||!projectDiaryAccess()||draft.identity!==fileViewIdentity()||form?.id!=='project-diary-form')return;
- const files=Array.from(input.files||[]);if(!files.length)return;
- const error=form.querySelector('[role=alert]');
- if(projectDiaryPhotoSelection(draft,files)){draft.pending.push(...files);error.textContent='';}
- else error.textContent=projectDiaryPhotoLimit;
- input.value='';projectDiaryPhotoCount(form,draft);
-}
-async function projectDiarySave(form){
- const draft=projectDiaryDraft;if(!draft||draft.busy||!projectDiaryAccess())return false;
- const p=state.projects.find(p=>p.id===draft.pid),files=[...form.elements.photos.files||[],...form.elements.camera?.files||[]],date=form.elements.date.value,txt=form.elements.notes.value.trim();
- const start=projectDiaryTime(form.elements.visitTime?.value),assignees=[...new Set(String(form.elements.attendees?.value||'').split(',').map(name=>name.trim()).filter(Boolean))];
- const report=text=>{const el=form.querySelector('[role=alert]');if(el)el.textContent=text;};
- if(!p||draft.identity!==fileViewIdentity())return false;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!txt){report('Indica la fecha y las notas de la visita.');return false;}
- if(!projectDiaryPhotoSelection(draft,files)){report(projectDiaryPhotoLimit);return false;}
- draft.pending.push(...files);form.elements.photos.value='';if(form.elements.camera)form.elements.camera.value='';
- const current=()=>state.projects.find(x=>x.id===draft.pid);
- const valid=()=>projectDiaryDraft===draft&&draft.identity===fileViewIdentity()&&projectDiaryAccess()&&current()===p&&form.isConnected;
- draft.busy=true;form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=true);report('Preparando visita…');
- try{
-   while(draft.pending.length){
-     const file=draft.pending[0];
-     const data=await fileUp(file);if(!valid())throw Error('La sesión o el proyecto han cambiado.');
-     if(!data||(sb&&/^data:/.test(data)))throw Error('No se pudo subir la foto a la nube. Conserva esta ventana y vuelve a intentarlo.');
-     draft.files.push({id:crypto.randomUUID(),name:file.name,type:file.type,data});
-     draft.pending.shift();
+function projectDiaryOpen(pid,id=null){return ModernoProjectDiary.open(pid,id);}
+
+const ModernoProjectDiary=(()=>{
+ let active=null;
+ const project=pid=>projectDiaryAccess()&&canView('proyecto')?byBrand(state.projects||[]).find(p=>String(p.id)===String(pid)&&!p.tpl):null;
+ const current=draft=>project(draft.pid)?.events?.find(row=>row.cat==='diario-obra'&&String(row.id)===String(draft.id));
+ const owner=draft=>active===draft&&draft.owner===fileViewIdentity()&&project(draft.pid);
+ const matches=draft=>draft.editing?JSON.stringify(current(draft))===draft.original:!current(draft);
+ const changed=draft=>dirty(draft)||draft.busy;
+ function dirty(draft=active){
+  return Boolean(draft&&(draft.tasks.size||JSON.stringify(draft.fields)!==draft.baseFields||JSON.stringify(draft.photos)!==draft.basePhotos));
+ }
+ function unmount(draft){
+  const panel=draft.panel;
+  if(!panel)return;
+  draft.panel=null;panel.host.remove();panel.component?.unmount();
+ }
+ function clear(draft){
+  if(active!==draft)return;
+  active=null;unmount(draft);
+  for(const url of draft.urls)URL.revokeObjectURL(url);
+  if(typeof _rtFlushRerender==='function')_rtFlushRerender();
+ }
+ function validate(){if(active&&!owner(active))clear(active);}
+ function present(draft){
+  if(!owner(draft)||draft.panel)return;
+  const host=document.createElement('div');host.className='studio-task-detail-host';
+  // Reuse the editor marker already handled by the global realtime redraw guard.
+  host.dataset.projectTaskDetail='';host.dataset.projectDiaryEditor='';
+  document.body.append(host);
+  draft.phase='editor';
+  const panel={host};draft.panel=panel;
+  const failed=()=>queueMicrotask(()=>{
+   if(draft.panel!==panel)return;
+   unmount(draft);
+   toast('No se pudo abrir la visita. Vuelve a abrirla para reintentar.');
+  });
+  const contacts=[...new Set([...byBrand(state.clients||[]).map(c=>c.name),...teamMembers().map(member=>member.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  const initialPhotos=draft.photos.map(id=>{
+   const photo=draft.allPhotos.get(id);
+   return {id,file:photo.pending||{name:photo.file.name||'Fotografía',type:photo.file.type||'image/jpeg',size:Number(photo.file.size)||0}};
+  });
+  const props={kind:'diary-editor',editing:draft.editing,photos:initialPhotos,contacts,
+   onChange:patch=>{if(owner(draft)&&!draft.busy){draft.fields={...draft.fields,...patch};update(draft);}},
+   onPhotos:files=>{
+    if(!owner(draft)||draft.busy)return;
+    for(const entry of files)if(!draft.allPhotos.has(entry.id)&&entry.file instanceof File){
+     draft.allPhotos.set(entry.id,{id:entry.id,pending:entry.file,file:{name:entry.file.name,type:entry.file.type}});
+    }
+    draft.photos=files.map(entry=>entry.id).filter(id=>draft.allPhotos.has(id));
+   },
+   resolvePhoto:async id=>{
+    const photo=draft.allPhotos.get(id);
+    if(!owner(draft)||!photo?.file||!fileSrc(photo.file))return null;
+    const url=await fileResolveForView(photo.file);
+    return owner(draft)?url||null:null;
+   },
+   onCreateTask:(type,id)=>queueMicrotask(()=>taskEditor(draft,type,id)),
+   onOpenTask:(id,staged)=>queueMicrotask(()=>{
+    if(staged){const row=draft.tasks.get(id);if(row)taskEditor(draft,row.type,row.photoId,row);}
+    else openSavedTask(draft,id);
+   }),
+   onSave:()=>commit(draft).then(saved=>{if(saved&&owner(draft)){clear(draft);render();}return saved;}),
+   onClose:()=>queueMicrotask(()=>requestClose(draft)),
+  };
+  panel.props=props;
+  try{panel.component=ModernoProfileComponent.mountProjectStudio(host,failed);update(draft);}
+  catch{failed();}
+ }
+ function addSummary(summary,task,type,staged){
+  summary.push({id:String(task.id),title:task.title||'Sin nombre',type,located:Boolean(task.planLocation),staged});
+ }
+ function update(draft){
+  if(!draft.panel?.component||!owner(draft))return;
+  const tasks=[];
+  for(const row of draft.tasks.values())addSummary(tasks,row.task,row.type,true);
+  const p=project(draft.pid),visit=current(draft);
+  if(visit)for(const task of projectDiaryVisitTasks(p,visit))addSummary(tasks,task,task.type==='Incidencia'?'incidencia':'tarea',false);
+  draft.panel.component.update({...draft.panel.props,initial:draft.fields,busy:draft.busy,error:draft.error,tasks});
+ }
+ function make(p,entry){
+  const now=new Date(),date=ModernoProjectInsights.today();
+  const fields={date:entry?.date||date,time:entry?projectDiaryTime(entry.start):now.toTimeString().slice(0,5),notes:entry?.txt||'',attendees:projectDiaryAttendees(entry)};
+  const allPhotos=new Map();
+  for(const [index,file] of (entry?.files||[]).entries()){
+   const id=file.id!=null&&!allPhotos.has(String(file.id))?String(file.id):crypto.randomUUID();
+   allPhotos.set(id,{id,file,previous:projectDiaryPhotoRef(entry,file,index)});
+  }
+  const photos=[...allPhotos.keys()];
+  return {pid:p.id,id:entry?.id||'diario-'+crypto.randomUUID(),editing:Boolean(entry),owner:fileViewIdentity(),original:entry?JSON.stringify(entry):null,
+   fields,baseFields:JSON.stringify(fields),photos,basePhotos:JSON.stringify(photos),allPhotos,tasks:new Map(),busy:false,error:'',urls:new Set()};
+ }
+ function open(pid,id=null){
+  validate();const p=project(pid);if(!p)return;
+  const entry=id==null?null:projectDiaryRecords(p).find(row=>String(row.id)===String(id));if(id!=null&&!entry)return;
+  if(active){
+   const draft=active;
+   if(String(draft.pid)===String(pid)&&(entry?draft.editing&&String(draft.id)===String(entry.id):!draft.editing)){
+    if(draft.phase!=='task')present(draft);
+    return;
    }
-   if(!valid())throw Error('La sesión o el proyecto han cambiado.');
-   const old=draft.id?(p.events||[]).find(e=>e.id===draft.id):null;
-   if(draft.id&&JSON.stringify(old)!==draft.base)throw Error('Otra persona ha cambiado esta visita. Copia tus notas y vuelve a abrirla antes de guardar.');
-   const entry={...(old||{}),id:draft.id||'diario-'+crypto.randomUUID(),cat:'diario-obra',date,txt,files:draft.files,createdBy:old?.createdBy||state.sessionUser.name||'Equipo',createdAt:old?.createdAt||new Date().toISOString()};
-   if(start||projectDiaryTime(old?.start))entry.start=start;
-   if(assignees.length||Array.isArray(old?.assignees))entry.assignees=assignees;
-   p.events=Array.isArray(p.events)?p.events:[];if(old)p.events[p.events.indexOf(old)]=entry;else p.events.push(entry);
-   persistSoon();projectDiaryDraft=null;closeModal();render();toast('Visita preparada; consulta el indicador de guardado.');return true;
- }catch(error){report(error.message);return false;}
- finally{draft.busy=false;if(form.isConnected){form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=false);projectDiaryPhotoCount(form,draft);}}
-}
+   if(requestClose(draft,()=>open(pid,id)))return;
+  }
+  active=make(p,entry);present(active);
+ }
+ function requestClose(draft,after=()=>{}){
+  if(!owner(draft))return false;
+  if(draft.busy)return true;
+  if(!dirty(draft)){clear(draft);return false;}
+  return ModernoUnsavedChanges.show({valid:()=>Boolean(owner(draft)),save:()=>commit(draft),
+   leave:()=>{clear(draft);render();after();},primaryLabel:'Guardar visita'});
+ }
+ function navigate(after){
+  const draft=active;
+  if(!draft||draft.phase==='plan')return false;
+  if(draft.phase==='task')return true;
+  return requestClose(draft,after);
+ }
+ function galleryRef(draft,id){return 'diario-obra:'+encodeURIComponent(draft.id)+'/'+encodeURIComponent('id:'+id);}
+ function newTaskId(draft,p){
+  let id=Date.now();
+  while(draft.tasks.has(String(id))||(p.tasks||[]).some(task=>String(task.id)===String(id)))id++;
+  return id;
+ }
+ async function taskEditor(draft,type,photoId,previous){
+  const p=owner(draft);
+  if(!p||draft.phase!=='editor'||draft.busy)return;
+  const photo=photoId?draft.allPhotos.get(photoId):null;
+  if(photoId&&!photo)return;
+  let preview;
+  if(photo?.pending){preview=URL.createObjectURL(photo.pending);draft.urls.add(preview);}
+  else if(photo&&fileSrc(photo.file))preview=await fileResolveForView(photo.file)||undefined;
+  if(!owner(draft)||draft.phase!=='editor')return;
+  const kind=type==='incidencia'?'Incidencia':'Obra';
+  const task=previous?.task||{id:newTaskId(draft,p),type:kind,files:[]};
+  const photoInput=photo&&{name:photo.file.name||'Fotografía',type:photo.file.type||'',src:galleryRef(draft,photo.id),preview};
+  draft.phase='task';unmount(draft);
+  try{
+   await ModernoProjectStudio.openDiaryDraftTask(p,{
+    task,type:kind,photo:photoInput,pendingFiles:previous?.pendingFiles||[],
+    onSave:async (next,{locate,pendingFiles=[]})=>{
+     if(owner(draft)!==p||draft.phase!=='task')throw Error('La visita o tu acceso al proyecto ha cambiado.');
+     draft.tasks.set(String(next.id),{type,photoId,task:next,pendingFiles});
+     if(locate)draft.pendingPlacement=String(next.id);
+     return next;
+    },
+    onClose:()=>{
+     if(!owner(draft))return;
+     const id=draft.pendingPlacement;draft.pendingPlacement=null;
+     if(!id){present(draft);return;}
+     draft.phase='plan';
+     if(!ModernoProjectStudio.placeDiaryDraftTask(p,location=>{
+      if(!owner(draft))return;
+      if(location){const row=draft.tasks.get(id);if(row)row.task={...row.task,planLocation:location};}
+      present(draft);
+     })){draft.error='No se ha podido abrir el plano. Puedes guardar la visita y ubicar la tarea más adelante.';present(draft);}
+    },
+   });
+  }catch(error){if(owner(draft)){draft.error=error.message||'No se pudo abrir la tarea.';present(draft);}}
+ }
+ function openSavedTask(draft,id){
+  const p=owner(draft);
+  if(!p||draft.phase!=='editor'||draft.busy||!(p.tasks||[]).some(task=>String(task.id)===id))return;
+  draft.phase='task';unmount(draft);
+  ModernoProjectStudio.openDiarySavedTask(p,id,{
+   beforeNavigate:()=>{if(owner(draft))draft.phase='plan';},
+   onClose:({navigated}={})=>{if(owner(draft)&&!navigated)present(draft);},
+  });
+ }
+ function fileRecord(photo,prepared){
+  const source=prepared.get(photo.id)||photo.file;
+  return {...source,id:String(source.id)===photo.id?source.id:photo.id};
+ }
+ function remapTask(task,refs){
+  let modified=false;
+  const files=(task.files||[]).map(file=>{
+   const reference=refs.get(file?.src);
+   if(!reference)return file;
+   if(reference.src===file.src)return file;
+   modified=true;
+   if(reference.src)return {...file,src:reference.src};
+   const {src,...attachment}=file;
+   return {...attachment,data:reference.data};
+  });
+  return modified?{...task,files}:task;
+ }
+ async function commit(draft){
+  const p=owner(draft);if(!p||draft.busy)return false;
+  draft.error='';
+  if(!ModernoProjectInsights.validDate(draft.fields.date)||draft.fields.time&&!projectDiaryTime(draft.fields.time)){
+   draft.error='Indica una fecha y una hora válidas.';update(draft);return false;
+  }
+  if(!matches(draft)){draft.error='Otra persona ha cambiado esta visita. Copia tus observaciones y vuelve a abrirla antes de guardar.';update(draft);return false;}
+  draft.busy=true;update(draft);
+  const staged=[...draft.tasks.values()];
+  const used=new Set([...draft.photos,...staged.flatMap(row=>row.photoId&&row.task.files?.some(file=>file.src===galleryRef(draft,row.photoId))?[row.photoId]:[])]);
+  const newPhotos=[...used].map(id=>draft.allPhotos.get(id)).filter(photo=>photo?.pending);
+  const attachments=staged.flatMap(row=>row.pendingFiles);
+  const valid=()=>owner(draft)===p&&matches(draft);
+  let prepared, applied=false;
+  try{
+   const uploads=[...newPhotos.map(photo=>photo.pending),...attachments];
+   prepared=uploads.length?await ModernoProjectTaskDetail.prepareFiles(uploads,valid):{files:[],discard:async()=>{}};
+   if(owner(draft)!==p)throw Error('La sesión o el proyecto han cambiado.');
+   if(!matches(draft))throw Error('Otra persona ha cambiado esta visita. Copia tus observaciones y vuelve a abrirla antes de guardar.');
+   const byId=new Map(newPhotos.map((photo,index)=>[photo.id,prepared.files[index]]));
+   const refs=new Map();
+   for(const photo of draft.allPhotos.values()){
+    const file=fileRecord(photo,byId),data=fileSrc(file);
+    if(!data)continue;
+    const stable=galleryRef(draft,photo.id),value=draft.photos.includes(photo.id)?{src:stable}:{data};
+    refs.set(stable,value);if(photo.previous)refs.set(photo.previous,value);
+   }
+   const before=projectChangeStart(p),oldEvents=p.events,oldTasks=p.tasks,old=current(draft);
+   if(staged.some(({task})=>(oldTasks||[]).some(previous=>String(previous.id)===String(task.id))))throw Error('Una tarea nueva tiene un identificador repetido. Cancela esa tarea y vuelve a añadirla.');
+   let cursor=newPhotos.length;
+   const newTasks=staged.map(({task,pendingFiles})=>{
+    const next=remapTask(task,refs);
+    const files=[...(next.files||[]),...prepared.files.slice(cursor,cursor+pendingFiles.length)];
+    cursor+=pendingFiles.length;
+    return {...next,files};
+   });
+   const actualTasks=(oldTasks||[]).map(task=>remapTask(task,refs));
+   const tasksChanged=newTasks.length>0||actualTasks.some((task,index)=>task!==oldTasks[index]);
+   const links=new Map((Array.isArray(old?.items)?old.items:[]).map(item=>[String(item.id),item]));
+   for(const task of [...(old?projectDiaryVisitTasks(p,old):[]),...newTasks]){
+    if(!links.has(String(task.id)))links.set(String(task.id),{id:task.id});
+   }
+   const linked=[...links.values()];
+   const entry={...old,id:draft.id,cat:'diario-obra',date:draft.fields.date,txt:draft.fields.notes.trim(),files:draft.photos.map(id=>fileRecord(draft.allPhotos.get(id),byId)),
+    createdBy:old?.createdBy||state.sessionUser.name||'Equipo',createdAt:old?.createdAt||new Date().toISOString()};
+   if(draft.fields.time||old?.start)entry.start=draft.fields.time;
+   if(draft.fields.attendees.length||Array.isArray(old?.assignees))entry.assignees=draft.fields.attendees;
+   if(linked.length||Array.isArray(old?.items))entry.items=linked;
+   const nextEvents=old?oldEvents.map(row=>row===old?entry:row):[...(oldEvents||[]),entry];
+   const nextTasks=[...actualTasks,...newTasks];
+   p.events=nextEvents;if(tasksChanged)p.tasks=nextTasks;
+   try{await persistEditorCopy();}
+   catch(error){
+    if(p.events===nextEvents){if(oldEvents===undefined)delete p.events;else p.events=oldEvents;}
+    if(tasksChanged&&p.tasks===nextTasks){if(oldTasks===undefined)delete p.tasks;else p.tasks=oldTasks;}
+    throw error;
+   }
+   applied=true;
+   if(owner(draft)===p){if(tasksChanged)projectChangeEnd(p,before);cloudDirty();}
+   return true;
+  }catch(error){
+   if(!applied)await prepared?.discard();
+   draft.error=error.message||'No se pudo guardar la visita.';return false;
+  }finally{draft.busy=false;update(draft);}
+ }
+ return {open,validate,navigate,dirty:()=>Boolean(active&&changed(active)),resumePlan:pid=>{
+  if(active?.phase==='plan'&&active.pid===pid&&owner(active))present(active);
+ }};
+})();
 async function projectDiaryPhoto(pid,id,index){
  if(!projectDiaryAccess())return;
  const identity=fileViewIdentity(),p=state.projects.find(p=>p.id===pid),entry=(p?.events||[]).find(e=>e.id===id&&e.cat==='diario-obra'),file=entry?.files?.[index];if(!file)return;
