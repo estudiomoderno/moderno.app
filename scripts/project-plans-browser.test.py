@@ -388,6 +388,9 @@ try:
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
    expect(sidebar.get_by_role('checkbox',name='Referencias ficticias')).to_be_checked()
    if width in (1440,390):
+    layers_button=sidebar.get_by_role('button',name='Capas DWG',exact=True)
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_have_count(0)
     page.evaluate('''()=>{
       window.realPlanDetails=projectPlanDialog.details;
       projectPlanDialog.details=()=>{
@@ -395,9 +398,9 @@ try:
        return {...current,layers:[...current.layers,...Array.from({length:250},(_,i)=>({name:'Capa de prueba '+i,visible:true}))]};
       };
     }''')
-    toggle.click();toggle.click()
-    expect(sidebar.locator('[data-plan-scroll]:visible').get_by_label('Capa de prueba 249',exact=True)).to_have_count(1)
-    layer_scroll=sidebar.locator('[data-plan-scroll]:visible [data-slot=scroll-area-viewport]')
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Capa de prueba 249',exact=True)).to_have_count(1)
+    layer_scroll=sidebar.locator('[data-plan-scroll]:visible').locator('[data-slot=scroll-area-viewport]')
     zoom_before=sidebar_zoom.bounding_box()
     layer_scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;}')
     assert layer_scroll.evaluate('element=>element.scrollHeight>element.clientHeight*5&&element.scrollTop>0')
@@ -416,6 +419,9 @@ try:
     page.set_viewport_size({'width':width,'height':height})
     toggle.click()
     layer_scroll.evaluate('element=>{element.scrollTop=0;}')
+    layers_button.click()
+    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_have_count(0)
+    layers_button.click()
    vector=page.locator('.studio-plan-display .plan-vector')
    expect(vector).to_be_visible()
    expect(vector).to_have_attribute('alt','Modelo')

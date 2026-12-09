@@ -44,7 +44,7 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(driveAssets.every(name=>seen.includes(name)));
  assert.ok(driveChunks.length&&driveChunks.every(name=>seen.includes('/brand/project-drive/chunks/'+name)));
  assert.ok(chunks.some(name=>name.startsWith('office-editor-')));
- assert.ok(['rich-text-editor','board','whiteboard-canvas'].every(prefix=>notesChunks.some(name=>name.startsWith(prefix+'-'))));
+ assert.ok(['rich-text-editor','board','whiteboard-canvas','note-export'].every(prefix=>notesChunks.some(name=>name.startsWith(prefix+'-'))));
  const toolRoot='/brand/project-finance-chat/';
  const tools=['/project-finance.js','/project-finance-chat.js','/sync-merge.js',
   ...['frame.html','index.js','style.css'].map(name=>toolRoot+name)];
