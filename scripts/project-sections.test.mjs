@@ -21,6 +21,7 @@ function fixture(){
    openDiaryDraftTask:async (project,draft)=>{view.taskDraft=draft;},
    placeDiaryDraftTask:(project,after)=>{view.placement=after;return true;},
   },
+  ModernoUnsavedChanges:{show:actions=>{view.unsaved=actions;return true;}},
   document:{createElement:()=>({dataset:{},remove(){}}),body:{append(){}},addEventListener(){}},
   structuredClone,fileViewIdentity:()=> 'fictional-study|fictional',persistEditorCopy:async()=>{},cloudDirty:()=>{},projectChangeStart:()=>{},projectChangeEnd:()=>{},
   persistSoon:()=>{},render:()=>{},toast:()=>{},closeModal:()=>{},modal:()=>{},fileSrc:file=>file?.data||file?.url,sb:{},ico:()=>'',fileImageAttrs:()=> 'src="fake"',
@@ -113,4 +114,17 @@ test('removing a legacy visit photo retains referenced files and task links with
  const entry=project.events[1];assert.equal(entry.files.length,1);
  assert.equal(project.tasks[0].files[0].data,first.data);assert.equal(c.projectDiaryAttachment(project,project.tasks[1].files[0].src).file,entry.files[0]);
  assert.equal(c.projectDiaryVisitTasks(project,entry).length,2);
+});
+test('discarding the visit abandons staged tasks and photos before any upload',async()=>{
+ const {c,project,view,photoFile}=fixture(),before=JSON.stringify(project);
+ let uploads=0;c.ModernoProjectTaskDetail.prepareFiles=async()=>{uploads++;throw Error('Unexpected upload');};
+ c.projectDiaryOpen(1);addPhoto(view,photoFile());view.editor.onCreateTask('tarea','fictional-photo');await tick();
+ const child=view.taskDraft;
+ await child.onSave({...child.task,title:'Tarea que se descarta'},{locate:false});child.onClose();
+ view.editor.onClose();await tick();
+ assert.equal(view.unsaved.valid(),true);
+ view.unsaved.leave();
+ assert.equal(view.editor,null);
+ assert.equal(JSON.stringify(project),before);
+ assert.equal(uploads,0);
 });

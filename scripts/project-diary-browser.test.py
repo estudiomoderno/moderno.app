@@ -3,6 +3,7 @@ from pathlib import Path
 import ast
 import base64
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -62,10 +63,14 @@ try:
               state.clients=[{id:80,name:'Contacto ficticio',brand:'cm'}];
               projTab('diario');
             }''')
+            if width == 768:
+                page.evaluate("document.body.classList.add('dark')")
             timeline = page.locator('.studio-diary-host')
             timeline.get_by_role('button', name='Nueva visita', exact=True).click()
             sheet = page.get_by_role('dialog', name='Nueva visita', exact=True)
             expect(sheet).to_be_visible()
+            if width == 768:
+                expect(page.locator('[data-project-diary-editor]')).to_have_class(re.compile(r'\bdark\b'))
             if width == 390:
                 expect(sheet).to_have_css('width', f'{width}px')
             expect(sheet.get_by_label('Hora de la visita')).not_to_have_value('')
