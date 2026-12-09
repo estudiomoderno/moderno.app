@@ -72,7 +72,7 @@ try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
         for width in [1440, 768, 390]:
-            page = browser.new_page(viewport={'width': width, 'height': 850}, accept_downloads=True)
+            page = browser.new_page(viewport={'width': width, 'height': 850}, accept_downloads=True, locale='es-ES', timezone_id='Europe/Madrid')
             page.set_default_timeout(12000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
@@ -152,6 +152,10 @@ try:
             expect(frame.locator('html')).to_have_class('style-nova dark')
             if screenshots:
                 page.screenshot(path=str(Path(screenshots) / f'finanzas-resumen-oscuro-{width}.png'))
+                frame.get_by_role('button', name='Plan de pagos', exact=True).click()
+                expect(frame.get_by_role('heading', name='Plan de pagos', exact=True)).to_be_visible()
+                page.screenshot(path=str(Path(screenshots) / f'finanzas-plan-oscuro-{width}.png'))
+                frame.get_by_role('button', name='Volver al resumen').click()
             if width == 1440:
                 def open_movement(label, action):
                     frame.get_by_role('button', name=f'Opciones de {label}', exact=True).click()
@@ -169,6 +173,9 @@ try:
                 sheet.get_by_label('Justificante', exact=True).set_input_files({'name':'Justificante-ficticio.pdf','mimeType':'application/pdf','buffer':b'%PDF fixture finance'})
                 if screenshots:
                     page.screenshot(path=str(Path(screenshots) / 'finanzas-cobro-oscuro-1440.png'))
+                    page.evaluate("document.body.classList.remove('dark')")
+                    expect(sheet.locator('html')).not_to_have_class('style-nova finance-settlement dark')
+                    page.screenshot(path=str(Path(screenshots) / 'finanzas-cobro-claro-1440.png'))
                 sheet.get_by_role('button', name='Registrar cobro', exact=True).evaluate('element=>{element.click();element.click()}')
                 expect(sheet.get_by_role('button', name='Justificante', exact=True)).to_be_visible()
                 assert page.evaluate('state.entries[0].cobros.length===2 && pendienteCobro(state.entries[0])===460')

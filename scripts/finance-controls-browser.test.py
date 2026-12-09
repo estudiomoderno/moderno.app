@@ -8,7 +8,7 @@ source = (repo / 'app/index.html').read_text()
 style = source[source.index('<style>')+7:source.index('</style>')]
 start = source.index('function stSelect(')
 selector_source = source[start:source.index('function setEntryStatus(', start)]
-start = source.index('const CURR=')
+start = re.search(r'const CURR\s*=', source).start()
 currency_source = source[start:source.index('function wsVisible(', start)]
 selector_setup = """
 window.state={account:{currency:'GBP'},entries:[{id:21,kind:'in',status:'cobr'}]};
@@ -28,7 +28,8 @@ with sync_playwright() as pw:
             if file.exists():
                 page.add_style_tag(path=str(file))
         page.add_script_tag(content=selector_setup + currency_source + selector_source)
-        page.add_script_tag(content=(repo / 'app/project-ui.js').read_text().splitlines()[1])
+        currency_function = re.search(r'^function projectCurrencySymbol\(\).*$', (repo / 'app/project-ui.js').read_text(), re.M)
+        page.add_script_tag(content=currency_function.group())
         page.evaluate("document.querySelector('.account-row-status').innerHTML=stSelect(21)")
         selector = page.locator('select.finance-status')
         assert selector.bounding_box()['height'] <= 34

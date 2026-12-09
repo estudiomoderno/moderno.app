@@ -1,8 +1,8 @@
 {
   "frame.html": "53a3e5f8ef5eeaccf022c2f15188bf9427c143e69aa208ae1f27eaf4bbe8ce6d",
-  "index.js": "7a33cb57f5d7095ec9914b6f9c9bb3d9f581d52bfc2070f32fd90a0c19bb2c06",
+  "index.js": "212d1a94c5c465eb067a13690b25badd9f499a404f41db50d1e94cc559cae353",
   "index.js.LEGAL.txt": "545015593ed73aed1b421833eb462ccc6ba2ae0179ebd64909ec13ea499ed07c",
-  "style.css": "868a04d7b855ed80e34451fcfe3155412b4a441273cd0532c319f64a650f15f4",
+  "style.css": "0b6ad9c249cb0b7fca7f269b36b4fd5eb012b021b77da61392656f499dbc7045",
   "THIRD-PARTY-LICENSES.txt": "24c4334f964637fc8cd08db2957c76f6f374e53da562f359828daf5b5f0dc02c",
   "chunks/chunk-3FTSW7OO.js": "50a1b35a03e6757d5a9254cd68f4a2e6485135eca8e3fa3f08c7dc08fb71d037",
   "chunks/chunk-3FTSW7OO.js.LEGAL.txt": "13a0a2a4d65846ad920dbb3f51be4b9090ef028b4813d3bc149c4917ebd81357",
@@ -18,7 +18,7 @@
   "chunks/chunk-XNMY3FNX.js": "a4cdf689645c1f1cdb0540b184c699cab2123a1eb4f7d7ad994e79c142f3e867",
   "chunks/conversation-JY2WAVXA.js": "108b0d94fb4c516a8125fb3ff0bff8d5d36077e3a5ca262f419ccc715a6a4d2f",
   "chunks/payment-plan-ALBE6BWX.js": "15b47679466531439df1b2d6cf4170977bf0fd30e42ba5dc0e668b31ce44ec47",
-  "chunks/royalty-dashboard-MEDPHLRP.js": "6d45c497dbe4d1d32b092c2a3e413e1e2c05b3f7b6acd0c98fcbba6cd6addf52",
-  "chunks/royalty-dashboard-MEDPHLRP.js.LEGAL.txt": "a1cc275f4489afeb3314aca0d653e2bb4cded90daff479618086ed249b5db0fc",
-  "chunks/settlement-TP2QVMTE.js": "6a3578d5552871e0edfcb91acb8d9c7479e4a2e8eac975bb0765071d1f0efb1d"
+  "chunks/royalty-dashboard-IF63RO5W.js": "2f265d8b67561900ccff06f1203b8fd374285f3878b416414406d4d4ec751439",
+  "chunks/royalty-dashboard-IF63RO5W.js.LEGAL.txt": "a1cc275f4489afeb3314aca0d653e2bb4cded90daff479618086ed249b5db0fc",
+  "chunks/settlement-GV7EX33R.js": "f29cede16c50ce7053e073ec688b7b6bd778e296f9ce461856e152e94dc3dbc5"
 }

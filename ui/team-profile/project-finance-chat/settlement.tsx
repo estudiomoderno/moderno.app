@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { DownloadIcon, Undo2Icon } from 'lucide-react'
+import { DownloadIcon, PaperclipIcon, Undo2Icon } from 'lucide-react'
 import { RelaySheet, RelaySheetRow, RelaySheetSectionLabel } from '../licensed/relay-sheet'
 import { Alert, AlertDescription } from '../vendor/reui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from '../vendor/reui/alert-dialog'
@@ -36,6 +36,7 @@ export function SettlementSheet({ initial, mode, session }: { initial: Settlemen
   const [confirmation, setConfirmation] = useState<Settlement['rows'][number]>()
   const [reason, setReason] = useState('')
   const pending = useRef(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const movementId = useRef(crypto.randomUUID())
   const formId = useId()
   const income = detail.direction === 'in', movement = income ? 'cobro' : 'pago'
@@ -101,7 +102,9 @@ export function SettlementSheet({ initial, mode, session }: { initial: Settlemen
           <Textarea id="settlement-note" value={note} maxLength={3000} onChange={event => setNote(event.target.value)} />
         </RelaySheetRow>
         <RelaySheetRow title="Justificante" hint="Opcional. Acepta PDF e imágenes." htmlFor="settlement-file" align="start">
-          <Input key={movementId.current} id="settlement-file" type="file" accept="application/pdf,image/*" onChange={event => setFile(event.target.files?.[0])} />
+          <Input ref={fileInput} key={movementId.current} id="settlement-file" type="file" tabIndex={-1} className="sr-only" accept="application/pdf,image/*" onChange={event => setFile(event.target.files?.[0])} />
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}><PaperclipIcon />{file ? 'Cambiar archivo' : 'Seleccionar archivo'}</Button>
+          {file && <p className="text-muted-foreground mt-1.5 wrap-anywhere text-xs">{file.name}</p>}
         </RelaySheetRow>
       </section> : detail.pending > 0 && <Button type="button" variant="outline" onClick={() => setEditing(true)}>Registrar {movement}</Button>}
       <section aria-labelledby="settlement-history-label" className="flex flex-col gap-3">

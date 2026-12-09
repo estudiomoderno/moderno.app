@@ -150,6 +150,8 @@ function SourceCell({ entry }: { entry: LedgerEntry }) {
 }
 
 '''+s[end:]
+s=s.replace('  return (\n    <Badge variant={state.variant}>','  return (\n    <div className="flex flex-wrap gap-1"><Badge variant={state.variant}>')
+s=s.replace('      {entry.status}\n    </Badge>', '      {entry.status}\n    </Badge>\n    {entry.overdue && entry.status !== "Vencido" && <Badge variant="warning-light">Vencido</Badge>}\n    </div>')
 s=s.replace('Actions for royalty ${entry.id}','Opciones de ${entry.reference || entry.title}')
 s=s.replace('<DropdownMenuItem onClick={() => onAction("view", entry)}>','{(entry.document || entry.attachment) && <DropdownMenuItem onClick={() => onAction("view", entry)}>')
 s=s.replace('            View\n          </DropdownMenuItem>', '            {entry.document ? "Ver factura" : "Ver documento o justificante"}\n          </DropdownMenuItem>}')
