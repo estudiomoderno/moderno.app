@@ -50,12 +50,15 @@ const upload = between(form, 'interface ProductThumbnailUploadProps', 'function 
   .replace('Drop product photos here or click to browse.', 'Suelta la imagen aquí o selecciónala.')
   .replace('aria-label={`Remove ${fileItem.file.name}`}', 'aria-label={`Quitar ${fileItem.file.name}`}')
   .replace('File upload error', 'No se pudo añadir la imagen')
+  .replace('<IconPlaceholder\n                        lucide="FileIcon"\n                        tabler="IconFile"\n                        hugeicons="FileEmpty02Icon"\n                        phosphor="FileIcon"\n                        remixicon="RiFileLine"', '<FileIcon')
+  .replace('lucide="AlertCircleIcon"', 'lucide="CircleAlertIcon"')
 const destructiveMedia = destructive.match(/<AlertDialogMedia className="([^"]+)"/)?.[1]
 const dir = new URL('./licensed/project-shopping-form/', import.meta.url)
 await mkdir(dir, { recursive: true, mode: 0o700 })
 await writeFile(new URL('layout.tsx', dir), `/* ReUI Base Nova Dialog 2, Dialog 3, Alert Dialog 5, Carousel 1 and ReUI Pro Form 12. */
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
+import { FileIcon } from 'lucide-react'
 import { formatBytes, useFileUpload, type FileMetadata, type FileWithPreview } from '../../hooks/use-file-upload'
 import { Alert, AlertDescription, AlertTitle } from '../../vendor/reui/alert'
 import { Button } from '../../vendor/reui/button'

@@ -6,7 +6,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { Alert, AlertDescription } from './vendor/reui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from './vendor/reui/alert-dialog'
 import { Badge } from './vendor/reui/badge'
-import { Button } from './vendor/reui/button'
+import { Button, buttonVariants } from './vendor/reui/button'
 import { Checkbox } from './vendor/reui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './vendor/reui/dialog'
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from './vendor/reui/field'
@@ -77,7 +77,7 @@ function ProductViewer({ title, url, fields, images, loadImage, container, onClo
         </Carousel> : images[0] ? media(images[0],0) : <p className="text-muted-foreground">Sin fotografías.</p>}
         <InfoList values={fields} />
         <div className="flex flex-wrap justify-end gap-2">
-          {url && <Button render={<a href={url} target="_blank" rel="noopener noreferrer" />} nativeButton={false} variant="outline"><ExternalLinkIcon/> Abrir enlace</Button>}
+          {url && <a href={url} target="_blank" rel="noopener noreferrer" data-slot="button" className={buttonVariants({ variant: 'outline' })}><ExternalLinkIcon/> Abrir enlace</a>}
           <Button type="button" onClick={onEdit}><PencilIcon/> Editar</Button>
         </div>
       </div>
