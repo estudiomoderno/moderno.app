@@ -41,6 +41,7 @@ function between(source, start, end) {
 // connect the same project list to both presentations.
 const layout = between(wishlist, '    <section\n      aria-labelledby="wishlist-title"', '      {/* Groups */}')
   .replace('max-w-3xl ', '')
+  .replace('px-5 py-6 sm:px-8 sm:py-10', 'px-4 pt-3 pb-6 sm:px-6 sm:pt-4 sm:pb-8')
   .replace('aria-labelledby="wishlist-title"', 'aria-label="Lista de compra"')
   .replace(/        <p[\s\S]*?(?=        <div className="flex flex-wrap items-end)/, '')
   .replace(/            <h1[\s\S]*?(?=\n          <\/div>)/, '            {title}\n            {summary}')

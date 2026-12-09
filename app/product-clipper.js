@@ -8,9 +8,15 @@ const ProductClipper=(()=>{
  const axes={width:'Ancho',height:'Alto',depth:'Fondo',length:'Largo'};
  let active=null;
  const identity=()=>[ESTUDIO_ID,state.sessionUser?.id].join('|');
- const valid=ctx=>ctx===active&&ctx.dialog.isConnected&&ctx.owner===identity();
+ const valid=ctx=>ctx===active&&(ctx.panel?.valid()||ctx.dialog?.isConnected)&&ctx.owner===identity();
  const cacheKey=()=> 'moderno-clipper:'+identity();
- function message(ctx,value){if(valid(ctx))ctx.dialog.querySelectorAll('[data-message]').forEach(el=>el.textContent=value);}
+ function message(ctx,value,error=false){
+  if(!valid(ctx))return;
+  if(ctx.panel)ctx.panel.update({message:value,error});
+  else ctx.dialog.querySelectorAll('[data-message]').forEach(el=>el.textContent=value);
+ }
+ function loading(ctx,busy){if(ctx.panel&&valid(ctx))ctx.panel.update({busy});}
+ function sameDestination(a,b){return !!b&&['kind','projectId','roomId','sectionId'].every(key=>String(a[key])===String(b[key]));}
  function invalid(ctx,selector,text){const el=ctx.dialog.querySelector(selector);message(ctx,text);el.setAttribute('aria-invalid','true');el.focus();el.scrollIntoView({block:'center'});}
  function savedItem(ctx,content,id){
   const dest=ctx.row.destino;
@@ -29,16 +35,17 @@ const ProductClipper=(()=>{
   if(!valid(ctx))return;const dest=ctx.row.destino,item=savedItem(ctx,CLOUD_BLOCKS[dest.kind==='biblioteca'?'compras':'proyectos'].get(),ctx.savedId);
   if(dest.kind==='biblioteca'){state.libQ='';state.libF={cat:item.cat||'Otros',sup:'',min:'',max:''};state.view='biblioteca';}
   else{const p=state.projects.find(p=>String(p.id)===dest.projectId),r=p?.rooms?.find(r=>String(r.id)===dest.roomId);if(p&&r){state.currentProject=p.id;state.currentRoom=r.id;state.roomSearch='';state.rf=null;state.view='estancia';}}
-  localStorage.removeItem(cacheKey());ctx.dialog.close();closeModal();render();
+  localStorage.removeItem(cacheKey());
+  if(ctx.panel)ctx.panel.close(false);else ctx.dialog.close();
+  closeModal();render();
   if(dest.kind==='lista'){
    const p=state.projects.find(p=>String(p.id)===dest.projectId),r=p?.rooms?.find(r=>String(r.id)===dest.roomId),si=r?.sections?.findIndex(s=>String(s.id)===dest.sectionId),ii=si>=0?r.sections[si].items.findIndex(it=>String(it.id)===String(ctx.savedId)):-1;
    if(ii>=0&&typeof itemModal==='function'){
-    itemModal(si,ii);
-    const fields=ctx.row.captura?.fields,source=fields?.price?.value,currency=fields?.currency?.value;
-    if(item.price==null&&source!=null&&currency==='EUR'&&Number.isFinite(Number(source))&&Number(source)>=0){
-     const input=document.getElementById('itPrice');if(input){input.value=source;unitSum('itQty','itPrice','itUnit','itSum','itCost');}
-     const origin=document.getElementById('itOrigin');if(origin){const note=document.createElement('p');note.className='clipper-note';note.textContent='Precio encontrado en la tienda: '+source+' EUR'+(ctx.row.captura.tax?.status==='excluded'?' · IVA no incluido':ctx.row.captura.tax?.status==='included'?' · IVA incluido':' · La tienda no indica si incluye IVA')+'. Puedes ajustarlo antes de guardar.';origin.appendChild(note);}
-    }
+    const fields=ctx.row.captura?.fields,price=fields?.price?.value,currency=fields?.currency?.value;
+    const suggestion=item.price==null&&price!=null&&currency==='EUR'&&Number.isFinite(Number(price))&&Number(price)>=0?
+     {price,text:'Precio encontrado en la tienda: '+price+' EUR'+(ctx.row.captura.tax?.status==='excluded'?' · IVA no incluido':ctx.row.captura.tax?.status==='included'?' · IVA incluido':' · La tienda no indica si incluye IVA')+'. Puedes ajustarlo antes de guardar.'}:undefined;
+    const open=()=>suggestion?itemModal(si,ii,false,undefined,suggestion):itemModal(si,ii);
+    if(ctx.panel)queueMicrotask(open);else open();
    }
   }else if(typeof libEdit==='function'){const index=state.library.findIndex(it=>String(it.id)===String(ctx.savedId));if(index>=0)libEdit(index);}
   toast('Producto añadido. Puedes ajustar sus datos en la ficha.');
@@ -54,10 +61,20 @@ const ProductClipper=(()=>{
  }
  function open(kind,sectionIndex){
   if(!sb||!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)){toast('Necesitas acceso al estudio para importar productos.');return;}
-  if(active?.dialog.isConnected){active.dialog.focus();return;}
+  if(active&&valid(active)){active.dialog?.focus();return;}
   let destination,url;
   if(kind==='biblioteca'){destination={kind,brand:state.brandFilter&&state.brandFilter!=='all'?state.brandFilter:wsOrder[0]};url=document.getElementById('lbUrl')?.value||'';}
   else{const {p,r}=getRoom(),s=r?.sections?.[sectionIndex];if(!p?.id||!r?.id||!s?.id){toast('Guarda primero el proyecto, la estancia y la sección.');return;}destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:String(s.id)};url=document.getElementById('itUrl')?.value||'';}
+  if(kind==='lista'){
+   const ctx={destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null};active=ctx;
+   ctx.panel=window.ModernoProjectShopping?.present('capture',{
+    url,hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
+    onCapture:entered=>capture(ctx,undefined,entered),onRead:()=>{if(!ctx.busy)read(ctx);},
+    onAdd:revision=>save(ctx,revision),onDispose:()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);if(active===ctx)active=null;},
+   });
+   if(!ctx.panel){active=null;toast('No se pudo abrir el importador en esta lista.');}
+   return;
+  }
   const dialog=document.createElement('dialog');dialog.className='clipper-panel';dialog.setAttribute('aria-label','Importar producto desde una tienda');
   dialog.innerHTML=`<header><div><h2>Añadir producto desde URL <span class="clipper-ai-badge">✦ IA</span></h2><p>${kind==='biblioteca'?'Pega el enlace de la ficha del producto para importar sus datos. Podrás ajustarlos en la ficha.':'Pega el enlace de la ficha del producto. Podrás revisar sus datos y elegir la imagen de portada antes de añadirlo.'}</p></div><button type="button" class="btn btn-ghost" data-close aria-label="Cerrar importador">×</button></header>
    <label for="clip-url">Enlace del producto</label><div class="clipper-url"><input id="clip-url" type="url" value="${escape(url)}" placeholder="https://…"><button type="button" class="btn btn-dark" data-capture>Obtener datos</button></div>
@@ -67,19 +84,20 @@ const ProductClipper=(()=>{
   dialog.querySelector('[data-capture]').onclick=()=>capture(ctx);dialog.querySelector('[data-status]').onclick=()=>{if(!ctx.busy)read(ctx);};
   dialog.showModal();dialog.querySelector('input').focus();
  }
- async function capture(ctx,pending){
-  if(!valid(ctx)||ctx.busy)return;const raw=pending?.url||ctx.dialog.querySelector('#clip-url').value.trim();
-  try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{message(ctx,'Pega una URL completa de producto.');return;}
+ async function capture(ctx,pending,entered){
+  if(!valid(ctx)||ctx.busy)return;const raw=pending?.url||String(entered??ctx.dialog?.querySelector('#clip-url').value??'').trim();
+  try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{message(ctx,'Pega una URL completa de producto.',true);return;}
   const request=pending||{id:crypto.randomUUID(),url:raw},previousId=ctx.id,previousCache=localStorage.getItem(cacheKey());
   let queued=false;
-  ctx.busy=true;clearTimeout(ctx.poll);
-  const controls=['[data-capture]','#clip-url','[data-status]','[data-save]'].map(s=>ctx.dialog.querySelector(s)).filter(Boolean);
+  ctx.busy=true;loading(ctx,true);clearTimeout(ctx.poll);
+  if(ctx.panel&&valid(ctx)&&!pending){ctx.row=null;ctx.panel.update({result:null});}
+  const controls=['[data-capture]','#clip-url','[data-status]','[data-save]'].map(s=>ctx.dialog?.querySelector(s)).filter(Boolean);
   controls.forEach(el=>el.disabled=true);
-  const analysis=ctx.dialog.querySelector('[data-analysis]');if(analysis)analysis.hidden=false;
+  const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=false;
   try{
    await cloudFlush();if(!valid(ctx))return;const block=ctx.destination.kind==='biblioteca'?'compras':'proyectos';
    if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Hay cambios pendientes en el destino. Espera a que estén guardados antes de importar.');
-   ctx.id=request.id;localStorage.setItem(cacheKey(),ctx.id);message(ctx,'Buscando la información del producto…');
+   ctx.id=request.id;localStorage.setItem(cacheKey(),ctx.id);if(ctx.panel)ctx.panel.update({hasPrevious:true});message(ctx,'Buscando la información del producto…');
    await invoke({action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:ctx.destination});if(valid(ctx)){ctx.busy=false;await read(ctx);}
   }catch(e){
    // PT429 is returned before staging when the three active slots are occupied.
@@ -88,26 +106,46 @@ const ProductClipper=(()=>{
     ctx.id=previousId;if(previousCache)localStorage.setItem(cacheKey(),previousCache);else localStorage.removeItem(cacheKey());
     queued=true;message(ctx,'Hay otras capturas en curso. Tu producto está esperando y se iniciará automáticamente.');
     ctx.retry=setTimeout(()=>{if(valid(ctx)){ctx.busy=false;capture(ctx,request);}},3000);
-   }else message(ctx,e.message);
+   }else message(ctx,e.message,true);
   }finally{
-   if(!queued)ctx.busy=false;
+   if(!queued){ctx.busy=false;loading(ctx,ctx.row?.estado==='procesando');}
    if(valid(ctx)&&!queued){controls.forEach(el=>el.disabled=false);if(ctx.row?.estado!=='procesando'&&analysis)analysis.hidden=true;}
   }
  }
  async function read(ctx){
-  if(!valid(ctx))return;const id=ctx.id||localStorage.getItem(cacheKey());if(!id){message(ctx,'Todavía no hay una captura pendiente en este navegador.');return;}
-  try{const row=await invoke({action:'read',id});if(!valid(ctx))return;ctx.id=id;ctx.row=row;const analysis=ctx.dialog.querySelector('[data-analysis]');if(analysis)analysis.hidden=row.estado!=='procesando';
-   if(row.estado==='procesando'){message(ctx,'Estamos leyendo el producto…');clearTimeout(ctx.poll);ctx.poll=setTimeout(()=>{if(valid(ctx))read(ctx)},2500);return;}
-   if(row.estado==='error'){message(ctx,'La tienda no se pudo leer ('+(row.error_code||'error')+'). Puedes probar otra ficha o añadir el producto manualmente.');return;}
+  if(!valid(ctx))return;const id=ctx.id||localStorage.getItem(cacheKey());if(!id){message(ctx,'Todavía no hay una captura pendiente en este navegador.',true);return;}
+  if(ctx.panel){ctx.busy=true;loading(ctx,true);}
+  let processing=false;
+  try{
+   const row=await invoke({action:'read',id});if(!valid(ctx))return;
+   if(ctx.panel&&!sameDestination(ctx.destination,row.destino)){
+    message(ctx,'La última captura pertenece a otra sección. Abre esa sección para continuar.',true);return;
+   }
+   ctx.id=id;ctx.row=row;const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=row.estado!=='procesando';
+   if(row.estado==='procesando'){processing=true;message(ctx,'Estamos leyendo el producto…');clearTimeout(ctx.poll);ctx.poll=setTimeout(()=>{if(valid(ctx))read(ctx)},2500);return;}
+   if(row.estado==='error'){message(ctx,'La tienda no se pudo leer ('+(row.error_code||'error')+'). Puedes probar otra ficha o añadir el producto manualmente.',true);return;}
    if(row.estado==='absorbido'){ctx.savedId=row.item_id;message(ctx,'El producto ya está guardado. Comprobando su destino…');if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);return;}
    show(ctx,row);if(ctx.destination?.kind!=='lista')await save(ctx);
-  }catch(e){message(ctx,e.message);}
+  }catch(e){message(ctx,e.message,true);}
+  finally{if(ctx.panel){ctx.busy=processing;loading(ctx,processing);}}
  }
  function show(ctx,row){
   const c=row.captura,fields=c.fields,compatible=fields.currency?.value==='EUR'&&c.tax?.status==='included'&&c.variant?.verified&&fields.price?.value!=null;
   const destination=row.destino_snapshot,where=destination.kind==='biblioteca'?'Biblioteca':`${destination.projectName} · ${destination.roomName} · ${destination.sectionName}`;
   message(ctx,'Revisa los datos y elige una imagen de portada. La galería puede estar incompleta.');
   const cat=c.suggestions?.category||'Otros',categories=[...new Set([...allCats(),cat].filter(Boolean))];
+  if(ctx.panel){
+   const details=Object.entries(labels).filter(([key])=>key!=='name'&&key!=='description'&&fields[key]&&!['dimensions','tax'].includes(key))
+    .map(([key,label])=>[label,displayField(key,fields[key].value)]);
+   const dimensions=(c.dimensions||[]).map(x=>`${axes[x.axis]||x.axis}: ${x.value} ${x.unit}${x.cm!=null?' → '+x.cm+' cm':''}`).join(' · ');
+   const images=(c.images||[]).filter(image=>{
+    try{return typeof image.storagePath==='string'&&['http:','https:'].includes(new URL(image.previewUrl,location.origin).protocol);}catch{return false;}
+   }).map(({storagePath,previewUrl})=>({storagePath,previewUrl}));
+   ctx.panel.update({result:{id:ctx.id,name:String(fields.name?.value||''),category:cat,categories,unit:String(fields.unit?.value||'ud'),images,where,compatible,
+    room:c.suggestions?.room||'',details,dimensions,variant:c.variant?.verified,description:fields.description?.value||'',domain:c.domain||'',capturedAt:c.capturedAt,
+    tax:c.tax?.status==='included'?'Incluido, indicado por la tienda':c.tax?.status==='excluded'?'No incluido':'Sin confirmar'}});
+   return;
+  }
   ctx.dialog.querySelector('[data-result]').innerHTML=`<p><strong>Destino:</strong> ${escape(where)}</p><fieldset class="clipper-images"><legend>Imágenes del producto <small>Selecciona la portada</small></legend><div class="clipper-gallery">${(c.images||[]).map((im,i)=>`<label><input type="radio" name="clip-primary" aria-label="Usar imagen ${i+1} como portada" value="${escape(im.storagePath)}" ${i===0?'checked':''}><img src="${escape(im.previewUrl)}" alt="" loading="lazy"><span class="clipper-image-caption"><span class="clipper-cover-selected">✓ Portada</span><span class="clipper-cover-choose">Elegir portada</span></span></label>`).join('')||'<p>No se encontraron imágenes descargables. Podrás añadirlas después.</p>'}</div></fieldset>
    <label for="clip-name">Nombre · obligatorio</label><input id="clip-name" value="${escape(fields.name?.value)}" maxlength="500" required>
    <div class="clipper-columns"><div><label for="clip-category">Categoría · obligatoria ${cat?'· sugerencia editable':''}</label><select id="clip-category" required><option value="">Elige categoría</option>${categories.map(v=>`<option ${v===cat?'selected':''}>${escape(v)}</option>`).join('')}</select></div><div><label for="clip-unit">Unidad de venta · obligatoria</label><input id="clip-unit" value="${escape(fields.unit?.value||'ud')}" placeholder="ud, lote, m²…" maxlength="40" required><small>Escribe «ud» si se vende por unidad; revisa si es un lote o se vende por metros.</small></div></div>
@@ -123,20 +161,24 @@ const ProductClipper=(()=>{
   ctx.dialog.querySelectorAll('#clip-name,#clip-category,#clip-unit').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
   ctx.dialog.querySelector('[data-save]').onclick=()=>save(ctx);
  }
- async function save(ctx){
+ async function save(ctx,revision){
   if(!valid(ctx)||ctx.busy||!ctx.row)return;const d=ctx.dialog;
-  const name=d.querySelector('#clip-name').value.trim(),category=d.querySelector('#clip-category').value,unit=d.querySelector('#clip-unit').value.trim();
-  if(!name){invalid(ctx,'#clip-name','Escribe el nombre del producto.');return;}
-  if(!category){invalid(ctx,'#clip-category','Elige la categoría donde quieres guardar el producto.');return;}
-  if(!unit){invalid(ctx,'#clip-unit','Indica la unidad de venta: por ejemplo, ud para una unidad o m² si se vende por superficie.');return;}
-  ctx.busy=true;d.querySelector('[data-save]').disabled=true;
+  const name=String(revision?.name??d?.querySelector('#clip-name').value??'').trim(),category=String(revision?.category??d?.querySelector('#clip-category').value??'').trim(),unit=String(revision?.unit??d?.querySelector('#clip-unit').value??'').trim();
+  const warn=(field,text)=>{if(ctx.panel)message(ctx,text,true);else invalid(ctx,field,text);};
+  if(!name){warn('#clip-name','Escribe el nombre del producto.');return;}
+  if(!category){warn('#clip-category','Elige la categoría donde quieres guardar el producto.');return;}
+  if(!unit){warn('#clip-unit','Indica la unidad de venta: por ejemplo, ud para una unidad o m² si se vende por superficie.');return;}
+  const useSourcePrice=Boolean(revision?.useSourcePrice??d?.querySelector('#clip-use-price')?.checked);
+  const primaryImage=revision?.primaryImage??d?.querySelector('[name="clip-primary"]:checked')?.value??null;
+  ctx.busy=true;loading(ctx,true);const saveButton=d?.querySelector('[data-save]');if(saveButton)saveButton.disabled=true;
   try{await cloudFlush();if(!valid(ctx))return;
    const block=ctx.row.destino.kind==='biblioteca'?'compras':'proyectos';if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Espera a que se guarden los cambios pendientes del destino.');
    message(ctx,'Guardando el producto y comprobando su destino…');
-   const {data,error}=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:{confirmed:true,name,category,unit,useSourcePrice:!!d.querySelector('#clip-use-price')?.checked,primaryImage:d.querySelector('[name="clip-primary"]:checked')?.value||null}});if(error)throw Error(error.message);
+   const {data,error}=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:{confirmed:true,name,category,unit,useSourcePrice,primaryImage}});if(error)throw Error(error.message);
    if(!valid(ctx))return;if(!data?.itemId||!['absorbed','already_absorbed'].includes(data.status))throw Error('No se pudo confirmar el guardado. Pulsa Consultar última captura antes de repetir.');
    ctx.savedId=data.itemId;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);
-  }catch(e){message(ctx,e.message||'No se pudo confirmar el guardado. Consulta el estado antes de repetir.');}finally{ctx.busy=false;if(valid(ctx))d.querySelector('[data-save]').disabled=false;}
+  }catch(e){message(ctx,e.message||'No se pudo confirmar el guardado. Consulta el estado antes de repetir.',true);}
+  finally{ctx.busy=false;loading(ctx,false);if(valid(ctx)&&saveButton)saveButton.disabled=false;}
  }
  const priceAccess=()=>Boolean(sb&&ESTUDIO_ID&&state.sessionUser?.id&&_accessRole==='admin'&&!_accessLoading&&(!state.account?.currency||state.account.currency==='EUR'));
  const roomItems=room=>(room?.sections||[]).flatMap(section=>section.items||[]);

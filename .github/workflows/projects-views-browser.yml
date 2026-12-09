@@ -32,8 +32,13 @@ on:
       - scripts/project-notes-browser.test.py
       - scripts/project-sections-browser.test.py
       - app/project-shopping.js
+      - app/product-clipper.js
+      - app/spec-master.js
       - ui/team-profile/project-shopping.tsx
+      - ui/team-profile/project-shopping-form.tsx
+      - ui/team-profile/install-project-shopping-form.mjs
       - scripts/project-shopping-browser.test.py
+      - scripts/shopping-product-editor-browser.test.py
       - app/brand/project-studio.css
       - app/project-workspace.js
       - app/project-management.js
@@ -178,8 +183,9 @@ jobs:
 
       - name: Validar Compras de proyecto con listas ficticias
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/install-project-shopping.mjs scripts/project-shopping-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/product-clipper.js app/spec-master.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/project-shopping-form.tsx ui/team-profile/install-project-shopping.mjs ui/team-profile/install-project-shopping-form.mjs scripts/project-shopping-browser.test.py scripts/shopping-product-editor-browser.test.py; then
             python scripts/project-shopping-browser.test.py
+            python scripts/shopping-product-editor-browser.test.py
           fi
 
       - name: Validar Cronograma y Seguimiento de Obra con datos ficticios

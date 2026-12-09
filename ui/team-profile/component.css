@@ -29,6 +29,9 @@
 @source "./licensed/project-task-board/*.tsx";
 @source "./licensed/project-task-detail/*.tsx";
 @source "./licensed/project-shopping/*.tsx";
+@source "./project-shopping-form.tsx";
+@source "./licensed/project-shopping-form/*.tsx";
+@source "./licensed/relay-sheet.tsx";
 @source "./licensed/project-work-gantt/*.tsx";
 @source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";

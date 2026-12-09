@@ -37,6 +37,10 @@ for(const name of [...packages].sort()){
  if(!files.length&&['@headless-tree/core','@headless-tree/react'].includes(name)&&meta.version==='1.8.1'){
   files.push(path.join(dir,'vendor/reui/LICENSE-Headless-Tree.txt'));
  }
+ // The locked Embla packages share the upstream v8.6.0 MIT license omitted by npm.
+ if(!files.length&&['embla-carousel','embla-carousel-react','embla-carousel-reactive-utils'].includes(name)&&meta.version==='8.6.0'){
+  files.push(path.join(dir,'vendor/reui/LICENSE-Embla.txt'));
+ }
  if(!files.length&&name==='@pdf-lib/fontkit')continue;
  if(!files.length)throw Error('Falta licencia de '+name);
  for(const file of files)licenses.push(name+' '+meta.version+'\n'+await readFile(file,'utf8'));

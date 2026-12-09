@@ -369,54 +369,6 @@ if(typeof document!=='undefined'){
  });
 }
 
-function shoppingProductDraftSignature(){
- return JSON.stringify([[...document.querySelectorAll('.shopping-product-editor input:not([type=file]),.shopping-product-editor select,.shopping-product-editor textarea')].map(el=>[el.id,el.value]),itImg,itFiles,itLibId]);
-}
-function shoppingProductEditorTarget(si,ii,allowDirty=false){
- const {p,r}=getRoom(),source=itemUploadDraft?.source,it=r?.sections?.[si]?.items?.[ii];
- if(!source||source.owner!==shoppingProductIdentity()||source.p!==p||source.r!==r||source.section!==r.sections[si]||source.item!==it){toast('La lista ha cambiado. Conserva tus cambios y vuelve a abrir la ficha.');return null;}
- if(!allowDirty&&itemUploadDraft.signature!==shoppingProductDraftSignature()){toast('Guarda los cambios de la ficha antes de usar esta acción.');return null;}
- if(itemUploadDraft.pending){toast('Espera a que terminen los archivos');return null;}
- return {p,r,it};
-}
-function shoppingProductEditorActions(si,ii){
- return `<details class="product-editor-section product-editor-fold shopping-editor-actions" aria-labelledby="shopping-editor-actions-title"><summary><h4 id="shopping-editor-actions-title">Acciones del producto</h4></summary><div class="product-editor-fold-body">
-  <button type="button" class="btn btn-ghost" onclick="shoppingProductEditorAction('visibility',${si},${ii})">${getRoom().r.sections[si].items[ii].hidden?'Mostrar al cliente':'Ocultar al cliente'}</button>
-  <button type="button" class="btn btn-ghost" onclick="shoppingProductEditorAction('duplicate',${si},${ii})">Duplicar producto</button>
-  <button type="button" class="btn btn-ghost" onclick="shoppingProductEditorAction('copy',${si},${ii})">Copiar a otra lista</button>
-  <button type="button" class="btn btn-ghost" onclick="shoppingProductEditorAction('alternative',${si},${ii})">Añadir opción alternativa</button>
-  <button type="button" class="btn btn-ghost" onclick="shoppingProductEditorAction('url',${si},${ii})">Actualizar desde URL</button>
- </div></details>`;
-}
-function shoppingProductEditorAction(action,si,ii){
- const current=shoppingProductEditorTarget(si,ii);if(!current)return;
- if(_accessRole==='colaborador'){toast('Un administrador debe realizar esta acción');return;}
- const {p,r,it}=current;
- if(action==='url'){toast('La actualización desde URL aún no está disponible. Puedes editar los datos de la ficha.');return;}
- if(action==='copy'){copyItemModal(si,ii);return;}
- try{
-  if(action==='visibility')it.hidden=!it.hidden;
-  else if(action==='duplicate'||action==='alternative')ModernoSpec.editItems(p,r,si,ii,action);
-  else return;
-  closeModal();render();toast(action==='visibility'?(it.hidden?'Producto oculto al cliente':'Producto visible al cliente'):action==='duplicate'?'Producto duplicado':'Opción alternativa creada');
- }catch(e){toast(e.message);}
-}
-function shoppingProductDelete(si,ii){
- const current=shoppingProductEditorTarget(si,ii,true);if(!current)return;
- if(document.getElementById('shopping-product-delete'))return;
- const dialog=document.createElement('dialog');dialog.id='shopping-product-delete';dialog.className='shopping-product-delete-dialog';
- dialog.setAttribute('aria-labelledby','shopping-product-delete-title');dialog.setAttribute('aria-describedby','shopping-product-delete-description');
- dialog.innerHTML=`<div class="shopping-product-delete-symbol" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></div><h3 id="shopping-product-delete-title">¿Eliminar producto?</h3><p id="shopping-product-delete-description">Se eliminará «${ModernoDaily.escape(current.it.name)}» de esta lista. Los archivos de la biblioteca se conservan.</p><div class="modal-foot"><button type="button" class="btn btn-ghost" data-cancel>Cancelar</button><button type="button" class="btn btn-dark" data-confirm>Eliminar producto</button></div>`;
- const trigger=document.activeElement;dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();},{once:true});
- dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
- dialog.querySelector('[data-confirm]').onclick=()=>{
-  const latest=shoppingProductEditorTarget(si,ii,true);
-  if(!latest||latest.it!==current.it||latest.r!==current.r){dialog.close();return;}
-  if(delItem(si,ii)){dialog.close();closeModal();toast('Producto eliminado');}
- };
- document.body.appendChild(dialog);dialog.showModal();dialog.querySelector('[data-cancel]').focus();
-}
-
 var shoppingAddUi=null;
 function shoppingRoomAddEnhance(){
  const wrapper=document.querySelector('.shopping-add-toolbar');

@@ -24,6 +24,8 @@ import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 import {ProjectsOverview} from './projects-overview';
 
+import {ProjectShoppingForm} from './project-shopping-form';
+export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
 export function mount(host:HTMLElement,onError?:()=>void){return mountComponent(host,Pattern,onError);}
 export function mountNotifications(host:HTMLElement,onError?:()=>void){return mountComponent(host,Notifications,onError);}
 export function mountProjectSettings(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectSettings,onError);}

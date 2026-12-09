@@ -50,6 +50,8 @@ try:
     window.records=()=>JSON.stringify({projects:state.projects,clients:state.clients,invoices:state.invoices,quotes:state.quotes,entries:state.entries,collapsed:state.collapsed});
     window.baseline=records();window.printCount=0;window.print=()=>{printCount++;window.printHTML=document.getElementById('printZone').innerHTML;};
    }""")
+   # These cases also exercise the compatibility presentation when the ReUI list cannot load.
+   page.evaluate("ModernoProjectShopping.mount=panel=>{const target=document.createElement('div');panel.append(target);ModernoProjectShopping.fallback(target)}")
    page.evaluate("openRoom(9001,8001);window.records=()=>JSON.stringify({projects:state.projects,library:state.library,quotes:state.quotes,invoices:state.invoices});window.sourceBaseline=records()")
    page.evaluate("""()=>{
     const p=state.projects[0],r=p.rooms[0];p.cliShare={token:'portal-ficticio',active:true,money:false};
@@ -91,11 +93,10 @@ try:
    assert room.locator('[name=status]').count()==0
    page.get_by_role('button',name='Aplicar',exact=True).click()
    first.get_by_role('button',name='Editar Sillón ficticio',exact=True).click()
-   box=page.locator('#modalBox');box.locator('.shopping-editor-actions>summary').click();expect(box.get_by_role('button',name='Duplicar producto',exact=True)).to_be_attached()
+   box=page.locator('[data-shopping-panel=editor]');expect(box.get_by_role('button',name='Duplicar producto',exact=True)).to_be_attached()
    assert box.locator('#itSt').count()==0
    # Cancel deletion keeps the exact unsaved form and all records.
    box.locator('#itName').fill('Borrador que conservar')
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.get_by_role('button',name='Eliminar producto',exact=True).click()
    confirm=page.locator('#shopping-product-delete');expect(confirm).to_be_visible()
    bounds=confirm.bounding_box()
@@ -104,15 +105,12 @@ try:
    confirm.get_by_role('button',name='Cancelar',exact=True).click();expect(box.locator('#itName')).to_have_value('Borrador que conservar')
    assert page.evaluate('records()===cleanBefore')
    # An action cannot discard the entered values.
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.get_by_role('button',name='Duplicar producto',exact=True).click();expect(box.locator('#itName')).to_have_value('Borrador que conservar');assert page.evaluate('records()===cleanBefore')
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.locator('#itName').fill('Sillón ficticio');box.get_by_role('button',name='Duplicar producto',exact=True).click()
    expect(grid.locator('.shopping-product-card')).to_have_count(4)
    assert page.evaluate("state.projects[0].rooms[0].sections[0].items[1].id!=='chair'")
    # Confirmed delete removes only the selected instance, despite the duplicated historic ID.
    grid.locator('.shopping-product-card').first.get_by_role('button',name='Editar Sillón ficticio',exact=True).click()
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.get_by_role('button',name='Eliminar producto',exact=True).click()
    page.locator('#shopping-product-delete').get_by_role('button',name='Eliminar producto',exact=True).click()
    expect(grid.locator('.shopping-product-card')).to_have_count(3)
@@ -122,13 +120,13 @@ try:
    }""")
    # Re-opening and saving preserves historic status without showing any status control.
    grid.get_by_role('button',name='Editar Mesa ficticia',exact=True).click();box.locator('#itName').fill('Mesa editada');box.get_by_role('button',name='Guardar',exact=True).click()
+   expect(box).to_have_count(0)
    assert page.evaluate("state.projects[0].rooms[0].sections[0].items[1].status==='Revisión Cliente'")
    room.get_by_role('button',name='Vista en filas',exact=True).click()
    assert grid.locator('select').count()==0;assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    if output:page.screenshot(path=str(output/f'compact-rows-{width}.png'),full_page=True)
    # A live list change while the confirmation is open cannot delete the new occupant.
    grid.get_by_role('button',name='Editar Mesa editada',exact=True).click()
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.get_by_role('button',name='Eliminar producto',exact=True).click()
    page.evaluate('(()=>{const items=state.projects[0].rooms[0].sections[0].items;items.push(items.shift());})();window.afterExternalChange=records()')
    page.locator('#shopping-product-delete').get_by_role('button',name='Eliminar producto',exact=True).click()
@@ -151,7 +149,6 @@ try:
    page.evaluate("source=>{window.fixtureFlush=new Function('sb','cloudReadBlock','cloudReadSaveVersions','cloudSaveBatch','return async function cloudFlush(){'+source)(fixtureClient,fixtureRead,async()=>null,(study,plans)=>fixtureClient.rpc('app_guardar_lote',{p_estudio:study,p_cambios:plans.map(p=>({bloque:p.b,contenido:p.merged,base:p.version}))}));}",flush_source)
    def remove_first():
     grid.locator('.shopping-product-card').get_by_role('button',name='Editar Secuencial',exact=False).first.click()
-    if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
     box.get_by_role('button',name='Eliminar producto',exact=True).click()
     page.locator('#shopping-product-delete').get_by_role('button',name='Eliminar producto',exact=True).click()
    remove_first();expect(grid.locator('.shopping-product-card')).to_have_count(3)
@@ -161,7 +158,6 @@ try:
    grid.locator('.shopping-product-card').get_by_role('button',name='Editar Secuencial',exact=False).first.click()
    page.evaluate('async()=>{fixtureRelease();await fixtureSaving;clearTimeout(_cloudRetryT);}')
    expect(box.locator('#itName')).to_have_value('Secuencial 3')
-   if page.locator('.shopping-editor-actions:not([open])').count():page.locator('.shopping-editor-actions>summary').click()
    box.get_by_role('button',name='Eliminar producto',exact=True).click()
    expect(page.locator('#shopping-product-delete')).to_be_visible()
    page.locator('#shopping-product-delete').get_by_role('button',name='Eliminar producto',exact=True).click()

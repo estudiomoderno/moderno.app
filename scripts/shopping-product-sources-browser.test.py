@@ -50,6 +50,8 @@ try:
     window.records=()=>JSON.stringify({projects:state.projects,clients:state.clients,invoices:state.invoices,quotes:state.quotes,entries:state.entries,collapsed:state.collapsed});
     window.baseline=records();window.printCount=0;window.print=()=>{printCount++;window.printHTML=document.getElementById('printZone').innerHTML;};
    }""")
+   # These cases also exercise the compatibility presentation when the ReUI list cannot load.
+   page.evaluate("ModernoProjectShopping.mount=panel=>{const target=document.createElement('div');panel.append(target);ModernoProjectShopping.fallback(target)}")
    page.evaluate("openRoom(9001,8001);window.records=()=>JSON.stringify({projects:state.projects,library:state.library,quotes:state.quotes,invoices:state.invoices});window.sourceBaseline=records()")
    room=page.locator('.shopping-room-view');add=room.get_by_role('button',name='Añadir producto',exact=True)
    box=page.locator('#modalBox')
@@ -92,16 +94,17 @@ try:
    if output:page.screenshot(path=str(output/f'product-sources-{width}.png'),full_page=True)
    box.get_by_role('button',name='Cancelar',exact=True).click()
    assert page.evaluate('records()===sourceBaseline')
+   editor=page.locator('[data-shopping-panel="editor"]')
    add.click();box.locator('[data-product-method=manual]').click()
-   expect(box.get_by_role('heading',name='Añadir producto',exact=True)).to_be_visible()
-   assert box.get_by_role('button',name='Importar producto',exact=True).count()==0
-   page.locator('#itName').fill('Manual ficticio');page.locator('#itPrice').fill('29.95')
-   # A second programmatic request must preserve the open editor.
-   page.evaluate('shoppingRoomAddProduct()');expect(page.locator('#itName')).to_have_value('Manual ficticio')
-   box.get_by_role('button',name='Cancelar',exact=True).click();assert page.evaluate('records()===sourceBaseline')
+   expect(editor.get_by_role('heading',name='Añadir producto',exact=True)).to_be_visible()
+   assert editor.get_by_role('button',name='Importar producto',exact=True).count()==0
+   editor.locator('#itName').fill('Manual ficticio');editor.locator('#itPrice').fill('29.95')
+   page.evaluate('shoppingRoomAddProduct()');expect(editor.locator('#itName')).to_have_value('Manual ficticio')
+   editor.get_by_role('button',name='Cancelar',exact=True).click();assert page.evaluate('records()===sourceBaseline')
    add.click();box.locator('[data-product-method=manual]').click()
-   page.locator('#itName').fill('Manual ficticio');page.locator('#itPrice').fill('29.95')
-   box.get_by_role('button',name='Guardar',exact=True).click()
+   editor.locator('#itName').fill('Manual ficticio');editor.locator('#itPrice').fill('29.95')
+   editor.get_by_role('button',name='Guardar',exact=True).click()
+   expect(editor).to_have_count(0)
    assert page.evaluate("state.projects[0].rooms[0].sections[0].items.some(x=>x.name==='Manual ficticio'&&x.price===29.95)")
    page.evaluate('window.beforeLibrary=records()')
    add.click();box.locator('[data-product-method=library]').click()
@@ -170,10 +173,9 @@ try:
    # Inject only the importer transport. The actual application's SDK stays null.
    page.evaluate("source=>{window.originalClipperOpen=ProductClipper.open;const fixtureClipper=new Function('sb','fetch','SUPABASE_ANON_KEY',source+';return ProductClipper;')(mockClipperSb,mockClipperFetch,'sb_publishable_fixture_key');ProductClipper.open=fixtureClipper.open;}",(repo/'app/product-clipper.js').read_text())
    add.click();box.locator('[data-product-method=url]').click()
-   dialog=page.get_by_role('dialog',name='Importar producto desde una tienda',exact=True)
+   dialog=page.get_by_role('dialog',name='Añadir producto desde URL',exact=True)
    expect(dialog).to_be_visible();assert box.is_hidden()
-   expect(dialog.locator('.clipper-ai-badge')).to_have_text('✦ IA')
-   dialog.get_by_role('button',name='Cerrar importador',exact=True).click()
+   dialog.get_by_role('button',name='Cancelar',exact=True).click()
    assert page.evaluate('urlCalls.length===0&&coverRevisions.length===0&&records()===beforeCapture')
    add.click();box.locator('[data-product-method=url]').click();expect(dialog).to_be_visible()
    dialog.get_by_label('Enlace del producto',exact=True).fill('https://tienda.example.invalid/lampara-ficticia')
@@ -181,22 +183,21 @@ try:
    expect(dialog.get_by_role('status').first).to_contain_text('se iniciará automáticamente')
    expect(dialog.get_by_label('Enlace del producto',exact=True)).to_be_disabled()
    if output:page.screenshot(path=str(output/f'product-url-waiting-{width}.png'),full_page=True)
-   cover=dialog.get_by_role('radio',name='Usar imagen 2 como portada',exact=True)
-   expect(cover).to_be_visible();cover.check()
-   expect(cover).to_be_checked()
+   cover=dialog.get_by_role('button',name='Usar imagen 2 como portada',exact=True)
+   expect(cover).to_be_visible();cover.click()
+   expect(cover).to_have_attribute('aria-pressed','true')
    assert page.evaluate('urlCalls.join()===\'capture,capture,read\'&&captureIds.length===2&&captureIds[0]===captureIds[1]&&coverRevisions.length===0&&records()===beforeCapture')
-   assert dialog.locator('.clipper-gallery img').count()==2
-   assert cover.locator('..').evaluate("e=>e.getBoundingClientRect().width")==112
+   assert dialog.locator('form#shopping-captured-product img').count()==2
    if output:page.screenshot(path=str(output/f'product-url-cover-{width}.png'),full_page=True)
    dialog.get_by_role('button',name='Añadir producto',exact=True).click()
-   expect(dialog.get_by_role('status').last).to_contain_text('Error ficticio')
-   expect(cover).to_be_checked();assert page.evaluate('records()===beforeCapture')
+   expect(dialog.get_by_role('alert').last).to_contain_text('Error ficticio')
+   expect(cover).to_have_attribute('aria-pressed','true');assert page.evaluate('records()===beforeCapture')
    page.evaluate('failCoverSave=false');dialog.get_by_role('button',name='Añadir producto',exact=True).click()
    expect(dialog).not_to_be_visible()
    expect(page.locator('#itName')).to_have_value('Lámpara importada ficticia')
-   assert page.evaluate("coverRevisions.length===2&&coverRevisions.every(r=>r.primaryImage.endsWith('/side.webp'))&&itImg.endsWith('/side.webp')")
+   assert page.evaluate("coverRevisions.length===2&&coverRevisions.every(r=>r.primaryImage.endsWith('/side.webp'))&&getRoom().r.sections[0].items.at(-1).img.endsWith('/side.webp')")
    assert page.evaluate("state.projects[0].rooms[0].sections[0].items.filter(x=>x.id==='producto-importado-ficticio').length===1")
-   box.get_by_role('button',name='Cancelar',exact=True).click()
+   editor.get_by_role('button',name='Cancelar',exact=True).click()
    page.evaluate("""source=>{
     const fixtureAuth={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:{id:'fixture'}}}})}};
     window.priceRequests=[];window.priceSaves=[];window.priceServer=null;
