@@ -33,6 +33,18 @@ El guardado de Compras se comprobó en una transacción revertida. Una edición 
 
 La interfaz se comprobó en Chromium con datos ficticios y tráfico remoto bloqueado. El bucket privado de Moderno Prueba carece de las políticas de archivos instaladas en producción. El entorno de pruebas tampoco dispone de la tabla y los procedimientos que utiliza el extractor de productos por URL. Los recorridos de navegador ejercitan ambos transportes con datos ficticios, incluidos los bytes de descarga. La revisión de producción se limita a metadatos de acceso y a los recursos públicos del despliegue. La comprobación de presión y rechazo de palma con Apple Pencil, Safari de iPadOS y tablets Android físicas queda pendiente. El centro conserva el historial de lectura por usuario y estudio en el navegador.
 
+## Pruebas ejecutadas
+
+- 1.041 comprobaciones JavaScript de la aplicación completadas en la rama integrada.
+- Planos mantiene el zoom al desplazar 250 capas ficticias y cambia su ubicación al cerrar el panel. Las sesiones de prueba recuperan las pestañas abiertas, el plano activo y la posición del panel tras recargar, con separación por usuario y estudio.
+- Diario y Tareas completaron la edición de una incidencia vinculada a una foto, el cambio de página del plano, el retorno al borrador y la cancelación. El Kanban y el plano leyeron los mismos registros. El ciclo de adjuntos comprobó subida, descarga y proyección en Documentos en el navegador aislado.
+- Compras se comprobó entre 320 y 1440 píxeles. La galería conserva sus acciones incluso a 320 × 568. El alta manual, edición y cambio de lista conservan sus datos y permisos.
+- Finanzas del proyecto pasó a 1440, 768 y 390 píxeles. Las siete resoluciones de la regresión de Contabilidad y Finanzas de Oficina pasaron entre 320 y 1440 píxeles. Las capturas usan los registros ficticios y ambos temas.
+- Notas exportó un PNG y un cuaderno PDF real de dos páginas. La prueba de tablet emuló presión de lápiz y pinza en modo de escritura con lápiz. El archivo PDF y el lienzo editable volvieron a abrirse tras recargar.
+- Documentos pasó en escritorio, tablet y móvil con lista, cuadrícula, carpetas, subida y descarga ZIP. Los archivos técnicos explícitos se mantuvieron en su categoría y las imágenes de compras quedaron fuera del índice.
+- El centro de notificaciones conservó el historial, resolvió avisos y abrió sus tareas. Los avisos temporales quedaron en la esquina superior derecha sin interceptar la navegación y el guardado correcto quedó oculto.
+- Editar proyecto pasó a 1440, 1024, 768 y 390 píxeles. La dirección se mantuvo tras reabrir, el panel conservó el borrador cuando falló el guardado y el listado recuperó su posición.
+
 ## Recursos de diseño
 
 - Planos utiliza el separador y el área de desplazamiento de ReUI con el control de zoom existente.

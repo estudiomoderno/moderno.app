@@ -93,10 +93,11 @@ def check_project_reload(page,pdf):
   page.reload(wait_until='networkidle')
   assert page.url==address
   expect(header).to_have_count(0)
+  page.wait_for_function('!!window.ModernoProjectStudio')
   page.evaluate("""()=>{
    if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
    ESTUDIO_ID='fixture-study';_accessRole='admin';_accessLoading=false;
-   applySessionUI();showLogin(false);render();
+   applySessionUI();showLogin(false);render();ModernoProjectStudio.refresh();
   }""")
  open_project(9100)
  choose_plan(9100)
