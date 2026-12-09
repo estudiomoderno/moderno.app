@@ -51,7 +51,7 @@ try:
     window.baseline=records();window.printCount=0;window.print=()=>{printCount++;window.printHTML=document.getElementById('printZone').innerHTML;};
    }""")
    # These cases also exercise the compatibility presentation when the ReUI list cannot load.
-   page.evaluate("ModernoProjectShopping.mount=panel=>{const target=document.createElement('div');panel.append(target);ModernoProjectShopping.fallback(target)}")
+   page.evaluate("()=>{ModernoProjectShopping.mount=panel=>{const target=document.createElement('div');panel.append(target);ModernoProjectShopping.fallback(target)};}")
    page.evaluate("openRoom(9001,8001);window.records=()=>JSON.stringify({projects:state.projects,library:state.library,quotes:state.quotes,invoices:state.invoices});window.sourceBaseline=records()")
    room=page.locator('.shopping-room-view');add=room.get_by_role('button',name='Añadir producto',exact=True)
    box=page.locator('#modalBox')

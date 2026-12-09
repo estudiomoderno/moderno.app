@@ -267,7 +267,7 @@ function Editor({ container, onClose, title, itemName, values: initialValues, in
               <ItemActions><Button type="button" variant="ghost" size="icon-xs" disabled={busy} aria-label={`Quitar ${file.name}`} onClick={()=>setFiles(current=>current.filter((_,position)=>position!==index))}><Trash2Icon/></Button></ItemActions>
             </Item>)}
           </div>
-          <Input ref={pendingInput} id="itAttachFiles" type="file" multiple hidden className="hidden" tabIndex={-1} aria-label="Seleccionar archivos" disabled={busy} onChange={event=>{setFiles(current=>[...current,...Array.from(event.target.files||[])]);event.target.value=''}}/>
+          <Input ref={pendingInput} id="itAttachFiles" type="file" multiple hidden className="hidden" tabIndex={-1} aria-label="Seleccionar archivos" disabled={busy} onChange={event=>{const selected=Array.from(event.target.files||[]);event.target.value='';setFiles(current=>[...current,...selected]);}}/>
           <Button type="button" variant="outline" size="sm" className="self-start" disabled={busy} onClick={()=>pendingInput.current?.click()}><PlusIcon/> Añadir archivo</Button>
         </FieldSet>
         {origin&&<div className="space-y-2"><p className="text-muted-foreground text-xs">{origin.note}</p>
