@@ -183,7 +183,7 @@ function shoppingProductOpen(mode){
  const {ctx,r}=current,index=ctx.section?r.sections.indexOf(ctx.section):shoppingRoomLabelTarget(r,ctx.label);
  if(ctx.section&&index<0){toast('La sección ya no está disponible.');return;}
  const si=Math.max(0,index);
- if(mode==='manual'){shoppingProductContext=null;itemModal(si,-1,false,ctx.section);return;}
+ if(mode==='manual'){shoppingProductContext=null;if(document.querySelector('#overlay.open'))closeModal();itemModal(si,-1,false,ctx.section);return;}
  if(mode==='url'){shoppingProductContext=null;closeModal();ProductClipper.open('lista',si);return;}
  if(mode==='library')shoppingProductLibrary();
 }
