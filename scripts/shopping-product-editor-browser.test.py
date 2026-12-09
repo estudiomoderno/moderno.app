@@ -137,6 +137,7 @@ try:
    viewer=page.get_by_role('dialog',name='Sillón actualizado ficticio',exact=True)
    expect(viewer).to_be_visible();expect(viewer.get_by_text('Altura: 76 cm; Ancho: 79 cm',exact=True)).to_be_visible()
    expect(viewer.get_by_role('link',name='Abrir enlace')).to_have_attribute('href','https://tienda.example.invalid/producto')
+   expect(viewer.get_by_role('link',name='Abrir enlace')).to_be_in_viewport(ratio=1)
    expect(viewer.get_by_role('button',name='Editar',exact=True)).to_be_in_viewport(ratio=1)
    carousel=viewer.get_by_role('region',name='Fotografías del producto')
    expect(carousel.locator('img')).to_have_count(2)

@@ -65,7 +65,7 @@ function InfoList({ values }: { values: [string, unknown][] }) {
 function ProductViewer({ title, url, fields, images, loadImage, container, onClose, onEdit }: ProductDetails) {
   const media = (source: string, index: number) => <StoredImage key={source} {...{source,loadImage}} alt={`${title}, imagen ${index+1}`} className="mx-auto block max-h-[48dvh] w-full rounded-md object-contain" />
   return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-    <DialogContent container={container} className="max-h-[calc(100dvh-2rem)] sm:max-w-xl">
+    <DialogContent container={container} className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-xl">
       <DialogHeader>
         <DialogTitle className="pr-8 break-words leading-normal">{title}</DialogTitle>
         <DialogDescription>Ficha del producto</DialogDescription>
@@ -124,7 +124,7 @@ function CapturedProduct({ result, busy, onAdd, container, loadImage }: Pick<Cap
 function CaptureDialog({ container, onClose, url, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
   const [value,setValue]=useState(url)
   return <Dialog open onOpenChange={open=>{if(!open)onClose()}}>
-    <DialogContent container={container} className="max-h-[calc(100dvh-1.5rem)] sm:max-w-lg">
+    <DialogContent container={container} className="max-h-[calc(100dvh-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
       <DialogHeader><DialogTitle>Añadir producto desde URL</DialogTitle><DialogDescription>Revisa los datos de la tienda y elige una fotografía de portada.</DialogDescription></DialogHeader>
       <div className={`${productDialog3Body} min-h-0 space-y-4`}>
         <form onSubmit={event=>{event.preventDefault();if(!busy)onCapture(value)}} noValidate>
