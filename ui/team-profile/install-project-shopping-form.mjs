@@ -41,7 +41,7 @@ const body = code => code.match(/className="([^"\n]*no-scrollbar[^"\n]*)"/)?.[1]
 const galleryLayout = carouselExample.match(/<Carousel\s+className="([^"]+)"/)?.[1]
 if (!body(details) || !body(capture)) throw Error('Falta el cuerpo desplazable de Dialog')
 const rows = between(form, 'const dashedSeparatorClassName', 'function getOptionLabel')
-  + between(form, 'function DashedSeparator()', 'function OptionSelect').replace('function InsetSeparator', 'export function InsetSeparator').replace('function ProductRow', 'export function ProductRow').replace('`${title} details`', '`Información de ${title}`').replaceAll('md:', '@2xl:')
+  + between(form, 'function DashedSeparator()', 'function OptionSelect').replace('function InsetSeparator', 'export function InsetSeparator').replace('function ProductRow', 'export function ProductRow').replace('`${title} details`', '`Información de ${title}`').replace(/ md:grid-cols-\[[^\]]+\]/, '').replace('align === "start" ? "md:items-start" : "md:items-center"', 'align === "start" ? "items-start" : "items-center"').replace('md:pt-0.5', '')
 const upload = between(form, 'interface ProductThumbnailUploadProps', 'function ProductSettingSwitch')
   .replace('function ProductThumbnailUpload', 'export function ProductThumbnailUpload')
   .replace('initialFiles = PRODUCT_THUMBNAIL_FILES', 'initialFiles = []')

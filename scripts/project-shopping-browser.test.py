@@ -30,6 +30,7 @@ server = subprocess.Popen(
 )
 
 def check_shop(page, width):
+    page.wait_for_function("!!window.ModernoProjectStudio")
     page.evaluate(fixture_setup)
     page.evaluate("""() => {
       if(sb!==null)throw Error('Backend must be disabled');
@@ -53,6 +54,7 @@ def check_shop(page, width):
       state.library=[{id:10,name:'Aplique de biblioteca',supplier:'Fábrica ficticia',price:45,qty:1,unit:'ud',files:[]}];
       state.roomSearch='';state.rf=null;shoppingRoomViewMode='cards';shoppingRoomSort='manual';
       projTab('planos');
+      ModernoProjectStudio.refresh();
       window.roomsBefore=JSON.stringify(p.rooms);
     }""")
     dock = page.locator(".studio-project-tools")

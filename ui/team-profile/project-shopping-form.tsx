@@ -172,6 +172,7 @@ function Editor({ container, onClose, title, itemName, values: initialValues, in
   }
   function amount(id:string,key:'price'|'cost'|'margin'|'qty',label:string,symbol?:string){
     const props={id,type:'number',step:'any',min:key==='margin'?undefined:0,value:values[key],disabled:busy,
+      onFocus:()=>{if(key==='price'||key==='cost')lastAmount.current=key},
       onChange:(event:React.ChangeEvent<HTMLInputElement>)=>change(key,event.target.value)}
     return <Field className="gap-2"><FieldLabel htmlFor={id}>{label}</FieldLabel>
       {symbol ? <InputGroup><InputGroupAddon><InputGroupText>{symbol}</InputGroupText></InputGroupAddon><InputGroupInput {...props}/></InputGroup> : <Input {...props}/>}</Field>
@@ -199,7 +200,7 @@ function Editor({ container, onClose, title, itemName, values: initialValues, in
     if(dirty){setError('Guarda los cambios de la ficha antes de usar esta acción.');return}
     try{onAction(action)}catch(cause){setError(cause instanceof Error?cause.message:'No se pudo completar la acción.')}
   }
-  const group=(label:string,children:ReactNode)=><section aria-label={label} className="@container min-w-0"><h3 className="px-5 text-sm font-medium sm:px-6">{label}</h3>{children}</section>
+  const group=(label:string,children:ReactNode)=><section aria-label={label} className="min-w-0"><h3 className="px-5 text-sm font-medium sm:px-6">{label}</h3>{children}</section>
   return <>
     <RelaySheet {...{title,formId,container,busy}} fullScreenMobile onClose={close} onSubmit={event=>{event.preventDefault();void commit()}}
       footer={<>

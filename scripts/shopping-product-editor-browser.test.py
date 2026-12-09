@@ -23,6 +23,7 @@ try:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(1100,768),(390,844),(320,568)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[]
+   page.set_default_timeout(12000)
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if not r.request.url.startswith(origin+'/'):r.abort();return
@@ -94,6 +95,7 @@ try:
    assert page.evaluate('records()===editorBaseline')
    assert abs(footer.bounding_box()['y']-footer_before['y'])<1
    expect(save).to_be_in_viewport()
+   box.locator('[data-slot=scroll-area-viewport]').evaluate('node=>node.scrollTo({top:0,behavior:"instant"})')
    box.locator('#itName').fill('Cambio descartado')
    footer.get_by_role('button',name='Cancelar',exact=True).click()
    expect(host).to_have_count(0)
