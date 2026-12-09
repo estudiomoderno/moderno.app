@@ -324,7 +324,8 @@ window.ModernoProjectStudio=(()=>{
   if(!canLocateTask(p))return false;
   if(inProject()!==p)projectOpen(p.id);
   if(inProject()!==p)return false;
-  const ctx=context();ctx.planPanel=true;
+  const ctx=context();
+  ctx.planPanel=innerWidth>=768||plans(p).filter(row=>row.available&&Boolean(row.type)).length>1;
   ctx.taskPlacement={busy:false,finish:value=>{
    ctx.taskPlacement=null;ctx.diaryFinish=()=>after(value);projTab('diario');
   }};

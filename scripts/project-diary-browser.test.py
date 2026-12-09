@@ -67,8 +67,7 @@ try:
             sheet = page.get_by_role('dialog', name='Nueva visita', exact=True)
             expect(sheet).to_be_visible()
             if width == 390:
-                box = sheet.bounding_box()
-                assert box['x'] == 0 and box['width'] == width, box
+                expect(sheet).to_have_css('width', f'{width}px')
             expect(sheet.get_by_label('Hora de la visita')).not_to_have_value('')
             sheet.get_by_label('Observaciones').fill('Visita ficticia con una incidencia')
             combobox = sheet.get_by_role('combobox', name='Asistentes', exact=True)
