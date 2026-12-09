@@ -19,6 +19,12 @@ function mergeSavedData(base, local, remote, depth = 0, review = null, path = []
   if (equal(base,local)) return remote;
   if (equal(base,remote)) return local;
   if(path.at(-1)==='planLocation')return conflict('Conflicto: dos personas cambiaron la ubicación de la tarea');
+  if(path.length===2&&path[0]==='entries'&&[base,local,remote].every(value=>value&&(value.kind==='in'||value.kind==='out'))&&
+     [base,local,remote].some(value=>Array.isArray(value.cobros)||Array.isArray(value.pagos))){
+    const monetary=value=>[value.kind,value.amount,value.base,value.irpf,value.status,value.cobros,value.pagos];
+    if(!equal(monetary(base),monetary(local))&&!equal(monetary(base),monetary(remote))&&!equal(monetary(local),monetary(remote)))
+      return conflict('Conflicto: dos personas cambiaron los movimientos o el saldo de la misma factura o gasto');
+  }
   // A new project journal may be created on two devices at once. Entries have
   // unique immutable IDs; merge additions while retaining conflicts on edits.
   const journal = path.at(-1)==='comments' && [local,remote].every(a=>Array.isArray(a)&&a.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-'))) && (base===missing||Array.isArray(base)&&base.every(e=>e&&typeof e.cid==='string'&&e.cid.startsWith('project-change-')));

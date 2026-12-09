@@ -52,3 +52,62 @@ test('concurrent appends preserve the first messages in the same project and iso
   assert.deepEqual(sync.mergeSavedData(base, local, remote), [{ id: 1, internalChat: [b, a] }, { id: 2 }]);
 });
 
+
+const editor = { id: 'editor-fixture', name: 'Persona ficticia' };
+const clock = '2026-03-02T10:00:00.000Z';
+const movement = (end, amount) => ({
+  type: 'add', id: '00000000-0000-4000-8000-00000000000' + end,
+  amount, date: '2026-03-02', method: 'Transferencia', note: 'Movimiento ficticio',
+});
+
+test('partial payments and collections share balance and retain original amounts and receipts', () => {
+  const expense = { id: 2, kind: 'out', amount: 121, base: 100, irpf: 15, status: 'pend' };
+  const first = finance.movementChange(expense, { ...movement('1', '48.55'), file: { name: 'Justificante ficticio.pdf' } }, editor, clock);
+  assert.equal(first.status, 'pend');
+  assert.deepEqual(finance.balance(first), { total: 106, recorded: 48.55, settled: 48.55, pending: 57.45, historical: false });
+  assert.equal(finance.movementChange(first, movement('1', '48.55'), editor, clock), first);
+  assert.throws(() => finance.movementChange(first, movement('2', '57.46'), editor, clock), /supera/);
+  assert.throws(() => finance.movementChange(first, movement('2', '1.001'), editor, clock), /decimales/);
+  assert.equal(finance.history(expense).length, 0);
+  const full = finance.movementChange(first, movement('2', '57.45'), editor, clock);
+  assert.equal(full.status, 'cobr');
+  assert.equal(full.pagos[0].file.name, 'Justificante ficticio.pdf');
+  assert.equal(full.pagos[1].author.id, editor.id);
+  assert.equal(finance.balance(full).pending, 0);
+  const corrected = finance.movementChange(full, { type: 'annul', index: 1, reason: 'Duplicado ficticio' }, editor, clock);
+  assert.equal(corrected.status, 'pend');
+  assert.equal(finance.balance(corrected).pending, 57.45);
+  assert.equal(corrected.pagos[1].annulmentReason, 'Duplicado ficticio');
+  assert.equal(corrected.pagos[1].annulledBy.id, editor.id);
+  const historical = { ...expense, status: 'cobr' };
+  assert.equal(finance.balance(historical).historical, true);
+  assert.throws(() => finance.movementChange(historical, movement('2', '10'), editor, clock), /saldo pendiente/);
+  const sale = finance.movementChange({ kind: 'in', amount: 100, status: 'env' }, movement('4', '40'), editor, clock);
+  assert.equal(finance.balance(sale).pending, 60);
+  assert.equal(sale.cobros.length, 1);
+});
+
+test('concurrent settlements or balance changes of one record cannot be added across versions', () => {
+  const income = { id: 1, kind: 'in', amount: 100, status: 'pend', cobros: [] };
+  const local = finance.movementChange(income, movement('1', '70'), editor, clock);
+  const remote = finance.movementChange(income, movement('2', '70'), editor, clock);
+  assert.throws(() => sync.mergeSavedData({entries: [income]}, {entries: [local]}, {entries: [remote]}), /movimientos o el saldo/);
+  assert.throws(() => sync.mergeSavedData({entries: [income]}, {entries: [local]}, {entries: [{...income, amount: 65}]}), /movimientos o el saldo/);
+  assert.deepEqual(sync.mergeSavedData({entries: [income]}, {entries: [local]}, {entries: [local]}), {entries: [local]});
+  assert.deepEqual(sync.mergeSavedData({entries: [income]}, {entries: [local]}, {entries: [{...income, concept: 'Concepto ficticio'}]}),
+    {entries: [{...local, concept: 'Concepto ficticio'}]});
+});
+
+test('reparto exacto conserva hitos facturados y ajusta el día al último válido del mes', () => {
+  const locked = { id: 'old', concept: 'Anticipo ficticio', amount: 499, due: '2026-01-02', invRef: 'FV-FIC' };
+  const links = item => Boolean(item.invRef);
+  let id = 0;
+  const identify = () => ++id;
+  const result = finance.changePlan([locked], 1200, {type: 'distribute', amount: '1200', count: '4', date: '2026-01-31', split: true}, links, identify);
+  assert.equal(result.rows[0], locked);
+  assert.deepEqual(result.rows.slice(1).map(row => [row.amount,row.due]), [[233.66,'2026-01-31'],[233.66,'2026-02-28'],[233.68,'2026-03-31']]);
+  assert.throws(() => finance.changePlan([locked], 1200, {type: 'edit', id: 'old', concept: 'Cambio', amount: '120'}, links, identify), /vinculado/);
+  assert.throws(() => finance.changePlan([locked], 1200, {type: 'distribute', amount: '200', count: '2', date: '2026-01-31', split: true}, links, identify), /facturados/);
+  assert.deepEqual(finance.changePlan([locked], 1200, {type: 'remove', id: 'old'}, links, identify), {budget: 1200, rows: []});
+  assert.equal(locked.invRef, 'FV-FIC');
+});
