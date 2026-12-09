@@ -147,6 +147,22 @@ def exercise(page, width, directory):
     expect(editor.get_by_text("FICT-001 · Roble", exact=True)).to_be_visible()
     expect(editor.get_by_text("Material modificado", exact=False)).to_have_count(0)
 
+    editor.get_by_role("button", name="Vista previa", exact=True).click()
+    preview = page.locator(".document-pdf-viewer")
+    document_text = preview.locator(".pdf-text-layer").first
+    expect(document_text).to_contain_text("09/12/2026")
+    expect(document_text).to_contain_text("05/01/2027")
+    preview.get_by_role("button", name="Acciones PDF").click()
+    with page.expect_download() as downloaded:
+        page.get_by_role("menuitem", name="Descargar PDF").click()
+    quote_pdf = directory / f"presupuesto-{width}.pdf"
+    downloaded.value.save_as(quote_pdf)
+    assert quote_pdf.read_bytes().startswith(b"%PDF")
+    extracted = subprocess.check_output(["pdftotext", "-layout", str(quote_pdf), "-"], text=True)
+    assert re.search(r"Fecha de emisión\s*·\s*09/12/2026", extracted)
+    assert re.search(r"Válido hasta\s*·\s*05/01/2027", extracted)
+    preview.get_by_role("button", name="Cerrar visor PDF").click()
+
     export_title = "Exportar partes a colaboradores"
     editor.get_by_role("button", name=export_title, exact=True).click()
     exports = panel(export_title)
