@@ -5,6 +5,7 @@
 #moderno-action-toasts { display: contents; }
 @media (max-width:767px) {
   #desktop-header > .moderno-notification-trigger { margin-inline-end: .5rem; }
+  #desktop-header:has(> .moderno-notification-trigger) > [data-reui-project-actions] { min-width: 0; }
 }
 @media print {
   .moderno-notification-trigger, #moderno-sync-feedback, #moderno-action-toasts { display:none !important; }

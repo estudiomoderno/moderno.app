@@ -112,6 +112,11 @@ try:
             expect(sonner).to_have_attribute('data-y-position','top')
             expect(sonner.get_by_text('Acción ficticia completada', exact=True)).to_be_visible()
             assert sonner.bounding_box()['y'] < 64
+            page.evaluate("()=>{const open=taskModal;taskModal=(...args)=>{window.noticeTaskTarget=args;return open(...args);};}")
+            bell.click()
+            expect(menu.get_by_text('Tarea pendiente ficticia', exact=True)).to_be_visible()
+            menu.get_by_text('Tarea pendiente ficticia', exact=True).click()
+            page.wait_for_function("JSON.stringify(window.noticeTaskTarget)===JSON.stringify([9001,0])")
             assert not errors, errors
             page.close()
             print(f'{width} PASS: avisos autorizados, historial, resolución, guardado silencioso, error y Sonner')

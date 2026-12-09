@@ -184,7 +184,11 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
     try {
       value = localStorage.getItem(storageKey(id)) || '{}';
       const object = JSON.parse(value);
-      if (object && !Array.isArray(object) && typeof object === 'object') { cached = value; return object; }
+      if (object && !Array.isArray(object) && typeof object === 'object') {
+        cached = value;
+        return Object.fromEntries(Object.entries(object).filter(([, entry]) => entry && typeof entry.read === 'boolean' &&
+          typeof entry.active === 'boolean' && typeof entry.signal === 'string' && Number.isFinite(entry.time)));
+      }
     } catch {}
     cached = '';
     return {};
