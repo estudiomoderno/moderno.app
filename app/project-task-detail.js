@@ -141,7 +141,7 @@ const ModernoProjectTaskDetail=(()=>{
   cloudDirty();
   render();
  }
- async function downloadFile(file,allowed){
+ async function transferFile(file,allowed,download=false){
   const owner=fileViewIdentity(),source=await fileResolveForView(file);
   if(!source||owner!==fileViewIdentity()||!allowed())return;
   let blob=source.startsWith('data:')?_dataUrlBlob(source):null;
@@ -152,7 +152,9 @@ const ModernoProjectTaskDetail=(()=>{
   }
   if(owner!==fileViewIdentity()||!allowed())return;
   const url=URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'),{href:url,download:file.name||'archivo'}).click();
+  const inline=/^(image\/(png|jpeg|gif|webp|avif)|application\/pdf|text\/plain)(;|$)/i.test(blob.type);
+  if(download||!inline)Object.assign(document.createElement('a'),{href:url,download:file.name||'archivo'}).click();
+  else window.open(url,'_blank','noopener');
   setTimeout(()=>URL.revokeObjectURL(url),60000);
  }
  function close(entry=active){
@@ -296,11 +298,11 @@ const ModernoProjectTaskDetail=(()=>{
     const raw=rawAt(index),file=fileAt(index);
     if(!file)return;
     if(draftFile&&raw.src===draftFile.src&&draftFile.preview){if(draftFile.onOpen)draftFile.onOpen();else window.open(draftFile.preview,'_blank','noopener');return;}
-    void taskOpenAttachment(file,()=>valid()&&rawAt(index)===raw);
+    void transferFile(file,()=>valid()&&rawAt(index)===raw).catch(error=>toast(error.message));
    },
    onDownload:index=>{
     const raw=rawAt(index),file=fileAt(index);
-    if(valid()&&file)void downloadFile(file,()=>valid()&&rawAt(index)===raw).catch(error=>toast(error.message));
+    if(valid()&&file)void transferFile(file,()=>valid()&&rawAt(index)===raw,true).catch(error=>toast(error.message));
    },
    onResolveFile:async index=>{
     const raw=rawAt(index),file=fileAt(index);
@@ -362,5 +364,5 @@ const ModernoProjectTaskDetail=(()=>{
    entry.component.update({...props,comments});
   };
  }
- return {reference,location,matches,saveLocation,open,validate,canPlace,prepareFiles,refreshComments:()=>active?.refreshComments?.()};
+ return {reference,location,matches,saveLocation,open,validate,canPlace,prepareFiles,transferFile,refreshComments:()=>active?.refreshComments?.()};
 })();

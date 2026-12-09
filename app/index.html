@@ -5414,10 +5414,8 @@ async function wsOpenAttachment(pid,index,n,allowed=()=>true){
  return taskOpenAttachment(f,()=>allowed()&&state.projects.includes(p)&&p.tasks?.[index]?.files?.[n]===raw&&fileSrc(tkFileObj(raw,p))===fileSrc(f));
 }
 async function taskOpenAttachment(f,allowed){
- const owner=fileViewIdentity(),src=await fileResolveForView(f);if(!src||owner!==fileViewIdentity()||!allowed())return;
- if(/^https?:/.test(src)){window.open(src,'_blank','noopener');return;}
- try{const blob=_dataUrlBlob(src);if(blob){const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);return;}}catch{}
- const a=document.createElement('a');a.href=src;a.download=f.name||'archivo';a.click();
+ try{await ModernoProjectTaskDetail.transferFile(f,allowed);}
+ catch(error){toast(error.message||'No se pudo abrir el archivo de la tarea.');}
 }
 function wsExpandCard(card,open){
   if(open)card.parentElement.querySelectorAll('.ws-stack-card.is-expanded').forEach(other=>{if(other!==card)wsExpandCard(other,false)});

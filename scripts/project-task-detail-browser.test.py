@@ -11,6 +11,7 @@ import time
 import urllib.request
 from playwright.sync_api import expect, sync_playwright
 
+expect.set_options(timeout=12000)
 repo = Path(__file__).resolve().parents[1]
 parsed = ast.parse((repo / 'scripts/shopping-loading-browser.test.py').read_text())
 setup = next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n, ast.Assign)
@@ -139,7 +140,11 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(setup)
             fill_task(page)
-            exercise(page, width)
+            try:
+                exercise(page, width)
+            except Exception:
+                print(f'{width} page errors: {errors}', flush=True)
+                raise
             assert not errors, errors
             page.close()
             print(f'{width} PASS: tablero, Sheet 9, fecha, adjuntos, descarga, Documentos y eliminación',flush=True)

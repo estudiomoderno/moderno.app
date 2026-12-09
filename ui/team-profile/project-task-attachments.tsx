@@ -38,7 +38,8 @@ function Chip({ name, type, size, state, preview, resolve, open, download, remov
 
 function openLocal(file: File, preview: string | undefined, download = false) {
   const url = preview || URL.createObjectURL(file)
-  if (download) Object.assign(document.createElement("a"), { href: url, download: file.name }).click()
+  const inline = /^(image\/(png|jpeg|gif|webp|avif)|application\/pdf|text\/plain)(;|$)/i.test(file.type)
+  if (download || !inline) Object.assign(document.createElement("a"), { href: url, download: file.name }).click()
   else window.open(url, "_blank", "noopener")
   if (!preview) setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
