@@ -77,7 +77,12 @@ const ModernoProjectNotes=(()=>{
  }
  async function getFile(entry,source){
   if(current!==entry||!entry.config.valid()||!sourceType(source))throw Error('El archivo o la sesión han cambiado.');
-  const url=source.startsWith('data:')?source:await fileResolveForView({data:source});
+  if(source.startsWith('data:')){
+   const blob=_dataUrlBlob(source);
+   if(!blob)throw Error('No se pudo leer la copia local del archivo.');
+   return blob;
+  }
+  const url=await fileResolveForView({data:source});
   if(!url||current!==entry||!entry.config.valid())throw Error('No se pudo abrir el archivo de la nota.');
   const response=await fetch(url,{signal:entry.signal.signal});
   if(!response.ok)throw Error('No se pudo abrir el archivo de la nota.');
