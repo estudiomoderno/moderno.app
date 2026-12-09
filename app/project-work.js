@@ -3,7 +3,6 @@
  'use strict';
  const colors=['#E8C9B8','#E2E2E0','#B7D3F2','#F2E3B3','#CBBBF2','#F6D0DC','#BFD9C8'];
  const saving=new WeakSet();
- const statuses={pending:'Pendiente',active:'En ejecución',done:'Terminado'};
  const list=value=>Array.isArray(value)?value:[];
  function validDate(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
@@ -164,7 +163,7 @@
   }finally{saving.delete(project);}
   if(state.projects.includes(project))cloudDirty();
  }
- const api={colors,statuses,average,rows,records,calendarRows,validDate,version,apply,template,persist};
+ const api={rows,calendarRows,version,apply,template,persist};
  root.ModernoProjectWork=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
