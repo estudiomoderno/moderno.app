@@ -4478,7 +4478,7 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar [data-view]").forEach(el=>{ el.style.display = canView(el.dataset.view) ? "" : "none"; });
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
-let quotePartsPanel=null;
+var quotePartsPanel=null;
 function go(view, arg){
  if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
@@ -4518,7 +4518,7 @@ drawBrandSwitch();
 function render(){
   globalThis.ModernoUnsavedChanges?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
-  quotePartsPanel?.validate();
+  globalThis.quotePartsPanel?.validate();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
@@ -11540,7 +11540,7 @@ async function sbLogout(){
   if(globalThis.ModernoProjectStudio?.navigate(sbLogout))return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(sbLogout);return;}
   window.ModernoDocumentEditor?.closePreview(false);
-  quotePartsPanel?.close(false);
+  globalThis.quotePartsPanel?.close(false);
   teamPresence?.stop();
   _accessAttempt++;_accessConnecting=false;_accessError='';window._cloudConflicts={};
   _accessRole=null;_gestoriaData=null;_accessLoading=!!sb;

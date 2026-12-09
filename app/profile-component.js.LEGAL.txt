@@ -120,6 +120,8 @@ lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
+lucide-react/dist/esm/icons/corner-up-left.mjs:
+lucide-react/dist/esm/icons/corner-up-right.mjs:
 lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
@@ -155,6 +157,7 @@ lucide-react/dist/esm/icons/list-filter-plus.mjs:
 lucide-react/dist/esm/icons/list-filter.mjs:
 lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
+lucide-react/dist/esm/icons/lock.mjs:
 lucide-react/dist/esm/icons/log-out.mjs:
 lucide-react/dist/esm/icons/map-pin.mjs:
 lucide-react/dist/esm/icons/map.mjs:
@@ -195,6 +198,7 @@ lucide-react/dist/esm/icons/triangle-alert.mjs:
 lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:
 lucide-react/dist/esm/icons/upload.mjs:
+lucide-react/dist/esm/icons/user-round.mjs:
 lucide-react/dist/esm/icons/users.mjs:
 lucide-react/dist/esm/icons/wallet.mjs:
 lucide-react/dist/esm/icons/wrench.mjs:

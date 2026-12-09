@@ -87,6 +87,7 @@ on:
       - scripts/document-editor-browser.test.py
       - scripts/document-parts-export-browser.test.py
       - scripts/budget-panels-browser.test.py
+      - scripts/budget-date-selector-browser.test.py
       - scripts/quote-product-picker-browser.test.py
       - app/quote-product-picker.js
       - ui/team-profile/quote-product-picker.tsx
@@ -285,6 +286,7 @@ jobs:
               sudo apt-get install -y --no-install-recommends poppler-utils
             fi
             python scripts/budget-panels-browser.test.py
+            python scripts/budget-date-selector-browser.test.py
             python scripts/document-parts-export-browser.test.py
             python scripts/quote-product-picker-browser.test.py
           fi
