@@ -1272,6 +1272,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/library-origin.js?v=3570"></script>
 <script src="/library-brands.js?v=3617"></script>
 <script src="/project-quotes.js?v=365137"></script>
+<script src="/quote-product-picker.js?v=2084"></script>
 <script src="/spec-audit.js?v=340"></script>
 <script src="/spec-master.js?v=2083"></script>
 <script src="/room-boards.js?v=342"></script>
@@ -1285,7 +1286,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/catalog-core.js?v=2033"></script>
 <link rel="stylesheet" href="/catalog.css?v=2032">
 <link rel="stylesheet" href="/select-controls.css?v=3617">
-<script src="/catalog-ui.js?v=2033"></script>
+<script src="/catalog-ui.js?v=2084"></script>
 <link rel="stylesheet" href="/contact-controls.css?v=353">
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
@@ -6660,7 +6661,7 @@ function vInvoice(kind, legacy=false){
       <label>Servicios</label>
       <button class="btn btn-gold" style="width:100%;justify-content:center" onclick="catPickModal()">${ico("mas")} Añadir del catálogo</button>
       <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" title="Productos de la Biblioteca: precio cliente, unidad y proveedor; entran en el capítulo «Productos» (o su categoría)" onclick="libPickModal()">${ico("mas")} Añadir de la Biblioteca</button>
-      <button class="addtask" style="margin-top:12px" onclick="state.draft.lines.push({name:'',qty:1,unit:'ud',price:0});lineEditModal(state.draft.lines.length-1,true)">${ico("mas")} Añadir línea manual</button>
+      <button class="addtask" style="margin-top:12px" onclick="addManualDocumentLine()">${ico("mas")} Añadir línea</button>
       <small style="display:block;color:var(--ink-faint);font-size:11px;margin-top:6px">Las líneas se ven en la vista previa; pulsa ${ico("editar")} en cualquiera para editarla.</small>
       <label>Impuestos</label>
       <div class="tax-row"><span style="flex:1">Descuento</span><input type="number" value="${d.disc.pct}" onchange="state.draft.disc.pct=Math.min(100,Math.max(0,+this.value||0));render()"><span>%</span><div class="switch ${d.disc.on?'on':''}" onclick="state.draft.disc.on=!state.draft.disc.on;render()"></div></div>
@@ -10256,6 +10257,13 @@ function moveDocumentLine(source,destination){
   render();toast("↕ Orden de líneas actualizado");
 }
 /* Línea del documento → producto de la Biblioteca */
+function addDocumentLineToLibrary(line){
+  if((state.library||[]).some(item=>_capNorm(item.name)===_capNorm(line.name)))throw Error('«'+line.name+'» ya está en la Biblioteca.');
+  const item={id:newLibraryId(),name:line.name,supplier:line.provider,sku:'',price:line.price,cost:line.cost,unit:line.unit,
+    url:'',img:'',dims:'',material:line.desc.slice(0,120),color:'',cat:line.cap||'Otros',qty:line.qty,margin:null};
+  state.library=state.library||[];state.library.push(item);
+  return item;
+}
 function lineToLibrary(i){
   const l=state.draft&&state.draft.lines[i]; if(!l) return;
   const g=id=>document.getElementById(id);
@@ -10263,12 +10271,11 @@ function lineToLibrary(i){
   const price=g("leP")?(+g("leP").value||0):(+l.price||0), cost=g("leK")&&g("leK").value!==""?(+g("leK").value||0):(l.cost==null?0:+l.cost);
   const unit=g("leU")?g("leU").value:(l.unit||"ud"), prov=(g("leV")?g("leV").value:l.provider||"").trim(), desc=(g("leD")?g("leD").value:l.desc||"").trim();
   const cat=(g("leC")?g("leC").value:l.cap||"").trim()||"Otros";
-  const dup=(state.library||[]).find(x=>_capNorm(x.name)===_capNorm(name));
-  if(dup){ toast("«"+name+"» ya está en la Biblioteca"); return; }
-  state.libSeq=state.libSeq||1;
-  const x={id:state.libSeq++, name, supplier:prov, sku:"", price, cost, unit, url:"", img:"", dims:"", material:desc.slice(0,120), color:"", cat, qty:Math.max(1,+(g("leQ")?g("leQ").value:l.qty)||1), margin:null};
-  state.library=state.library||[]; state.library.push(x); l.libId=x.id;
-  persistSoon(); try{ cloudDirty(); }catch(e){} toast("🗃 «"+name+"» guardado en la Biblioteca");
+  try{
+    l.libId=addDocumentLineToLibrary({name,price,cost,unit,provider:prov,desc,cap:cat,qty:Math.max(1,+(g('leQ')?g('leQ').value:l.qty)||1)}).id;
+    persistSoon();cloudDirty();
+    toast('«'+name+'» guardado en la Biblioteca');
+  }catch(error){toast(error.message);}
 }
 /* Resumen interno por proveedor / constructor: qué le corresponde a cada uno (coste) y exportación de su parte */
 function provLines(d){ const M=new Map(); (d.lines||[]).filter(lineOn).forEach((l,i)=>{ const k=(l.provider||"").trim()||"Sin asignar"; if(!M.has(k)) M.set(k,[]); M.get(k).push({l,i}); }); return [...M.entries()].sort((a,b)=>a[0]==="Sin asignar"?1:b[0]==="Sin asignar"?-1:a[0].localeCompare(b[0],"es")); }
@@ -10304,7 +10311,14 @@ async function provExportPDF(prov){
   </div><div class="pdf-pn">${pdfFoot()}<span>Parte de ${prov}</span></div></div>`;
   z.style.display="block"; await printAs("Parte "+prov+(pr?" – "+pr.num:"")); z.style.display="none";
 }
+function addManualDocumentLine(){
+  const draft=state.draft;
+  if(!draft||draft.kind==='presupuesto'&&window.ModernoDocumentLine?.open())return;
+  draft.lines.push({name:'',qty:1,unit:'ud',price:0});
+  lineEditModal(draft.lines.length-1,true);
+}
 function lineEditModal(i, nueva){
+  if(!nueva&&state.draft?.kind==='presupuesto'&&window.ModernoDocumentLine?.open(i))return;
   const l=state.draft&&state.draft.lines[i]; if(!l) return;
   modal(`<h3>${nueva?"Nueva línea":"Editar línea"}</h3>
     <label>Concepto</label><textarea id="leN" rows="2" style="width:100%" placeholder="Nombre del servicio o concepto…">${(l.name||"").replace(/</g,"&lt;")}</textarea>
@@ -11334,7 +11348,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.83";
+const MODERNO_VER="v2.0.84";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11763,7 +11777,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13634,13 +13648,14 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2083"></script>
+<script src="/profile-component.js?v=2084"></script>
 <script src="/projects-overview.js?v=2083"></script>
 <script src="/unsaved-changes.js?v=2083"></script>
 <script src="/catalog-grid.js?v=2030"></script>
-<link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">
+<link rel="stylesheet" href="/brand/document-editor.css?v=2084">
 <script src="/document-pdf.js?v=2027"></script>
-<script src="/document-editor.js?v=docs1-2029"></script>
+<script src="/document-line-editor.js?v=2084"></script>
+<script src="/document-editor.js?v=2084"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>

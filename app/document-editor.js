@@ -164,10 +164,7 @@ window.ModernoDocumentEditor = (() => {
       date.setDate(date.getDate() + 30);
       return updateField(draft, 'end', date.toISOString().slice(0, 10));
     }
-    if (action === 'addLine') {
-      draft.lines.push({ name: '', qty: 1, unit: 'ud', price: 0 });
-      return lineEditModal(draft.lines.length - 1, true);
-    }
+    if (action === 'addLine') return addManualDocumentLine();
     if (action === 'removeLine' && draft.lines[value]) { draft.lines.splice(value, 1); return refresh(); }
     const actions = {
       catalog: catPickModal, library: libPickModal, projectItems: ProjectQuotes.open, editCustomer: draftEditClient,
@@ -180,6 +177,7 @@ window.ModernoDocumentEditor = (() => {
   }
 
   function refresh() {
+    window.ModernoDocumentLine?.validate();
     const slot = document.querySelector('#view [data-document-editor]');
     if (!slot || failed || !state.draft || !accessible(state.draft.kind)) {
       if (editor) editor.component.unmount();

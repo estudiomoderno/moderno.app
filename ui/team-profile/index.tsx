@@ -21,6 +21,7 @@ import {ServiceCatalog} from './service-catalog';
 import {CatalogPicker} from './catalog-picker';
 import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
+import {DocumentLineSheet} from './document-line-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 import {ProjectsOverview} from './projects-overview';
@@ -55,6 +56,7 @@ export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>
 export function mountProjectManagement(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectManagement,onError,onReady);}
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
+export function mountDocumentLineSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentLineSheet,onError);}
 export function mountDocumentPdfViewer(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentPdfViewer,onError);}
 
 export function mountUnsavedChanges(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,UnsavedChangesDialog,onError,onReady);}
