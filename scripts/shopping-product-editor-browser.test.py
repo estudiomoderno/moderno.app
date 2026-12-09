@@ -1,6 +1,6 @@
 """Product editor layout, draft actions and preservation on the isolated official server."""
 from pathlib import Path
-import os,socket,subprocess,time,urllib.request,sys
+import os,shutil,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
@@ -20,7 +20,7 @@ try:
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server did not start')
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(1100,768),(390,844),(320,568)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[]
    page.set_default_timeout(12000)

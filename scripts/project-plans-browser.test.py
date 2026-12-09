@@ -417,7 +417,10 @@ try:
     navigation_box=nav.bounding_box()
     canvas_box=page.locator('.studio-plan-display').bounding_box()
     assert 0<=navigation_box['x']-canvas_box['x']<=16,(navigation_box,canvas_box)
-    assert abs(canvas_zoom.bounding_box()['x']-navigation_box['x'])<1
+    pages_group=nav.get_by_role('group',name='Páginas del plano')
+    pages_box=pages_group.bounding_box() if pages_group.count() else None
+    expected_x=pages_box['x']+pages_box['width']+8 if pages_box else navigation_box['x']
+    assert abs(canvas_zoom.bounding_box()['x']-expected_x)<1,(canvas_zoom.bounding_box(),navigation_box,pages_box)
     page.evaluate('projectPlanDialog.details=realPlanDetails')
     page.set_viewport_size({'width':width,'height':height})
     toggle.click()
@@ -518,7 +521,7 @@ try:
     with page.expect_file_chooser() as retry:
      sidebar.get_by_role('menuitem',name='Actualizar plano',exact=True).click()
     retry.value.set_files({'name':'Revisión no guardada.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
-    expect(page.get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
+    expect(page.locator('#moderno-action-toasts').get_by_text('Error ficticio de persistencia del plano',exact=True)).to_be_visible()
     assert page.evaluate('JSON.stringify(state.projects[0].files)')==previous_files
     page.evaluate('persistEditorCopy=fixtureSave')
     open_plan_uploader(page,sidebar).set_files({'name':'AutoCAD 2000.dwg','mimeType':'application/acad','buffer':older})

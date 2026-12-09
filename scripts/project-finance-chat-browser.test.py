@@ -2,6 +2,7 @@
 import ast
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import time
@@ -70,7 +71,7 @@ try:
         raise AssertionError('No se pudo iniciar el entorno aislado')
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'), args=['--no-sandbox'])
         for width in [1440, 768, 390]:
             page = browser.new_page(viewport={'width': width, 'height': 850}, accept_downloads=True, locale='es-ES', timezone_id='Europe/Madrid')
             page.set_default_timeout(12000)

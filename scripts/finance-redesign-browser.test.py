@@ -292,7 +292,7 @@ try:
                 page.get_by_role("menuitem", name="Cobros", exact=True).click()
                 settlement = page.frame_locator(".project-settlement-frame")
                 expect(settlement.get_by_role("heading", name="Cobros de F-0101", exact=True)).to_be_visible()
-                settlement.get_by_role("button", name="Cerrar", exact=True).click()
+                settlement.get_by_role("button", name="Cerrar panel", exact=True).click()
                 expect(page.locator(".project-settlement-frame")).to_have_count(0)
             if mobile:
                 document = grid.get_by_role("button", name="Ver documento · F-0101", exact=True)
