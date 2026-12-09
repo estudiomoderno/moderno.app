@@ -229,10 +229,14 @@ window.ModernoProjectStudio=(()=>{
  function remember(){if(current&&projectPlanDialog?.workspace&&projectPlanDialog.context){current.context.views.set(current.context.selected,projectPlanDialog.context());}}
  function dirty(){return !!notes&&(notes.busy||notes.value!==notes.base);}
  function validNotes(entry=notes){return !!entry&&entry.owner===identity()&&eligible()&&byBrand(state.projects||[]).some(p=>p.id===entry.pid);}
+ function scheduleNotesSave(entry){
+  clearTimeout(notesTimer);
+  notesTimer=setTimeout(()=>{if(notes===entry&&dirty())saveNotes().catch(()=>{});},1200);
+ }
  function editNotes(value){
   if(!validNotes()||notes.readOnly)return;
   const entry=notes;entry.value=value;entry.error='';entry.status='';paintNotes();
-  clearTimeout(notesTimer);notesTimer=setTimeout(()=>{if(notes===entry&&dirty())saveNotes().catch(()=>{});},1200);
+  scheduleNotesSave(entry);
  }
  function notesProps(){return {kind:'notes',value:notes.value,busy:notes.busy,dirty:dirty(),error:notes.error,status:notes.status,readOnly:notes.readOnly,onChange:editNotes,onSave:()=>saveNotes().catch(()=>{})};}
  function paintNotes(){const target=document.querySelector('.studio-notes-fallback');if(target&&notes)mount(target,notesProps());ModernoProjectNotes.updateLegacy();}
@@ -248,7 +252,7 @@ window.ModernoProjectStudio=(()=>{
    entry.base=savedValue;entry.status='';cloudDirty();
    return true;
   }catch(error){if(p.notes===savedValue){if(previous===undefined)delete p.notes;else p.notes=previous;}entry.error=error.message||'No se pudieron guardar las notas.';throw error;}
-  finally{entry.busy=false;paintNotes();if(notes===entry&&!entry.error&&entry.value!==entry.base){clearTimeout(notesTimer);notesTimer=setTimeout(()=>saveNotes().catch(()=>{}),1200);}}
+  finally{entry.busy=false;paintNotes();if(notes===entry&&!entry.error&&entry.value!==entry.base)scheduleNotesSave(entry);}
  }
  function navigate(action){
   if(ModernoProjectDiary.navigate(action))return true;
@@ -258,7 +262,8 @@ window.ModernoProjectStudio=(()=>{
   if(notes.busy){toast('Espera a que termine el guardado de las notas.');return true;}
   clearTimeout(notesTimer);
   const entry=notes;
-  return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},leave:()=>{notes=null;action?.();}});
+  return ModernoUnsavedChanges.show({primaryLabel:'Guardar notas',valid:()=>notes===entry&&validNotes(entry),save:saveNotes,discard:()=>{entry.value=entry.base;},
+   onContinue:()=>{if(!entry.error)scheduleNotesSave(entry);},leave:()=>{notes=null;action?.();}});
  }
  async function findTaskPlan(p,value){
   if(String(p.id)!==value.projectId)return null;

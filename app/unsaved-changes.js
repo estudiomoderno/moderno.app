@@ -7,7 +7,7 @@ window.ModernoUnsavedChanges = (() => {
     if (event.key !== 'Escape' || !current) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!current.busy) close(current);
+    stay(current);
   }, true);
 
   function close(entry, restoreFocus = true) {
@@ -20,7 +20,13 @@ window.ModernoUnsavedChanges = (() => {
     });
   }
 
-  function show({ valid, save, discard, leave, primaryLabel = 'Guardar como borrador', discardLabel = 'Salir sin guardar' }) {
+  function stay(entry) {
+    if (entry.busy || current !== entry) return;
+    close(entry);
+    if (entry.valid()) entry.onContinue?.();
+  }
+
+  function show({ valid, save, discard, leave, onContinue, primaryLabel = 'Guardar como borrador', discardLabel = 'Salir sin guardar' }) {
     if (current) return true;
     if (!valid()) return false;
     const mount = window.ModernoProfileComponent?.mountUnsavedChanges;
@@ -34,14 +40,14 @@ window.ModernoUnsavedChanges = (() => {
     host.style.cssText = 'position:relative;z-index:10001';
     const trigger = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
     document.body.append(host);
-    const entry = { host, trigger, valid, busy: false, error: '' };
+    const entry = { host, trigger, valid, onContinue, busy: false, error: '' };
     current = entry;
 
     function update() {
       if (current !== entry) return;
       entry.component.update({
         primaryLabel, discardLabel, busy: entry.busy, error: entry.error,
-        onContinue: () => { if (!entry.busy) close(entry); },
+        onContinue: () => stay(entry),
         onSave: () => act(save),
         onDiscard: () => act(discard),
       });
@@ -69,7 +75,7 @@ window.ModernoUnsavedChanges = (() => {
 
     const failed = () => {
       if (current !== entry) return;
-      close(entry);
+      stay(entry);
       toast('No se pudo abrir la confirmación. Tus cambios siguen en el editor.');
     };
     try { entry.component = mount(host, failed, update); }

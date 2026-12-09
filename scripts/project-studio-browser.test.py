@@ -135,7 +135,7 @@ try:
    assert picker.value.is_multiple()
    expect(empty.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
    picker.value.set_files({'name':'archivo.txt','mimeType':'text/plain','buffer':b'Formato ajeno'})
-   expect(page.get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
+   expect(page.locator('#moderno-action-toasts').get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
    assert page.evaluate('state.projects[0].files.length')==0
    for dark in [False,True]:
     page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
