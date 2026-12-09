@@ -525,7 +525,7 @@ const ModernoProjectDiary=(()=>{
    return {id,file:photo.pending||{name:photo.file.name||'Fotografía',type:photo.file.type||'image/jpeg',size:Number(photo.file.size)||0}};
   });
   const props={kind:'diary-editor',editing:draft.editing,photos:initialPhotos,contacts,
-   onChange:patch=>{if(owner(draft)&&!draft.busy){draft.fields={...draft.fields,...patch};update(draft);}},
+   onChange:patch=>{if(owner(draft)&&!draft.busy)draft.fields={...draft.fields,...patch};},
    onPhotos:files=>{
     if(!owner(draft)||draft.busy)return;
     for(const entry of files)if(!draft.allPhotos.has(entry.id)&&entry.file instanceof File){
@@ -557,7 +557,7 @@ const ModernoProjectDiary=(()=>{
  function update(draft){
   if(!draft.panel?.component||!owner(draft))return;
   const tasks=[];
-  for(const row of draft.tasks.values())addSummary(tasks,row.task,row.type,true);
+  for(const row of draft.tasks.values())addSummary(tasks,row.task,row.task.type==='Incidencia'?'incidencia':'tarea',true);
   const p=project(draft.pid),visit=current(draft);
   if(visit)for(const task of projectDiaryVisitTasks(p,visit))addSummary(tasks,task,task.type==='Incidencia'?'incidencia':'tarea',false);
   draft.panel.component.update({...draft.panel.props,initial:draft.fields,busy:draft.busy,error:draft.error,tasks});
@@ -615,7 +615,7 @@ const ModernoProjectDiary=(()=>{
   if(photo?.pending){preview=URL.createObjectURL(photo.pending);draft.urls.add(preview);}
   else if(photo&&fileSrc(photo.file))preview=await fileResolveForView(photo.file)||undefined;
   if(!owner(draft)||draft.phase!=='editor')return;
-  const kind=type==='incidencia'?'Incidencia':'Obra';
+  const kind=type==='incidencia'?'Incidencia':'Diseño';
   const task=previous?.task||{id:newTaskId(draft,p),type:kind,files:[]};
   const photoInput=photo&&{name:photo.file.name||'Fotografía',type:photo.file.type||'',src:galleryRef(draft,photo.id),preview};
   draft.phase='task';unmount(draft);
@@ -707,11 +707,12 @@ const ModernoProjectDiary=(()=>{
    });
    const actualTasks=(oldTasks||[]).map(task=>remapTask(task,refs));
    const tasksChanged=newTasks.length>0||actualTasks.some((task,index)=>task!==oldTasks[index]);
-   const links=new Map((Array.isArray(old?.items)?old.items:[]).map(item=>[String(item.id),item]));
+   const linked=Array.isArray(old?.items)?[...old.items]:[];
+   const linkedIds=new Set(linked.map(item=>String(item?.id)));
    for(const task of [...(old?projectDiaryVisitTasks(p,old):[]),...newTasks]){
-    if(!links.has(String(task.id)))links.set(String(task.id),{id:task.id});
+    const id=String(task.id);
+    if(!linkedIds.has(id)){linked.push({id:task.id});linkedIds.add(id);}
    }
-   const linked=[...links.values()];
    const entry={...old,id:draft.id,cat:'diario-obra',date:draft.fields.date,txt:draft.fields.notes.trim(),files:draft.photos.map(id=>fileRecord(draft.allPhotos.get(id),byId)),
     createdBy:old?.createdBy||state.sessionUser.name||'Equipo',createdAt:old?.createdAt||new Date().toISOString()};
    if(draft.fields.time||old?.start)entry.start=draft.fields.time;

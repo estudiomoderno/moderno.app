@@ -60,24 +60,29 @@ function VisitTask({ task, onOpen, busy }: { task: Task; onOpen: () => void; bus
 
 export function ProjectDiaryEditor({ container, editing, initial, photos, contacts, tasks, busy, error, onChange, onPhotos,
   resolvePhoto, onCreateTask, onOpenTask, onSave, onClose }: Props) {
+  const [values,setValues] = useState(initial);
   const [gallery] = useState(() => photos.map(item => item.file instanceof File ? {...item, preview: URL.createObjectURL(item.file)} : item));
+  function change(patch: Partial<VisitFields>) {
+    setValues(current => ({...current,...patch}));
+    onChange(patch);
+  }
   return <RelaySheet container={container} title={editing ? 'Editar visita' : 'Nueva visita'} formId="project-diary-form"
     fullScreenMobile busy={busy} onSubmit={onSave} onClose={onClose} submitLabel="Guardar visita">
     <section className="flex flex-col gap-1" aria-labelledby="diary-visit-information">
       <RelaySheetSectionLabel id="diary-visit-information">Información de la visita</RelaySheetSectionLabel>
       <RelaySheetRow title="Fecha de la visita" htmlFor="diary-visit-date">
-        <Input id="diary-visit-date" name="date" type="date" required value={initial.date} disabled={busy} onChange={event => onChange({date:event.target.value})} />
+        <Input id="diary-visit-date" name="date" type="date" required value={values.date} disabled={busy} onChange={event => change({date:event.target.value})} />
       </RelaySheetRow>
       <RelaySheetRow title="Hora de la visita" htmlFor="diary-visit-time">
-        <Input id="diary-visit-time" name="visitTime" type="time" value={initial.time} disabled={busy} onChange={event => onChange({time:event.target.value})} />
+        <Input id="diary-visit-time" name="visitTime" type="time" value={values.time} disabled={busy} onChange={event => change({time:event.target.value})} />
       </RelaySheetRow>
       <RelaySheetRow title="Asistentes" htmlFor="diary-visit-attendees" align="start">
-        <Attendees container={container} value={initial.attendees} contacts={contacts} onChange={attendees => onChange({attendees})} disabled={busy} />
+        <Attendees container={container} value={values.attendees} contacts={contacts} onChange={attendees => change({attendees})} disabled={busy} />
       </RelaySheetRow>
       <Field className="gap-2 py-2">
         <FieldLabel htmlFor="diary-visit-notes">Observaciones</FieldLabel>
-        <Textarea id="diary-visit-notes" name="notes" rows={5} maxLength={20000} value={initial.notes} disabled={busy}
-          onChange={event => onChange({notes:event.target.value})} placeholder="Qué se ha revisado, incidencias y próximos pasos" />
+        <Textarea id="diary-visit-notes" name="notes" rows={5} maxLength={20000} value={values.notes} disabled={busy}
+          onChange={event => change({notes:event.target.value})} placeholder="Qué se ha revisado, incidencias y próximos pasos" />
       </Field>
     </section>
     <section className="flex flex-col gap-3" aria-labelledby="diary-visit-photos">
