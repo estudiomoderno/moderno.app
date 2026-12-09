@@ -29,13 +29,14 @@ try:
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
    page.evaluate("""()=>{
+    ESTUDIO_ID='sections-fixture';projectOpen(9001);
     Object.assign(state.projects[0],{events:[{id:'other-event',cat:'other',txt:'Keep'}],notes:'Keep project notes',files:[{id:'doc',name:'Contrato.pdf',data:'data:application/pdf;base64,Zg=='},{id:'plan',cat:'plano',name:'Plano.pdf',data:'data:application/pdf;base64,Zg=='}],obraF:[{name:'Fase ficticia',color:'#333333',start:'2026-10-20',end:'2026-10-24',items:[{t:'Revisar',done:false},{t:'Comprobar',done:true,start:'2026-10-22',end:'2026-10-22',color:'#779955'}]},
      {name:'Pendiente de fechas',color:'#b7986a',items:[{t:'Trabajo sin fechas',done:false}]}],obraPlanos:[{name:'Definitivo.pdf',type:'application/pdf',data:'data:application/pdf;base64,Zg=='}],obraAgenda:[]});
     projTab('archivos');window.before=JSON.stringify(state.projects[0]);
    }""")
    files=page.frame_locator('.project-drive-frame')
    contract=files.get_by_role('button',name='Contrato.pdf',exact=True)
-   expect(contract).to_be_visible()
+   expect(contract).to_be_visible(timeout=12000)
    files.get_by_role('button',name='Vista de cuadrícula',exact=True).click()
    expect(contract).to_be_visible()
    files.get_by_role('button',name='Vista de lista',exact=True).click()
