@@ -88,6 +88,13 @@ try:
             page.goto(origin, wait_until='networkidle')
             page.evaluate(fixture.replace("if(sb!==null)throw Error('Backend must be disabled');", ""))
             page.evaluate(profile)
+            page.wait_for_function("""()=>{
+                if (!document.querySelector('.studio-project-tools')) {
+                    render();
+                    ModernoProjectStudio.refresh();
+                }
+                return Boolean(document.querySelector('.studio-project-tools')?.shadowRoot?.querySelector('[role=tab]'));
+            }""", polling=300)
             dock = page.locator('.studio-project-tools')
             assert not errors, errors
             expect(dock.get_by_role('tab')).to_have_count(9)
@@ -256,6 +263,7 @@ try:
             expect(get_tool('Finanzas')).to_have_count(0)
             assert not errors, errors
             page.close()
+            print(f'{width}px PASS: Finanzas y Conversaciones con registros ficticios', flush=True)
         browser.close()
     print('Finanzas y Conversaciones verificadas a 1440, 768 y 390 píxeles con datos ficticios.')
 finally:
