@@ -69,7 +69,7 @@ window.ModernoProjectShopping=(()=>{
   const owner=shoppingProductIdentity();
   const valid=()=>host.isConnected&&state.view==='estancia'&&!_accessLoading&&!state.portalAnon&&
    canView('proyecto')&&owner===shoppingProductIdentity()&&getRoom().p===project&&getRoom().r===room;
-  const usable=()=>valid()&&!document.querySelector('#overlay.open,dialog[open]');
+  const usable=()=>valid()&&!document.querySelector('#overlay.open,dialog[open],[data-shopping-panel]');
   const initialSections=room.sections.slice(),rows=shoppingRoomRows(room);
   const sections=initialSections.map((section,index)=>({
    id:sectionId(index),index,name:sectionName(section),description:String(section.description||section.desc||''),

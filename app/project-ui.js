@@ -125,13 +125,13 @@ function shoppingRoomPickerToggle(force){
 function shoppingRoomChoose(index){
  if(state.view!=='estancia'||!canView('proyecto')||!Number.isInteger(index))return false;
  const {p,r}=getRoom(),target=p?.rooms?.[index];if(!target)return false;
- if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de cambiar de lista.');return false;}
+ if(document.querySelector('.overlay.open,dialog[open],[data-shopping-panel]')){toast('Guarda o cancela la edición antes de cambiar de lista.');return false;}
  shoppingRoomPickerClose();
  if(target.id!==r?.id){state.roomSearch='';state.rf=null;shoppingRoomSearchState={scope:'',open:false};openRoom(p.id,target.id);}
  document.getElementById('shopping-room-trigger')?.focus();return true;
 }
 function shoppingRoomCreateList(){
- if(state.view!=='estancia'||!canView('proyecto')||document.querySelector('.overlay.open,dialog[open]'))return false;
+ if(state.view!=='estancia'||!canView('proyecto')||document.querySelector('.overlay.open,dialog[open],[data-shopping-panel]'))return false;
  const {p}=getRoom();if(!p)return false;
  shoppingRoomPickerClose();newRoom(p.id,'otra');return true;
 }
@@ -161,7 +161,7 @@ function shoppingProductCurrent(){
  const {p,r}=getRoom();return p&&r&&String(p.id)===ctx.project&&String(r.id)===ctx.room?{ctx,p,r}:null;
 }
 function shoppingRoomAddProduct(index,mode){
- if(state.view!=='estancia'||(typeof _accessLoading!=='undefined'&&_accessLoading)||!canView('proyecto')||document.querySelector('#overlay.open,dialog[open]'))return;
+ if(state.view!=='estancia'||(typeof _accessLoading!=='undefined'&&_accessLoading)||!canView('proyecto')||document.querySelector('#overlay.open,dialog[open],[data-shopping-panel]'))return;
  const {p,r}=getRoom();if(!p||!r)return;
  const section=Number.isInteger(index)?r.sections[index]:null;
  if(Number.isInteger(index)&&!section)return;
