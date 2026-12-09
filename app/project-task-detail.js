@@ -81,8 +81,11 @@ const ModernoProjectTaskDetail=(()=>{
   const discard=async()=>{
    if(!bucket||owner!==fileViewIdentity()||!ready.length)return;
    try{
-    const {error}=await bucket.remove(ready.map(entry=>entry.path));
-    if(!error)for(const entry of ready)uploaded.delete(entry.file);
+    const linked=JSON.stringify(state.projects||[]);
+    const unused=ready.filter(entry=>!linked.includes(entry.path));
+    if(!unused.length)return;
+    const {error}=await bucket.remove(unused.map(entry=>entry.path));
+    if(!error)for(const entry of unused)uploaded.delete(entry.file);
    }catch{}
   };
   try{
@@ -96,11 +99,16 @@ const ModernoProjectTaskDetail=(()=>{
      let entry=uploaded.get(file);
      if(!entry||entry.owner!==owner){
       const path=ESTUDIO_ID+'/'+crypto.randomUUID()+'.'+extension;
-      const {error}=await bucket.upload(path,file,{contentType:type,cacheControl:'31536000',upsert:false});
-      if(error)throw Error('No se pudo subir «'+file.name+'». Revisa la conexión y vuelve a intentarlo.');
-      entry={file,path,owner};uploaded.set(file,entry);
+      entry={file,path,owner,stored:false};uploaded.set(file,entry);
      }
      ready.push(entry);
+     if(!entry.stored){
+      const retry=entry.attempted;entry.attempted=true;
+      const {error}=await bucket.upload(entry.path,file,{contentType:type,cacheControl:'31536000',upsert:false});
+      // Only a retry can find the exact random path reserved for this file.
+      if(error&&!(retry&&Number(error.statusCode)===409))throw Error('No se pudo subir «'+file.name+'». Revisa la conexión y vuelve a intentarlo.');
+      entry.stored=true;
+     }
      url=bucket.getPublicUrl(entry.path)?.data?.publicUrl;
     }else url=await _readDataURL(file);
     if(!url||!before())throw Error('No se pudo preparar «'+file.name+'».');
@@ -136,9 +144,12 @@ const ModernoProjectTaskDetail=(()=>{
  async function downloadFile(file,allowed){
   const owner=fileViewIdentity(),source=await fileResolveForView(file);
   if(!source||owner!==fileViewIdentity()||!allowed())return;
-  const response=await fetch(source,{credentials:'omit'});
-  if(!response.ok)throw Error('No se pudo descargar el archivo.');
-  const blob=await response.blob();
+  let blob=source.startsWith('data:')?_dataUrlBlob(source):null;
+  if(!blob){
+   const response=await fetch(source,{credentials:'omit',referrerPolicy:'no-referrer'});
+   if(!response.ok)throw Error('No se pudo descargar el archivo.');
+   blob=await response.blob();
+  }
   if(owner!==fileViewIdentity()||!allowed())return;
   const url=URL.createObjectURL(blob);
   Object.assign(document.createElement('a'),{href:url,download:file.name||'archivo'}).click();
@@ -232,6 +243,8 @@ const ModernoProjectTaskDetail=(()=>{
      const amount=fields.amount===''?null:Number(fields.amount);
      if(amount!==null&&(!Number.isFinite(amount)||amount<0))throw Error('Indica un importe válido.');
      next.amount=amount;next.acc=Boolean(fields.createEntry);
+    }else if(!draft&&_accessRole==='colaborador'){
+     delete next.amount;delete next.acc;
     }
     if(previous&&Object.hasOwn(previous,'done')&&Object.hasOwn(patch,'status'))next.done=fields.status==='listo';
     taskSetAssignees(next,fields.collaboratorIds);

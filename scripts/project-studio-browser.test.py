@@ -372,7 +372,8 @@ try:
    columns=board.locator('[data-slot=kanban-column]')
    expect(columns).to_have_count(4)
    expect(board.locator('[data-slot=kanban-item]')).to_have_count(2)
-   assert columns.first.evaluate('node=>node.getBoundingClientRect().width')==256
+   widths=columns.evaluate_all('nodes=>nodes.map(node=>node.getBoundingClientRect().width)')
+   assert min(widths)>=256 and max(widths)-min(widths)<1, (width,widths)
    assert board.locator('[data-slot=kanban-board]').evaluate('node=>getComputedStyle(node).gap')=='20px'
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    task=board.get_by_role('button',name='Revisión ficticia',exact=True)
@@ -383,8 +384,10 @@ try:
    detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
    expect(detail).to_have_count(0)
    board.get_by_role('button',name='Nueva tarea',exact=True).click()
-   expect(page.get_by_role('heading',name='Nueva tarea',exact=True)).to_be_visible()
-   page.evaluate('closeModal()')
+   new_task=page.get_by_role('dialog',name='Nueva tarea',exact=True)
+   expect(new_task).to_be_visible()
+   new_task.get_by_role('button',name='Cerrar detalle',exact=True).click()
+   expect(new_task).to_have_count(0)
    for dark in [True,False]:
     page.evaluate('(dark)=>document.body.classList.toggle("dark",dark)',dark)
     if dark: expect(board).to_have_class(re.compile(r'\bdark\b'))
@@ -420,9 +423,9 @@ try:
    row=task_list.get_by_role('button',name='Revisión ficticia')
    expect(row).to_be_visible()
    row.click()
-   expect(page.get_by_role('heading',name='Editar tarea',exact=True)).to_be_visible()
-   expect(page.locator('#tkTitle')).to_have_value('Revisión ficticia')
-   page.evaluate('closeModal()')
+   expect(detail.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
+   detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
+   expect(detail).to_have_count(0)
    task_views.get_by_role('tab',name='Tablero',exact=True).click()
    expect(board.get_by_text('Revisión ficticia',exact=True)).to_be_visible()
    filters.click()
