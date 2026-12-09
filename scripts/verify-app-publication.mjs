@@ -21,6 +21,7 @@ files.push('studio-password.js','studio-onboarding.js','reui-onboarding.js','bra
 files.push('brand/tasks-identity.css','brand/app-identity.css');
 files.push('secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css');
 files.push('secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css');
+files.push('notification-center.js','brand/notification-center.css');
 for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');
 }
@@ -49,7 +50,7 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   const documentChunks=(await readdir(new URL('../app/brand/office-documents/chunks/',import.meta.url)))
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/office-documents/chunks/'+name);
   const noteChunks=(await readdir(new URL('../app/brand/project-notes/chunks/',import.meta.url)))
-    .filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas)-[0-9A-Z]+\.js$/.test(name)).sort().map(name=>'brand/project-notes/chunks/'+name);
+    .filter(name=>/^(?:rich-text-editor|board|whiteboard-canvas|note-export)-[0-9A-Z]+\.js$/.test(name)).sort().map(name=>'brand/project-notes/chunks/'+name);
   const driveAssets=['project-drive.js',...['frame.html','index.js','style.css'].map(name=>'brand/project-drive/'+name)];
   const driveChunks=(await readdir(new URL('../app/brand/project-drive/chunks/',import.meta.url)))
     .filter(name=>name.endsWith('.js')).sort().map(name=>'brand/project-drive/chunks/'+name);

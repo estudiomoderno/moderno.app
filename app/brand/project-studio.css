@@ -124,8 +124,6 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
 .plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
 .studio-task-detail-host{position:relative;width:0;height:0;z-index:10000}
 .plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
-body.project-studio-active #toast{bottom:var(--project-dock-clearance);pointer-events:none}
-body.project-studio-active #syncTag{bottom:var(--project-dock-clearance)!important}
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!important;margin:0}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
 .studio-plan-display .plan-viewport{inset:0!important}
@@ -137,12 +135,7 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 @media(max-width:960px){
  body.project-studio-active #moderno-secretario-corner{--project-secretary-bottom:var(--project-dock-clearance)}
 }
-@media(min-width:761px) and (max-width:960px){
- body.project-studio-active #syncTag{bottom:calc(var(--project-dock-clearance) + 52px)!important}
-}
-
 @media(max-width:767px){
- body.project-studio-active #syncTag{left:14px;right:auto;max-width:calc(50vw - 28px)}
  body.project-studio-active:has(.is-plans-workspace){--project-chat-clearance:96px}
  body.project-studio-active #moderno-shell-popups:has([data-slot=sidebar][data-mobile=true]){
   position:relative;z-index:160
@@ -151,7 +144,6 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
  .studio-layout.is-plans-workspace>.studio-canvas{grid-column:1}
  .studio-plan-sidebar{position:absolute;z-index:65;inset:0 auto auto 0;width:min(var(--sidebar-width-inner),100%)}
  .is-plans-workspace:has(.studio-plan-sidebar:not([hidden])) .studio-plan-navigation{visibility:hidden}
- body.project-studio-active:has(.is-plans-workspace) #syncTag{max-width:calc(50vw - 42px);bottom:calc(var(--project-dock-clearance) + 44px)!important}
  body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{
   --project-secretary-bottom:calc(var(--project-dock-clearance) + 44px);
   --project-secretary-panel-bottom:calc(var(--project-dock-clearance) + 80px);

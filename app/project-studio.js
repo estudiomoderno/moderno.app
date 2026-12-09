@@ -666,10 +666,9 @@ window.ModernoProjectStudio=(()=>{
  function toolContentBottom(bottom,span){
   if(!toolsHost?.isConnected)return bottom;
   const secretary=document.getElementById('moderno-secretario-corner');
-  const controls=[toolsHost,document.getElementById('syncTag'),secretary?.shadowRoot?.querySelector('button.fixed.bottom-4')];
+  const controls=[toolsHost,secretary?.shadowRoot?.querySelector('button.fixed.bottom-4')];
   for(const control of controls){
    if(!control?.getClientRects().length||getComputedStyle(control).visibility==='hidden')continue;
-   if(control.id==='syncTag'&&getComputedStyle(control).position!=='fixed')continue;
    const box=control.getBoundingClientRect();
    if(!span||box.right>span.left&&box.left<span.right)bottom=Math.min(bottom,box.top-8);
   }

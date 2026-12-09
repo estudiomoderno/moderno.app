@@ -35,6 +35,7 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
    if(viewport&&viewport.scale===1){
     container.style.setProperty('--project-edit-height',`${viewport.height}px`);
     container.style.setProperty('--project-edit-top',`${viewport.offsetTop}px`);
+    container.style.setProperty('--project-edit-width',`${viewport.width}px`);
    }
   }
   syncViewport();
@@ -45,6 +46,7 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
    viewport.removeEventListener('scroll',syncViewport);
    container.style.removeProperty('--project-edit-height');
    container.style.removeProperty('--project-edit-top');
+   container.style.removeProperty('--project-edit-width');
   };
  },[editing,container]);
  function change(key:string,value:string){

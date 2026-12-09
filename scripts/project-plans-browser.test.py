@@ -270,7 +270,7 @@ def check_task_location(page,pdf):
  linked=viewer.get_by_role('button',name='Abrir tarea: Revisar encuentro desde Diario',exact=True)
  expect(linked).to_be_visible()
  linked.click()
- expect(detail.get_by_role('button',name='Encuentro.png',exact=True)).to_be_enabled()
+ expect(detail.get_by_role('button',name='Abrir Encuentro.png',exact=True)).to_be_enabled()
  detail.get_by_role('button',name='Cerrar detalle',exact=True).click()
  expect(detail).to_have_count(0)
  dock.get_by_role('tab',name='Diario de obra',exact=True).click()
@@ -394,7 +394,7 @@ try:
       };
     }''')
     toggle.click();toggle.click()
-    expect(sidebar.get_by_label('Capa de prueba 249',exact=True)).to_have_count(2)
+    expect(sidebar.locator('[data-plan-scroll]:visible').get_by_label('Capa de prueba 249',exact=True)).to_have_count(1)
     layer_scroll=sidebar.locator('[data-plan-scroll]:visible [data-slot=scroll-area-viewport]')
     zoom_before=sidebar_zoom.bounding_box()
     layer_scroll.evaluate('element=>{element.scrollTop=element.scrollHeight;}')

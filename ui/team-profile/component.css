@@ -232,7 +232,7 @@
 
 [data-slot=sheet-content].project-edit-panel{top:calc(var(--project-edit-top,0px) + 1rem);bottom:auto;height:calc(var(--project-edit-height,100dvh) - 2rem)}
 @media(max-width:639px){
- [data-slot=sheet-content].project-edit-panel{top:var(--project-edit-top,0px);height:var(--project-edit-height,100dvh)}
+ [data-slot=sheet-content].project-edit-panel{top:var(--project-edit-top,0px);right:auto;width:var(--project-edit-width,100vw);height:var(--project-edit-height,100dvh)}
 }
 
 /* Exact project rail reused from the main desktop navigation, without its + action. */

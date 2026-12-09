@@ -13,9 +13,12 @@ on:
       - ui/team-profile/install-project-work-followup.mjs
       - ui/team-profile/install-project-work-gantt.mjs
       - scripts/project-work-browser.test.py
+      - scripts/project-task-detail-browser.test.py
       - app/project-ui.js
       - app/project-task-detail.js
       - ui/team-profile/project-diary.tsx
+      - ui/team-profile/project-diary-editor.tsx
+      - scripts/project-diary-browser.test.py
       - ui/team-profile/install-project-diary.mjs
       - ui/team-profile/project-task-detail.tsx
       - app/project-finance.js
@@ -170,6 +173,18 @@ jobs:
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/notification-center.js app/brand/notification-center.css ui/team-profile/notifications.tsx scripts/notification-center-browser.test.py; then
             python scripts/notification-center-browser.test.py
+          fi
+
+      - name: Validar el formulario compartido de tareas y sus archivos
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-task-detail.js ui/team-profile/project-task-detail.tsx ui/team-profile/install-project-task-detail.mjs scripts/project-task-detail-browser.test.py; then
+            python scripts/project-task-detail-browser.test.py
+          fi
+
+      - name: Validar visitas, borradores y retorno desde Planos
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/project-studio.js app/project-task-detail.js ui/team-profile/project-diary.tsx ui/team-profile/project-diary-editor.tsx scripts/project-diary-browser.test.py; then
+            python scripts/project-diary-browser.test.py
           fi
 
       - name: Validar espacio de proyecto, compras y notas con datos ficticios

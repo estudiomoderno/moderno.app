@@ -35,8 +35,10 @@ try:
    expect(dialog).to_have_accessible_name('Editar proyecto')
    expect(dialog).to_have_attribute('data-side','right')
    box=dialog.bounding_box()
-   assert abs(box['x']+box['width']-width+(0 if width<640 else 16))<3
-   assert abs(box['width']-min(width,512))<3
+   usable=page.evaluate('visualViewport?.width||document.documentElement.clientWidth')
+   right_gap=width-box['x']-box['width']
+   assert (-2 <= right_gap <= 17 if width < 640 else 13 <= right_gap <= 34),(width,usable,box)
+   assert abs(box['width']-min(usable,512))<3,(width,usable,box)
    assert dialog.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')==input_style
    assert 'Editar datos del proyecto' not in dialog.inner_text() and 'Nombre, estado, cliente y etiquetas.' not in dialog.inner_text()
    expect(dialog.get_by_role('button',name='Crear cliente nuevo',exact=True)).to_have_count(1);expect(dialog.get_by_role('button',name='Sin cliente',exact=True)).to_have_count(0)

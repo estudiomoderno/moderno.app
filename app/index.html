@@ -1238,10 +1238,10 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <div id="printZone" style="display:none"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/sync-merge.js?v=3592"></script>
+<script src="/sync-merge.js?v=2083"></script>
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
-<script src="/gestoria.js?v=20261201"></script>
+<script src="/gestoria.js?v=2083"></script>
 <script src="/pending-archive.js?v=36758"></script>
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
@@ -1253,7 +1253,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36512"></script>
-<script src="/project-ui.js?v=2069"></script>
+<script src="/project-ui.js?v=2083"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365134"></script>
@@ -1273,7 +1273,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/library-brands.js?v=3617"></script>
 <script src="/project-quotes.js?v=365137"></script>
 <script src="/spec-audit.js?v=340"></script>
-<script src="/spec-master.js?v=365140"></script>
+<script src="/spec-master.js?v=2083"></script>
 <script src="/room-boards.js?v=342"></script>
 <script src="/purchase-logistics.js?v=344"></script>
 <script src="/dialog-access.js?v=345"></script>
@@ -1290,7 +1290,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
-<script src="/product-clipper.js?v=36623"></script>
+<script src="/product-clipper.js?v=2083"></script>
 <script src="/mail-connections.js?v=36745"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
@@ -11464,7 +11464,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.82";
+const MODERNO_VER="v2.0.83";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11893,7 +11893,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13749,10 +13749,10 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2013">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2014">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2083">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2025">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
-<link rel="stylesheet" href="/brand/project-dock.css?v=196.3">
+<link rel="stylesheet" href="/brand/project-dock.css?v=2083">
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
@@ -13764,9 +13764,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2082"></script>
+<script src="/profile-component.js?v=2083"></script>
 <script src="/projects-overview.js?v=2041"></script>
-<script src="/unsaved-changes.js?v=2037"></script>
+<script src="/unsaved-changes.js?v=2083"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=docs1-2027">
 <script src="/document-pdf.js?v=2027"></script>
@@ -13791,20 +13791,20 @@ const renderBeforeShoppingAdd=render;
 render=function(...args){const started=Date.now();try{const result=renderBeforeShoppingAdd.apply(this,args);shoppingRoomAddEnhance();return result;}finally{efficiencyMetrics.record('render',{ms:Date.now()-started});}};
 shoppingRoomAddEnhance();
 </script>
-<link rel="stylesheet" href="/brand/secretario.css?v=2023">
+<link rel="stylesheet" href="/brand/secretario.css?v=2083">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2028"></script>
+<script src="/secretario-ui.js?v=2083"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2079">
-<script src="/project-task-detail.js?v=2"></script>
-<script src="/project-shopping.js?v=2066"></script>
-<script src="/project-notes.js?v=2"></script>
-<script src="/project-drive.js?v=5"></script>
-<script src="/project-finance.js?v=1"></script>
-<script src="/project-finance-chat.js?v=4"></script>
-<script src="/project-studio.js?v=2082"></script>
-<link rel="stylesheet" href="/brand/notification-center.css?v=1">
-<script src="/notification-center.js?v=1"></script>
+<link rel="stylesheet" href="/brand/project-studio.css?v=2083">
+<script src="/project-task-detail.js?v=2083"></script>
+<script src="/project-shopping.js?v=2083"></script>
+<script src="/project-notes.js?v=2083"></script>
+<script src="/project-drive.js?v=2083"></script>
+<script src="/project-finance.js?v=2083"></script>
+<script src="/project-finance-chat.js?v=2083"></script>
+<script src="/project-studio.js?v=2083"></script>
+<link rel="stylesheet" href="/brand/notification-center.css?v=2083">
+<script src="/notification-center.js?v=2083"></script>
 </body>
 </html>
