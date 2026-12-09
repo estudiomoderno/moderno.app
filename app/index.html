@@ -6657,10 +6657,10 @@ function vInvoice(kind, legacy=false){
         <button class="btn btn-ghost" style="flex:1;justify-content:center" title="Editar este contacto \u2014 los cambios se guardan en la Agenda" onclick="draftEditClient()">${ico("editar")} Editar</button>
         <button class="btn btn-ghost" style="flex:1;justify-content:center" title="Crear cliente nuevo en Contactos" onclick="state.afterClient='draft';clientModal(-1,'Cliente')">${ico("mas")} Nuevo</button>
       </div>
-      <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="ProjectQuotes.open()">Añadir fichas del proyecto</button>
+      <button class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="${isF?'ProjectQuotes.open()':"ModernoQuoteProducts.open('project')"}">Añadir fichas del proyecto</button>
       <label>Servicios</label>
       <button class="btn btn-gold" style="width:100%;justify-content:center" onclick="catPickModal()">${ico("mas")} Añadir del catálogo</button>
-      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" title="Productos de la Biblioteca: precio cliente, unidad y proveedor; entran en el capítulo «Productos» (o su categoría)" onclick="libPickModal()">${ico("mas")} Añadir de la Biblioteca</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" onclick="${isF?'libPickModal()':"ModernoQuoteProducts.open('library')"}">${ico("mas")} ${isF?'Añadir de la Biblioteca':'Añadir desde biblioteca'}</button>
       <button class="addtask" style="margin-top:12px" onclick="addManualDocumentLine()">${ico("mas")} Añadir línea</button>
       <small style="display:block;color:var(--ink-faint);font-size:11px;margin-top:6px">Las líneas se ven en la vista previa; pulsa ${ico("editar")} en cualquiera para editarla.</small>
       <label>Impuestos</label>

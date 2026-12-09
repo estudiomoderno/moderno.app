@@ -166,6 +166,9 @@ window.ModernoDocumentEditor = (() => {
     }
     if (action === 'addLine') return addManualDocumentLine();
     if (action === 'removeLine' && draft.lines[value]) { draft.lines.splice(value, 1); return refresh(); }
+    if (draft.kind === 'presupuesto' && (action === 'library' || action === 'projectItems')) {
+      return ModernoQuoteProducts.open(action === 'library' ? 'library' : 'project');
+    }
     const actions = {
       catalog: catPickModal, library: libPickModal, projectItems: ProjectQuotes.open, editCustomer: draftEditClient,
       createCustomer: () => { state.afterClient = 'draft'; clientModal(-1, 'Cliente'); },
