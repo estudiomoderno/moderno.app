@@ -123,12 +123,33 @@ def assert_summary(summary, *, year, kpis, months, donut, projects):
     center = collection_chart.locator("[data-finance-chart-collection-total]")
     if collection_chart.get_by_role("heading", name="Cobros de facturas emitidas en el periodo").count():
         expect(center).to_have_text(f"{donut['paid'] + donut['pending']},00 €")
+        expect(collection_chart.get_by_text("Fecha de corte", exact=False)).to_be_visible()
+    if donut["excluded"]:
+        expect(collection_chart.get_by_text(f"{donut['excluded']} facturas excluidas", exact=False)).to_be_visible()
     ranking = chart.get_by_role("list", name="Desglose de los proyectos del gráfico")
     expect(ranking.get_by_role("listitem")).to_have_count(len(projects))
     for row, (code, amount) in zip(ranking.get_by_role("listitem").all(), projects):
         expect(row).to_contain_text(code)
         expect(row).to_contain_text(f"{amount},00 €")
     expect(ranking).not_to_contain_text("PR-9003")
+
+
+def assert_cumulative_tooltip(page, summary):
+    trend = summary.get_by_role("region", name="Evolución económica", exact=True)
+    graph = trend.locator("svg.recharts-surface")
+    graph.scroll_into_view_if_needed()
+    expect(trend.get_by_role("application")).to_contain_text("dic 26")
+    position = trend.evaluate("""panel => {
+      const lastTick=[...panel.querySelectorAll('text')].find(text=>text.textContent==='dic 26');
+      const tickRect=lastTick.getBoundingClientRect();
+      const graphRect=panel.querySelector('svg.recharts-surface').getBoundingClientRect();
+      return {x:tickRect.x + tickRect.width / 2 - 1,y:graphRect.y + graphRect.height / 2};
+    }""")
+    page.mouse.move(position["x"], position["y"])
+    tooltip = trend.locator(".recharts-tooltip-wrapper")
+    expect(tooltip).to_contain_text("01/12/2026 – 31/12/2026")
+    expect(tooltip).to_contain_text("300,00 €")
+    expect(tooltip).to_contain_text("25,00 €")
 
 
 with socket.socket() as sock:
@@ -199,6 +220,7 @@ try:
             projects=[("PR-9001", 300)],
         )
         assert_summary(summary, **current)
+        assert_cumulative_tooltip(page, summary)
         movement_chart = summary.get_by_role("region", name="Ingresos frente a gastos", exact=True)
         for label, tab in (("Ver ventas", "Ventas"), ("Ver gastos", "Gastos")):
             movement_chart.get_by_role("button", name=label, exact=True).click()
