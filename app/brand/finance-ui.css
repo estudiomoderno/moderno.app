@@ -100,22 +100,6 @@
     text-align: right;
   }
 
-  .finance-overview {
-    --finance-income: #A78BFA;
-    --finance-paid: #7BC5A3;
-    --finance-pending: #F0BE75;
-    --finance-expense: #F3A5A5;
-    --finance-income-edge: #6648A9;
-    --finance-paid-edge: #35775B;
-    --finance-pending-edge: #8A5D22;
-    --finance-expense-edge: #A24D50;
-  }
-  body.dark .finance-overview {
-    --finance-income-edge: #C6B4FF;
-    --finance-paid-edge: #A5DCBF;
-    --finance-pending-edge: #F6D6A6;
-    --finance-expense-edge: #FBC0C0;
-  }
   .finance-summary-charts, .finance-overview-grid { min-width: 0; }
   .finance-overview-grid { margin-bottom: 12px; }
   .finance-summary-charts > p { padding: 12px 0; color: var(--ink-soft); }

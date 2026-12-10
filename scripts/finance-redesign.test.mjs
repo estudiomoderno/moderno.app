@@ -53,10 +53,9 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
  assert.match(bridge,/mountFinanceGrid/);
 });
 
-test('Finance navigation styles cover desktop, tablet, mobile, dark mode and reduced motion',()=>{
+test('Finance navigation styles cover desktop, tablet, mobile and reduced motion',()=>{
  assert.match(css,/@media screen and \(max-width: 900px\)/);
  assert.match(css,/@media screen and \(max-width: 600px\)/);
- assert.match(css,/body\.dark/);
  assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
  assert.match(css,/--finance-assistant-width:\s*0px/);
 });

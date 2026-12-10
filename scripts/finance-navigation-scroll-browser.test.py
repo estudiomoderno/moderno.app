@@ -1,6 +1,6 @@
 """Finance Tabs scrolling, keyboard focus and fallback with fictitious records."""
 from pathlib import Path
-import ast,os,socket,subprocess,time,urllib.request,sys
+import ast,os,shutil,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
@@ -19,7 +19,7 @@ try:
   except OSError:time.sleep(.05)
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
-  browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+  browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,900),(1100,700),(768,1024),(390,844),(320,740)]:
    page=browser.new_page(viewport={'width':width,'height':height});errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
@@ -28,6 +28,7 @@ try:
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.evaluate("state.projects.forEach(project => project.payPlan ??= [])")
    page.evaluate("go('contabilidad')")
    tabs=page.locator('#page-route-bar .finance-sections');expect(tabs).to_be_visible()
    toolbar=page.locator('#page-route-bar')
@@ -79,9 +80,9 @@ try:
   page=browser.new_page(viewport={'width':390,'height':844})
   def fallback_route(r):
    if not r.request.url.startswith(origin+'/') or r.request.method not in ['GET','HEAD']:r.abort();return
-   if '/profile-component.js' in r.request.url:r.abort();return
    r.continue_()
-  page.route('**/*',fallback_route);page.goto(origin,wait_until='networkidle');page.evaluate(setup);page.evaluate("go('contabilidad')")
+  page.route('**/*',fallback_route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+  page.evaluate("window.ModernoProfileComponent = {...window.ModernoProfileComponent, mountFinanceToolbar: undefined}; go('contabilidad')")
   fallback=page.locator('.finance-fallback');expect(fallback).to_be_visible()
   assert fallback.evaluate("e=>getComputedStyle(e).overflowY==='hidden'&&getComputedStyle(e).scrollbarWidth==='none'")
   fallback.locator('[data-finance-view=prevision]').click();page.wait_for_function("state.view==='prevision'")

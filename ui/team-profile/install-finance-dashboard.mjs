@@ -61,7 +61,7 @@ const footer = between(dateRange, '          <div className="border-border flex 
   .replace('                Apply', '                Aplicar');
 const metricGrid = between(metrics, 'export function MetricGrid()', 'function MetricPanel')
   .replace('MetricGrid()', 'MetricGrid({ metrics }: { metrics: SummaryMetric[] })')
-  .replace('grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:gap-3', 'grid gap-2 @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 @min-[75rem]:grid-cols-5 xl:gap-3')
+  .replace('grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:gap-3', 'grid gap-2 @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 @min-[66rem]:grid-cols-5 xl:gap-3')
   .replace('{METRICS.map', '{metrics.map')
   .replace('<Frame key={metric.id}>', '<Frame key={metric.id} data-finance-kpi={metric.id} className="min-w-0">');
 const metric = metrics.slice(metrics.indexOf('function MetricPanel'))
