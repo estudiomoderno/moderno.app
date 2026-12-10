@@ -6929,24 +6929,27 @@ function vInformes(){
   const clients={};byBrand(state.invoices||[]).filter(invoice=>financeInRange(invoice.date,range)).forEach(invoice=>{clients[invoice.client||"Sin cliente"]=(clients[invoice.client||"Sin cliente"]||0)+(+invoice.total||0);});
   const projectRows=state.financeProjectsExpanded?V.rows:V.rows.slice(0,6);
   const sourceLabel=state.brandFilter&&state.brandFilter!=="all"?(BRAND[state.brandFilter]?.name||"Espacio seleccionado"):"Todos los espacios";
+  const dashboard={sourceLabel,period:{value:range.mode,label:range.label},options:[
+    ...years.map(year=>({value:"year:"+year,label:String(year)})),
+    {value:"last12",label:"Últimos 12 meses"},{value:"all",label:"Todo el histórico"},
+  ],metrics:[
+    {id:"income",title:"Facturado",value:fmt(invoiced),detail:incomes.length+" movimiento"+(incomes.length===1?"":"s")+" de ingreso"},
+    {id:"paid",title:"Cobrado",value:fmt(collected),detail:"Por fecha de cobro, también para facturas de otros años"},
+    {id:"pending",title:"Pendiente de cobro",value:fmt(outstanding),detail:"De facturas emitidas en el periodo"},
+    {id:"expense",title:"Gastos",value:fmt(spent),detail:expenses.length+" movimiento"+(expenses.length===1?"":"s")+" de gasto"},
+    {id:"result",title:"Resultado económico",value:fmt(invoiced-spent),detail:"Facturado menos gastos",negative:invoiced-spent<0},
+  ]};
+  const escape=ModernoDaily.escape;
   return `<section class="finance-page finance-overview" data-ai-panel-ready="true">
-    <header class="finance-summary-toolbar" aria-label="Periodo del resumen contable">
+    <div data-finance-summary-dashboard="${escape(JSON.stringify(dashboard))}">
+    <div slot="fallback" class="finance-summary-fallback">
       <label class="finance-period"><span>Periodo</span><select aria-label="Periodo del resumen" onchange="state.financeSummaryPeriod=this.value;render()">
-        ${years.map(year=>`<option value="year:${year}" ${range.mode==="year:"+year?"selected":""}>${year}</option>`).join("")}
-        <option value="last12" ${range.mode==="last12"?"selected":""}>Últimos 12 meses</option><option value="all" ${range.mode==="all"?"selected":""}>Todo el histórico</option>
+        ${dashboard.options.map(option=>`<option value="${escape(option.value)}" ${option.value===range.mode?"selected":""}>${escape(option.label)}</option>`).join("")}
       </select></label>
-    </header>
-    <div class="finance-context" aria-label="Contexto del informe"><span>${range.label}</span><span>${sourceLabel}</span><span>Datos actuales de Moderno.app</span></div>
-    <section aria-labelledby="finance-actual-title"><div class="finance-section-heading"><div><p class="finance-eyebrow">Actividad real</p><h2 id="finance-actual-title">Resultados del periodo</h2></div><p>Los importes proceden de facturas, cobros y movimientos ya registrados.</p></div>
-      <div class="finance-kpis">
-        <article class="finance-kpi finance-kpi--strong" data-finance-kpi="income"><span>Facturado</span><strong>${fmt(invoiced)}</strong><small>${incomes.length} movimiento${incomes.length===1?"":"s"} de ingreso</small></article>
-        <article class="finance-kpi" data-finance-kpi="paid"><span>Cobrado</span><strong>${fmt(collected)}</strong><small>Cobros registrados en ${range.label.toLowerCase()}</small></article>
-        <article class="finance-kpi" data-finance-kpi="pending"><span>Pendiente de cobro</span><strong>${fmt(outstanding)}</strong><small>De facturas emitidas en el periodo</small></article>
-        <article class="finance-kpi" data-finance-kpi="expense"><span>Gastos</span><strong>${fmt(spent)}</strong><small>${expenses.length} movimiento${expenses.length===1?"":"s"} de gasto</small></article>
-        <article class="finance-kpi"><span>Resultado económico</span><strong class="${invoiced-spent<0?"is-negative":""}">${fmt(invoiced-spent)}</strong><small>Facturado menos gastos</small></article>
-      </div>
-    </section>
-    <div class="finance-summary-charts" data-finance-summary-charts="${ModernoDaily.escape(JSON.stringify(charts))}"><p role="status">Cargando gráficos…</p></div>
+      <dl>${dashboard.metrics.map(metric=>`<div><dt>${escape(metric.title)}</dt><dd>${escape(metric.value)}</dd></div>`).join("")}</dl>
+    </div>
+    <div slot="analytics" class="finance-summary-charts" data-finance-summary-charts="${escape(JSON.stringify(charts))}"><p role="status">Cargando gráficos…</p></div>
+    <div slot="details" class="finance-summary-details">
     <section class="finance-overview-grid" aria-label="Presupuestos y proyección">
       <article class="finance-panel finance-pipeline"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Pipeline</p><h2>Presupuestos y venta estimada</h2></div></div>
         <dl><div><dt>Presupuestado aceptado</dt><dd>${fmt(accepted)}</dd></div><div><dt>Presupuestos pendientes</dt><dd>${fmt(pendingQuotes)}</dd></div><div><dt>Venta estimada actual</dt><dd>${fmt(V.total)}</dd></div><div><dt>Previsto por facturar</dt><dd>${fmt(V.previsto)}</dd></div></dl>
@@ -6961,6 +6964,8 @@ function vInformes(){
       <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Relaciones</p><h2>Clientes del periodo</h2></div></div>${Object.entries(clients).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,total])=>`<div class="finance-ranking"><span><b>${name}</b><small>Facturación emitida</small></span><strong>${fmt(total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin facturas para este periodo.</span></div>`}</article>
       <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Compras</p><h2>Proveedores en proyectos activos</h2></div></div>${Object.entries(suppliers).sort((a,b)=>b[1].total-a[1].total).slice(0,6).map(([name,value])=>`<div class="finance-ranking"><span><b>${name}</b><small>${value.count} producto${value.count===1?"":"s"}</small></span><strong>${fmt(value.total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin productos especificados.</span></div>`}</article>
     </div></details>
+    </div>
+    </div>
   </section>`;
 }
 function vDocs(){return `<h1 class="big">Plantillas y documentos</h1>${dgHome()}`;}
@@ -11451,7 +11456,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.84";
+const MODERNO_VER="v2.0.85";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13765,8 +13770,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
 <script src="/page-breadcrumbs.js?v=2031"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2030">
-<script src="/finance-grid.js?v=2030"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2085">
+<script src="/finance-grid.js?v=2085"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work.js?v=2082"></script>
 <script src="/calendar-ui.js?v=2082"></script>

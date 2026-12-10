@@ -5,6 +5,7 @@
  const queries=new Map();
  let forecast=null;
  let summary=null;
+ let focusSummaryPeriod=false;
  const mobile=global.matchMedia('(max-width: 900px)');
 
  function clear(){
@@ -49,14 +50,16 @@
   const previous=summary;
   summary=null;
   previous?.component?.unmount();
+  previous?.dashboard?.unmount();
  }
 
  function syncSummary(){
-  const host=document.querySelector('[data-finance-summary-charts]');
+  const host=document.querySelector('[data-finance-summary-dashboard]');
   if(summary?.host===host)return;
   clearSummary();
-  if(!host||!canView('informes'))return;
-  const entry={host,component:null};
+  if(!host||!canView('informes')){focusSummaryPeriod=false;return;}
+  const chartsHost=host.querySelector('[data-finance-summary-charts]');
+  const entry={host,component:null,dashboard:null};
   summary=entry;
   const canOpen=view=>view==='proyecto'?canView('proyectos')&&canView('proyecto')&&_accessRole!=='colaborador':canView(view);
   function onOpen(view,projectId){
@@ -68,20 +71,44 @@
    go('proyecto',project.id);
    if(state.view==='proyecto'&&state.currentProject===project.id)projTab('fin');
   }
-  const recover=()=>queueMicrotask(()=>{
-   if(summary!==entry)return;
-   clearSummary();
-   const fallback=document.createElement('p');
-   fallback.setAttribute('role','status');
-   fallback.textContent='Los gráficos no están disponibles en este momento.';
-   host.replaceWith(fallback);
+  const current=()=>summary===entry&&host.isConnected&&state.view==='informes'&&canView('informes');
+  const chartError=()=>queueMicrotask(()=>{
+   if(summary!==entry||!chartsHost.isConnected)return;
+   entry.component?.unmount();
+   entry.component=null;
+   const message=document.createElement('p');
+   message.setAttribute('role','status');
+   message.textContent='Los gráficos no están disponibles en este momento.';
+   const fallback=chartsHost.cloneNode(false);
+   fallback.replaceChildren(message);
+   chartsHost.replaceWith(fallback);
   });
-  import('/brand/finance-summary/charts.js?v=1').then(module=>{
-   if(summary!==entry||!host.isConnected)return;
-   const data=JSON.parse(host.dataset.financeSummaryCharts);
-   host.textContent='';
-   entry.component=module.mount(host,{...data,format:fmt,locale:APP_LOCALE(),canOpen,onOpen},recover);
-  }).catch(recover);
+  const dashboardError=()=>queueMicrotask(()=>{
+   if(summary!==entry||entry.host!==host||!host.isConnected)return;
+   entry.dashboard?.unmount();
+   entry.dashboard=null;
+   const fallback=host.cloneNode(false);
+   fallback.append(...host.childNodes);
+   host.replaceWith(fallback);
+   entry.host=fallback;
+  });
+  import('/brand/finance-summary/charts.js?v=2085').then(module=>{
+   if(!current())return;
+   const dashboard=JSON.parse(host.dataset.financeSummaryDashboard);
+   const refocus=focusSummaryPeriod;
+   focusSummaryPeriod=false;
+   try{
+    entry.dashboard=module.mountDashboard(host,{...dashboard,onPeriodChange:value=>{
+     if(!current()||!dashboard.options.some(option=>option.value===value))return;
+     state.financeSummaryPeriod=value;
+     focusSummaryPeriod=true;
+     render();
+    }},dashboardError,refocus);
+   }catch(error){dashboardError();}
+   const data=JSON.parse(chartsHost.dataset.financeSummaryCharts);
+   chartsHost.replaceChildren();
+   entry.component=module.mount(chartsHost,{...data,format:fmt,locale:APP_LOCALE(),canOpen,onOpen},chartError);
+  }).catch(chartError);
  }
 
  function syncForecast(){

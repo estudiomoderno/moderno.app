@@ -64,6 +64,12 @@ def assert_fits(locator, width):
     assert box and box["x"] >= -1 and box["x"] + box["width"] <= width + 1, (width, box)
 
 
+def choose_summary_period(summary, label):
+    summary.get_by_role("button", name=re.compile(r"^Periodo del resumen:")).click()
+    summary.get_by_role("button", name=label, exact=True).click()
+    summary.get_by_role("button", name="Aplicar", exact=True).click()
+
+
 def assert_mobile_layout(page, width):
     toolbar = page.locator("#page-route-bar")
     finder = toolbar.get_by_role("search", name="Buscar en Finanzas")
@@ -167,17 +173,19 @@ try:
 
             expect(page.locator(".finance-overview")).to_be_visible()
             summary = page.locator(".finance-overview")
-            expect(summary.locator(".finance-kpi > span")).to_have_text(
+            dashboard = summary.locator("[data-finance-summary-dashboard]")
+            expect(dashboard.locator("[data-finance-kpi-label]")).to_have_text(
                 ["Facturado", "Cobrado", "Pendiente de cobro", "Gastos", "Resultado económico"]
             )
             assert "IVA" not in summary.inner_text() and "IRPF" not in summary.inner_text()
-            expect(summary.locator(".finance-kpi strong")).to_have_text(
+            expect(dashboard.locator("[data-finance-kpi-amount]")).to_have_text(
                 ["9.680,00 €", "5.630,00 €", "4.050,00 €", "1.930,00 €", "7.750,00 €"]
             )
             expect(summary.get_by_text("Presupuestos y venta estimada", exact=True)).to_be_visible()
             charts = page.locator("[data-finance-summary-charts]")
             chart_panels = [charts.get_by_role("region", name=name, exact=True) for name in (
-                "Ingresos frente a gastos", "Cobros", "Evolución económica", "Facturación por proyecto"
+                "Ingresos frente a gastos", "Cobros de facturas emitidas en el periodo",
+                "Evolución económica", "Facturación por proyecto"
             )]
             for panel in chart_panels:
                 expect(panel.locator("svg.recharts-surface")).to_be_visible()
@@ -226,29 +234,27 @@ try:
                   state.entries.push({id:555,kind:'out',brand:'cm',amount:75,date:'20/06/2024'});
                   render();
                 }""")
-                period = summary.get_by_role("combobox", name="Periodo del resumen")
-                period.select_option('year:2024')
+                choose_summary_period(summary, "2024")
                 for panel in (chart_panels[0], chart_panels[2]):
                     expect(panel.locator("svg.recharts-surface")).to_be_visible()
                 for panel in (chart_panels[1], chart_panels[3]):
                     expect(panel.get_by_role("status")).to_contain_text("Sin ")
                     expect(panel.locator("svg.recharts-surface")).to_have_count(0)
-                period.select_option('all')
+                choose_summary_period(summary, "Todo el histórico")
                 earlier = charts.get_by_role('button', name='Meses anteriores', exact=True)
                 expect(earlier).to_be_enabled()
                 earlier.click()
                 expect(charts.get_by_role('button', name='Meses siguientes', exact=True)).to_be_enabled()
                 expect(charts.get_by_role('group', name='Meses visibles en los gráficos')).to_contain_text('24')
                 page.evaluate("state.entries=state.entries.filter(entry=>entry.id!==555);render()")
-                period.select_option('year:2026')
+                choose_summary_period(summary, "2026")
                 expect(chart_panels[0].locator("svg.recharts-surface")).to_be_visible()
             if mobile:
                 assert chart_panels[1].bounding_box()["y"] > chart_panels[0].bounding_box()["y"]
             if mobile:
                 assert_mobile_layout(page, width)
-                kpis = summary.locator(".finance-kpi")
-                assert kpis.nth(1).bounding_box()["y"] == kpis.nth(2).bounding_box()["y"], width
-                assert kpis.first.bounding_box()["width"] > 2 * kpis.nth(1).bounding_box()["width"], width
+                for kpi in dashboard.locator("[data-finance-kpi]").all():
+                    assert_fits(kpi, width)
 
             if output and width in (1440, 390):
                 page.screenshot(path=str(output / f"finance-summary-light-{width}.png"), full_page=True)

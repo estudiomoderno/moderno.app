@@ -96,7 +96,11 @@ on:
       - app/brand/finance-ui.css
       - app/secretario-ui.js
       - ui/team-profile/finance*.tsx
+      - ui/team-profile/finance-summary/**
+      - app/brand/finance-summary/**
       - scripts/finance-redesign-browser.test.py
+      - scripts/finance-summary-scope-browser.test.py
+      - scripts/finance-navigation-scroll-browser.test.py
       - scripts/projects-minimal-browser.test.py
       - scripts/project-management-browser.test.py
       - scripts/edit-project-browser.test.py
@@ -262,8 +266,10 @@ jobs:
       - name: Validar Finanzas y Secretario local con datos ficticios
         if: matrix.area == 'oficina' && github.event_name == 'pull_request'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' scripts/finance-redesign-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/page-breadcrumbs.js app/brand/finance-ui.css app/secretario-ui.js 'ui/team-profile/finance*.tsx' ui/team-profile/finance-summary/ app/brand/finance-summary/ scripts/finance-redesign-browser.test.py scripts/finance-summary-scope-browser.test.py scripts/finance-navigation-scroll-browser.test.py; then
             python scripts/finance-redesign-browser.test.py
+            python scripts/finance-summary-scope-browser.test.py
+            python scripts/finance-navigation-scroll-browser.test.py
           fi
 
       - name: Validar editor compartido y PDF A4 con documentos ficticios

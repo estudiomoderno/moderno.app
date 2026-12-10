@@ -3,7 +3,8 @@
 @import "../vendor/reui/theme.css";
 @import "../vendor/reui/style-nova.css" layer(base);
 @source "./";
-@source "../vendor/reui/{card,button}.tsx";
+@source "../licensed/finance-dashboard";
+@source "../vendor/reui/{button,card,frame,item,popover}.tsx";
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant style-nova (&:where(.style-nova *));
@@ -45,5 +46,5 @@
 .style-nova { font: inherit; color: inherit; }
 
 .finance-chart-surface { aspect-ratio: auto; min-width: 0; }
-.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--finance-income-edge); outline-offset: 3px; border-radius: 6px; }
+.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 6px; }
 .finance-chart-surface .recharts-tooltip-wrapper { z-index: 3; }
