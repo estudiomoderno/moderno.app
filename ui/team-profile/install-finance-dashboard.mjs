@@ -42,7 +42,8 @@ const headerOpen = between(shell, '    <div className="bg-background', '        
   .replace('id="page-heading"', 'id="finance-summary-heading"')
   .replace('Retail Pulse', 'Resumen financiero')
   .replace('Monday, Aug 04, 2025', '{sourceLabel}')
-  .replace(between(shell, '            <span\n              aria-hidden\n              className="bg-muted-foreground/40 hidden size-1 shrink-0 rounded-full md:block"', '          </div>\n          <HeaderActions'), '');
+  .replace(between(shell, '            <span\n              aria-hidden\n              className="bg-muted-foreground/40 hidden size-1 shrink-0 rounded-full md:block"', '          </div>\n          <HeaderActions'), '')
+  .replaceAll('sm:', '@min-[34rem]:');
 const actionOpen = between(actions, '    <div className="flex shrink-0', '      <DateRangePicker');
 const trigger = between(dateRange, '      <PopoverTrigger', '      <PopoverContent')
   .replace('            variant="outline"', '            variant="outline"\n            aria-label={`Periodo del resumen: ${committedRange.label}`}\n            data-finance-period-trigger')
