@@ -88,3 +88,11 @@ Obra compila la composición principal de `@reui/gantt-1` (Project Timeline, Bas
 `project-drive/install.mjs` obtiene Solution Files 1 (Base Nova) y el hook oficial de subida mediante el registro. Las huellas de los recursos originales están en `project-drive/sources.json` y `project-drive/hook-source.json`. Ejecuta `node --use-env-proxy ui/team-profile/project-drive/install.mjs` en Cloud con la licencia ReUI del entorno y `node ui/team-profile/project-drive/build.mjs` para regenerar los recursos públicos.
 
 El explorador deriva sus archivos de los registros autorizados de cada herramienta. Las carpetas propias usan el campo `folder` existente del proyecto y las asignaciones al archivo usan su campo `folder`. La reversión del código conserva referencias, carpetas y archivos.
+
+### Resumen de Finanzas de Oficina
+
+El módulo `finance-summary/` usa Dashboard 7 en Base Nova para la cabecera y los indicadores. Los gráficos parten de `@reui/c-chart-2`, `@reui/c-chart-19`, `@reui/c-chart-13` y `@reui/c-chart-12`. [Dashboard 7](https://reui.io/blocks/application/dashboard/dashboard-7)
+
+Desde la raíz del repositorio, instala las dependencias con `npm ci --prefix ui/team-profile` y `npm ci --prefix ui/team-profile/finance-summary`. Recupera la fuente del bloque con `node --use-env-proxy ui/team-profile/install-finance-dashboard.mjs` y la licencia ReUI del entorno. El código con licencia se conserva en `ui/team-profile/licensed/`. Genera los archivos públicos con `npm run build --prefix ui/team-profile/finance-summary`.
+
+El módulo consume las cifras de `vInformes()` y mantiene sus filtros y permisos. Las pruebas de navegador cubren los importes, el periodo y la navegación del resumen con datos ficticios. El despliegue puede revertirse publicando la revisión anterior.

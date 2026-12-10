@@ -18,8 +18,9 @@ const result = await build({
     react: path.dirname(requireProfile.resolve('react/package.json')),
     'react-dom': path.dirname(requireProfile.resolve('react-dom/package.json')),
     '@/app/(create)/components/icon-placeholder': path.join(profile, 'icon-placeholder.tsx'),
+    '@/registry/bases/base/ui/separator': path.join(profile, 'vendor/reui/separator.tsx'),
   },
-  banner: { js: '/*! ReUI and shadcn/ui (MIT). Dependency licenses: /brand/finance-summary/LICENSES.txt. */' },
+  banner: { js: '/*! ReUI Pro Dashboard 7 (licensed), ReUI and shadcn/ui (MIT). Dependency licenses: /brand/finance-summary/LICENSES.txt. */' },
 });
 const packageDirectories = new Set();
 for (const name of Object.keys(result.metafile.inputs)) {
