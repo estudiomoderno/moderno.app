@@ -46,5 +46,5 @@
 .style-nova { font: inherit; color: inherit; }
 
 .finance-chart-surface { aspect-ratio: auto; min-width: 0; }
-.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--finance-income-edge); outline-offset: 3px; border-radius: 6px; }
+.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 6px; }
 .finance-chart-surface .recharts-tooltip-wrapper { z-index: 3; }
