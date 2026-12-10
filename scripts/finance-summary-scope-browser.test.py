@@ -194,6 +194,7 @@ try:
 
         page.route("**/*", route)
         page.goto(origin, wait_until="networkidle")
+        page.wait_for_function("!!window.ModernoProfileComponent && !document.documentElement.classList.contains('app-boot')")
         page.evaluate(session_fixture)
         page.evaluate(summary_fixture)
         summary = page.locator(".finance-overview")
