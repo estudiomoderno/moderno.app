@@ -232,7 +232,7 @@ function ProjectChart({ projects, range, locale, format, animate, canOpen, onOpe
               <title>{projectLabel(row)}</title>
               {row.code && <Text x={x} y={row.name ? y - 2 : y} textAnchor="end" verticalAnchor={row.name ? 'end' : 'middle'}
                 width={axisWidth - 10} maxLines={1} style={{ fontSize: 12, fontWeight: 600, fontFamily: 'Moderno ReUI Inter, sans-serif' }}>{row.code}</Text>}
-              {row.name && <Text x={x} y={row.code ? y + 1 : y} textAnchor="end" verticalAnchor={row.code ? 'start' : 'middle'}
+              {row.name && <Text x={x} y={row.code ? y + 5 : y} textAnchor="end" verticalAnchor={row.code ? 'start' : 'middle'}
                 width={axisWidth - 10} maxLines={1} style={{ fontSize: 11, fontFamily: 'Moderno ReUI Inter, sans-serif' }}>{row.name}</Text>}
             </g>;
           }} />
