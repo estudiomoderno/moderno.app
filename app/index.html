@@ -6934,7 +6934,7 @@ function vInformes(){
     {value:"last12",label:"Últimos 12 meses"},{value:"all",label:"Todo el histórico"},
   ],metrics:[
     {id:"income",title:"Facturado",value:fmt(invoiced),detail:incomes.length+" movimiento"+(incomes.length===1?"":"s")+" de ingreso"},
-    {id:"paid",title:"Cobrado",value:fmt(collected),detail:"Cobros registrados"},
+    {id:"paid",title:"Cobrado",value:fmt(collected),detail:"Por fecha de cobro, también para facturas de otros años"},
     {id:"pending",title:"Pendiente de cobro",value:fmt(outstanding),detail:"De facturas emitidas en el periodo"},
     {id:"expense",title:"Gastos",value:fmt(spent),detail:expenses.length+" movimiento"+(expenses.length===1?"":"s")+" de gasto"},
     {id:"result",title:"Resultado económico",value:fmt(invoiced-spent),detail:"Facturado menos gastos",negative:invoiced-spent<0},
