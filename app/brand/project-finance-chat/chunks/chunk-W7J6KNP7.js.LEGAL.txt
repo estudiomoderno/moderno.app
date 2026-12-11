@@ -82,6 +82,8 @@ lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
+lucide-react/dist/esm/icons/corner-up-left.mjs:
+lucide-react/dist/esm/icons/corner-up-right.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/eye.mjs:
 lucide-react/dist/esm/icons/files.mjs:

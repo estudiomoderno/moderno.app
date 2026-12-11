@@ -77,6 +77,8 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
     return () => { current = false; };
   }, [repository]);
 
+  useEffect(() => { setQuery(''); }, [context.projectId, folder, archived, editing?.form.id]);
+
   function visible(record: OfficeDocument) {
     return !record.projectId || context.projects.some(item => item.id === record.projectId);
   }

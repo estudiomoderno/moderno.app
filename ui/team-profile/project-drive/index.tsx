@@ -11,6 +11,7 @@ function connect(parent:DriveSession){
   if(!target)throw Error('No se encontró el explorador.');
   const root=createRoot(target);
   let project:DriveNode[]=[],writable=false,local:OfficeDocument[]=[];
+  let searchVersion=0;
   const office=parent.owner?documentStore(parent.owner,parent.valid):null;
   const localFile=(id:string)=>local.find(document=>'local:'+document.id===id);
   async function localPdf(record:OfficeDocument){
@@ -43,7 +44,7 @@ function connect(parent:DriveSession){
         ? node.id==='category:contratos':node.id==='category:otros');
       return matches.length?{...node,children:[...(node.children||[]),...matches]}:node;
     });
-    root.render(<><DriveExplorer tree={nodes} session={session} writable={writable}/><Toaster position="bottom-right"/></>);
+    root.render(<><DriveExplorer tree={nodes} session={session} writable={writable} searchVersion={searchVersion}/><Toaster position="bottom-right"/></>);
   }
   async function reloadOffice(){
     if(!office)return;
@@ -64,6 +65,7 @@ function connect(parent:DriveSession){
   window.addEventListener('focus',()=>void reloadOffice());
   return {
     update(nodes:DriveNode[],editable:boolean){project=nodes;writable=editable;render();},
+    clearSearch(){searchVersion++;},
     theme(dark:boolean){document.documentElement.classList.toggle('dark',dark);},
   };
 }

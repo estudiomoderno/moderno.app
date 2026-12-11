@@ -12,13 +12,13 @@ const SettlementSheet = lazy(() => import('./settlement').then(module => ({defau
 const theme = (dark: boolean) => document.documentElement.classList.toggle('dark', dark)
 const loading = <div role="status" className="grid h-full place-items-center"><Spinner aria-label="Cargando" /></div>
 
-function FinanceWorkspace({name, session, planRequested}: {name: string; session: FinanceSession; planRequested: number}) {
+function FinanceWorkspace({name, session, planRequested, searchVersion}: {name: string; session: FinanceSession; planRequested: number; searchVersion: number}) {
   const [planning, setPlanning] = useState(false)
   const [request, setRequest] = useState(0)
   if (request !== planRequested) {setRequest(planRequested);setPlanning(true)}
   return <div className="h-full overflow-y-auto">
     {planning ? <Plan session={session} back={() => setPlanning(false)} /> :
-      <Finance name={name} session={{...session, manage: () => setPlanning(true)}} />}
+      <Finance name={name} session={{...session, manage: () => setPlanning(true)}} searchVersion={searchVersion} />}
   </div>
 }
 
@@ -26,18 +26,20 @@ export const connect = (section: "fin" | "conversaciones", session: ChatSession 
   const root = createRoot(document.getElementById("project-tools-root")!)
   let latest: ChatSnapshot | {name: string}
   let planRequested = 0
+  let searchVersion = 0
   root.render(loading)
   function draw() {
     if (!latest) return
     if (section === 'fin' && session.consumePlan()) planRequested++
     root.render(<Suspense fallback={loading}>
       {section === 'fin'
-        ? <FinanceWorkspace name={latest.name} session={session} planRequested={planRequested} />
+        ? <FinanceWorkspace name={latest.name} session={session} planRequested={planRequested} searchVersion={searchVersion} />
         : <Conversation session={session} snapshot={latest as ChatSnapshot} />}
     </Suspense>)
   }
   return {
     theme,
+    clearSearch: () => { searchVersion++ },
     openPlan: draw,
     update: (snapshot: ChatSnapshot | { name: string }) => { latest = snapshot; draw() },
   }

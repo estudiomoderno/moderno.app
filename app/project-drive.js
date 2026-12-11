@@ -238,9 +238,10 @@ var ModernoProjectDrive = (() => {
     entry.frame.remove();
   }
   function suspend() {
-    if (!active) return;
+    if (!active?.anchor) return;
     active.frame.hidden = true;
     active.anchor = null;
+    active.api?.clearSearch?.();
   }
   function connect(entry) {
     if (!entry.loaded || !valid(entry) || entry.api) return;
@@ -282,7 +283,7 @@ var ModernoProjectDrive = (() => {
       connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=4';
+    frame.src = '/brand/project-drive/frame.html?v=5';
     document.body.append(frame);
     position(entry);
   }

@@ -30,7 +30,10 @@ var ModernoProjectFinanceChat = (() => {
   function suspend() {
     if (!active) return;
     active.frame.hidden = true;
-    if (active.section === 'fin') active.snapshot = null;
+    if (active.section === 'fin') {
+      active.snapshot = null;
+      active.api?.clearSearch?.();
+    }
     active = null;
   }
   function dispose(entry) {
@@ -290,7 +293,7 @@ var ModernoProjectFinanceChat = (() => {
       });
       frame.focus();
     }, { once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=2';
+    frame.src = '/brand/project-finance-chat/frame.html?v=3';
     document.body.append(frame);
     return true;
   }
@@ -515,7 +518,7 @@ var ModernoProjectFinanceChat = (() => {
       attach(entry);
       publish(entry);
     }, { ...listeners, once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=2';
+    frame.src = '/brand/project-finance-chat/frame.html?v=3';
     document.body.append(frame);
     position(entry);
   }
