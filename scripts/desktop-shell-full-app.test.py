@@ -420,8 +420,8 @@ try:
     assert page.locator('#view>h1.big').count()==0
     agenda=page.locator('[data-agenda-grid]')
     expect(agenda.get_by_role('table')).to_be_visible()
-    assert page.evaluate('state.agendaTab')=='Clientes'
-    expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Clientes')
+    assert page.evaluate('state.agendaTab')=='Todos'
+    expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Todos')
     expect(agenda.get_by_role('searchbox',name='Buscar contactos')).to_be_visible()
     assert agenda.get_by_role('searchbox',name='Buscar contactos').get_attribute('autocomplete')=='off'
     expect(agenda.get_by_role('button',name='Nuevo contacto',exact=True)).to_have_count(1)

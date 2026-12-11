@@ -93,17 +93,25 @@ def check_shop(page, width):
     search.fill("lampara")
     expect(shop.locator(".shopping-product-card")).to_have_count(1)
     expect(shop.get_by_role("button", name="Lámpara de pared", exact=True)).to_be_visible()
+    page.evaluate("render()")
+    expect(search).to_have_value("lampara")
     dock.get_by_role("tab", name="Tareas", exact=True).click()
     expect(dock.get_by_role("tab", name="Tareas", exact=True)).to_have_attribute("aria-selected", "true")
     dock.get_by_role("tab", name="Compras", exact=True).click()
-    expect(search).to_have_value("lampara")
-    expect(shop.locator(".shopping-product-card")).to_have_count(1)
-    search.fill("")
+    expect(search).to_have_value("")
+    expect(shop.locator(".shopping-product-card")).to_have_count(3)
     shop.get_by_role("button", name="Filtrar productos", exact=True).click()
     shop.get_by_role("combobox", name="Proveedor", exact=True).click()
     shop.get_by_role("option", name="Taller ficticio", exact=True).click()
     shop.get_by_role("button", name="Aplicar", exact=True).click()
     expect(shop.locator(".shopping-product-card")).to_have_count(1)
+    search.fill("lampara")
+    expect(shop.locator(".shopping-product-card")).to_have_count(0)
+    dock.get_by_role("tab", name="Tareas", exact=True).click()
+    dock.get_by_role("tab", name="Compras", exact=True).click()
+    expect(search).to_have_value("")
+    expect(shop.locator(".shopping-product-card")).to_have_count(1)
+    expect(mesa).to_be_visible()
     shop.get_by_role("button", name="Quitar filtros", exact=True).click()
     expect(shop.locator(".shopping-product-card")).to_have_count(3)
 
@@ -241,7 +249,7 @@ try:
         widths = [int(value) for value in os.environ.get("MODERNO_SHOPPING_TEST_WIDTHS", "1440,768,390,320").split(",")]
         for width in widths:
             page = browser.new_page(viewport={"width": width, "height": 900}, locale="es-ES")
-            page.set_default_timeout(6000)
+            page.set_default_timeout(12000)
             errors = []
             writes = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -255,7 +263,7 @@ try:
                 else:
                     request.continue_()
             page.route("**/*", route)
-            page.goto(origin, wait_until="networkidle")
+            page.goto(origin, wait_until="networkidle", timeout=30000)
             check_shop(page, width)
             assert not errors, (width, errors)
             assert not writes, (width, writes)

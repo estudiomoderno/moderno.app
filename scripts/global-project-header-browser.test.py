@@ -57,7 +57,7 @@ try:
     expect(page.get_by_role('navigation',name='Menú principal',exact=True)).to_be_visible()
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
 
-   office={'oficina':['Oficina'],'agenda':['Oficina','Agenda'],'informes':['Oficina','Finanzas'],
+   office={'agenda':['Oficina','Agenda'],'informes':['Oficina','Finanzas'],
            'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
            'presupuestos':['Oficina','Finanzas','Presupuestos'],'prevision':['Oficina','Finanzas','Previsión'],
            'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
@@ -81,12 +81,14 @@ try:
    route.get_by_role('link',name='Finanzas',exact=True).click()
    page.wait_for_function("state.view==='informes'")
    expect(trail).to_have_text(['Oficina','Finanzas'])
-   route.get_by_role('link',name='Oficina',exact=True).click()
-   expect(page.get_by_role('heading',name='Oficina',exact=True)).to_be_visible()
-   page.locator('#view').get_by_role('link',name='Agenda',exact=True).click()
+   expect(route.get_by_role('link',name='Oficina',exact=True)).to_have_count(0)
+   page.evaluate("go('oficina')")
+   page.wait_for_function("state.view==='agenda'")
+   expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
    expect(trail).to_have_text(['Oficina','Agenda'])
-   page.evaluate("document.body.classList.add('dark')")
-   expect(trail).to_have_text(['Oficina','Agenda'])
+   page.evaluate("document.body.classList.add('dark');go('facturas')")
+   expect(trail).to_have_text(['Oficina','Finanzas','Ventas'])
+   expect(route.get_by_role('link',name='Finanzas',exact=True)).to_be_visible()
    assert route.evaluate("""nav=>{
     const current=nav.querySelector('[aria-current=page]'), link=nav.querySelector('a');
     return getComputedStyle(current).color!==getComputedStyle(link).color;
@@ -95,8 +97,8 @@ try:
 
    page.evaluate("ESTUDIO_ID='oficina-ficticia';go('documentos')")
    expect(trail).to_have_text(['Oficina','Documentos'])
-   route.get_by_role('link',name='Oficina',exact=True).click()
-   expect(page.locator('#view').get_by_role('link',name='Documentos',exact=True)).to_have_attribute('href','/es/documentos')
+   expect(route.locator('[aria-current=page]')).to_have_text('Documentos')
+   expect(route.get_by_role('link',name='Oficina',exact=True)).to_have_count(0)
    page.evaluate('ESTUDIO_ID=null')
 
    page.evaluate("ModernoPageBreadcrumbs.openGenerator('presupuestos')")

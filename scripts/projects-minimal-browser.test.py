@@ -26,7 +26,9 @@ try:
     if not r.request.url.startswith(origin+'/'):external.append(r.request.url);r.abort();return
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.route('**/*',route);page.goto(origin,wait_until='networkidle')
+   page.wait_for_function("typeof sb!=='undefined' && !!window.ModernoProfileComponent?.mountProjectsOverview")
+   page.evaluate(setup)
    page.evaluate("""()=>{
     window.makeProjects=n=>{
      const base=window.baseProject||structuredClone(state.projects[0]);window.baseProject=base;
@@ -166,14 +168,18 @@ try:
     expect(overview.get_by_role('status')).to_contain_text('Hay coincidencias en proyectos archivados')
     overview.get_by_role('button',name='Archivados',exact=True).click()
     expect(overview.get_by_role('heading',name='Proyectos archivados')).to_be_visible()
+    expect(search).to_have_value('')
     expect(cards).to_have_count(1)
+    expect(cards.first).to_have_attribute('data-project-id','9100')
     action.click()
     overview.get_by_role('menuitem',name='Desarchivar proyecto',exact=True).click()
     expect(cards).to_have_count(0)
+    search.fill('PR-9101')
+    expect(search).to_have_value('PR-9101')
     overview.get_by_role('button',name='Proyectos activos',exact=True).click()
-    expect(cards).to_have_count(1)
-    overview.get_by_role('button',name='Limpiar búsqueda').click()
+    expect(search).to_have_value('')
     expect(cards).to_have_count(3)
+    expect(overview.locator('[data-project-id="9100"]')).to_have_count(1)
 
     page.evaluate("""()=>{
      state.projects.push({...structuredClone(state.projects[0]),id:9900,num:'PR-9900',brand:'em',name:'Otro espacio'});

@@ -515,7 +515,14 @@ try:
                 total = page.locator("[data-finance-filtered-total]")
                 expected_total = total.inner_text()
                 viewport = page.locator("[data-finance-records-viewport]")
-                viewport.evaluate("node=>node.scrollTop=node.scrollHeight")
+                # Compact ledgers scroll in the workspace and leave the records viewport open.
+                position, end = viewport.evaluate("""node=>{
+                    const scroller=getComputedStyle(node).overflowY==='visible'
+                        ? node.getRootNode().host.closest('.main') : node;
+                    scroller.scrollTo({top:scroller.scrollHeight,behavior:'instant'});
+                    return [scroller.scrollTop,scroller.scrollHeight-scroller.clientHeight];
+                }""")
+                assert position > 0 and abs(position - end) <= 1, (width, position, end)
                 expect(records).to_have_count(34)
                 expect(records.last).to_contain_text("F-0101")
                 expect(total).to_have_text(expected_total)
