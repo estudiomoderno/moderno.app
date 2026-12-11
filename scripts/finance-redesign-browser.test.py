@@ -74,10 +74,14 @@ def assert_mobile_layout(page, width):
     toolbar = page.locator("#page-route-bar")
     finder = toolbar.get_by_role("search", name="Buscar en Finanzas")
     search = finder.bounding_box()
-    bar = toolbar.bounding_box()
-    assert search["width"] >= bar["width"] - 2 and search["height"] >= 44, (width, search, bar)
+    bar = toolbar.locator("[data-finance-navbar-divider]").bounding_box()
     actions = toolbar.locator(".finance-navbar-actions")
-    assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
+    assert search["height"] >= 44, (width, search, bar)
+    if bar["width"] <= 448:
+        assert search["width"] >= bar["width"] - 2, (width, search, bar)
+        assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
+    else:
+        assert abs(actions.bounding_box()["y"] - search["y"]) <= 1, (width, search, actions.bounding_box())
     for action in actions.get_by_role("button").all():
         assert_fits(action, width)
         assert action.bounding_box()["height"] >= 44, action.bounding_box()
@@ -182,7 +186,35 @@ try:
             expect(dashboard.locator("[data-finance-kpi-amount]")).to_have_text(
                 ["9.680,00 €", "5.630,00 €", "4.050,00 €", "1.930,00 €", "7.750,00 €"]
             )
-            expect(summary.get_by_text("Presupuestos y venta estimada", exact=True)).to_be_visible()
+            for label in ("Pipeline", "Trazabilidad", "Más análisis"):
+                expect(summary.get_by_text(label, exact=True)).to_have_count(0)
+            toolbar = page.locator("#page-route-bar")
+            divider = toolbar.locator("[data-finance-navbar-divider]")
+            expect(divider).to_have_count(1)
+            header = dashboard.locator('[aria-label="Cabecera del resumen financiero"]')
+            bar_box, header_box = toolbar.bounding_box(), header.bounding_box()
+            line_box = divider.bounding_box()
+            assert line_box["height"] == 1 and abs(line_box["width"] - header_box["width"]) <= 1, line_box
+            search_box = toolbar.get_by_role("search", name="Buscar en Finanzas").bounding_box()
+            assert line_box["y"] - search_box["y"] - search_box["height"] >= 8, (line_box, search_box)
+            assert abs(line_box["x"] - header_box["x"]) <= 1, (line_box, header_box)
+            assert abs(header_box["x"] - dashboard.locator("[data-finance-kpi]").first.bounding_box()["x"]) <= 1
+            expected_gap = 24 if width >= 1024 else 16 if width >= 640 else 12
+            assert abs(header_box["y"] - bar_box["y"] - bar_box["height"] - expected_gap) <= 1, (bar_box, header_box)
+            active_tab = sections.get_by_role("tab", selected=True)
+            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').height") == "2px"
+            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').opacity") == "1"
+            assert len({tab.bounding_box()["y"] for tab in sections.get_by_role("tab").all()}) == 1
+            if width == 1440:
+                picker = header.get_by_role("button", name=re.compile(r"^Periodo del resumen:"))
+                kpi = dashboard.locator("[data-finance-kpi]").last
+                picker_box, kpi_box = picker.bounding_box(), kpi.bounding_box()
+                assert abs(picker_box["x"] + picker_box["width"] - kpi_box["x"] - kpi_box["width"]) <= 1
+                search = toolbar.get_by_role("search", name="Buscar en Finanzas")
+                icon = search.get_by_role("button", name="Buscar").locator("svg")
+                controls = [icon, search.get_by_role("searchbox"), toolbar.get_by_role("button", name="Nuevo presupuesto")]
+                centers = [box["y"] + box["height"] / 2 for box in (control.bounding_box() for control in controls)]
+                assert max(centers) - min(centers) <= 1, centers
             charts = page.locator("[data-finance-summary-charts]")
             chart_panels = [charts.get_by_role("region", name=name, exact=True) for name in (
                 "Ingresos frente a gastos", "Cobros de facturas emitidas en el periodo",

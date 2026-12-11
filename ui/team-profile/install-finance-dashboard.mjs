@@ -43,7 +43,8 @@ const headerOpen = between(shell, '    <div className="bg-background', '        
   .replace('Retail Pulse', 'Resumen financiero')
   .replace('Monday, Aug 04, 2025', '{sourceLabel}')
   .replace(between(shell, '            <span\n              aria-hidden\n              className="bg-muted-foreground/40 hidden size-1 shrink-0 rounded-full md:block"', '          </div>\n          <HeaderActions'), '')
-  .replaceAll('sm:', '@min-[34rem]:');
+  .replaceAll('sm:', '@min-[34rem]:')
+  .replace('pb-1 @min-[34rem]:flex-row @min-[34rem]:items-center', 'pb-1 @min-[28rem]:flex-row @min-[28rem]:items-center');
 const actionOpen = between(actions, '    <div className="flex shrink-0', '      <DateRangePicker');
 const trigger = between(dateRange, '      <PopoverTrigger', '      <PopoverContent')
   .replace('            variant="outline"', '            variant="outline"\n            aria-label={`Periodo del resumen: ${committedRange.label}`}\n            data-finance-period-trigger')
@@ -126,7 +127,6 @@ ${pageOpen.replace('<main', '<div').replace('min-h-svh', 'min-w-0').replace('pag
         </header>
         <MetricGrid metrics={metrics} />
         <slot name="analytics" />
-        <slot name="details" />
       </div>
     </div>
     </div>

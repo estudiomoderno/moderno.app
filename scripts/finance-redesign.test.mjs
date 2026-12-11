@@ -7,6 +7,7 @@ const html=await readFile(new URL('../app/index.html',import.meta.url),'utf8');
 const navigation=await readFile(new URL('../app/page-breadcrumbs.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../app/brand/finance-ui.css',import.meta.url),'utf8');
 const component=await readFile(new URL('../ui/team-profile/finance-grid.tsx',import.meta.url),'utf8');
+const componentCss=await readFile(new URL('../ui/team-profile/component.css',import.meta.url),'utf8');
 const bridge=await readFile(new URL('../app/finance-grid.js',import.meta.url),'utf8');
 const iconPlaceholder=await readFile(new URL('../ui/team-profile/icon-placeholder.tsx',import.meta.url),'utf8');
 
@@ -34,10 +35,12 @@ test('summary period helpers normalize legacy dates without mutating records',()
  assert.equal(JSON.stringify(legacy),before);
 });
 
-test('summary separates actual, collected, outstanding, expenses and projected figures',()=>{
+test('summary presents five indicators and chart data without the secondary report blocks',()=>{
  const block=html.slice(html.indexOf('function vInformes('),html.indexOf('function vDocs('));
- for(const label of ['Facturado','Cobrado','Pendiente de cobro','Gastos','Resultado económico','Venta estimada actual','Presupuestos pendientes'])assert.match(block,new RegExp(label));
- assert.doesNotMatch(block,/retLabel\(|IVA acumulada|IRPF acumulada/);
+ for(const label of ['Facturado','Cobrado','Pendiente de cobro','Gastos','Resultado económico'])assert.match(block,new RegExp(label));
+ assert.doesNotMatch(block,/retLabel\(|IVA acumulada|IRPF acumulada|Pipeline|Trazabilidad|Más análisis/);
+ assert.match(block,/data-finance-summary-charts=/);
+ assert.match(block,/financeSummaryCharts\(range,entries,periodEntries,ventaEstimada\(\)\.rows\)/);
  assert.match(block,/data-ai-panel-ready="true"/);
 });
 
@@ -56,7 +59,7 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
 test('Finance navigation styles cover desktop, tablet, mobile and reduced motion',()=>{
  assert.match(css,/@media screen and \(max-width: 900px\)/);
  assert.match(css,/@media screen and \(max-width: 600px\)/);
- assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
+ assert.match(componentCss,/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
  assert.match(css,/--finance-assistant-width:\s*0px/);
 });
 

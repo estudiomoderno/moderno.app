@@ -6929,17 +6929,8 @@ function vInformes(){
     if(payments.length)return sum+payments.reduce((total,payment)=>total+(+payment.amount||0),0);
     return entry.status==="cobr"&&financeInRange(entry.date,range)?sum+aCobrar(entry):sum;
   },0);
-  const quotes=byBrand(state.quotes||[]).filter(quote=>financeInRange(quote.date,range));
-  const accepted=quotes.filter(quote=>(quote.status||"pend")==="acc").reduce((sum,quote)=>sum+(+quote.total||0),0);
-  const pendingQuotes=quotes.filter(quote=>(quote.status||"pend")==="pend").reduce((sum,quote)=>sum+(+quote.total||0),0);
-  const V=ventaEstimada();
-  const charts=financeSummaryCharts(range,entries,periodEntries,V.rows);
+  const charts=financeSummaryCharts(range,entries,periodEntries,ventaEstimada().rows);
   const years=[...new Set([...entries.map(entry=>+financeDateISO(entry.date).slice(0,4)).filter(Boolean),new Date().getFullYear()])].sort((a,b)=>b-a);
-  const projs=byBrand(state.projects.filter(project=>!project.tpl&&(project.rooms||[]).length));
-  const margins=projs.map(project=>{let sale=0,cost=0;(project.rooms||[]).forEach(room=>room.sections.forEach(section=>section.items.forEach(item=>{sale+=item.price*(item.qty||1);cost+=(item.cost||item.price)*(item.qty||1);})));return {project,sale,cost,margin:sale-cost,pct:sale?(sale-cost)/sale*100:0};}).filter(row=>row.sale>0).sort((a,b)=>b.margin-a.margin);
-  const suppliers={};projs.forEach(project=>(project.rooms||[]).forEach(room=>room.sections.forEach(section=>section.items.forEach(item=>{const key=item.supplier||"Sin proveedor";suppliers[key]=suppliers[key]||{count:0,total:0};suppliers[key].count++;suppliers[key].total+=item.price*(item.qty||1);}))))
-  const clients={};byBrand(state.invoices||[]).filter(invoice=>financeInRange(invoice.date,range)).forEach(invoice=>{clients[invoice.client||"Sin cliente"]=(clients[invoice.client||"Sin cliente"]||0)+(+invoice.total||0);});
-  const projectRows=state.financeProjectsExpanded?V.rows:V.rows.slice(0,6);
   const sourceLabel=state.brandFilter&&state.brandFilter!=="all"?(BRAND[state.brandFilter]?.name||"Espacio seleccionado"):"Todos los espacios";
   const dashboard={sourceLabel,period:{value:range.mode,label:range.label},options:[
     ...years.map(year=>({value:"year:"+year,label:String(year)})),
@@ -6961,22 +6952,6 @@ function vInformes(){
       <dl>${dashboard.metrics.map(metric=>`<div><dt>${escape(metric.title)}</dt><dd>${escape(metric.value)}</dd></div>`).join("")}</dl>
     </div>
     <div slot="analytics" class="finance-summary-charts" data-finance-summary-charts="${escape(JSON.stringify(charts))}"><p role="status">Cargando gráficos…</p></div>
-    <div slot="details" class="finance-summary-details">
-    <section class="finance-overview-grid" aria-label="Presupuestos y proyección">
-      <article class="finance-panel finance-pipeline"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Pipeline</p><h2>Presupuestos y venta estimada</h2></div></div>
-        <dl><div><dt>Presupuestado aceptado</dt><dd>${fmt(accepted)}</dd></div><div><dt>Presupuestos pendientes</dt><dd>${fmt(pendingQuotes)}</dd></div><div><dt>Venta estimada actual</dt><dd>${fmt(V.total)}</dd></div><div><dt>Previsto por facturar</dt><dd>${fmt(V.previsto)}</dd></div></dl>
-        <p>La venta estimada es una proyección de proyectos activos; no se presenta como saldo bancario ni como ingreso cobrado.</p>
-      </article>
-    </section>
-    <section class="finance-panel finance-projects" aria-labelledby="finance-projects-title"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Trazabilidad</p><h2 id="finance-projects-title">Desglose por proyecto activo</h2></div><p>${V.rows.length} proyecto${V.rows.length===1?"":"s"} con actividad financiera</p></div>
-      ${projectRows.length?`<div class="finance-table-wrap"><table class="finance-table"><thead><tr><th>Proyecto</th><th>Facturado</th><th>Previsto</th><th>Venta estimada</th></tr></thead><tbody>${projectRows.map(row=>`<tr tabindex="0" onclick="state.projTab='fin';go('proyecto',${row.p.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><td><b>${row.p.num} · ${row.p.name}</b><small>${row.p.client||"Sin cliente"}</small></td><td>${fmt(row.facturado)}</td><td>${fmt(row.previsto)}</td><td><b>${fmt(row.total)}</b></td></tr>`).join("")}</tbody></table></div>${V.rows.length>6?`<button type="button" class="finance-more" onclick="state.financeProjectsExpanded=!state.financeProjectsExpanded;render()">${state.financeProjectsExpanded?"Ver menos proyectos":"Ver todos los proyectos"}</button>`:""}`:`<div class="finance-empty"><b>Sin actividad estimada</b><span>Los proyectos con facturas o hitos previstos aparecerán aquí.</span></div>`}
-    </section>
-    <details class="finance-secondary"><summary>Más análisis</summary><div class="finance-secondary-grid">
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Rentabilidad</p><h2>Margen por proyecto</h2></div></div>${margins.length?margins.slice(0,6).map(row=>`<button class="finance-ranking" onclick="openProject(${row.project.id})"><span><b>${row.project.num} · ${row.project.name}</b><small>${row.pct.toFixed(0)} % de margen</small></span><strong>${fmt(row.margin)}</strong></button>`).join(""):`<div class="finance-empty"><span>Añade costes propios para calcular el margen.</span></div>`}</article>
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Relaciones</p><h2>Clientes del periodo</h2></div></div>${Object.entries(clients).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,total])=>`<div class="finance-ranking"><span><b>${name}</b><small>Facturación emitida</small></span><strong>${fmt(total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin facturas para este periodo.</span></div>`}</article>
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Compras</p><h2>Proveedores en proyectos activos</h2></div></div>${Object.entries(suppliers).sort((a,b)=>b[1].total-a[1].total).slice(0,6).map(([name,value])=>`<div class="finance-ranking"><span><b>${name}</b><small>${value.count} producto${value.count===1?"":"s"}</small></span><strong>${fmt(value.total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin productos especificados.</span></div>`}</article>
-    </div></details>
-    </div>
     </div>
   </section>`;
 }

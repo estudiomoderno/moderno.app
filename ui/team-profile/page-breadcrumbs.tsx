@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {Button} from './vendor/reui/button';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from './vendor/reui/input-group';
+import {Separator} from './vendor/reui/separator';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {
  ChartNoAxesCombinedIcon,
@@ -74,8 +75,8 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
   return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[current]);
  return <div className="flex w-full min-w-0 flex-col gap-2 font-sans">
-  {/* ReUI navbar-1 header with its line Tabs and the Finance action group. */}
-  <header className="finance-navbar border-border bg-background flex w-full shrink-0 flex-col gap-3 border-b">
+  {/* ReUI Base Nova c-tabs-8 line variant, oriented horizontally for Finance. */}
+  <header className="finance-navbar bg-background flex w-full shrink-0 flex-col gap-2">
    <div className="finance-navbar-row flex min-h-9 min-w-0 items-center justify-between">
     <Tabs value={current??null} data-horizontal="" className="min-w-0 max-w-full" onValueChange={(value,details)=>{
      if(typeof value==='string'&&onNavigate(value)===false)details.cancel();
@@ -85,7 +86,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
        {finance.map(item=>{
         const Icon=financeIcons[item.view as keyof typeof financeIcons]??LayoutGridIcon;
         return <TabsTrigger key={item.view} value={item.view} data-finance-view={item.view}
-         aria-current={current===item.view?'page':undefined} className="gap-2 px-2.5 motion-reduce:transition-none motion-reduce:after:transition-none"
+         aria-current={current===item.view?'page':undefined} className="shrink-0 gap-2 motion-reduce:transition-none motion-reduce:after:transition-none"
          onFocus={event=>revealTab(event.currentTarget)}>
          <Icon className="size-4" aria-hidden="true" />{item.label}
         </TabsTrigger>;
@@ -107,6 +108,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
      </div>
     </div>
    </div>
+   <Separator data-horizontal="" data-finance-navbar-divider />
   </header>
   {budgetMode && <Tabs value={budgetMode} data-horizontal="" onValueChange={value=>onBudgetMode?.(String(value))}>
    <TabsList variant="line" aria-label="Vistas de presupuestos" className="finance-subsections max-w-full">
