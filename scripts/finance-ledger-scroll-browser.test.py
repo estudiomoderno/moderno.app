@@ -62,7 +62,7 @@ books = [
 
 def assert_workspace_edge(page, viewport, host, width):
     main = page.locator(".main").filter(has=host)
-    edge = main.evaluate("node=>node.getBoundingClientRect().left+node.clientWidth")
+    edge = main.evaluate("node=>node.getBoundingClientRect().right")
     box = viewport.bounding_box()
     assert abs(box["x"] + box["width"] - edge) <= 2, (width, edge, box)
     assert main.evaluate("node=>node.scrollHeight-node.clientHeight<=2")

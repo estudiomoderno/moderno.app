@@ -30,7 +30,7 @@
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
   margin:0!important;padding:8px 0 40px;padding-top:8px!important;overflow:auto;border:0;border-radius:0;
-  overscroll-behavior:contain;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
+  overscroll-behavior:contain;scrollbar-gutter:auto;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
  }
  html body.reui-shell-live:not(.project-studio-active) #moderno-reui-shell .main {
   padding-inline-end:var(--workspace-content-end)!important;
