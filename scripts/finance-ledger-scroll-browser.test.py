@@ -192,10 +192,18 @@ try:
                       const host=document.querySelector('[data-finance-grid-book='+book+']');
                       const card=host?.shadowRoot?.querySelector('[data-finance-ledger]');
                       const main=host?.closest('.main');
-                      if(!card||!main)return false;
+                      if(!card?.style.getPropertyValue('--finance-ledger-height')||!main)return false;
                       const bottom=Math.min(innerHeight,main.getBoundingClientRect().bottom)-parseFloat(getComputedStyle(main).paddingBottom);
+                      if(card.hasAttribute('data-compact-ledger')){
+                        const records=card.querySelector('.finance-ledger-records');
+                        return records.getBoundingClientRect().height>=127&&card.getBoundingClientRect().bottom>=bottom-3;
+                      }
                       return Math.abs(card.getBoundingClientRect().bottom-bottom)<=3;
                     }""", arg=book)
+                    if width < 900:
+                        card.get_by_role("button", name=re.compile(r"^Opciones de ")).first.click()
+                        expect(page.get_by_role("menu")).to_be_visible()
+                        page.keyboard.press("Escape")
 
             assert not writes, writes
             assert not errors, errors
