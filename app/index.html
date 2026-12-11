@@ -4528,6 +4528,7 @@ drawBrandSwitch();
 
 function render(){
   globalThis.ModernoUnsavedChanges?.validate();
+  globalThis.ModernoExpenseSheet?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
   globalThis.quotePartsPanel?.validate();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
@@ -9821,6 +9822,7 @@ function saveClient(editIdx=-1){
     if(ctx==="draft" && state.draft){ state.draft.clientIdx = state.clients.length-1; render(); }
     if(ctx==="projectedit"){ projectClientCreateReturn(data.name); }
     if(ctx==="newproject"){ setTimeout(()=>newProject(data.name),120); }
+    if(ctx==="expense-sheet")ModernoExpenseSheet.resume(data.name);
     if(ctx==="gasto"){ setTimeout(()=>{ entryModal('out'); setTimeout(()=>{ enRestore(); const el=document.getElementById('enSup'); if(el) el.value=data.name; },60); },120); }
   }
 }
@@ -9931,6 +9933,7 @@ function esToIso(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s||""); retur
 function isoToEs(s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m? `${m[3]}/${m[2]}/${m[1]}` : ""; }
 function entryModal(kind){
   const ed = state._entryEdit!=null ? state.entries.find(x=>x.id===state._entryEdit) : null;
+  if(kind==="out"&&!ed)return ModernoExpenseSheet.open();
   enFile=ed?(ed.file||null):null; enBase=ed?(ed.base??null):null; enIva=ed?(ed.iva??null):null;
   const sups = state.clients.filter(c=>c.type==="Proveedor"||c.type==="Contratista"||c.type==="Técnico");
   modal(`<h3>${ed?"Editar":"Nuevo"} ${kind==="in"?"ingreso":"gasto"}</h3>
@@ -10037,6 +10040,12 @@ function attachEntryFile(f){
   if(_fb) _fb.innerHTML=`<div class="entry" style="background:var(--card);margin-top:10px">📎 ${f.name}<span class="chip neutral" style="margin-left:auto">Subiendo…</span></div>`;
   try{ subeAdjunto(f, enFile); }catch(_e){ toast("No pude iniciar la subida — reintenta"); }
 }
+function expenseInvoiceFilename(file){
+  const base=file.name.replace(/\.[^.]+$/,"");
+  const nums=(base.match(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g)||[]).map(t=>{ let s=t.replace(/\s/g,""); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return +s; }).filter(n=>isFinite(n)&&n>0&&n<1e7&&!/^(19|20)\d{2}$/.test(String(n)));
+  const words=base.replace(/\b(factura|fra\.?|invoice|recibo|ticket|n[ºo]\.?|num\.?|base|total|iva|importe|pagada?|pendiente)\b/ig,"").replace(/[-_]+/g," ").replace(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g,"").replace(/\s+/g," ").trim();
+  return {words:words.charAt(0).toUpperCase()+words.slice(1),total:nums.length?Math.max(...nums):0};
+}
 function autoReadInvoice(f){
   if(!dzFileOk(f)) return;
   enFile = {name:f.name, type:f.type, url:null, data:null, subiendo:true};
@@ -10044,14 +10053,11 @@ function autoReadInvoice(f){
   if(_fb) _fb.innerHTML=`<div class="entry" style="background:var(--card);margin-top:10px">\u23f3 ${f.name}<span class="chip neutral" style="margin-left:auto">Subiendo\u2026</span></div>`;
   toast("\ud83d\udcce "+f.name+" \u2014 leyendo y subiendo a la nube\u2026");
   try{ subeAdjunto(f, enFile); }catch(_e){ toast("No pude iniciar la subida \u2014 reintenta"); }
-  const base = f.name.replace(/\.[^.]+$/,"");
-  const nums=(base.match(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g)||[]).map(t=>{ let s=t.replace(/\s/g,""); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return +s; }).filter(n=>isFinite(n)&&n>0&&n<1e7&&!/^(19|20)\d{2}$/.test(String(n)));
-  const words = base.replace(/\b(factura|fra\.?|invoice|recibo|ticket|n[ºo]\.?|num\.?|base|total|iva|importe|pagada?|pendiente)\b/ig,"").replace(/[-_]+/g," ").replace(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g,"").replace(/\s+/g," ").trim();
-  if(words) document.getElementById("enC").value = words.charAt(0).toUpperCase()+words.slice(1);
+  const {words,total}=expenseInvoiceFilename(f);
+  if(words)document.getElementById("enC").value=words;
   const supEl = document.getElementById("enSup"); const hit = matchSupplier(words);
   if(supEl){ if(hit) supEl.value=hit.name; else if(words){ const g=words.split(" ")[0]; supEl.value=g.charAt(0).toUpperCase()+g.slice(1); } }
   /* el importe del nombre es el TOTAL de la factura (IVA incluido); si hay varios, el mayor; sin número, se deja vacío */
-  const total = nums.length ? Math.max(...nums) : 0;
   document.getElementById("enA").value = total ? total.toFixed(2) : "";
   if(total){ const _r=enVatRate(); enBase = Math.round(total/(1+_r/100)*100)/100; enIva = Math.round((total-enBase)*100)/100; } else { enBase=null; enIva=null; }
   drawEnBk();
@@ -11934,7 +11940,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-expense-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -13843,7 +13849,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
-<script src="/page-breadcrumbs.js?v=2031"></script>
+<script src="/expense-sheet.js?v=1"></script>
+<script src="/page-breadcrumbs.js?v=2032"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2085">
 <script src="/finance-grid.js?v=2085"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
@@ -13862,7 +13869,7 @@ shoppingRoomAddEnhance();
 <link rel="stylesheet" href="/brand/secretario.css?v=2083">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2083"></script>
+<script src="/secretario-ui.js?v=2084"></script>
 <script src="/secretario-corner.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/project-studio.css?v=2083">
 <script src="/project-task-detail.js?v=2083"></script>

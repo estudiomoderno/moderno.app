@@ -209,7 +209,7 @@ var ModernoSecretary=(()=>{
     appendMessage('assistant','He abierto «'+label+'».');
   }
   const expenseObserver=new MutationObserver(()=>{
-    if(!expenseOverlay||expenseOverlay.classList.contains('open'))return;
+    if(!expenseOverlay||(expenseOverlay.matches('[data-expense-sheet]')?expenseOverlay.isConnected:expenseOverlay.classList.contains('open')))return;
     stopExpenseOverlay();refresh();
     if(home)composer?.focus({preventScroll:true});
   });
@@ -218,16 +218,21 @@ var ModernoSecretary=(()=>{
     expenseObserver.disconnect();expenseOverlay=null;document.body.classList.remove('secretary-expense-open');
   }
   function observeExpenseOverlay(){
+    const sheet=document.querySelector('[data-expense-sheet]');
     const overlay=document.getElementById('overlay');
-    if(!overlay?.classList.contains('open'))return;
-    expenseOverlay=overlay;expenseObserver.observe(overlay,{attributes:true,attributeFilter:['class']});
+    if(!sheet&&!overlay?.classList.contains('open'))return;
+    expenseOverlay=sheet||overlay;
+    if(sheet)expenseObserver.observe(sheet.parentElement,{childList:true});
+    else expenseObserver.observe(overlay,{attributes:true,attributeFilter:['class']});
     document.body.classList.add('secretary-expense-open');
   }
   function openFinanceGenerator(view,fromOwner=owner()){
     if(!checkIdentity()||identity!==fromOwner||!ready()||!desktopFinance()||!canView(view)||financeTransition)return;
     if(busyEditor(view,undefined,()=>openFinanceGenerator(view,fromOwner)))return;
-    if(!window.ModernoPageBreadcrumbs?.openGenerator(view))return;
-    if(view==='contabilidad')observeExpenseOverlay();
+    if(view==='contabilidad'){
+      if(!window.ModernoExpenseSheet?.open({besideSecretary:true}))return;
+      observeExpenseOverlay();
+    }else if(!window.ModernoPageBreadcrumbs?.openGenerator(view))return;
     refresh();
     if(view!=='contabilidad'){
       const heading=document.querySelector('#view .finance-document-editor h1');

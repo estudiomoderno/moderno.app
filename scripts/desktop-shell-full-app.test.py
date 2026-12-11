@@ -188,7 +188,7 @@ def check_finances(page,width):
   active=page.locator('#page-route-bar [data-finance-view="'+view+'"][aria-current=page]')
   active.wait_for(state='visible')
   if view in ['informes','presupuestos','facturas','contabilidad','prevision']:
-   action='Nueva factura' if view=='facturas' else ('Nueva factura recibida' if view=='contabilidad' else 'Nuevo presupuesto')
+   action='Nueva factura' if view=='facturas' else ('Nuevo gasto' if view=='contabilidad' else 'Nuevo presupuesto')
    expect(page.locator('#page-route-bar').get_by_role('button',name=action,exact=True)).to_be_visible()
  # Both invoice/quote drafts use the shared warning; cancel keeps the same data and selected tab.
  for view,kind in [('facturas','factura'),('presupuestos','presupuesto')]:

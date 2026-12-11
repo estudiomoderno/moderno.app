@@ -43,8 +43,8 @@ var ModernoPageBreadcrumbs=(()=>{
   if(state.view==='facturas')render();else go('facturas');setTimeout(safeRefresh,0);return state.view==='facturas';
  }
  function newExpense(){
-  if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de registrar una factura.');return false;}
-  entryModal('out');return true;
+  if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de registrar un gasto.');return false;}
+  return ModernoExpenseSheet.open();
  }
  function openGenerator(view){
   if(!canView(view))return false;
@@ -56,7 +56,7 @@ var ModernoPageBreadcrumbs=(()=>{
  function createDocument(){return openGenerator(['informes','prevision'].includes(state.view)?'presupuestos':state.view);}
  function createLabel(){
   if(state.view==='facturas')return 'Nueva factura';
-  if(state.view==='contabilidad')return 'Nueva factura recibida';
+  if(state.view==='contabilidad'&&ModernoExpenseSheet.allowed())return 'Nuevo gasto';
   if(['informes','presupuestos','prevision'].includes(state.view))return 'Nuevo presupuesto';
   return '';
  }

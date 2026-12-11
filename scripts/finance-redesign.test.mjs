@@ -17,7 +17,7 @@ test('Finance exposes exactly the five existing sections in the approved order',
  assert.deepEqual([...match[1].matchAll(/view:'([^']+)'/g)].map(item=>item[1]),['informes','facturas','contabilidad','presupuestos','prevision']);
  assert.deepEqual([...match[1].matchAll(/label:'([^']+)'/g)].map(item=>item[1]),['Resumen','Ventas','Gastos','Presupuestos','Previsión']);
  assert.match(navigation,/if\(state\.view==='facturas'\)return 'Nueva factura'/);
- assert.match(navigation,/if\(state\.view==='contabilidad'\)return 'Nueva factura recibida'/);
+ assert.match(navigation,/if\(state\.view==='contabilidad'&&ModernoExpenseSheet\.allowed\(\)\)return 'Nuevo gasto'/);
  assert.match(navigation,/\['informes','presupuestos','prevision'\]\.includes\(state\.view\).*'Nuevo presupuesto'/s);
 });
 
