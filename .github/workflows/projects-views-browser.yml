@@ -101,6 +101,7 @@ on:
       - scripts/finance-redesign-browser.test.py
       - scripts/finance-summary-scope-browser.test.py
       - scripts/finance-navigation-scroll-browser.test.py
+      - scripts/finance-forecast-browser.test.py
       - scripts/finance-ledger-scroll-browser.test.py
       - scripts/office-navigation-recovery-browser.test.py
       - scripts/expense-sheet-browser.test.py
@@ -289,6 +290,7 @@ jobs:
             python scripts/finance-redesign-browser.test.py
             python scripts/finance-summary-scope-browser.test.py
             python scripts/finance-navigation-scroll-browser.test.py
+            python scripts/finance-forecast-browser.test.py
           fi
 
       - name: Validar editor compartido y PDF A4 con documentos ficticios

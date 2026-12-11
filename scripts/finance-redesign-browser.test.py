@@ -289,7 +289,7 @@ try:
                 for kpi in dashboard.locator("[data-finance-kpi]").all():
                     assert_fits(kpi, width)
 
-            if output and width in (1440, 390):
+            if output and width in (1440, 768, 390):
                 page.screenshot(path=str(output / f"finance-summary-light-{width}.png"), full_page=True)
 
             page.locator('[data-finance-view="facturas"]').click()
