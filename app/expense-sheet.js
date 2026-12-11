@@ -1,7 +1,6 @@
 /* New expenses use the existing accounting rows and confirmed save path. */
 var ModernoExpenseSheet = (() => {
   'use strict';
-  const maxBytes = 50 * 1024 * 1024;
   let active = null;
 
   function allowed() {
@@ -26,7 +25,7 @@ var ModernoExpenseSheet = (() => {
   }
   function validateFile(file) {
     if (!file || !(/^image\//.test(file.type) || file.type === 'application/pdf' || /\.(pdf|png|jpe?g|webp|heic)$/i.test(file.name))) return 'Selecciona un PDF o una imagen.';
-    if (file.size === 0 || file.size > maxBytes) return 'El justificante debe ocupar entre 1 byte y 50 MB.';
+    if (file.size === 0) return 'El justificante está vacío. Elige otro archivo.';
   }
   async function readFile(file) {
     const hints = expenseInvoiceFilename(file);
@@ -183,7 +182,7 @@ var ModernoExpenseSheet = (() => {
     panel.props = { initial: { concept: '', supplier: '', amount: '', vat: String(state.account.vat ?? 21), date: esToIso(hoyEs()),
       retention: String(retPct()), withRetention: false, project: 'none', brand, recurrence: 'none', status: 'pend' },
       format: fmt, breakdown, retentionLabel: state.irpf ? retLabel() : '', currency: projectCurrencySymbol(),
-      attachmentMax: maxBytes, canCreateSupplier: canView('agenda'), validateFile, readFile, finalFocus: origin, besideSecretary,
+      canCreateSupplier: canView('agenda'), validateFile, readFile, finalFocus: origin, besideSecretary,
       onClose: () => { if (!panel.writing) close(panel); }, onNewSupplier: select => queueMicrotask(() => addSupplier(panel, select)),
       onSave: (fields, file) => save(panel, fields, file),
     };

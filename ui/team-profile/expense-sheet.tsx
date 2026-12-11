@@ -18,7 +18,7 @@ type Reading = { fields: Partial<ExpenseFields>; message: string }
 type Breakdown = { base: number; vatAmount: number; retentionAmount: number; total: number } | null
 type Props = {
   container: HTMLElement; visible: boolean; initial: ExpenseFields; suppliers: string[]; brands: Option[]; projects: Option[];
-  retentionLabel: string; currency: string; attachmentMax: number; canCreateSupplier: boolean; besideSecretary: boolean;
+  retentionLabel: string; currency: string; canCreateSupplier: boolean; besideSecretary: boolean;
   validateFile: (file: File) => string | undefined; finalFocus: HTMLElement | null;
   format: (value: number) => string; breakdown: (fields: ExpenseFields) => Breakdown;
   readFile: (file: File) => Promise<Reading>; onClose: () => void;
@@ -29,7 +29,7 @@ type Props = {
 const recurrence = [{ value: 'none', label: 'No' }, { value: 'mensual', label: 'Mensual' }, { value: 'anual', label: 'Anual' }]
 const statuses = [{ value: 'pend', label: 'Pendiente' }, { value: 'cobr', label: 'Pagado' }]
 
-export function ExpenseSheet({ visible, initial, suppliers, brands, projects, currency, retentionLabel, container, attachmentMax,
+export function ExpenseSheet({ visible, initial, suppliers, brands, projects, currency, retentionLabel, container,
   validateFile, finalFocus, canCreateSupplier, besideSecretary, readFile, format, breakdown, onClose, onNewSupplier, onSave }: Props) {
   const formId = useId()
   const [values, setValues] = useState(initial)
@@ -66,7 +66,7 @@ export function ExpenseSheet({ visible, initial, suppliers, brands, projects, cu
     }
   }
   const [{ files, errors, isDragging }, upload] = useFileUpload({
-    accept: '.pdf,image/*,.heic', maxFiles: 1, multiple: false, maxSize: attachmentMax, validateFile, onFilesChange: attachmentChanged,
+    accept: '.pdf,image/*,.heic', maxFiles: 1, multiple: false, maxSize: Infinity, validateFile, onFilesChange: attachmentChanged,
   })
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
