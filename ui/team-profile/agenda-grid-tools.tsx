@@ -142,7 +142,7 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
         {count>0&&<Badge variant="outline" radius="full" className="tabular-nums max-sm:hidden">{count}</Badge>}
       </Button>} />
     <Select value={category} items={categories.map(value=>({value,label:spanishType(value)}))}
-      onValueChange={value=>{if(value)onFilter(String(value),search)}}>
+      onValueChange={value=>{if(value && value!==category)onFilter(String(value),"")}}>
       <SelectTrigger aria-label="Tipo de contacto"><SelectValue /></SelectTrigger>
       <SelectContent container={container} alignItemWithTrigger={false} align="start">
         {categories.map(value=><SelectItem key={value} value={value}>{spanishType(value)}</SelectItem>)}

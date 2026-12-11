@@ -6,6 +6,7 @@ import {
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
 } from 'lucide-react';
 import type { ProjectTools } from '../team-profile/project-tool-icons';
+import type { ProjectRow, ProjectSearchResultsProps } from '../team-profile/projects-overview';
 import type { OfficeCrumb } from './office-breadcrumb';
 export { projectToolIcons } from '../team-profile/project-tool-icons';
 export { OfficeBreadcrumb } from './office-breadcrumb';
@@ -48,9 +49,16 @@ export type Route = {
 export type Project = {
   id: string;
   title: string;
-  updatedLabel: string;
-  search: string;
-  href: string;
+};
+
+export type ProjectSearch = {
+  scope: string;
+  rows: (query: string) => ProjectRow[];
+  open: (id: number) => void;
+  mount: (host: HTMLElement, onError: () => void) => {
+    update: (props: Omit<ProjectSearchResultsProps, 'container'|'resolveCover'>) => void;
+    unmount: () => void;
+  } | null;
 };
 
 export type Workspace = {
@@ -60,12 +68,11 @@ export type Workspace = {
   workspaceRoutes: Route[];
   officeRoutes: Route[];
   resources: Route[];
-  projects: Project[];
   recent: Project[];
   projectId: string;
+  projectSearch: ProjectSearch | null;
   projectTools?: ProjectTools;
   officeTrail?: OfficeCrumb[];
-  officeHome?: Route;
   navigateCrumb: (view: string) => void;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
   commands: { label: string; run: () => void }[];
@@ -123,12 +130,12 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   const main: NavItem[] = [];
   if (projects.length) main.push({
     id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
-    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects, search: requestSearch,
+    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects, search: workspace.projectSearch ? requestSearch : undefined,
   });
   if (office.length) main.push({
     id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
-    isActive: Boolean(workspace.officeHome?.current) || office.some(route => route.current),
-    children: [...(workspace.officeHome ? [child(workspace.officeHome)] : []), ...office.map(child)],
+    isActive: office.some(route => route.current),
+    children: office.map(child),
   });
   if (mail) main.push(leaf(mail));
   if (calendar) main.push(leaf(calendar));

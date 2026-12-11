@@ -37,6 +37,7 @@
 @source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
+@source "./licensed/finance-invoice-tiles/*.tsx";
 @source "./finance-responsive.tsx";
 @source "./service-catalog.tsx";
 @source "./catalog-picker.tsx";
@@ -143,14 +144,25 @@
 /* Keep the stock line indicator and focus ring within the scrollable row. */
 .finance-navbar {container-type:inline-size}
 .finance-navbar-row {column-gap:1rem}
-.finance-navbar-row>[data-slot=tabs] {align-self:end}
-.finance-sections {overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0 3px 2px}
+.finance-sections {overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 3px}
 .finance-sections::-webkit-scrollbar {display:none}
 .finance-navbar-controls {flex:0 1 34rem}
 .finance-navbar-search {flex:1 1 17rem}
 .finance-subsections {margin-bottom:4px}
+.finance-ledger[data-finance-ledger] {height:max(320px,var(--finance-ledger-height,420px))}
+.finance-ledger[data-finance-ledger] > :is(.finance-ledger-header,[data-finance-overview]) {flex-shrink:0}
+.finance-ledger-records > :has(> [data-slot=data-grid-scroll-area]) {height:100%}
+.finance-ledger[data-ledger-edge] {overflow:visible}
+.finance-ledger[data-ledger-edge] .finance-ledger-records {margin-inline-end:calc(-1 * var(--finance-ledger-end-gutter))}
+.finance-ledger[data-ledger-edge] .finance-ledger-records [data-slot=data-grid-table-viewport] {padding-inline-end:var(--finance-ledger-end-gutter)}
+.finance-ledger[data-ledger-edge] .finance-card-list {padding-inline-end:calc(var(--finance-ledger-end-gutter) + .5rem)}
+.finance-ledger[data-finance-ledger][data-compact-ledger] {height:auto;min-height:var(--finance-ledger-height)}
+.finance-ledger[data-compact-ledger] [data-finance-records-viewport] {height:auto;overflow:visible}
+.invoice-tile-amount[data-tone=due] {color:var(--destructive)}
+.invoice-tile-amount[data-tone=paid] {color:var(--success-foreground)}
+.dark .invoice-tile-amount[data-tone=paid] {color:var(--success)}
 @container (max-width: 54rem) {
- .finance-navbar-row {flex-wrap:wrap;row-gap:8px;padding-bottom:8px}
+ .finance-navbar-row {flex-wrap:wrap;row-gap:8px}
  .finance-navbar-row>[data-slot=tabs] {width:100%}
  .finance-navbar-controls {flex:1 1 100%;flex-wrap:wrap}
  .finance-navbar-search {flex-basis:10rem}
@@ -162,20 +174,24 @@
 }
 
 @media (max-width:900px) {
- .finance-navbar-row{flex-wrap:wrap;row-gap:8px;padding-bottom:8px}
+ .finance-navbar-row{flex-wrap:wrap;row-gap:8px}
  .finance-navbar-row>[data-slot=tabs]{width:100%}
  .finance-sections [data-finance-view]{height:44px}
  .finance-sections [data-slot=tabs-list]{height:50px}
- .finance-navbar-controls{display:grid;grid-template-columns:minmax(0,1fr)}
  .finance-navbar-search{min-height:44px}
  .finance-navbar-search input{font-size:16px}
  .finance-navbar-search button{min-height:36px}
- .finance-navbar-actions{width:100%;margin-inline-start:0}
  .finance-navbar-actions>button{min-height:44px}
- .finance-navbar-actions>button:not([title]){flex:1;height:auto}
+ .finance-navbar-actions>button:not([title]){height:auto}
  .finance-navbar-actions>button[title]{min-width:44px}
  .finance-subsections{width:100%;height:auto!important;min-height:44px;margin-bottom:3px}
  .finance-subsections button{min-height:38px;min-width:0;white-space:normal;text-wrap:balance}
+
+ @container (max-width:28rem) {
+  .finance-navbar-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+  .finance-navbar-actions{width:100%;margin-inline-start:0}
+  .finance-navbar-actions>button:not([title]){flex:1}
+ }
 
  .finance-ledger[data-mobile] .finance-ledger-header{flex-direction:column;align-items:stretch;gap:6px;padding:12px}
  .finance-ledger[data-mobile] .finance-ledger-header [data-slot=card-title]{white-space:normal;overflow-wrap:anywhere}
@@ -185,9 +201,6 @@
  .finance-mobile-filters{max-width:calc(100dvw - 24px)}
  .finance-mobile-filters [data-filter-cell]{min-height:40px}
  .finance-mobile-filters [data-slot=filter-static-field]{padding-inline:6px}
- .finance-ledger-footer [data-slot=data-grid-pagination] button{min-width:44px;min-height:44px}
- .finance-ledger-footer [data-slot=data-grid-pagination] [role=combobox]{min-height:44px}
- .finance-ledger-footer [data-slot=data-grid-pagination]>div{max-width:100%}
  .finance-card-list{scroll-margin-block-start:12px}
  .finance-card-list .finance-status-trigger{min-height:44px}
 

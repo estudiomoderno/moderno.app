@@ -85,14 +85,13 @@ function adaptExplorer(code) {
   folder: string
 }
 \n`);
-  code=code.replace('export function DriveExplorer() {','export function DriveExplorer({ tree, session, writable }: { tree: DriveNode[]; session: DriveSession; writable: boolean }) {')
+  code=code.replace('export function DriveExplorer() {','export function DriveExplorer({ tree, session, writable, searchVersion }: { tree: DriveNode[]; session: DriveSession; writable: boolean; searchVersion: number }) {')
     .replace('<Card className="relative h-full min-h-0 w-full','<Card data-project-drive-explorer className="relative h-full min-h-0 w-full')
     .replace('<aside className="border-border hidden w-64 shrink-0 border-e lg:flex lg:flex-col">','<aside data-project-drive-rail className="border-border hidden min-h-0 w-64 shrink-0 self-stretch border-e lg:flex lg:flex-col">')
     .replace('            <div className="flex min-h-0 min-w-0 flex-1 flex-col">','            <div data-project-drive-browse className="flex min-h-0 min-w-0 flex-1 flex-col">')
     .replace('<SheetContent side="left" className="w-72 p-0">','<SheetContent side="left" className="flex w-72 min-h-0 flex-col overflow-hidden p-0">')
     .replace('  const [tree, setTree] = useState<DriveNode[]>(DRIVE_TREE)','  const [preview, setPreview] = useState<(Preview & {row: DriveRow}) | null>(null)\n  const [busy, setBusy] = useState(false)')
     .replace('useState<DriveViewMode>("list")','useState<DriveViewMode>(session.settings.view ?? "list")')
-    .replace('const [search, setSearch] = useState("")','const [search, setSearch] = useState(session.settings.search ?? "")')
     .replace('useState<FileKind | "all">("all")','useState(session.settings.format ?? "all")')
     .replace('    "fld-client",\n','');
   code=replaceBetween(code,'  const [shareTarget','  const [selection');
@@ -115,7 +114,8 @@ function adaptExplorer(code) {
 
 `);
   code=code.replace('  const query = search.trim().toLowerCase()',`  const formats = [...new Set(allFiles.map(row => row.node.typeLabel).filter(label => label !== "Archivo"))].sort()
-  useEffect(() => { Object.assign(session.settings,{view:viewMode,search,format:kindFilter}) }, [session,viewMode,search,kindFilter])
+  useEffect(() => { Object.assign(session.settings,{view:viewMode,format:kindFilter}) }, [session,viewMode,kindFilter])
+  useEffect(() => { setSearch("") }, [selection.type, selection.id, searchVersion])
   const query = search.trim().toLowerCase()`)
     .replace('row.node.kind === kindFilter','row.node.kind === kindFilter || row.node.typeLabel === kindFilter')
     .replace('...FILE_KIND_OPTIONS,','...FILE_KIND_OPTIONS,\n                      ...formats.map(value => ({ value, label: value })),');

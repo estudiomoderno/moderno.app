@@ -74,10 +74,14 @@ def assert_mobile_layout(page, width):
     toolbar = page.locator("#page-route-bar")
     finder = toolbar.get_by_role("search", name="Buscar en Finanzas")
     search = finder.bounding_box()
-    bar = toolbar.bounding_box()
-    assert search["width"] >= bar["width"] - 2 and search["height"] >= 44, (width, search, bar)
+    bar = toolbar.locator("[data-finance-navbar-divider]").bounding_box()
     actions = toolbar.locator(".finance-navbar-actions")
-    assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
+    assert search["height"] >= 44, (width, search, bar)
+    if bar["width"] <= 448:
+        assert search["width"] >= bar["width"] - 2, (width, search, bar)
+        assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
+    else:
+        assert abs(actions.bounding_box()["y"] - search["y"]) <= 1, (width, search, actions.bounding_box())
     for action in actions.get_by_role("button").all():
         assert_fits(action, width)
         assert action.bounding_box()["height"] >= 44, action.bounding_box()
@@ -162,7 +166,8 @@ try:
 
             route = page.locator("#desktop-header").get_by_role("navigation", name="Ruta de Oficina", exact=True)
             expect(route).to_be_visible()
-            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_attribute("href", "/es/oficina")
+            expect(route.get_by_text("Oficina", exact=True)).to_be_visible()
+            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_count(0)
             expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
             sections = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
             expect(sections.get_by_role("tab")).to_have_text(
@@ -181,7 +186,35 @@ try:
             expect(dashboard.locator("[data-finance-kpi-amount]")).to_have_text(
                 ["9.680,00 €", "5.630,00 €", "4.050,00 €", "1.930,00 €", "7.750,00 €"]
             )
-            expect(summary.get_by_text("Presupuestos y venta estimada", exact=True)).to_be_visible()
+            for label in ("Pipeline", "Trazabilidad", "Más análisis"):
+                expect(summary.get_by_text(label, exact=True)).to_have_count(0)
+            toolbar = page.locator("#page-route-bar")
+            divider = toolbar.locator("[data-finance-navbar-divider]")
+            expect(divider).to_have_count(1)
+            header = dashboard.locator('[aria-label="Cabecera del resumen financiero"]')
+            bar_box, header_box = toolbar.bounding_box(), header.bounding_box()
+            line_box = divider.bounding_box()
+            assert line_box["height"] == 1 and abs(line_box["width"] - header_box["width"]) <= 1, line_box
+            search_box = toolbar.get_by_role("search", name="Buscar en Finanzas").bounding_box()
+            assert line_box["y"] - search_box["y"] - search_box["height"] >= 8, (line_box, search_box)
+            assert abs(line_box["x"] - header_box["x"]) <= 1, (line_box, header_box)
+            assert abs(header_box["x"] - dashboard.locator("[data-finance-kpi]").first.bounding_box()["x"]) <= 1
+            expected_gap = 24 if width >= 1024 else 16 if width >= 640 else 12
+            assert abs(header_box["y"] - bar_box["y"] - bar_box["height"] - expected_gap) <= 1, (bar_box, header_box)
+            active_tab = sections.get_by_role("tab", selected=True)
+            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').height") == "2px"
+            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').opacity") == "1"
+            assert len({tab.bounding_box()["y"] for tab in sections.get_by_role("tab").all()}) == 1
+            if width == 1440:
+                picker = header.get_by_role("button", name=re.compile(r"^Periodo del resumen:"))
+                kpi = dashboard.locator("[data-finance-kpi]").last
+                picker_box, kpi_box = picker.bounding_box(), kpi.bounding_box()
+                assert abs(picker_box["x"] + picker_box["width"] - kpi_box["x"] - kpi_box["width"]) <= 1
+                search = toolbar.get_by_role("search", name="Buscar en Finanzas")
+                icon = search.get_by_role("button", name="Buscar").locator("svg")
+                controls = [icon, search.get_by_role("searchbox"), toolbar.get_by_role("button", name="Nuevo presupuesto")]
+                centers = [box["y"] + box["height"] / 2 for box in (control.bounding_box() for control in controls)]
+                assert max(centers) - min(centers) <= 1, centers
             charts = page.locator("[data-finance-summary-charts]")
             chart_panels = [charts.get_by_role("region", name=name, exact=True) for name in (
                 "Ingresos frente a gastos", "Cobros de facturas emitidas en el periodo",
@@ -256,7 +289,7 @@ try:
                 for kpi in dashboard.locator("[data-finance-kpi]").all():
                     assert_fits(kpi, width)
 
-            if output and width in (1440, 390):
+            if output and width in (1440, 768, 390):
                 page.screenshot(path=str(output / f"finance-summary-light-{width}.png"), full_page=True)
 
             page.locator('[data-finance-view="facturas"]').click()
@@ -271,8 +304,8 @@ try:
                 total_box = page.get_by_role("region", name="Importe de facturas").bounding_box()
                 open_box = page.get_by_role("region", name="Por cobrar").bounding_box()
                 paid_box = page.get_by_role("region", name="Cobradas").bounding_box()
-                assert total_box["width"] > 2 * open_box["width"], (width, total_box, open_box)
                 assert open_box["y"] == paid_box["y"], width
+                assert total_box["y"] <= open_box["y"], width
                 expect(grid.get_by_text("Cliente ficticio", exact=True)).to_have_count(2)
                 expect(grid.get_by_text("03/11/2026", exact=True)).to_be_visible()
             else:
@@ -326,10 +359,7 @@ try:
                 "element=>{const style=getComputedStyle(element);return {size:style.fontSize,weight:style.fontWeight,lineHeight:style.lineHeight}}"
             )
             assert description_style == {"size": "12px", "weight": "400", "lineHeight": "16px"}, description_style
-            adaptive_page_size = int(page.get_by_role("combobox", name="Facturas por página").inner_text())
-            assert adaptive_page_size >= 5, adaptive_page_size
-            if width == 1440:
-                assert adaptive_page_size > 5, adaptive_page_size
+            expect(page.get_by_role("combobox", name="Facturas por página")).to_have_count(0)
             if width in (1440, 320):
                 page.get_by_role("button", name="Filtro avanzado").click()
                 advanced_filters = page.locator('[data-slot="filters-advanced"]')
@@ -390,7 +420,7 @@ try:
             else:
                 expect(quotes.locator("thead th")).to_contain_text(["Presupuesto", "Estado", "Cliente", "Proyecto", "Importe"])
             expect(quotes.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
-            expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_be_visible()
+            expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_have_count(0)
             expect(quotes.get_by_role("region", name="Aceptados")).to_contain_text("14.520,00")
             assert quotes.locator('[data-slot="card-title"]').evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
@@ -450,11 +480,11 @@ try:
             page.wait_for_function("state.view==='prevision'")
             forecast = page.locator(".finance-forecast")
             expect(forecast.get_by_text("Segundo pago", exact=True)).to_be_visible()
-            expect(forecast.get_by_text("No representa un saldo bancario", exact=False)).to_be_visible()
+            expect(forecast.locator("[data-finance-forecast-total]")).to_have_text("5.000,00 €")
+            expect(forecast.get_by_text("Saldo al cierre", exact=True)).to_be_visible()
+            expect(forecast.get_by_text("Sin datos", exact=True)).to_have_count(2)
             if mobile:
                 assert_mobile_layout(page, width)
-                expect(forecast.get_by_role("region", name="Previsto sin facturar")).to_contain_text("5.000,00")
-                expect(forecast.locator(":scope > .fin-cards")).to_be_hidden()
                 assert_fits(forecast.locator(".prev-row").first.get_by_role("button", name="Emitir factura"), width)
 
             assert page.evaluate("financeRecords()===financeBaseline")
@@ -462,9 +492,6 @@ try:
 
             page.evaluate("document.body.classList.add('dark');go('informes')")
             expect(page.locator(".finance-overview")).to_be_visible()
-            assert page.locator(".finance-panel").first.evaluate(
-                "element=>getComputedStyle(element).backgroundColor"
-            ) != "rgb(255, 255, 255)"
             expect(charts).to_have_class(re.compile(r"\bdark\b"))
             expect(chart_panels[0].locator("svg.recharts-surface")).to_be_visible()
             dark_card = chart_panels[0].locator('[data-slot="card"]')
@@ -473,54 +500,44 @@ try:
                 page.screenshot(path=str(output / "finance-summary-dark-1440.png"), full_page=True)
 
             if width == 390:
-                # Exercise a full last page and preserve the same filtered order across the breakpoint.
+                # Exercise a second tranche and preserve the order after switching layouts.
                 page.evaluate("""()=>{
-                    state.invoices.push(...Array.from({length:11},(_,i)=>({
+                    state.invoices.push(...Array.from({length:32},(_,i)=>({
                         ...state.invoices[0],ref:`F-02${String(i+1).padStart(2,'0')}`,num:201+i,total:100+i,
                     })));
                     go('facturas');
                 }""")
-                expect(cards.locator("[data-finance-record]")).to_have_count(5)
+                records = cards.locator("[data-finance-record]")
+                expect(records).to_have_count(24)
                 page.get_by_role("button", name="Ordenar", exact=True).click()
                 page.get_by_role("menuitemradio", name="Importe · Ascendente").click()
-                expect(cards.locator("[data-finance-record]").first).to_contain_text("F-0201")
-                page.get_by_role("combobox", name="Facturas por página").click()
-                page.get_by_role("option", name="10", exact=True).click()
-                expect(cards.locator("[data-finance-record]")).to_have_count(10)
-                pagination = page.locator('[data-slot="data-grid-pagination"]')
-                next_page = pagination.get_by_role("button", name="Página siguiente")
-                next_page.scroll_into_view_if_needed()
-                assert_fits(next_page, width)
-                next_page.click()
-                expect(cards.locator("[data-finance-record]")).to_have_count(3)
-                expect(cards.locator("[data-finance-record]").last).to_contain_text("F-0101")
+                expect(records.first).to_contain_text("F-0201")
+                total = page.locator("[data-finance-filtered-total]")
+                expected_total = total.inner_text()
+                viewport = page.locator("[data-finance-records-viewport]")
+                # Compact ledgers scroll in the workspace and leave the records viewport open.
+                position, end = viewport.evaluate("""node=>{
+                    const scroller=getComputedStyle(node).overflowY==='visible'
+                        ? node.getRootNode().host.closest('.main') : node;
+                    scroller.scrollTo({top:scroller.scrollHeight,behavior:'instant'});
+                    return [scroller.scrollTop,scroller.scrollHeight-scroller.clientHeight];
+                }""")
+                assert position > 0 and abs(position - end) <= 1, (width, position, end)
+                expect(records).to_have_count(34)
+                expect(records.last).to_contain_text("F-0101")
+                expect(total).to_have_text(expected_total)
                 page.set_viewport_size({"width": 1440, "height": 1000})
-                expect(table.locator("tbody tr")).to_have_count(3)
-                expect(table.locator("tbody tr").last).to_contain_text("F-0101")
+                expect(table.get_by_text("F-0201", exact=True)).to_be_visible()
+                expect(total).to_have_text(expected_total)
                 page.set_viewport_size({"width": width, "height": height})
-                last = cards.locator("[data-finance-record]").last
-                expect(last).to_contain_text("F-0101")
-                last.scroll_into_view_if_needed()
-                assert last.evaluate("""card=>{
-                    const box=card.getBoundingClientRect();
-                    const viewport=card.getRootNode().host.closest('.main').getBoundingClientRect();
-                    return box.top>=viewport.top&&box.bottom<=viewport.bottom+1;
-                }""")
-                assert cards.evaluate("""list=>{
-                    for(let node=list;node;node=node.parentElement){
-                        if(['auto','scroll'].includes(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight+1)return false;
-                    }
-                    return true;
-                }""")
-                pagination.scroll_into_view_if_needed()
-                expect(pagination.get_by_role("button", name="Página siguiente")).to_be_disabled()
-                assert_fits(pagination, width)
+                expect(records.first).to_contain_text("F-0201")
+                expect(total).to_have_text(expected_total)
 
             page.evaluate("""()=>{
              state.entries=[];state.invoices=[];state.quotes=[];state.projects[0].payPlan=[];
              state.projects[0].total=0;state.invoiceBookTab='emitidas';document.body.classList.remove('dark');go('informes');
             }""")
-            expect(page.get_by_text("Sin actividad estimada", exact=True)).to_be_visible()
+            expect(chart_panels[3].get_by_text("Sin facturación por proyecto activo en el periodo.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="facturas"]').click()
             expect(page.get_by_text("Todavía no has emitido ninguna factura.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="prevision"]').click()

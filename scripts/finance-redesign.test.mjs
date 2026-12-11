@@ -7,6 +7,7 @@ const html=await readFile(new URL('../app/index.html',import.meta.url),'utf8');
 const navigation=await readFile(new URL('../app/page-breadcrumbs.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../app/brand/finance-ui.css',import.meta.url),'utf8');
 const component=await readFile(new URL('../ui/team-profile/finance-grid.tsx',import.meta.url),'utf8');
+const componentCss=await readFile(new URL('../ui/team-profile/component.css',import.meta.url),'utf8');
 const bridge=await readFile(new URL('../app/finance-grid.js',import.meta.url),'utf8');
 const iconPlaceholder=await readFile(new URL('../ui/team-profile/icon-placeholder.tsx',import.meta.url),'utf8');
 
@@ -16,7 +17,7 @@ test('Finance exposes exactly the five existing sections in the approved order',
  assert.deepEqual([...match[1].matchAll(/view:'([^']+)'/g)].map(item=>item[1]),['informes','facturas','contabilidad','presupuestos','prevision']);
  assert.deepEqual([...match[1].matchAll(/label:'([^']+)'/g)].map(item=>item[1]),['Resumen','Ventas','Gastos','Presupuestos','Previsión']);
  assert.match(navigation,/if\(state\.view==='facturas'\)return 'Nueva factura'/);
- assert.match(navigation,/if\(state\.view==='contabilidad'\)return 'Nueva factura recibida'/);
+ assert.match(navigation,/if\(state\.view==='contabilidad'&&ModernoExpenseSheet\.allowed\(\)\)return 'Nuevo gasto'/);
  assert.match(navigation,/\['informes','presupuestos','prevision'\]\.includes\(state\.view\).*'Nuevo presupuesto'/s);
 });
 
@@ -34,10 +35,12 @@ test('summary period helpers normalize legacy dates without mutating records',()
  assert.equal(JSON.stringify(legacy),before);
 });
 
-test('summary separates actual, collected, outstanding, expenses and projected figures',()=>{
+test('summary presents five indicators and chart data without the secondary report blocks',()=>{
  const block=html.slice(html.indexOf('function vInformes('),html.indexOf('function vDocs('));
- for(const label of ['Facturado','Cobrado','Pendiente de cobro','Gastos','Resultado económico','Venta estimada actual','Presupuestos pendientes'])assert.match(block,new RegExp(label));
- assert.doesNotMatch(block,/retLabel\(|IVA acumulada|IRPF acumulada/);
+ for(const label of ['Facturado','Cobrado','Pendiente de cobro','Gastos','Resultado económico'])assert.match(block,new RegExp(label));
+ assert.doesNotMatch(block,/retLabel\(|IVA acumulada|IRPF acumulada|Pipeline|Trazabilidad|Más análisis/);
+ assert.match(block,/data-finance-summary-charts=/);
+ assert.match(block,/financeSummaryCharts\(range,entries,periodEntries,ventaEstimada\(\)\.rows\)/);
  assert.match(block,/data-ai-panel-ready="true"/);
 });
 
@@ -45,7 +48,7 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
  const block=html.slice(html.indexOf('function financeGridComponentData('),html.indexOf('function invoiceListHtml()'));
  assert.match(block,/entry\.kind==="out"/);
  assert.match(block,/finance-reui-grid-host/);
- for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridPagination','DataGridScrollArea','DataGridTable','Filters','CardHeader','CardContent','CardFooter'])assert.match(component,new RegExp(primitive));
+ for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridScrollArea','DataGridTableVirtual','Filters','CardHeader','CardContent'])assert.match(component,new RegExp(primitive));
  for(const label of ['Factura','Estado','Cliente','Proyecto','Importe \\(con IVA\\)','Total filtrado'])assert.match(component,new RegExp(label));
  assert.match(block,/dueDate:String\(financeDateISO\(row\.e\?\.due/);
  assert.match(component,/folder-simple-star-light\.svg/);
@@ -56,7 +59,7 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
 test('Finance navigation styles cover desktop, tablet, mobile and reduced motion',()=>{
  assert.match(css,/@media screen and \(max-width: 900px\)/);
  assert.match(css,/@media screen and \(max-width: 600px\)/);
- assert.match(css,/@media \(prefers-reduced-motion: reduce\)/);
+ assert.match(componentCss,/@media\s*\(prefers-reduced-motion:\s*reduce\)/);
  assert.match(css,/--finance-assistant-width:\s*0px/);
 });
 
@@ -72,13 +75,13 @@ test('invoice grid copies the supplied Card and filter composition classes exact
  assert.match(component,/useState<FilterQuery>\(initialQuery \?\? seed\)/);
  assert.match(component,/Button[\s\S]*variant="ghost"[\s\S]*disabled=\{query === seed\}/);
  assert.match(component,/>\s*Restablecer\s*</);
- assert.match(component,/CardContent className="border-y px-0"/);
- assert.match(component,/CardFooter className="finance-ledger-footer border-t-0 px-4 py-2\.5"/);
- assert.match(component,/sizes=\{pageSizes\}/);
- assert.match(component,/function fitRowsToViewport/);
+ assert.match(component,/DataGridScrollArea[\s\S]*DataGridTableVirtual/);
+ assert.match(component,/manualPagination:\s*true/);
+ assert.doesNotMatch(component,/DataGridPagination|finance-ledger-footer/);
+ assert.match(component,/data-finance-filtered-total/);
  assert.match(component,/useLayoutEffect/);
  assert.match(component,/ResizeObserver/);
- assert.match(component,/viewportBottom - cardRect\.top/);
+ assert.match(component,/viewportBottom - top - gutter/);
  assert.match(component,/FilterValueDisplayContext/);
  assert.match(component,/function StackedTones/);
  assert.match(component,/function TermReach/);

@@ -10,6 +10,8 @@ var ModernoProjectsOverview=(()=>{
  const identity=()=>JSON.stringify([fileViewIdentity(),state.brandFilter]);
  const available=()=>!failed&&allowed()&&Boolean(window.ModernoProfileComponent?.mountProjectsOverview);
  const resolveCover=source=>fileResolveForView({data:source});
+ const matchText=project=>normalize([project.num,project.name,project.client].filter(Boolean).join(' '));
+ const searchPool=()=>pool().filter(project=>project.status!=='Archivado'&&(!project.brand||project.brand==='both'||wsVisible(project.brand)));
  function cover(project){
   try{
    const photo=folderPhotoSources(project)[0];
@@ -21,21 +23,32 @@ var ModernoProjectsOverview=(()=>{
    return {source,private:Boolean(path),...ClientPortalSite.coverPosition(file)};
   }catch{return null;}
  }
- function projectRows(){
+ function projectRows(projects=pool()){
   const today=ModernoProjectInsights.today();
-  return sortProjects(pool()).map(project=>{
+  return sortProjects(projects).map(project=>{
    const {id,num,name,client,status}=project;
    const metrics=ModernoProjectInsights.metrics(project,today);
    const notices=projectOverdueTasks(project,today).map(({task,index})=>({index,title:task.title||'Tarea',date:task.due}));
    return {
     id,num:num||'',name:name||'Proyecto',client:client||'',status:status||'',
     href:ModernoRouter.path({view:'proyecto',project:id}),
-    search:normalize([num,name,client].filter(Boolean).join(' ')),
+    search:matchText(project),
     color:project.color?folderColors(project).front:null,icon:typeof project.icon==='string'?project.icon:'',cover:cover(project),notices,
     progress:metrics.total?{done:metrics.total-metrics.pending,total:metrics.total,percent:metrics.progress}:null,
     nextDue:metrics.next?.due||null,
    };
   });
+ }
+ function searchRows(query){
+  if(!allowed())return [];
+  const term=normalize(query);
+  return projectRows(searchPool().filter(project=>!term||matchText(project).includes(term)));
+ }
+ function openSearchProject(id){
+  if(!allowed())return false;
+  const project=searchPool().find(item=>String(item.id)===String(id));
+  if(!project)return false;
+  return projectOpen(project.id);
  }
  function run(scope,action,id,index,menuScroll){
   if(scope!==identity()||!allowed()||state.view!=='proyectos')return;
@@ -90,5 +103,5 @@ var ModernoProjectsOverview=(()=>{
  render=function(...args){
   const result=originalRender.apply(this,args);refresh();return result;
  };
- return {available,refresh};
+ return {available,refresh,searchRows,openSearchProject,resolveCover};
 })();

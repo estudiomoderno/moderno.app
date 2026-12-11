@@ -534,6 +534,7 @@ try:
                 expense = page.get_by_role('dialog', name='Nuevo gasto', exact=True)
                 expect(expense).to_be_visible()
                 assert page.evaluate("document.body.classList.contains('secretary-lateral')&&document.body.classList.contains('secretary-expense-open')")
+                expense.evaluate("node=>Promise.all(node.getAnimations().map(animation=>animation.finished))")
                 assert expense.evaluate("node=>node.getBoundingClientRect().right<document.getElementById('moderno-secretary').getBoundingClientRect().left")
                 expense.get_by_role('button',name='Cancelar',exact=True).click()
                 expect(expense).to_be_hidden()

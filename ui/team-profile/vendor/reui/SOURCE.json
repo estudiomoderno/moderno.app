@@ -335,6 +335,11 @@
       "adaptation": "Unchanged viewport hook used by the Base Nova Date Selector."
     }
   },
+  "finance_ledger_pattern": {
+    "registry": "https://reui.io/r/base-nova/c-data-grid-27.json",
+    "source_sha256": "bc4008085943d735813d65906a48ca547aaae7cf77903620fe6a785454c7a7d8",
+    "adaptation": "The original local DataGrid/ScrollArea/VirtualTable composition is connected to the complete filtered ledger and fills the workspace."
+  },
   "budget_date_selector": {
     "c-date-selector-2.tsx": {
       "registry": "https://reui.io/r/base-nova/c-date-selector-2.json",

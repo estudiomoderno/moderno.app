@@ -4,7 +4,8 @@
 @import "../vendor/reui/style-nova.css" layer(base);
 @source "./";
 @source "../licensed/finance-dashboard";
-@source "../vendor/reui/{button,card,frame,item,popover}.tsx";
+@source "../licensed/finance-forecast";
+@source "../vendor/reui/{button,button-group,card,dropdown-menu,frame,item,popover}.tsx";
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant style-nova (&:where(.style-nova *));

@@ -23,7 +23,7 @@ end=s.index('function SummaryTile',start)
 s=s[:start]+s[end:]
 start=s.index('export function RoyaltyDashboard')
 end=s.index('  return (\n    <div className="bg-background',start)
-s=s[:start]+'''export function RoyaltyDashboard({ name, session }: { name: string; session: FinanceSession }) {
+s=s[:start]+'''export function RoyaltyDashboard({ name, session, searchVersion }: { name: string; session: FinanceSession; searchVersion: number }) {
   const [range, setRange] = useState<ReportDateRange | null>(null)
   const from = range ? format(range.from, "yyyy-MM-dd") : ""
   const to = range ? format(range.to, "yyyy-MM-dd") : ""
@@ -40,7 +40,7 @@ for a,b in {
     '{formatCurrency(summary.pending)} settling':'Valor del contrato sin IVA','onClick={() => announce("Split review opened.")}':'onClick={session.manage}','lucide="SendIcon"':'lucide="WalletIcon"', '                    Split':'                    Plan de pagos',
     'onClick={() => announce("Royalty desk synced.")}':'onClick={session.documents}','lucide="RefreshCwIcon"':'lucide="FilesIcon"','                    Sync':'                    Documentos',
     'summaryValues[chip.id]':'formatCurrency(summary[chip.id])','<RevenueChart range={range} rangeLabel={rangeLabel} />':'<RevenueChart points={summary.points} rangeLabel={rangeLabel} formatCurrency={formatCurrency} />',
-    'onTuneBuffer={() => announce("Buffer policy opened.")}':'onTuneBuffer={session.manage}','entries={rangeEntries}':'entries={summary.moves}'
+    'onTuneBuffer={() => announce("Buffer policy opened.")}':'onTuneBuffer={session.manage}','entries={rangeEntries}':'entries={summary.moves}\n          searchVersion={searchVersion}'
 }.items():s=s.replace(a,b)
 s=s.replace('h2 className="truncate text-2xl','h2 className="break-words text-2xl')
 s=s.replace('mx-auto flex w-full max-w-7xl flex-col', 'flex w-full min-w-0 flex-col')
@@ -177,6 +177,10 @@ for a,b in {'accessorKey: "id"':'accessorKey: "reference"','accessorKey: "source
 put('recent-moves-columns',s)
 
 s=read('recent-moves-grid').replace('{ id: "id", desc: true }','{ id: "date", desc: true }')
+s=s.replace('useCallback, useMemo, useState', 'useCallback, useEffect, useMemo, useState')
+s=s.replace('  entries: LedgerEntry[]', '  entries: LedgerEntry[]\n  searchVersion: number')
+s=s.replace('  entries,\n  channelOptions,', '  entries,\n  searchVersion,\n  channelOptions,')
+s=s.replace('  const [query, setQuery] = useState("")', '  const [query, setQuery] = useState("")\n  useEffect(() => setQuery(""), [searchVersion])')
 for a,b in {'No royalties match the filters.':'No hay movimientos que coincidan con los filtros.','Recent Moves':'Movimientos recientes','Moves over $10K by source':'Asientos asociados a este proyecto','Search royalties':'Buscar movimientos','Filter royalties by channel':'Filtrar movimientos por tipo'}.items():s=s.replace(a,b)
 put('recent-moves-grid',s)
 put('icon-tile', read('icon-tile'))

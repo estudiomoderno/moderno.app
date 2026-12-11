@@ -86,7 +86,7 @@ window.ModernoProjectStudio=(()=>{
      const room=(p.rooms||[]).find(item=>item.id===ctx.shoppingRoom)||p.rooms?.[0];
      if(!room){projTab('listas');return;}
      const saved=ctx.shoppingNavigation;
-     state.roomSearch=saved?.room===room.id?saved.query:'';
+     state.roomSearch='';
      state.rf=saved?.room===room.id?saved.filters:null;
      openRoom(p.id,room.id);
     };
@@ -106,7 +106,7 @@ window.ModernoProjectStudio=(()=>{
    open:()=>{
     if(!valid()||key===activeSection&&key!=='planos')return;
     if(state.view==='estancia'&&key!=='listas'){
-     ctx.shoppingNavigation={room:state.currentRoom,query:state.roomSearch||'',filters:state.rf?{...state.rf}:null};
+     ctx.shoppingNavigation={room:state.currentRoom,filters:state.rf?{...state.rf}:null};
     }
     actions[key]();
    },
@@ -579,6 +579,7 @@ window.ModernoProjectStudio=(()=>{
   if(sec!=='archivos')ModernoProjectDrive.suspend();
   if(!['fin','conversaciones'].includes(sec))ModernoProjectFinanceChat.suspend();
   if(toolView?.ctx!==ctx||toolView?.section!==sec){
+   if(sec==='tareas')ctx.taskFilters={...ctx.taskFilters,query:'',page:0};
    const view={pid:p.id,ctx,section:sec};toolView=view;
    requestAnimationFrame(()=>{
     const main=document.querySelector('.main');

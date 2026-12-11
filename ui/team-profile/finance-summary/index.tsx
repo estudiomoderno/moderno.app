@@ -2,12 +2,13 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { FinanceCharts, type ChartProps } from './charts';
 import { FinanceDashboard, type DashboardProps } from '../licensed/finance-dashboard/dashboard';
+import { CashflowForecast, type ForecastProps } from '../licensed/finance-forecast/cashflow-forecast';
 
 function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLDivElement) => void) {
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/finance-summary/style.css?v=2085';
+  sheet.href = '/brand/finance-summary/style.css?v=2086';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');
@@ -44,4 +45,14 @@ export function mount(host: HTMLElement, props: Omit<ChartProps, 'animate'>, onE
   motion.addEventListener('change', paint);
   paint();
   return { unmount() { motion.removeEventListener('change', paint); unmount(); } };
+}
+
+export function mountForecast(host: HTMLElement, props: ForecastProps, onError: () => void, refocus: boolean) {
+  const { root, frame, unmount } = surface(host, onError, refocus ? frame => {
+    requestAnimationFrame(() => frame.querySelector<HTMLElement>('[data-finance-forecast-period]')?.focus({ preventScroll: true }));
+  } : undefined);
+  const portal = document.createElement('div');
+  frame.append(portal);
+  flushSync(() => root.render(<CashflowForecast {...props} container={portal} />));
+  return { unmount };
 }

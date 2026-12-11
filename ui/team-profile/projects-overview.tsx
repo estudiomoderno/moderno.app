@@ -27,7 +27,7 @@ type Display='visual'|'list';
 type Order='reference'|'reference-desc'|'name'|'name-desc'|'client'|'status';
 type Action='new'|'archive-view'|'open'|'task'|'edit'|'appearance'|'duplicate'|'archive'|'delete';
 type Cover={source:string;private:boolean;x:number;y:number};
-type ProjectRow={
+export type ProjectRow={
  id:number;num:string;name:string;client:string;status:string;href:string;search:string;
  color:string|null;icon:string;cover:Cover|null;notices:{index:number;title:string;date:string}[];
  progress:{done:number;total:number;percent:number}|null;nextDue:string|null;
@@ -40,7 +40,7 @@ type OverviewProps={
  resolveCover:(source:string)=>Promise<string|false|null>;
 };
 type ProjectActionsProps=Pick<OverviewProps,'canArchive'|'canDelete'|'container'|'onAction'>;
-type ProjectPresentationProps=ProjectActionsProps & Pick<OverviewProps,'resolveCover'> & {row:ProjectRow};
+type ProjectPresentationProps=ProjectActionsProps & Pick<OverviewProps,'resolveCover'> & {row:ProjectRow;onlyOpen?:boolean};
 
 const modes=[
  {id:'visual',label:'Visual',Icon:LayoutGridIcon},
@@ -60,6 +60,7 @@ const normalize=(value:string)=>value.trim().normalize('NFD').replace(/[\u0300-\
 const modified=(event:MouseEvent|KeyboardEvent)=>event.ctrlKey||event.metaKey||event.shiftKey||event.altKey;
 const identityLabel=(row:ProjectRow)=>[row.num,row.name].filter(Boolean).join(' ');
 const pageSize=30;
+const projectCardGrid='grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-stretch justify-items-center gap-4 p-px';
 
 function ProjectLink({row,onAction,className,children}:{row:ProjectRow;onAction:OverviewProps['onAction'];className?:string;children:ReactNode}){
  return <a href={row.href} className={className} title={row.name} aria-label={'Abrir proyecto '+identityLabel(row)}
@@ -178,7 +179,7 @@ function ProjectCardText({text,container}:{text:string;container:HTMLElement}){
 
 /* Card 7 preserves its inset media, metadata, typography and full-width action. */
 function VisualProject(props:ProjectPresentationProps){
- const {row,resolveCover,onAction,container}=props;
+ const {row,resolveCover,onAction,container,onlyOpen}=props;
  return <Card className="h-full w-full min-w-0 max-w-xs" data-project-id={row.id}>
   <CardContent className="flex h-full flex-col gap-4">
    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg" style={{backgroundColor:row.color||undefined}}>
@@ -192,9 +193,9 @@ function VisualProject(props:ProjectPresentationProps){
       <span className="text-secondary-foreground truncate text-xs font-medium">{row.num}</span>
      </div>
     </div>
-    <div className="grid grid-cols-[2.75rem_1.75rem] items-center justify-items-end gap-1">
+    {!onlyOpen&&<div className="grid grid-cols-[2.75rem_1.75rem] items-center justify-items-end gap-1">
      <div><ProjectNotices {...props}/></div><ProjectMenu {...props}/>
-    </div>
+    </div>}
    </div>
    <div className="text-foreground min-w-0 text-sm">
     <h2 className="font-medium"><ProjectCardText text={row.name} container={container}/></h2>
@@ -205,6 +206,31 @@ function VisualProject(props:ProjectPresentationProps){
     className={buttonVariants({className:'mt-auto w-full'})}>Abrir proyecto<ArrowRightIcon aria-hidden="true"/></ProjectLink>
   </CardContent>
  </Card>;
+}
+
+export type ProjectSearchResultsProps=Pick<OverviewProps,'resolveCover'|'container'> & {
+ rows:ProjectRow[];query:string;onOpen:(id:number)=>void;
+};
+
+function SearchCards({rows,onOpen,resolveCover,container}:ProjectSearchResultsProps){
+ const [limit,setLimit]=useState(pageSize);
+ const open:OverviewProps['onAction']=(action,id)=>{if(action==='open'&&id!=null)onOpen(id);};
+ return <TooltipProvider>
+  {rows.length?<div className="flex min-w-0 flex-col gap-3">
+   <div className={projectCardGrid}>{rows.slice(0,limit).map(row=><VisualProject key={row.id} {...{row,resolveCover,container}}
+    onAction={open} canArchive={false} canDelete={false} onlyOpen/>)}</div>
+   {rows.length>limit&&<Button type="button" variant="outline" className="self-center" onClick={()=>setLimit(current=>current+pageSize)}>Mostrar más proyectos</Button>}
+  </div>:<Empty className="border" role="status">
+   <EmptyHeader><EmptyMedia variant="icon"><FolderIcon aria-hidden="true"/></EmptyMedia>
+    <EmptyTitle>No hay proyectos activos que coincidan</EmptyTitle>
+    <EmptyDescription>Prueba con otro nombre, número de referencia o cliente.</EmptyDescription>
+   </EmptyHeader>
+  </Empty>}
+ </TooltipProvider>;
+}
+
+export function ProjectSearchResults(props:ProjectSearchResultsProps){
+ return <SearchCards key={props.query} {...props}/>;
 }
 
 function ProjectToolbar({query,setQuery,statuses,selectedStatuses,onStatus,attention,onAttention,clear,archived,mode,setMode,order,setOrder,container,onAction}:{
@@ -333,7 +359,6 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
  const visible=table.getRowModel().rows.map(row=>row.original);
  const active=archived?visible:visible.filter(row=>row.status!=='Archivado');
  const archivedRows=archived?[]:visible.filter(row=>row.status==='Archivado');
- const grid='grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-stretch justify-items-center gap-4 p-px';
  function search(value:string){setQuery(value);onQuery(value);setPage(0);}
  function clearFilters(){setStatuses([]);setAttention(false);setPage(0);}
  return <TooltipProvider>
@@ -358,10 +383,10 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
      {mode==='list'?<Card aria-label="Lista de proyectos" className="min-w-0 has-data-[slot=data-grid-table]:py-0">
       <DataGridScrollArea orientation="horizontal"><DataGridTable/></DataGridScrollArea>
      </Card>:<>
-      {active.length>0&&<div className={grid}>{active.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>}
+      {active.length>0&&<div className={projectCardGrid}>{active.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>}
       {archivedRows.length>0&&<div className="flex flex-col gap-3">
        <h2 className="text-sm font-medium">Archivados <Badge variant="outline">{archiveMatches}</Badge></h2>
-       <div className={grid}>{archivedRows.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>
+       <div className={projectCardGrid}>{archivedRows.map(row=><VisualProject key={row.id} {...{row,resolveCover,...actions}}/>)}</div>
       </div>}
      </>}
      <DataGridPagination sizes={[]} moreLimit={3}/>

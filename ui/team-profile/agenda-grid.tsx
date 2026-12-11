@@ -12,7 +12,6 @@ import { DataGridScrollArea } from "./vendor/reui/data-grid/data-grid-scroll-are
 import { DataGridTable, DataGridTableRowPin, DataGridTableRowSelect } from "./vendor/reui/data-grid/data-grid-table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./vendor/reui/dropdown-menu"
 import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from "./vendor/reui/frame"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./vendor/reui/select"
 import { Separator } from "./vendor/reui/separator"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./vendor/reui/sheet"
 import type { FilterQuery } from "./vendor/reui/filters/filters-types"
@@ -25,7 +24,7 @@ type AgendaAction = "create" | "edit" | "delete" | "project" | "import"
 
 const countLabel = (count: number) => `${count} ${count === 1 ? "contacto" : "contactos"}`
 const PHONE="(max-width: 639px)"
-const PAGE_SIZES = [10, 25, 50]
+const PAGE_SIZES = [10, 25, 50, 100]
 const GRID_VIEWPORT = '[data-slot="scroll-area-viewport"]'
 function subscribePhone(change:()=>void) {
   const media=window.matchMedia(PHONE)
@@ -47,12 +46,8 @@ function FixedColumnHeader({column,title}: {column:Column<DataGridFeatures,Agend
   return <DataGridColumnHeader title={title} column={sortOnly} />
 }
 
-function resizePage(current: PaginationState, pageSize: number) {
-  if (current.pageSize === pageSize) return current
-  return { pageSize, pageIndex: Math.floor(current.pageIndex * current.pageSize / pageSize) }
-}
-
 // The dense Frame, search toolbar, horizontal grid and right Sheet come from data-grid-base-2.
+// The controlled pagination and footer use the official c-data-grid-1 components.
 export function AgendaGrid({ rows, total, category, categories, search, multiWorkspace, initialPins, savePins, onFilter, onDetails, onAction, onExport, container }: {
   rows: AgendaRow[]; total: number; category: string; categories: string[]; search: string; multiWorkspace: boolean;
   initialPins:string[]; savePins:(pins:string[])=>void;
@@ -63,9 +58,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   container: HTMLElement;
 }) {
   const [sorting, setSorting] = useState<SortingState>([])
-  const [pagination, setPagination] = useState({pageIndex: 0, pageSize: 10})
-  const [pageSizeMode, setPageSizeMode] = useState("auto")
-  const [autoPageSize, setAutoPageSize] = useState(10)
+  const [pagination, setPagination] = useState<PaginationState>({pageIndex: 0, pageSize: 25})
   const [rowSelection,setRowSelection]=useState<RowSelectionState>({})
   const [pinKeys,setPinKeys]=useState(initialPins)
   const [query,setQuery]=useState<FilterQuery>(EMPTY_QUERY)
@@ -87,35 +80,13 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   const pinnedCount = rowPinning.top?.length ?? 0
 
   useLayoutEffect(() => {
-    const viewport = tableBox.current?.querySelector<HTMLElement>(GRID_VIEWPORT)
-    const grid = viewport?.querySelector<HTMLTableElement>('table')
-    if (!viewport || !grid) return
-    let frame = 0
-    const measure = () => {
-      const header = grid.tHead
-      const row = grid.querySelector('tbody tr[data-row-id]')
-      if (!header || !row || !viewport.clientHeight) return
-      const rowHeight = row.getBoundingClientRect().height
-      if (!rowHeight) return
-      // ReUI overlays the 10px horizontal scrollbar, with a 1px edge gap.
-      const scrollbar = viewport.scrollWidth > viewport.clientWidth ? 11 : 0
-      const available = viewport.clientHeight - header.getBoundingClientRect().height - scrollbar
-      const size = Math.max(1, Math.floor(available / rowHeight) - pinnedCount)
-      setAutoPageSize(size)
-      if (pageSizeMode === "auto") setPagination(current => resizePage(current, size))
-    }
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
-    })
-    observer.observe(viewport)
-    observer.observe(grid)
-    measure()
-    return () => {
-      observer.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [filtered.length, pinnedCount, pageSizeMode])
+    setPagination(current => current.pageIndex === 0 ? current : {...current, pageIndex: 0})
+    setRowSelection({})
+  }, [category, search])
+
+  useLayoutEffect(() => {
+    setPagination(current => current.pageIndex < pageCount ? current : {...current, pageIndex: pageCount - 1})
+  }, [pageCount])
 
   useLayoutEffect(() => {
     const viewport = tableBox.current?.querySelector<HTMLElement>(GRID_VIEWPORT)
@@ -130,11 +101,6 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   function leaveSheet(action: () => void) {
     pendingAction.current = action
     setOpen(false)
-  }
-  function filter(nextCategory: string, nextSearch: string) {
-    setPagination(current => ({...current, pageIndex: 0}))
-    setRowSelection({})
-    onFilter(nextCategory, nextSearch)
   }
   function updatePins(pins:string[]) {
     setPinKeys(pins)
@@ -226,7 +192,11 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
       columnPinning:isPhone?{start:["select"],end:[]}:{start:["select","contact"],end:["actions"]}},
     enableRowSelection:true,enableRowPinning:true,keepPinnedRows:true,
     onSortingChange:updater=>{setSorting(updater);setPagination(current=>({...current,pageIndex:0}))},
-    onPaginationChange:updater=>setPagination(current=>typeof updater==="function"?updater({...current,pageIndex:Math.min(current.pageIndex,pageCount-1)}):updater),
+    onPaginationChange:updater=>setPagination(current=>{
+      const currentVisible={...current,pageIndex:Math.min(current.pageIndex,pageCount-1)}
+      const next=typeof updater==="function"?updater(currentVisible):updater
+      return next.pageSize===current.pageSize ? next : {pageIndex:0,pageSize:next.pageSize}
+    }),
     onRowSelectionChange:setRowSelection,
     onRowPinningChange:updater=>{
       const next=typeof updater==="function"?updater(rowPinning):updater
@@ -250,7 +220,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
     <DataGrid table={table} recordCount={filtered.length} onRowClick={showContact}
       i18n={{labels:{rowsPerPage:"Por página",previousPage:"Página anterior",nextPage:"Página siguiente",goToPage:page=>"Ir a la página "+page,
         selectRow:"Seleccionar contacto",pinRow:"Fijar contacto",unpinRow:"Desfijar contacto",sortAscending:"Ascendente",sortDescending:"Descendente",
-        paginationInfo:({from,to,count})=>from+" - "+to+" de "+countLabel(count)}}}
+        paginationInfo:({from,to,count})=>`${from}–${to} de ${countLabel(count)}`}}}
       emptyMessage={search||query.rules.length ? "Ningún contacto coincide con la búsqueda" : "No hay contactos en este tipo"}
       tableLayout={{dense:true,columnsResizable:true,columnsPinnable:true,cellBorder:true,headerSticky:true,rowsPinnable:true}}
       tableClassNames={{base:pinnedSurface,bodyRow:"group/row",rowPinned:"hover:bg-muted/40"}}>
@@ -283,7 +253,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
         <FramePanel className="flex min-h-0 flex-1 flex-col p-0">
           {selectedIds.length>0?
             <AgendaSelectionBar count={selectedIds.length} onExport={()=>onExport("csv",selectedIds)} onClear={clearSelection} />:
-            <AgendaToolbar container={container} search={search} searchInput={searchInput} category={category} categories={categories} onFilter={filter}
+            <AgendaToolbar container={container} search={search} searchInput={searchInput} category={category} categories={categories} onFilter={onFilter}
               query={query} onQuery={next=>{setQuery(next);setRowSelection({});setPagination(current=>({...current,pageIndex:0}))}}
               pinned={pinnedCount} onUnpin={()=>updatePins([])} />}
           <Separator className="h-px" />
@@ -292,23 +262,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
           </div>
           <Separator className="h-px" />
           <FrameFooter className="shrink-0 items-center gap-2 sm:flex-row sm:justify-between">
-            <div className="order-2 flex shrink-0 items-center gap-x-2.5 sm:order-1">
-              <span className="text-muted-foreground text-sm">Por página</span>
-              <Select value={pageSizeMode} items={[{value:"auto",label:"Automático"},...PAGE_SIZES.map(size=>({value:String(size),label:String(size)}))]}
-                onValueChange={mode=>{
-                  if (!mode) return
-                  setPageSizeMode(mode)
-                  setPagination(resizePage(safePagination, mode === "auto" ? autoPageSize : Number(mode)))
-                }}>
-                <SelectTrigger aria-label="Por página" className="w-fit min-w-16" size="sm"><SelectValue /></SelectTrigger>
-                <SelectContent container={container} align="start" alignItemWithTrigger={false} className="min-w-(--anchor-width)">
-                  <SelectItem value="auto">Automático</SelectItem>
-                  {PAGE_SIZES.map(size=><SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <DataGridPagination moreLimit={isPhone?3:5}
-              className="order-1 p-0 sm:order-2 sm:justify-end [&>div:first-child]:hidden [&>div:last-child]:pt-0" />
+            <DataGridPagination sizes={PAGE_SIZES} moreLimit={isPhone?3:5} className="min-w-0 w-full py-0 [&>div]:py-0" />
           </FrameFooter>
         </FramePanel>
       </Frame>

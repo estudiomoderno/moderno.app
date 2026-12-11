@@ -22,11 +22,12 @@ import {CatalogPicker} from './catalog-picker';
 import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
 import {DocumentLineSheet} from './document-line-sheet';
+import {ExpenseSheet} from './expense-sheet';
 import {QuoteProductPicker} from './quote-product-picker';
 import {PartsExportSheet} from './parts-export-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
-import {ProjectsOverview} from './projects-overview';
+import {ProjectsOverview,ProjectSearchResults} from './projects-overview';
 
 import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
@@ -58,6 +59,7 @@ export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>
 export function mountProjectManagement(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectManagement,onError,onReady);}
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
+export function mountExpenseSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,ExpenseSheet,onError);}
 export function mountDocumentLineSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentLineSheet,onError);}
 export function mountQuoteProductPicker(host:HTMLElement,onError?:()=>void){return mountComponent(host,QuoteProductPicker,onError);}
 export function mountPartsExportSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,PartsExportSheet,onError);}
@@ -68,3 +70,5 @@ export function mountUnsavedChanges(host:HTMLElement,onError?:()=>void,onReady?:
 export function mountProjectStudio(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectStudioControls,onError,onReady);}
 
 export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectsOverview,onError);}
+
+export function mountProjectSearchResults(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectSearchResults,onError);}

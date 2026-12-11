@@ -101,6 +101,18 @@ on:
       - scripts/finance-redesign-browser.test.py
       - scripts/finance-summary-scope-browser.test.py
       - scripts/finance-navigation-scroll-browser.test.py
+      - scripts/finance-forecast-browser.test.py
+      - scripts/finance-ledger-scroll-browser.test.py
+      - scripts/office-navigation-recovery-browser.test.py
+      - scripts/expense-sheet-browser.test.py
+      - scripts/project-finder-browser.test.py
+      - scripts/desktop-shell-browser.test.py
+      - app/expense-sheet.js
+      - app/desktop-shell.js
+      - app/brand/desktop-shell.css
+      - app/router.js
+      - ui/login/app-shell-workspace.tsx
+      - ui/login/project-search-dialog.tsx
       - scripts/projects-minimal-browser.test.py
       - scripts/project-management-browser.test.py
       - scripts/edit-project-browser.test.py
@@ -189,6 +201,14 @@ jobs:
         if: matrix.area == 'navegacion'
         run: python scripts/project-management-browser.test.py
 
+      - name: Validar navegación, barras y buscador lateral de proyectos
+        if: matrix.area == 'navegacion' && github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/desktop-shell.js app/brand/desktop-shell.css app/reui-app-shell.js app/router.js app/projects-overview.js ui/login/project-search-dialog.tsx scripts/project-finder-browser.test.py scripts/desktop-shell-browser.test.py; then
+            python scripts/desktop-shell-browser.test.py
+            python scripts/project-finder-browser.test.py
+          fi
+
       - name: Validar la edición lateral de proyectos
         if: matrix.area == 'navegacion'
         run: |
@@ -270,6 +290,7 @@ jobs:
             python scripts/finance-redesign-browser.test.py
             python scripts/finance-summary-scope-browser.test.py
             python scripts/finance-navigation-scroll-browser.test.py
+            python scripts/finance-forecast-browser.test.py
           fi
 
       - name: Validar editor compartido y PDF A4 con documentos ficticios
@@ -281,6 +302,15 @@ jobs:
               sudo apt-get install -y --no-install-recommends poppler-utils
             fi
             python scripts/document-editor-browser.test.py
+          fi
+
+      - name: Validar listados, recuperación de borradores y Nuevo gasto
+        if: matrix.area == 'oficina' && github.event_name == 'pull_request'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/finance-grid.js app/document-editor.js app/expense-sheet.js ui/team-profile/finance-grid.tsx scripts/office-navigation-recovery-browser.test.py scripts/finance-ledger-scroll-browser.test.py scripts/expense-sheet-browser.test.py; then
+            python scripts/finance-ledger-scroll-browser.test.py
+            python scripts/office-navigation-recovery-browser.test.py
+            python scripts/expense-sheet-browser.test.py
           fi
 
       - name: Validar partidas, fechas y partes de presupuesto con datos ficticios

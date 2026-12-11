@@ -9,6 +9,7 @@ export const sourceHashes = {
   'nav-main': '37b874adb7259086df953a22d7225578305b6953ab069bca7f92beffb06dc61c',
   'nav-secondary': 'e78e8388061b22f6fb219d0bb87aab705b5f2e2a82910d5e35eb3cbff4096ff0',
   'search-form': '24035798330f1570b525a2e78b2db985acfdcd5073c7df126ec4c8104eeed58b',
+  'c-input-group-4': 'd4e7736061664c9c48d0f125793d91a84ad627ce34e8dd8fb32776b1bfb9efcf',
   'c-sidebar-1': '32d8095081d9d1b8f21187b62f65aa0c8c5a9321f8bd6b5226730fc329a021a6',
   'c-sidebar-2': '425da53d7c68794171f996d470147808acfc33b73aba340faabd720c65c13e07',
 };
@@ -47,7 +48,7 @@ function adaptShell(source) {
     .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} projectMenu={projectMenu} />');
   return `import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { WorkspaceContent, type Workspace } from "@/moderno-workspace"
-import { SearchDialog } from "./search-form"
+import { ProjectSearchDialog } from "@/moderno-project-search"
 import { ProjectSidebar } from "./c-sidebar-2"
 
 ` + provider + `
@@ -58,7 +59,7 @@ function ShellContent({ workspace, projectMenu }: {
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
   const trigger = useRef<HTMLButtonElement>(null)
   const pending = useRef<(() => void) | null>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchScope, setSearchScope] = useState<string | null>(null)
 
   function run(action: () => void) {
     if (!isMobile || !openMobile) { action(); return }
@@ -66,17 +67,22 @@ function ShellContent({ workspace, projectMenu }: {
     setOpenMobile(false)
   }
 
-  function requestSearch() { run(() => setSearchOpen(true)) }
+  const search = workspace.projectSearch
+  function requestSearch() { if (search) run(() => setSearchScope(search.scope)) }
+
+  useEffect(() => {
+    if (searchScope !== null && searchScope !== search?.scope) setSearchScope(null)
+  }, [search?.scope, searchScope])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return
+      if (!search || event.defaultPrevented || event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return
       event.preventDefault()
       requestSearch()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [isMobile, openMobile, setOpenMobile])
+  }, [search?.scope, isMobile, openMobile, setOpenMobile])
 
   const mobileProps = isMobile ? {
     onOpenChangeComplete(next: boolean) {
@@ -90,7 +96,8 @@ function ShellContent({ workspace, projectMenu }: {
 
   return <>
 ${content}
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} workspace={workspace} />
+      {search && <ProjectSearchDialog key={search.scope} open={searchScope === search.scope} search={search}
+        onOpenChange={open => setSearchScope(open ? search.scope : null)} />}
   </>
 }
 `;
@@ -265,73 +272,49 @@ import { SearchForm } from "./search-form"`)
 }
 
 function adaptSearch(source) {
-  const base = between(source, 'export function SearchForm', '\n  return (\n', 'export function SearchForm({ onRequest }: { onRequest: () => void }) {')
-    .replace('useEffect, useId, useState, type ComponentProps','useId, useRef, useState')
-    .replace('<form {...props}>','<div>')
+  const start = source.indexOf('  return (\n');
+  const end = source.indexOf('      <Dialog open', start);
+  if (start < 0 || end < 0) throw Error('Cambió el activador de búsqueda de ReUI');
+  const trigger = source.slice(start, end)
+    .replace('<form {...props}>', '<div>')
     .replace('id="search"', 'aria-label="Buscar proyecto" aria-haspopup="dialog"')
     .replace('onClick={() => setOpen(true)}', 'onClick={onRequest}')
-    .replace('Search...', 'Buscar proyecto…');
-  const boundary = base.indexOf('      <Dialog open');
-  const trigger = base.slice(0, boundary) + '    </div>\n  )\n}\n';
-  const dialog = base.slice(boundary, base.indexOf('    </form>', boundary))
-    .replace('onOpenChange={setOpen}', `onOpenChange={handleOpenChange}
-        onOpenChangeComplete={visible => { if (visible) searchInput.current?.focus({ preventScroll: true }) }}`)
-    .replace('<DialogContent className=', '<DialogContent initialFocus={searchInput} className=')
-    .replace(/        <DialogHeader[\s\S]*?<\/DialogHeader>\n/, '')
-    .replace('          <div className="relative', `          <DialogHeader className="sr-only">
-            <DialogTitle>Buscar proyecto</DialogTitle>
-            <DialogDescription>Busca por nombre, número o cliente.</DialogDescription>
-          </DialogHeader>
-          <div className="relative`)
-    .replace('placeholder="Type to search..."\n              aria-label="Search"', `ref={searchInput}
-              placeholder="Busca por nombre, número o cliente…"
-              aria-label="Buscar proyecto"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && results.length) select(results[0].id) }}`)
-    .replace('        </DialogContent>', `          {term && (
-            <div className="max-h-64 overflow-y-auto" aria-label="Proyectos encontrados">
-              {results.length ? results.map(project => (
-                <Item key={project.id} size="xs" render={<a href={project.href} onClick={event => {
-                  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  select(project.id)
-                }} />}>
-                  <ItemMedia variant="icon"><FolderIcon aria-hidden="true" /></ItemMedia>
-                  <ItemContent><ItemTitle>{project.title}</ItemTitle><ItemDescription>{project.updatedLabel}</ItemDescription></ItemContent>
-                </Item>
-              )) : <p className="px-2 py-2 text-sm text-muted-foreground" role="status">Sin resultados</p>}
-            </div>
-          )}
-        </DialogContent>`);
-  return `import { FolderIcon } from "lucide-react"
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { type Workspace } from "@/moderno-workspace"
+    .replace('Search...', 'Buscar proyecto')
+    .replace(/          <Kbd[^>]*>[\s\S]*?<\/Kbd>\n/, '');
+  return `import { Button } from "@/components/ui/button"
+import { SidebarGroup, SidebarGroupContent } from "@/components/ui/sidebar"
+import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
 
-` + trigger + `
-export function SearchDialog({ open, onOpenChange, workspace }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  workspace: Workspace
-}) {
-  const [query, setQuery] = useState("")
-  const searchInput = useRef<HTMLInputElement>(null)
-  const searchInputId = useId()
-  const term = query.trim().toLowerCase().normalize("NFD").replace(/\\p{Diacritic}/gu, "")
-  const results = term ? workspace.projects.filter(project => project.search.includes(term)) : []
-  function handleOpenChange(next: boolean) {
-    if (!next) setQuery("")
-    onOpenChange(next)
-  }
-  function select(id: string) {
-    handleOpenChange(false)
-    workspace.openProject(id)
-  }
-  return (
-${dialog}
+export function SearchForm({ onRequest }: { onRequest: () => void }) {
+${trigger}    </div>
   )
 }
 `;
+}
+
+function adaptProjectSearchInput(source) {
+  return `import type { KeyboardEventHandler, RefObject } from "react"
+` + source
+    .replace('  InputGroupAddon,', '  InputGroupAddon,\n  InputGroupButton,')
+    .replace('export function Pattern()', `export function ProjectSearchInput({ input, value, resultsId, onChange, onClear, onKeyDown }: {
+  input: RefObject<HTMLInputElement | null>
+  value: string
+  resultsId: string
+  onChange: (value: string) => void
+  onClear: () => void
+  onKeyDown: KeyboardEventHandler<HTMLInputElement>
+})`)
+    .replace('className="max-w-xs"', 'className="min-w-0 flex-1"')
+    .replace('            remixicon="RiSearchLine"', '            remixicon="RiSearchLine"\n            aria-hidden="true"')
+    .replace('<InputGroupInput placeholder="Search..." />', `<InputGroupInput ref={input} inputMode="search" autoComplete="off" placeholder="Nombre, referencia o cliente…"
+          className="focus-visible:outline-none! focus-visible:shadow-none!"
+          aria-label="Buscar proyecto" aria-controls={resultsId} value={value}
+          onChange={event => onChange(event.currentTarget.value)} onKeyDown={onKeyDown} />
+        {value && <InputGroupAddon align="inline-end">
+          <InputGroupButton type="button" size="icon-xs" aria-label="Limpiar búsqueda" onClick={onClear}>
+            <IconPlaceholder lucide="XIcon" tabler="IconX" hugeicons="Cancel01Icon" phosphor="XIcon" remixicon="RiCloseLine" aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>}`);
 }
 
 const transforms = {
@@ -346,6 +329,7 @@ const transforms = {
     .replace('export function NavSecondary()', 'export function NavSecondary({ items }: { items: NavItem[] })')
     .replace('NAV_SECONDARY.map', 'items.map'),
   'search-form': adaptSearch,
+  'c-input-group-4': adaptProjectSearchInput,
   'logo': source => 'import { Marks } from "@/moderno-workspace"\n' + between(source, '        <svg', '      </ItemMedia>', '        <Marks size="size-4" />\n')
     .replace('bg-primary text-primary-foreground', 'bg-sidebar-accent'),
   'c-sidebar-1': adaptAccount,

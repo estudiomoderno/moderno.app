@@ -188,7 +188,7 @@ def check_finances(page,width):
   active=page.locator('#page-route-bar [data-finance-view="'+view+'"][aria-current=page]')
   active.wait_for(state='visible')
   if view in ['informes','presupuestos','facturas','contabilidad','prevision']:
-   action='Nueva factura' if view=='facturas' else ('Nueva factura recibida' if view=='contabilidad' else 'Nuevo presupuesto')
+   action='Nueva factura' if view=='facturas' else ('Nuevo gasto' if view=='contabilidad' else 'Nuevo presupuesto')
    expect(page.locator('#page-route-bar').get_by_role('button',name=action,exact=True)).to_be_visible()
  # Both invoice/quote drafts use the shared warning; cancel keeps the same data and selected tab.
  for view,kind in [('facturas','factura'),('presupuestos','presupuesto')]:
@@ -420,8 +420,8 @@ try:
     assert page.locator('#view>h1.big').count()==0
     agenda=page.locator('[data-agenda-grid]')
     expect(agenda.get_by_role('table')).to_be_visible()
-    assert page.evaluate('state.agendaTab')=='Clientes'
-    expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Clientes')
+    assert page.evaluate('state.agendaTab')=='Todos'
+    expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Todos')
     expect(agenda.get_by_role('searchbox',name='Buscar contactos')).to_be_visible()
     assert agenda.get_by_role('searchbox',name='Buscar contactos').get_attribute('autocomplete')=='off'
     expect(agenda.get_by_role('button',name='Nuevo contacto',exact=True)).to_have_count(1)

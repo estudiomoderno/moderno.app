@@ -14,6 +14,10 @@ from playwright.sync_api import expect, sync_playwright
 
 
 repo = Path(__file__).resolve().parents[1]
+capture_dir = os.getenv("MODERNO_AGENDA_CAPTURES")
+captures = Path(capture_dir) if capture_dir else None
+if captures:
+    captures.mkdir(parents=True, exist_ok=True)
 parsed = ast.parse((repo / "scripts/shopping-loading-browser.test.py").read_text())
 fixture_setup = next(
     ast.literal_eval(node.value)
@@ -53,25 +57,19 @@ def csv_names(download):
 GRID_LAYOUT = """element=>{
     const root=element.getRootNode(),main=root.host.closest('.main');
     const viewport=element.querySelector('[data-slot=scroll-area-viewport]');
-    const rows=element.querySelectorAll('tbody tr[data-row-id]');
-    const bottom=viewport.getBoundingClientRect().bottom;
     const footer=element.querySelector('[data-slot=frame-panel-footer]');
     const table=viewport.querySelector('table');
     const header=table.tHead.getBoundingClientRect();
-    const usableBottom=bottom-(viewport.scrollWidth>viewport.clientWidth?11:0);
-    return { count:rows.length, room:usableBottom-rows[rows.length-1]?.getBoundingClientRect().bottom,
-      rowHeight:rows[0]?.getBoundingClientRect().height, height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
+    return { height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
       xOverflow:viewport.scrollWidth>viewport.clientWidth+1, headerTop:header.top,
       frameGap:main.getBoundingClientRect().bottom-parseFloat(getComputedStyle(main).paddingBottom)-element.getBoundingClientRect().bottom,
       footerBottom:footer.getBoundingClientRect().bottom, mainOverflow:main.scrollHeight-main.clientHeight };
 }"""
 
-def check_auto_layout(frame):
+def check_page_layout(frame):
     layout = frame.evaluate(GRID_LAYOUT)
-    assert layout["count"] > 1, layout
-    assert -1 <= layout["room"] < layout["rowHeight"] + 1, layout
     assert abs(layout["frameGap"]) < 2 and layout["mainOverflow"] <= 1, layout
-    assert layout["scrollHeight"] <= layout["height"] + 1, layout
+    assert layout["scrollHeight"] > layout["height"], layout
     return layout
 
 
@@ -80,8 +78,8 @@ with socket.socket() as local_socket:
     port = local_socket.getsockname()[1]
 origin = f"http://127.0.0.1:{port}"
 server = subprocess.Popen(
-    ["node", "scripts/dev-server.mjs"], cwd=repo,
-    env=dict(os.environ, PORT=str(port), SUPABASE_URL="https://agenda-fixture.supabase.co", SUPABASE_ANON_KEY="sb_publishable_offline_fixture_only_no_credentials_53"),
+    ["node", "scripts/dev-server.mjs", "--preview"], cwd=repo,
+    env=dict(os.environ, PORT=str(port), SUPABASE_URL="https://chsilowzrtumbcofspwv.supabase.co", SUPABASE_ANON_KEY="sb_publishable_offline_fixture_only_no_credentials_53"),
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
 )
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -90,7 +88,7 @@ try:
     for _ in range(100):
         try:
             with opener.open(origin, timeout=1) as response:
-                assert "moderno_pruebas_agenda-fixture" in response.read().decode()
+                assert "moderno_pruebas_chsilowzrtumbcofspwv" in response.read().decode()
             break
         except OSError:
             time.sleep(0.05)
@@ -100,7 +98,7 @@ try:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=shutil.which("chromium"), headless=True, args=["--no-sandbox"])
         for width in (1440, 820, 390):
-            page = browser.new_page(viewport={"width":width,"height":900}, reduced_motion="reduce")
+            page = browser.new_page(viewport={"width":width,"height":900}, reduced_motion="reduce", service_workers="block")
             page.set_default_timeout(9000)
             writes = []
             errors = []
@@ -120,9 +118,11 @@ try:
                     request_route.continue_()
 
             page.route("**/*",route)
+            page.route_web_socket("**/*", lambda ws: ws.close())
             page.goto(origin,wait_until="networkidle")
             page.evaluate(fixture_setup)
             page.evaluate(agenda_setup)
+            page.evaluate("window.ModernoAppLoading?.sessionReady()")
             frame = page.locator("[data-agenda-grid] [data-slot=frame]").first
             grid = frame.get_by_role("table")
             expect(grid).to_be_visible()
@@ -200,7 +200,9 @@ try:
             search.fill("nada por aquí")
             expect(frame.get_by_text("Ningún contacto coincide con la búsqueda")).to_be_visible()
             frame.get_by_role("button",name="Borrar búsqueda",exact=True).click()
+            search.fill("nada por aquí")
             select_category("Proveedores")
+            assert page.evaluate("state.agQ===''")
             supplier = grid.get_by_role("button",name="Nórdica Materiales",exact=True)
             supplier.press("Enter")
             detail = page.get_by_role("dialog",name="Nórdica Materiales",exact=True)
@@ -265,28 +267,35 @@ try:
                 assert page.evaluate("state.clients.some(c=>c.name==='Contacto CSV'&&c.phone==='+351 220 000 001'&&c.nif==='PT100000000'&&c.country==='Portugal')")
 
             page.evaluate("""()=>{
-              for(let i=0;i<30;i++)state.clients.push({name:`Contacto paginado ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
+              for(let i=0;i<120;i++)state.clients.push({name:`Contacto paginado ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
+              state.clients.push({name:'AAA Contacto fuera de la primera página',num:'Cliente - 999',type:'Cliente',brand:'cm'});
               render();
             }""")
             footer = frame.locator("[data-slot=frame-panel-footer]")
             viewport = frame.locator("[data-slot=scroll-area-viewport]")
-            expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_text("Automático")
+            per_page = frame.get_by_role("combobox",name="Por página",exact=True)
+            row_list = grid.locator("tbody tr[data-row-id]")
+            total = page.evaluate("agendaContactList().shown.length")
+            expect(per_page).to_have_text("25")
+            expect(footer).to_contain_text(f"1–25 de {total} contactos")
             expect(footer).to_be_in_viewport(ratio=1)
-            page.wait_for_function("""()=>document.querySelector('.agenda-reui-host').shadowRoot
-                .querySelectorAll('tbody tr[data-row-id]').length>5""")
-            page.wait_for_function("""()=>{const viewport=document.querySelector('.agenda-reui-host').shadowRoot
-                .querySelector('[data-slot=scroll-area-viewport]');
-                return viewport.clientHeight>0&&viewport.scrollHeight<=viewport.clientHeight+1}""")
-            full = check_auto_layout(frame)
+            expect(row_list).to_have_count(25)
+            full = check_page_layout(frame)
+            if captures and width in (1440,820):
+                expect(page.locator("[data-sonner-toast]")).to_have_count(0, timeout=10000)
+                page.screenshot(path=captures/f"agenda-{width}.png", animations="disabled")
             page.set_viewport_size({"width":width,"height":620})
             expect(footer).to_be_in_viewport(ratio=1)
-            page.wait_for_function("""count=>document.querySelector('.agenda-reui-host').shadowRoot
-                .querySelectorAll('tbody tr[data-row-id]').length<count""",arg=full["count"])
-            short = check_auto_layout(frame)
-            assert short["count"] < full["count"] and short["footerBottom"] < full["footerBottom"]
+            expect(row_list).to_have_count(25)
+            short = check_page_layout(frame)
+            assert short["height"] < full["height"] and short["footerBottom"] < full["footerBottom"]
             assert short["xOverflow"] == (width < 1440), short
             page.set_viewport_size({"width":width,"height":900})
-            expect(grid.locator("tbody tr[data-row-id]")).to_have_count(full["count"])
+            expect(row_list).to_have_count(25)
+            per_page.click()
+            options = page.get_by_role("option")
+            expect(options).to_have_text(["10", "25", "50", "100"])
+            page.keyboard.press("Escape")
 
             if width==1440:
                 angela.get_by_role("checkbox").check()
@@ -312,15 +321,11 @@ try:
                 with page.expect_download() as download:
                     menu_action("Exportar CSV")
                 expected = {"Ángela Estudio","Nórdica Materiales","Técnica de obra","Equipo ficticio","Contratista ficticio",
-                            "Contacto CSV","Contacto VCF"} | {f"Contacto paginado {i}" for i in range(30)}
+                            "Contacto CSV","Contacto VCF","AAA Contacto fuera de la primera página"} | {f"Contacto paginado {i}" for i in range(120)}
                 assert csv_names(download.value)==expected
                 search.fill("")
 
-                frame.get_by_role("combobox",name="Por página").click()
-                page.get_by_role("option",name="25",exact=True).click()
-                expect(grid.locator("tbody tr[data-row-id]")).to_have_count(25)
-                manual = frame.evaluate(GRID_LAYOUT)
-                assert manual["scrollHeight"] > manual["height"] and manual["mainOverflow"] <= 1, manual
+                manual = check_page_layout(frame)
                 viewport.evaluate("element=>element.scrollTop=element.scrollHeight")
                 expect(footer).to_be_in_viewport(ratio=1)
                 assert abs(frame.evaluate(GRID_LAYOUT)["headerTop"]-manual["headerTop"]) <= 1
@@ -344,7 +349,33 @@ try:
                 frame.get_by_role("button",name="Desfijar todos los contactos").click()
                 expect(grid.locator("tr[data-row-pinned]")).to_have_count(0)
 
-                expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_text("Automático")
+                expect(per_page).to_have_text("25")
+                total = page.evaluate("agendaContactList().shown.length")
+                frame.get_by_role("button",name="Página siguiente",exact=True).click()
+                expect(footer).to_contain_text(f"26–50 de {total} contactos")
+                per_page.click()
+                page.get_by_role("option",name="100",exact=True).click()
+                expect(footer).to_contain_text(f"1–100 de {total} contactos")
+                expect(row_list).to_have_count(100)
+                frame.get_by_role("button",name="Página siguiente",exact=True).click()
+                expect(footer).to_contain_text(f"101–{total} de {total} contactos")
+                expect(row_list).to_have_count(total-100)
+                if captures:
+                    page.screenshot(path=captures/"agenda-ultima-pagina.png", animations="disabled")
+                search.fill("Contacto paginado 0")
+                expect(footer).to_contain_text("1–1 de 1 contacto")
+                expect(grid.get_by_role("button",name="Contacto paginado 0",exact=True)).to_be_visible()
+                search.fill("")
+                expect(footer).to_contain_text(f"1–100 de {total} contactos")
+                frame.get_by_role("button",name="Página siguiente",exact=True).click()
+                headers.nth(1).get_by_role("button").click()
+                expect(footer).to_contain_text(f"1–100 de {total} contactos")
+                expect(row_list.first.locator("[data-agenda-contact]")).to_have_text("AAA Contacto fuera de la primera página")
+                for size in (10,50):
+                    per_page.click()
+                    page.get_by_role("option",name=str(size),exact=True).click()
+                    expect(footer).to_contain_text(f"1–{size} de {total} contactos")
+                    expect(row_list).to_have_count(size)
 
                 frame.get_by_role("button",name="Filtros avanzados").click()
                 builder = page.locator("[data-slot=filters-advanced]")
@@ -375,7 +406,10 @@ try:
         page.evaluate(fixture_setup)
         page.evaluate(agenda_setup)
         expect(page.locator(".agenda-contact-table")).to_be_visible()
+        search = page.locator("#agQBox")
+        search.fill("nada por aquí")
         page.locator(".contact-category-tabs").get_by_role("button",name="Proveedores",exact=True).click()
+        expect(search).to_have_value("")
         page.locator(".agenda-contact-table").get_by_role("button",name="Editar Nórdica Materiales",exact=True).click()
         expect(page.locator("#clName")).to_have_value("Nórdica Materiales")
         print("PASS: Agenda remains usable when the ReUI integration cannot load",flush=True)

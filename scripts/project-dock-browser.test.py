@@ -234,13 +234,15 @@ try:
             tool(page, 'Obra').click()
             expect(page.locator('.studio-work-gantt').get_by_role('button', name='Preparación de obra', exact=True)).to_be_visible()
             tool(page, 'Compras').click()
-            expect(search).to_have_value('lámpara')
+            expect(search).to_have_value('')
             assert check_geometry(page) == start
+            search.fill('lámpara')
             page.evaluate('roomMenu(9001,8001)')
             expect(page.locator('.overlay.open')).to_be_visible()
             expect(page.locator('.studio-project-tools')).to_be_hidden()
             page.evaluate('closeModal()')
             expect(dock(page)).to_be_visible()
+            expect(search).to_have_value('lámpara')
 
             if width in (1440, 390):
                 page.evaluate('projectOpen(9002)')
@@ -248,7 +250,7 @@ try:
                 expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
                 page.get_by_role('tab', name='PR-9001 Casa Olivo').click()
                 expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
-                expect(search).to_have_value('lámpara')
+                expect(search).to_have_value('')
                 for name, target in [
                     ('Tareas', '.studio-task-board'), ('Diario de obra', '.studio-diary-host'),
                     ('Notas', '.project-notes-frame'), ('Documentos', '.project-drive-frame'),

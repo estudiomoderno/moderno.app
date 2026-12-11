@@ -1015,7 +1015,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/studio-password.js?v=2018"></script>
 <script src="/studio-login.js?v=2021" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
-<script src="/workflow-polish.js?v=3612"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
+<script src="/workflow-polish.js?v=2086"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
 <script src="/client-portal-site.js?v=365153"></script>
 <link rel="stylesheet" href="/client-portal-site.css?v=365153">
 <link rel="stylesheet" href="/home-dashboard.css?v=3640">
@@ -1246,9 +1246,9 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
-<script src="/router.js?v=365113"></script>
+<script src="/router.js?v=2086"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
-<script src="/office-documents.js?v=4"></script>
+<script src="/office-documents.js?v=2086"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -1270,7 +1270,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <link rel="stylesheet" href="/plan-editor.css?v=202.23">
 <script src="/document-builder.js?v=3604"></script>
 <script src="/library-origin.js?v=3570"></script>
-<script src="/library-brands.js?v=3617"></script>
+<script src="/library-brands.js?v=2086"></script>
 <script src="/project-quotes.js?v=365137"></script>
 <script src="/quote-product-picker.js?v=2084"></script>
 <script src="/spec-audit.js?v=340"></script>
@@ -1279,7 +1279,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/purchase-logistics.js?v=344"></script>
 <script src="/dialog-access.js?v=345"></script>
 <script src="/workflow-help.js?v=345"></script>
-<script src="/orders-dashboard.js?v=3626"></script><script src="/folder-automations.js?v=3651"></script>
+<script src="/orders-dashboard.js?v=2086"></script><script src="/folder-automations.js?v=3651"></script>
 <script src="/product-operations.js?v=3626"></script>
 <script src="/purchase-finance.js?v=339"></script>
 <style>#catalogSearch,#catalogPickerSearch{border-radius:12px;border:1px solid var(--card);padding:10px 12px;background:var(--white);color:var(--ink);font:inherit}</style>
@@ -1292,7 +1292,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
 <script src="/product-clipper.js?v=2083"></script>
-<script src="/mail-connections.js?v=36745"></script>
+<script src="/mail-connections.js?v=2086"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
 //
@@ -4479,7 +4479,12 @@ function applyRoleNav(){
   document.querySelectorAll("aside.sidebar .nav-group, aside.sidebar details").forEach(g=>{ const items=[...g.querySelectorAll("[data-view]")]; if(items.length) g.style.display = items.some(x=>x.style.display!=="none") ? "" : "none"; });
 }
 var quotePartsPanel=null;
+function resolveOfficeView(view){
+  if(view!=='oficina'||_accessLoading)return view;
+  return (canView('oficina')&&ModernoRouter.officeLinks(canView)[0]?.view)||'home';
+}
 function go(view, arg){
+  view=resolveOfficeView(view);
  if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.navigate){projectPlanDialog.navigate(()=>go(view,arg));return;}
@@ -4512,17 +4517,25 @@ function go(view, arg){
   if(view==="portalcli"||view==="portalobra") setTimeout(portalBootDone,0);
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.view===view || ((view==="proyecto"||view==="estancia")&&b.dataset.view==="proyectos")));
   render(); V.parentElement.scrollTop=0; }
-document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{_wantProject=null;if(b.dataset.view==='biblioteca'){state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};ModernoBrands.reset();}if(b.dataset.view==='agenda'){state.agendaTab='Clientes';state.agQ='';}go(b.dataset.view);});
+document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{
+  _wantProject=null;
+  const view=b.dataset.view;
+  if(view==='biblioteca'){state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};ModernoBrands.reset();}
+  if(view==='agenda'){state.agendaTab='Todos';state.agQ='';}
+  if(view==='facturas'||view==='presupuestos')openFinanceListing(view);else go(view);
+});
 drawBrandSwitch();
 
 function render(){
   globalThis.ModernoUnsavedChanges?.validate();
+  globalThis.ModernoExpenseSheet?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
   globalThis.quotePartsPanel?.validate();
   if(typeof ModernoHomeMap!=='undefined')ModernoHomeMap.unmount();
   if(typeof _localResumePending!=='undefined'&&_localResumePending)return;
   (state.projects||[]).forEach(p=>ModernoSpec.reindex(p));
   if(_accessLoading&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>'+(_accessError?'No se ha podido abrir el estudio':'Conectando con tu estudio')+'</h1><p>'+ModernoDaily.escape(_accessError||'Comprobando el acceso y cargando tus datos.')+'</p>'+(_accessError?'<p>Tus copias se conservan. Puedes descargar los cambios desde el estado de sincronización.</p>':'')+'<button class="btn btn-ghost" '+(_accessConnecting?'disabled':'')+' onclick="cloudLoad()">'+(_accessConnecting?'Conectando…':'Reintentar conexión')+'</button>'+((typeof ModernoInvitations!=='undefined'&&ModernoInvitations.context()&&_accessError)?'<button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión y usar la cuenta invitada</button>':'');return;}
+  state.view=resolveOfficeView(state.view);
   if((_accessRole==='contratista'||_accessRole==='cliente')&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>Acceso al proyecto</h1><p>Abre el enlace de proyecto que te ha compartido el estudio.</p><button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión</button>';return;}
   if(_accessRole==="gestoria"&&state.view!=="ajustes"){ V.innerHTML=vGestoria();applyRoleNav();return; }
   if(!canView(state.view)){
@@ -4530,7 +4543,7 @@ function render(){
     state.view=canView('proyectos')?'proyectos':'home';
   }
   if(_accessRole==='colaborador'&&['fin','resumen'].includes(state.projTab))state.projTab='tareas';
-  const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, oficina:()=>window.ModernoDesktopShell?.officeView()||'<h1 class="big">Oficina</h1>', biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
+  const r = {home:()=>canView("proyectos")?(window.ModernoWorkspaceViews?.home()||""):vHome(), workspace:vWorkspace, biblioteca:vLibrary, proyectos:vProjects, proyecto:vProject, estancia:vRoom, agenda:vAgenda, calendario:vCalendar, contabilidad:vExpenseList, prevision:vPrevision, facturas:()=>vInvoice("factura"), presupuestos:()=>vInvoice("presupuesto"), catalogo:vCatalog, compras:vCompras, informes:vInformes, documentos:()=>'<div id="office-documents"></div>', plantillas:vDocs, tutoriales:()=>vOfficeSoon("Tutoriales"), soporte:()=>vOfficeSoon("Soporte"), utilidades:vUtils, automatizaciones:vAutomatizaciones, integraciones:vIntegraciones, plugins:()=>vIntegraciones(true), mail:vMailSetup, conversaciones:()=>vOfficeSoon("Conversaciones"), admin:vAdmin, ajustes:vAjustes, presedit:vPresEdit, portalcli:vPortalCli, portalobra:vPortalObra}[state.view];
   window.ModernoOfficeDocuments?.prepare();
   if(state.view!=='proyectos'||!window.ModernoProjectsOverview?.available()||!V.querySelector(':scope > #projects-overview'))V.innerHTML=r();
   window.ModernoOfficeDocuments?.refresh();
@@ -5390,7 +5403,7 @@ function wsSlideView(element,direction){
 }
 function wsViewSet(v){
  const order=['tablero','lista'],previous=wsViewGet();if(!order.includes(v)||previous===v)return;
- wsSessionViews.set(wsViewKey(),v);render();
+ wsSessionViews.set(wsViewKey(),v);delete state.wsQuery;render();
  if(typeof document!=='undefined')wsSlideView(document.querySelector('.ws-view-content'),order.indexOf(v)>order.indexOf(previous)?1:-1);
 }
 function wsViewControls(){return `<div class="opt-pills daily-scope ws-views" role="group" aria-label="Vista de tareas">${[['tablero','Board','board'],['lista','Lista','list']].map(([v,label,icon])=>`<button aria-pressed="${wsViewGet()===v}" class="${wsViewGet()===v?'on':''}" onclick="wsViewSet('${v}')">${taskIdentityIcon(icon)}${label}</button>`).join('')}</div>`;}
@@ -6230,7 +6243,7 @@ function agendaContactBadge(type){return ({Cliente:"client",Proveedor:"provider"
 function agendaContactList(){
   const rows = byBrand(state.clients.map((c,i)=>({...c,__i:i})));
   const tabs=["Todos","Clientes","Proveedores","Contratistas","Técnicos","Team"];
-  const tab = tabs.includes(state.agendaTab)?state.agendaTab:"Clientes";
+  const tab = tabs.includes(state.agendaTab)?state.agendaTab:"Todos";
   const normalize=value=>String(value??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const q=normalize(state.agQ).trim();
   const inCategory=rows.filter(c=>tab==="Todos"||c.type===TYPE_TAB[tab]);
@@ -6298,41 +6311,62 @@ function ventaEstimadaHtml(compact){
     ${V.rows.map(r=>`<div class="entry" style="background:var(--white);display:grid;grid-template-columns:minmax(160px,2fr) 1fr 1fr 1fr;gap:10px;cursor:pointer" onclick="state.projTab='fin';go('proyecto',${r.p.id})"><span style="min-width:0"><b style="font-size:12.5px">${r.p.num} ${r.p.name}</b>${r.p.client?`<br><small style="color:var(--ink-soft)">${r.p.client}</small>`:""}</span><span style="text-align:right">${fmt(r.facturado)}</span><span style="text-align:right;color:var(--ink-soft)">${fmt(r.previsto)}</span><b style="text-align:right">${fmt(r.total)}</b></div>`).join("")}
   </div>`:``);
 }
+function forecastCashflow(rows,visible,selected){
+  const years=[...new Set(rows.map(({h})=>financeChartDate(h.due).slice(0,4)).filter(Boolean))].sort();
+  const options=[{value:"all",label:"Todo lo previsto"},...years.map(year=>({value:year,label:year}))];
+  const period=options.find(option=>option.value===selected)||options[0];
+  const displayed=period.value==="all"?visible:visible.filter(({h})=>financeChartDate(h.due).startsWith(period.value+"-"));
+  const byMonth=new Map();
+  let total=0,undated=0;
+  const locale=APP_LOCALE();
+  const monthLabel=new Intl.DateTimeFormat(locale,{month:"short",year:"2-digit",timeZone:"UTC"});
+  const monthCaption=new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"});
+  for(const {h} of displayed){
+    const date=financeChartDate(h.due),amount=Number(h.amount);
+    if(!Number.isFinite(amount))continue;
+    if(!date){undated+=amount;continue;}
+    const key=date.slice(0,7);
+    const month=byMonth.get(key)||{key,inflow:0,count:0};
+    month.inflow+=amount;
+    month.count++;
+    byMonth.set(key,month);
+    total+=amount;
+  }
+  const months=[...byMonth.values()].sort((a,b)=>a.key.localeCompare(b.key)).map(month=>{
+    const date=new Date(month.key+"-01T00:00:00Z");
+    return {...month,label:monthLabel.format(date),caption:monthCaption.format(date)};
+  });
+  return {displayed,cashflow:{period,options,months,total,undated}};
+}
 function vPrevision(){
-  const hoy=new Date().toISOString().slice(0,10);
+  const hoy=WorkflowPolish.iso(new Date());
   const rows=[];
   byBrand((state.projects||[]).filter(p=>!p.tpl && p.status!=="Archivado")).forEach(p=>planHitos(p).forEach(h=>{ if(hitoStatus(h)==="previsto") rows.push({p,h}); }));
   rows.sort((a,b)=>(a.h.due||"9999")<(b.h.due||"9999")?-1:(a.h.due||"9999")>(b.h.due||"9999")?1:0);
-  const total=rows.reduce((s,r)=>s+(+r.h.amount||0),0), vencido=rows.filter(r=>r.h.due&&r.h.due<hoy).reduce((s,r)=>s+(+r.h.amount||0),0);
-  const displayed=WorkflowPolish.forecastRows(rows);
-  const meses=[]; displayed.forEach(r=>{ const k=r.h.due?r.h.due.slice(0,7):"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
+  const forecast=WorkflowPolish.forecastState();
+  const {displayed,cashflow}=forecastCashflow(rows,WorkflowPolish.forecastRows(rows),forecast.period);
+  const meses=[]; displayed.forEach(r=>{ const k=financeChartDate(r.h.due).slice(0,7)||"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
   const mesLabel=k=>k==="sin"?"Sin fecha prevista":(MESES[+k.slice(5,7)-1]+" "+k.slice(0,4));
   const enMes=k=>k===hoy.slice(0,7);
-  const projectCount=new Set(rows.map(r=>r.p.id)).size;
-  const figures=[
-    {title:"Previsto sin facturar",value:fmt(total),note:`${rows.length} hito${rows.length===1?"":"s"} en ${projectCount} proyecto${projectCount===1?"":"s"}`,tone:"info"},
-    {title:"Con fecha vencida",value:fmt(vencido),note:vencido?"toca emitir factura":"todo al día",tone:"warning"},
-    {title:"Este mes",value:fmt(rows.filter(r=>r.h.due&&enMes(r.h.due.slice(0,7))).reduce((s,r)=>s+(+r.h.amount||0),0)),note:"",tone:"info"},
-  ];
+  const escape=ModernoDaily.escape;
   return `<section class="finance-page finance-forecast" data-ai-panel-ready="true">
-  <header class="finance-page-heading"><div><p class="finance-eyebrow">Tesorería prevista</p><h1 class="big">Previsión</h1>
-  <p class="sub">Cobros planificados todavía no facturados, ordenados por su fecha prevista.</p></div><p class="finance-heading-note">Esta vista proyecta hitos de proyectos. No representa un saldo bancario ni movimientos contables confirmados.</p></header>
   ${planMigrateBanner()}
-  <h2 class="sec">Calendario de cobros previstos</h2>
-  <div data-finance-forecast-overview="${ModernoDaily.escape(JSON.stringify(figures))}"></div>
-  <div class="fin-cards" style="margin-bottom:16px">
-    <div class="fin-card" style="background:var(--ink);color:#fff"><span class="lab" style="background:rgba(255,255,255,.15)">${figures[0].title}</span><div class="val">${figures[0].value}</div><div style="font-size:11px;opacity:.75;margin-top:3px">${figures[0].note}</div></div>
-    <div class="fin-card" style="background:${vencido?"#F6DBD7":"var(--card)"}"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[1].title}</span><div class="val" style="${vencido?"color:var(--red-ink)":""}">${figures[1].value}</div><div style="font-size:11px;color:var(--ink-faint);margin-top:3px">${figures[1].note}</div></div>
-    <div class="fin-card" style="background:var(--gold-soft)"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[2].title}</span><div class="val">${figures[2].value}</div></div>
+  <div data-finance-forecast-cashflow="${escape(JSON.stringify(cashflow))}">
+    <header class="finance-page-heading"><div><h1 class="big">Previsión de cobros</h1><p class="sub">Entradas previstas con fecha · ${fmt(cashflow.total)}</p></div>
+      <label class="finance-period"><span>Periodo de previsión</span><select aria-label="Periodo de previsión" onchange="WorkflowPolish.forecastChange('period',this.value)">
+        ${cashflow.options.map(option=>`<option value="${escape(option.value)}" ${option.value===cashflow.period.value?"selected":""}>${escape(option.label)}</option>`).join("")}
+      </select></label>
+    </header>
   </div>
+  <h2 class="sec" id="finance-forecast-details" tabindex="-1">Detalle de cobros previstos</h2>
   ${WorkflowPolish.forecastControls()}
-  ${WorkflowPolish.forecastState().view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
+  ${forecast.view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
     <h2 class="sec" style="display:flex;align-items:baseline;gap:10px">${mesLabel(m.k)}${enMes(m.k)?`<span class="chip" style="font-size:10px;background:var(--gold-soft)">este mes</span>`:""}<span style="margin-left:auto;font-size:14px">${fmt(m.sum)}</span></h2>
     <div class="entry-col" style="margin-bottom:14px">
-      ${m.rows.map(({p,h})=>{ const late=h.due&&h.due<hoy; return `<div class="entry prev-row" style="background:var(--white)">
+      ${m.rows.map(({p,h})=>{ const due=financeChartDate(h.due),late=due&&due<hoy; return `<div class="entry prev-row" style="background:var(--white)">
         <span style="cursor:pointer;font-size:11.5px;color:var(--ink-faint)" onclick="state.projTab='fin';go('proyecto',${p.id})" title="Abrir Finanzas del proyecto">${p.num}</span>
         <span style="font-size:12.5px;min-width:0"><b>${(h.concept||"").replace(/</g,"&lt;")}</b><br><small style="color:var(--ink-soft)">${p.name}${p.client?" · "+p.client:""}</small></span>
-        <input class="inp" type="date" value="${h.due||""}" style="padding:6px 10px;font-size:12px;${late?"border-color:var(--red)":""}" title="Fecha prevista de cobro" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
+        <input class="inp" type="date" value="${due}" style="padding:6px 10px;font-size:12px;${late?"border-color:var(--red)":""}" title="Fecha prevista de cobro" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
         <div class="hito-st">${hitoChip(h)}</div>
         <b style="text-align:right;white-space:nowrap">${fmt(h.amount||0)}</b>
         <span style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="hitoInvoiceDraft(${p.id},${h.id})">${ico("factura")} Emitir factura</button><button class="collbtn" title="Quitar este hito del plan" onclick="hitoDel(${p.id},${h.id})">✕</button></span>
@@ -6540,11 +6574,12 @@ function financeGridComponentData(book){
     if(action==="editar")return editEntry(selected.entry.id);
     if(action==="eliminar")return delEntry(selected.entry.id);
   }
-  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction};
+  const emptyMessage=source.length ? undefined : sales
+    ? "Todavía no has emitido ninguna factura."
+    : "Registra un gasto y adjunta su factura o justificante para verlo aquí.";
+  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction,emptyMessage};
 }
 function financeInvoiceGrid(book){
-  const data=financeGridComponentData(book);
-  if(!data.rows.length)return `<div class="finance-empty"><b>Sin facturas</b><span>${book==="sales"?"Todavía no has emitido ninguna factura.":"Registra un gasto y adjunta su factura o justificante para verlo aquí."}</span></div>`;
   return `<div class="finance-reui-grid-host" data-finance-grid-book="${book}"></div>`;
 }
 function financeProjectBudgetData(){
@@ -6595,17 +6630,17 @@ function delInvoice(ref){
   });
 }
 function vInvoiceList(){
-  return `<section class="finance-page finance-invoices" data-ai-panel-ready="true">
+  return `<section class="finance-page finance-ledger-page finance-invoices" data-ai-panel-ready="true">
   ${draftsBox("factura")}
   ${invoiceListHtml()}</section>`;
 }
 function vExpenseList(){
-  return `<section class="finance-page finance-invoices finance-expenses" data-ai-panel-ready="true">${financeInvoiceGrid("expenses")}</section>`;
+  return `<section class="finance-page finance-ledger-page finance-invoices finance-expenses" data-ai-panel-ready="true">${financeInvoiceGrid("expenses")}</section>`;
 }
 function vInvoice(kind, legacy=false){
   const isF = kind==="factura";
   if(!isF && state.qView!=="nuevo") return vQuotesList();
-  if(isF && state.fView!=="nuevo" && !draftMeaningful("factura")) return vInvoiceList();
+  if(isF && state.fView!=="nuevo") return vInvoiceList();
   const existingDraft=!!(state.draft&&state.draft.kind===kind);
   const d = existingDraft ? state.draft : (state.draft = {
     kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:isF?new Date().toISOString().slice(0,10):esToIso(hoyEs()), editRef:null
@@ -6917,17 +6952,8 @@ function vInformes(){
     if(payments.length)return sum+payments.reduce((total,payment)=>total+(+payment.amount||0),0);
     return entry.status==="cobr"&&financeInRange(entry.date,range)?sum+aCobrar(entry):sum;
   },0);
-  const quotes=byBrand(state.quotes||[]).filter(quote=>financeInRange(quote.date,range));
-  const accepted=quotes.filter(quote=>(quote.status||"pend")==="acc").reduce((sum,quote)=>sum+(+quote.total||0),0);
-  const pendingQuotes=quotes.filter(quote=>(quote.status||"pend")==="pend").reduce((sum,quote)=>sum+(+quote.total||0),0);
-  const V=ventaEstimada();
-  const charts=financeSummaryCharts(range,entries,periodEntries,V.rows);
+  const charts=financeSummaryCharts(range,entries,periodEntries,ventaEstimada().rows);
   const years=[...new Set([...entries.map(entry=>+financeDateISO(entry.date).slice(0,4)).filter(Boolean),new Date().getFullYear()])].sort((a,b)=>b-a);
-  const projs=byBrand(state.projects.filter(project=>!project.tpl&&(project.rooms||[]).length));
-  const margins=projs.map(project=>{let sale=0,cost=0;(project.rooms||[]).forEach(room=>room.sections.forEach(section=>section.items.forEach(item=>{sale+=item.price*(item.qty||1);cost+=(item.cost||item.price)*(item.qty||1);})));return {project,sale,cost,margin:sale-cost,pct:sale?(sale-cost)/sale*100:0};}).filter(row=>row.sale>0).sort((a,b)=>b.margin-a.margin);
-  const suppliers={};projs.forEach(project=>(project.rooms||[]).forEach(room=>room.sections.forEach(section=>section.items.forEach(item=>{const key=item.supplier||"Sin proveedor";suppliers[key]=suppliers[key]||{count:0,total:0};suppliers[key].count++;suppliers[key].total+=item.price*(item.qty||1);}))))
-  const clients={};byBrand(state.invoices||[]).filter(invoice=>financeInRange(invoice.date,range)).forEach(invoice=>{clients[invoice.client||"Sin cliente"]=(clients[invoice.client||"Sin cliente"]||0)+(+invoice.total||0);});
-  const projectRows=state.financeProjectsExpanded?V.rows:V.rows.slice(0,6);
   const sourceLabel=state.brandFilter&&state.brandFilter!=="all"?(BRAND[state.brandFilter]?.name||"Espacio seleccionado"):"Todos los espacios";
   const dashboard={sourceLabel,period:{value:range.mode,label:range.label},options:[
     ...years.map(year=>({value:"year:"+year,label:String(year)})),
@@ -6949,22 +6975,6 @@ function vInformes(){
       <dl>${dashboard.metrics.map(metric=>`<div><dt>${escape(metric.title)}</dt><dd>${escape(metric.value)}</dd></div>`).join("")}</dl>
     </div>
     <div slot="analytics" class="finance-summary-charts" data-finance-summary-charts="${escape(JSON.stringify(charts))}"><p role="status">Cargando gráficos…</p></div>
-    <div slot="details" class="finance-summary-details">
-    <section class="finance-overview-grid" aria-label="Presupuestos y proyección">
-      <article class="finance-panel finance-pipeline"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Pipeline</p><h2>Presupuestos y venta estimada</h2></div></div>
-        <dl><div><dt>Presupuestado aceptado</dt><dd>${fmt(accepted)}</dd></div><div><dt>Presupuestos pendientes</dt><dd>${fmt(pendingQuotes)}</dd></div><div><dt>Venta estimada actual</dt><dd>${fmt(V.total)}</dd></div><div><dt>Previsto por facturar</dt><dd>${fmt(V.previsto)}</dd></div></dl>
-        <p>La venta estimada es una proyección de proyectos activos; no se presenta como saldo bancario ni como ingreso cobrado.</p>
-      </article>
-    </section>
-    <section class="finance-panel finance-projects" aria-labelledby="finance-projects-title"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Trazabilidad</p><h2 id="finance-projects-title">Desglose por proyecto activo</h2></div><p>${V.rows.length} proyecto${V.rows.length===1?"":"s"} con actividad financiera</p></div>
-      ${projectRows.length?`<div class="finance-table-wrap"><table class="finance-table"><thead><tr><th>Proyecto</th><th>Facturado</th><th>Previsto</th><th>Venta estimada</th></tr></thead><tbody>${projectRows.map(row=>`<tr tabindex="0" onclick="state.projTab='fin';go('proyecto',${row.p.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><td><b>${row.p.num} · ${row.p.name}</b><small>${row.p.client||"Sin cliente"}</small></td><td>${fmt(row.facturado)}</td><td>${fmt(row.previsto)}</td><td><b>${fmt(row.total)}</b></td></tr>`).join("")}</tbody></table></div>${V.rows.length>6?`<button type="button" class="finance-more" onclick="state.financeProjectsExpanded=!state.financeProjectsExpanded;render()">${state.financeProjectsExpanded?"Ver menos proyectos":"Ver todos los proyectos"}</button>`:""}`:`<div class="finance-empty"><b>Sin actividad estimada</b><span>Los proyectos con facturas o hitos previstos aparecerán aquí.</span></div>`}
-    </section>
-    <details class="finance-secondary"><summary>Más análisis</summary><div class="finance-secondary-grid">
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Rentabilidad</p><h2>Margen por proyecto</h2></div></div>${margins.length?margins.slice(0,6).map(row=>`<button class="finance-ranking" onclick="openProject(${row.project.id})"><span><b>${row.project.num} · ${row.project.name}</b><small>${row.pct.toFixed(0)} % de margen</small></span><strong>${fmt(row.margin)}</strong></button>`).join(""):`<div class="finance-empty"><span>Añade costes propios para calcular el margen.</span></div>`}</article>
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Relaciones</p><h2>Clientes del periodo</h2></div></div>${Object.entries(clients).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,total])=>`<div class="finance-ranking"><span><b>${name}</b><small>Facturación emitida</small></span><strong>${fmt(total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin facturas para este periodo.</span></div>`}</article>
-      <article class="finance-panel"><div class="finance-panel-heading"><div><p class="finance-eyebrow">Compras</p><h2>Proveedores en proyectos activos</h2></div></div>${Object.entries(suppliers).sort((a,b)=>b[1].total-a[1].total).slice(0,6).map(([name,value])=>`<div class="finance-ranking"><span><b>${name}</b><small>${value.count} producto${value.count===1?"":"s"}</small></span><strong>${fmt(value.total)}</strong></div>`).join("")||`<div class="finance-empty"><span>Sin productos especificados.</span></div>`}</article>
-    </div></details>
-    </div>
     </div>
   </section>`;
 }
@@ -9198,6 +9208,7 @@ function payToInvoice(entryId, pid){
     lines:[{name:e.concept.split(" · ")[0]+" — "+p.num+" "+p.name, qty:1, price:e.amount}],
     iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, fromEntry:entryId };
   toast("Factura del "+e.concept.split(" · ")[0]+" preparada — revisa y guarda");
+  state.fView="nuevo";
   go("facturas");
 }
 /* ===== PLAN DE PAGOS = PREVISIÓN. Hitos {id, concept, amount, due(ISO), invRef}. Nunca crea asientos. =====
@@ -9251,6 +9262,7 @@ function hitoInvoiceDraft(pid, hid){
     lines:[{name:h.concept+" — "+p.num+" "+p.name, qty:1, unit:"ud", price:+h.amount||0, cap:"Servicios"}],
     iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, fromEntry:null, fromHito:{pid,hid}, projectId:pid };
   toast("Factura de «"+h.concept+"» preparada — revisa y guarda");
+  state.fView="nuevo";
   go("facturas");
 }
 /* ---- Migración: asientos de planes de pago antiguos → hitos previstos ---- */
@@ -9831,6 +9843,7 @@ function saveClient(editIdx=-1){
     if(ctx==="draft" && state.draft){ state.draft.clientIdx = state.clients.length-1; render(); }
     if(ctx==="projectedit"){ projectClientCreateReturn(data.name); }
     if(ctx==="newproject"){ setTimeout(()=>newProject(data.name),120); }
+    if(ctx==="expense-sheet")ModernoExpenseSheet.resume(data.name);
     if(ctx==="gasto"){ setTimeout(()=>{ entryModal('out'); setTimeout(()=>{ enRestore(); const el=document.getElementById('enSup'); if(el) el.value=data.name; },60); },120); }
   }
 }
@@ -9941,6 +9954,7 @@ function esToIso(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s||""); retur
 function isoToEs(s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m? `${m[3]}/${m[2]}/${m[1]}` : ""; }
 function entryModal(kind){
   const ed = state._entryEdit!=null ? state.entries.find(x=>x.id===state._entryEdit) : null;
+  if(kind==="out"&&!ed)return ModernoExpenseSheet.open();
   enFile=ed?(ed.file||null):null; enBase=ed?(ed.base??null):null; enIva=ed?(ed.iva??null):null;
   const sups = state.clients.filter(c=>c.type==="Proveedor"||c.type==="Contratista"||c.type==="Técnico");
   modal(`<h3>${ed?"Editar":"Nuevo"} ${kind==="in"?"ingreso":"gasto"}</h3>
@@ -10047,6 +10061,12 @@ function attachEntryFile(f){
   if(_fb) _fb.innerHTML=`<div class="entry" style="background:var(--card);margin-top:10px">📎 ${f.name}<span class="chip neutral" style="margin-left:auto">Subiendo…</span></div>`;
   try{ subeAdjunto(f, enFile); }catch(_e){ toast("No pude iniciar la subida — reintenta"); }
 }
+function expenseInvoiceFilename(file){
+  const base=file.name.replace(/\.[^.]+$/,"");
+  const nums=(base.match(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g)||[]).map(t=>{ let s=t.replace(/\s/g,""); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return +s; }).filter(n=>isFinite(n)&&n>0&&n<1e7&&!/^(19|20)\d{2}$/.test(String(n)));
+  const words=base.replace(/\b(factura|fra\.?|invoice|recibo|ticket|n[ºo]\.?|num\.?|base|total|iva|importe|pagada?|pendiente)\b/ig,"").replace(/[-_]+/g," ").replace(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g,"").replace(/\s+/g," ").trim();
+  return {words:words.charAt(0).toUpperCase()+words.slice(1),total:nums.length?Math.max(...nums):0};
+}
 function autoReadInvoice(f){
   if(!dzFileOk(f)) return;
   enFile = {name:f.name, type:f.type, url:null, data:null, subiendo:true};
@@ -10054,14 +10074,11 @@ function autoReadInvoice(f){
   if(_fb) _fb.innerHTML=`<div class="entry" style="background:var(--card);margin-top:10px">\u23f3 ${f.name}<span class="chip neutral" style="margin-left:auto">Subiendo\u2026</span></div>`;
   toast("\ud83d\udcce "+f.name+" \u2014 leyendo y subiendo a la nube\u2026");
   try{ subeAdjunto(f, enFile); }catch(_e){ toast("No pude iniciar la subida \u2014 reintenta"); }
-  const base = f.name.replace(/\.[^.]+$/,"");
-  const nums=(base.match(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g)||[]).map(t=>{ let s=t.replace(/\s/g,""); if(/,\d{1,2}$/.test(s)) s=s.replace(/\./g,"").replace(",","."); else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,""); return +s; }).filter(n=>isFinite(n)&&n>0&&n<1e7&&!/^(19|20)\d{2}$/.test(String(n)));
-  const words = base.replace(/\b(factura|fra\.?|invoice|recibo|ticket|n[ºo]\.?|num\.?|base|total|iva|importe|pagada?|pendiente)\b/ig,"").replace(/[-_]+/g," ").replace(/\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})|\d+(?:[.,]\d{1,2})?/g,"").replace(/\s+/g," ").trim();
-  if(words) document.getElementById("enC").value = words.charAt(0).toUpperCase()+words.slice(1);
+  const {words,total}=expenseInvoiceFilename(f);
+  if(words)document.getElementById("enC").value=words;
   const supEl = document.getElementById("enSup"); const hit = matchSupplier(words);
   if(supEl){ if(hit) supEl.value=hit.name; else if(words){ const g=words.split(" ")[0]; supEl.value=g.charAt(0).toUpperCase()+g.slice(1); } }
   /* el importe del nombre es el TOTAL de la factura (IVA incluido); si hay varios, el mayor; sin número, se deja vacío */
-  const total = nums.length ? Math.max(...nums) : 0;
   document.getElementById("enA").value = total ? total.toFixed(2) : "";
   if(total){ const _r=enVatRate(); enBase = Math.round(total/(1+_r/100)*100)/100; enIva = Math.round((total-enBase)*100)/100; } else { enBase=null; enIva=null; }
   drawEnBk();
@@ -10171,11 +10188,50 @@ function draftDirty(){
     d.iva&&(d.iva.on!==true||Number(d.iva.pct)!==Number(vat))||d.irpf&&(d.irpf.on!==false||Number(d.irpf.pct)!==Number(ret))||d.disc&&(d.disc.on!==false||Number(d.disc.pct)!==10));
 }
 function draftMeaningful(kind){ const d=state.draft; return !!d && d.kind===kind && !!(d.editRef||d.fromEntry||d.fromHito||d._draftId||(d.lines&&d.lines.length)||d.clientIdx>=0); }
-function draftEditing(){ const v=state.view; return !!state.draft && ((v==="presupuestos" && state.qView==="nuevo") || (v==="facturas" && (state.fView==="nuevo"||draftMeaningful("factura")))); }
+function draftEditing(){
+  const d=state.draft;
+  return d?.kind==='presupuesto'&&state.view==='presupuestos'&&state.qView==='nuevo'||
+    d?.kind==='factura'&&state.view==='facturas'&&state.fView==='nuevo';
+}
+function draftRecoveryIdentity(study=ESTUDIO_ID,user=state.sessionUser?.id||state.sessionUser?.mail){
+  return user&&(!sb||study)?JSON.stringify([study,user]):null;
+}
+function restoreInterruptedDraft(snapshot){
+  const draft=state.draft;
+  const interrupted=draftEditing()||state.view==='facturas'&&draftMeaningful('factura');
+  const pending=snapshot.state.draftOnClose??(interrupted&&draftDirty());
+  if(draft&&(draft._localDraftId||pending)&&['factura','presupuesto'].includes(draft.kind)){
+    const user=state.sessionUser?.id||state.sessionUser?.mail||null;
+    const study=snapshot.sync?.user===user?snapshot.sync.study:null;
+    const scope=JSON.stringify([study,user]);
+    const savedAt=snapshot.when||Date.now();
+    const id=draft._localDraftId||`local-${draft.kind}-${savedAt}`;
+    const copies=Array.isArray(state.documentRecovery)?state.documentRecovery:[];
+    state.documentRecovery=[...copies.filter(copy=>copy.id!==id||copy.scope!==scope),{id,scope,kind:draft.kind,draft,savedAt}];
+  }
+  state.fView=state.qView=state.draft=null;
+  delete state.draftOnClose;
+}
+function interruptedDrafts(){
+  const scope=draftRecoveryIdentity();
+  if(!scope||_accessLoading)return [];
+  const copies=Array.isArray(state.documentRecovery)?state.documentRecovery:[];
+  return copies.filter(copy=>copy.scope===scope&&canView(copy.kind==='factura'?'facturas':'presupuestos')&&wsVisible(copy.draft.brand));
+}
+function openFinanceListing(view){
+  if(!canView(view))return false;
+  const enter=()=>{
+    if(view==='presupuestos')window.ModernoPageBreadcrumbs?.resetBudgetMode();
+    delete state.financeSearch;
+    go(view);
+  };
+  if(draftEditing()){draftExitModal(view,undefined,enter);return false;}
+  enter();return state.view===view;
+}
 function draftSave(schedule=true){
   if(!state.draft) return;
   state.borradores = state.borradores||[];
-  const d=JSON.parse(JSON.stringify(state.draft)); delete d._editLine;
+  const d=JSON.parse(JSON.stringify(state.draft)); delete d._editLine; delete d._localDraftId;
   const id = state.draft._draftId || Date.now();
   const i = state.borradores.findIndex(b=>b.id===id);
   const item={id, kind:d.kind, draft:d, savedAt:new Date().toISOString(), by:meName()};
@@ -10229,20 +10285,39 @@ function draftExitModal(view, arg, onExit=()=>go(view,arg)){
     },
   });
 }
-function draftResume(id){
-  const b=(state.borradores||[]).find(x=>x.id===id); if(!b) return;
-  state.draft=JSON.parse(JSON.stringify(b.draft)); state.draft._draftId=b.id; state.draft.disc=state.draft.disc||{on:false,pct:10}; draftTrack(state.draft);
-  if(b.kind==="factura") go("facturas"); else { state.qView="nuevo"; go("presupuestos"); }
+function draftResume(id,local=false){
+  const b=(local?interruptedDrafts():state.borradores||[]).find(x=>x.id===id); if(!b) return;
+  const view=b.kind==='factura'?'facturas':'presupuestos';
+  if(!canView(view)||!wsVisible(b.draft.brand))return;
+  if(draftEditing()&&draftDirty()){draftExitModal(state.view,undefined,()=>draftResume(id,local));return;}
+  state.draft=structuredClone(b.draft);
+  if(local){state.draft._localDraftId=b.id;state.documentRecovery=state.documentRecovery.filter(copy=>copy!==b);}
+  else state.draft._draftId=b.id;
+  state.draft.disc=state.draft.disc||{on:false,pct:10}; draftTrack(state.draft);
+  if(view==='facturas')state.fView='nuevo';else state.qView='nuevo';
+  go(view);
 }
 function draftDelete(id){ askConfirm("¿Eliminar este borrador? No se puede deshacer.","Eliminar",()=>{ state.borradores=(state.borradores||[]).filter(x=>x.id!==id); try{ cloudDirty(); }catch(e){} render(); }); }
+function discardInterruptedDraft(id){
+  const copy=interruptedDrafts().find(item=>item.id===id);if(!copy)return;
+  askConfirm('¿Eliminar este borrador de este navegador?','Eliminar',()=>{
+    if(!interruptedDrafts().includes(copy))return;
+    state.documentRecovery=state.documentRecovery.filter(item=>item!==copy);render();
+  });
+}
 function draftsBox(kind){
-  const list=(state.borradores||[]).filter(b=>b.kind===kind);
+  const local=interruptedDrafts();
+  const list=[...local,...(state.borradores||[])].filter(b=>b.kind===kind&&wsVisible(b.draft.brand));
   if(!list.length) return "";
   return `<div class="entry-col" style="margin-bottom:14px">
     <h2 class="sec" style="margin-top:0">Borradores <span class="sec-note">${kind==="factura"?"Facturas":"Presupuestos"} sin terminar — sigue editándolos o elimínalos.</span></h2>
     ${list.map(b=>{ const d=b.draft; const cli=d.clientIdx>=0&&state.clients[d.clientIdx]?state.clients[d.clientIdx].name:"Sin cliente"; const tot=(d.lines||[]).reduce((s,l)=>s+(l.qty||0)*(l.price||0),0);
-      return `<div class="entry" style="background:var(--white);flex-wrap:wrap;gap:8px"><b style="font-size:12.5px;flex:1">${cli}</b><small style="color:var(--ink-faint)">${(d.lines||[]).length} líneas · ${fmt(tot)} · ${new Date(b.savedAt).toLocaleDateString(APP_LOCALE())}${b.by?" · "+b.by:""}</small>
-        <button class="btn btn-ghost" onclick="draftResume(${b.id})">${ico("editar")} Continuar</button><button class="btn btn-ghost" onclick="draftDelete(${b.id})">${ico("eliminar")}</button></div>`; }).join("")}
+      const recovered=local.includes(b),id=ModernoDaily.escape(String(b.id));
+      const actions=recovered
+        ?`<button class="btn btn-ghost" data-draft-id="${id}" onclick="draftResume(this.dataset.draftId,true)">${ico("editar")} Recuperar borrador local</button><button class="btn btn-ghost" aria-label="Eliminar borrador local" data-draft-id="${id}" onclick="discardInterruptedDraft(this.dataset.draftId)">${ico("eliminar")}</button>`
+        :`<button class="btn btn-ghost" onclick="draftResume(${b.id})">${ico("editar")} Continuar</button><button class="btn btn-ghost" onclick="draftDelete(${b.id})">${ico("eliminar")}</button>`;
+      return `<div class="entry" style="background:var(--white);flex-wrap:wrap;gap:8px"><b style="font-size:12.5px;flex:1">${ModernoDaily.escape(cli)}</b><small style="color:var(--ink-faint)">${(d.lines||[]).length} líneas · ${fmt(tot)} · ${new Date(b.savedAt).toLocaleDateString(APP_LOCALE())}${b.by?" · "+ModernoDaily.escape(b.by):""}</small>
+        ${actions}</div>`; }).join("")}
   </div>`;
 }
 /* Reordenar líneas del presupuesto / factura arrastrando por el asa */
@@ -10642,7 +10717,7 @@ function financeQuoteGridData(){
 }
 function vQuotesList(){
   if(window.ModernoPageBreadcrumbs?.projectBudgetSelected?.()&&canView("informes")&&canView("proyectos"))return vFinanceProjectBudget();
-  return `<section class="finance-page finance-quotes" data-ai-panel-ready="true">
+  return `<section class="finance-page finance-ledger-page finance-quotes" data-ai-panel-ready="true">
     ${draftsBox("presupuesto")}
     <div class="finance-reui-grid-host" data-finance-grid-book="quotes"></div>
   </section>`;
@@ -10703,8 +10778,8 @@ function loadDoc(i,kind){
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
     num:+doc.ref.split("-").at(-1), date:doc.date||(isF?new Date().toISOString().slice(0,10):esToIso(hoyEs())), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
   draftTrack(state.draft);
+  if(isF)state.fView="nuevo";else state.qView="nuevo";
   go(isF?"facturas":"presupuestos");
-  if(!isF){ state.qView="nuevo"; render(); }
   toast("✎ Editando "+doc.ref+" — guarda para aplicar los cambios");
 }
 function editInvoiceRef(ref){
@@ -10758,6 +10833,7 @@ function quoteToInvoice(i){
   const q=quoteConversionSource(selected.ref,selected.brand);
   if(!q)return false;
   state.draft = {kind:"factura", sourceQuoteRef:q.ref, brand:q.brand, clientIdx:q.clientIdx, projectId:q.projectId||null, lines:q.lines.filter(lineOn).map(l=>({...l})), iva:{...q.iva}, irpf:{...q.irpf}, disc:{...(q.disc||{on:false,pct:10})}, legend:"Según presupuesto "+q.ref, validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null};
+  state.fView="nuevo";
   toast("Presupuesto "+q.ref+" cargado como factura — revisa y guarda");
   go("facturas");
   return true;
@@ -11396,7 +11472,7 @@ function askInputCancel(){ const cb=_inpCancel; _inpOk=_inpCancel=null; closeMod
 /* =================== UI HELPERS =================== */
 const ov=document.getElementById("overlay"), mb=document.getElementById("modalBox");
 function modal(html){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
-function closeModal(){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
+function closeModal(){ delete state.lpQ; CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
 document.addEventListener("keydown",e=>{if(!globalThis.ModernoUnsavedChanges?.active()&&ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
 function toast(msg){
@@ -11456,7 +11532,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.85";
+const MODERNO_VER="v2.0.86";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11886,7 +11962,7 @@ function localHasData(){
 }
 /* ===== Tiempo real: cambios de otros usuarios aparecen al instante (Supabase Realtime) + sondeo de respaldo ===== */
 let _rtChan=null, _rtPoll=null, _rtRerender=false;
-function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
+function _modalAbierto(){ const ov=document.getElementById("modalOverlay")||document.querySelector(".overlay"); return !!(ov?.classList.contains("open")||document.querySelector("[data-catalog-picker-host], [data-document-pdf-viewer], [data-document-line-editor], [data-quote-product-picker], [data-parts-export-sheet], [data-expense-sheet], [data-unsaved-changes-host], [data-project-task-detail], [data-obra-editor], [data-shopping-panel]")); }
 function cloudApplyRemote(b, contenido, updated_at){
   const io=CLOUD_BLOCKS[b]; if(!io) return false;
   const j=canon(contenido);
@@ -12368,6 +12444,10 @@ const LS_KEY="moderno_prod_v1";
 let _saveT=null, _lastSave=null, _saveErr=false, _saveErrDetail='', _localRepair=null, _localRepairAfter=0;
 let _verifiedLocalContent=null,_verifiedLocalReference=null;
 let _localWrite=null,_localRevision=0,_localResumePending=false,_localResumeFailed=false,_localResumeBypassed=false;
+const searchTextKeys=['projQ','catQ','catSearch','libQ','lpQ','agQ','libPickQ','roomSearch','wsProjQ','wsQuery','financeSearch','accQ'];
+function clearSearchTexts(snapshot){
+  for(const key of searchTextKeys)delete snapshot[key];
+}
 function localSnapshotSync(){
   if(typeof _cloudLoadedStudy==='undefined'||_cloudLoadedStudy!==ESTUDIO_ID||_accessLoading||!_cloudUserId||state.sessionUser?.id!==_cloudUserId)return undefined;
   return ModernoPendingRecovery.capture({study:ESTUDIO_ID,user:_cloudUserId,role:_accessRole,loaded:true,hashes:_cloudHash,versions:_cloudSeen,values:Object.fromEntries(Object.entries(CLOUD_BLOCKS).map(([b,io])=>[b,io.get()])),canonical:canon,conflicts:window._cloudConflicts||{}});
@@ -12406,7 +12486,10 @@ function persistNow(options){
   const revision=++_localRevision,owner=localCopyOwner(),started=Date.now();
   let raw,content;
   try{
-    content=JSON.stringify({state,BRAND,wsOrder,sync:localSnapshotSync()});
+    const snapshot={...state};
+    clearSearchTexts(snapshot);
+    if(state.draft)snapshot.draftOnClose=draftEditing()&&draftDirty();
+    content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:localSnapshotSync()});
     if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty();return;}
     raw='{"v":1,"when":'+Date.now()+','+content.slice(1);
     if(raw.length>524288||typeof ModernoPendingArchive.pointer==='function'&&ModernoPendingArchive.pointer(localStorage.getItem(LS_KEY))){const expanded=new Error('Usar almacenamiento ampliado');expanded.modernoExpanded=true;throw expanded;}
@@ -12479,6 +12562,8 @@ function applyLocalSnapshot(raw){
   if(Array.isArray(d.wsOrder)&&d.wsOrder.length)wsOrder=d.wsOrder;
   _resumeRaw=raw;
   _verifiedLocalContent=JSON.stringify({state,BRAND,wsOrder,sync:d.sync});_verifiedLocalReference=localStorage.getItem(LS_KEY);
+  clearSearchTexts(state);
+  restoreInterruptedDraft(d);
   _resumed=true;
 }
 let _localResumePointer=null;
@@ -13412,9 +13497,27 @@ window.addEventListener('hashchange',()=>{if(/^#\//.test(location.hash))routeHis
 
 const __origRender = render;
 let _lastVisualRoute='',_viewFade=null;
+let lastSearchScope;
+function updateSearchScope(){
+  const project=['proyecto','estancia','presedit'].includes(state.view);
+  const scope=JSON.stringify([
+    ESTUDIO_ID,state.sessionUser?.id||state.sessionUser?.mail,_accessRole,state.brandFilter,state.view,
+    project?state.currentProject:null,project?state.projTab:null,state.view==='estancia'?state.currentRoom:null,
+    state.view==='proyectos'?Boolean(state.showArchived):null,
+    state.view==='facturas'?state.fView:null,state.view==='presupuestos'?state.qView:null,
+  ]);
+  if(lastSearchScope!==undefined&&scope!==lastSearchScope){
+    clearSearchTexts(state);
+    ModernoBrands.resetSearch();
+    OrdersDashboard.resetSearch();
+    WorkflowPolish.forecastState().q='';
+  }
+  lastSearchScope=scope;
+}
 render = function(){
   const loading=_accessLoading&&!['portalcli','portalobra'].includes(state.view);
   V.setAttribute('aria-busy',String(!!loading));
+  updateSearchScope();
   __origRender();V.setAttribute('data-page',state.view);persistSoon();roomsHint();routeWrite();
   try{presenceTrack();}catch(e){}
   const key=state.view+'|'+state.currentProject+'|'+state.currentRoom+'|'+(typeof presCur!=='undefined'&&presCur?presCur.prid:'');
@@ -13583,7 +13686,7 @@ if(_restoredAppStarted)return;_restoredAppStarted=true;
   console.log("Moderno.app beta "+MODERNO_VER); })();
 if(typeof drawBrandSwitch==="function") drawBrandSwitch();
 if(state.account && state.account.accent && typeof applyAccent==="function") applyAccent(state.account.accent);
-["projQ","catQ","libQ","lpQ","agQ","libPickQ","roomSearch","wsProjQ","catPickType"].forEach(k=>{ if(k in state) delete state[k]; }); state.accQ={}; state.accN={}; if(state.cal) state.cal.pid=null;   // los buscadores nacen vacíos
+delete state.catPickType; state.accN={}; if(state.cal) state.cal.pid=null;
 fixBrands(); routeParse(); go(state.view, state.currentProject);
 if(!sb) portalBootDone();
 setTimeout(()=>{ if(document.documentElement.classList.contains("portalboot")){ portalBootDone(); if(_wantCliToken){ showLogin(true); toast("No he podido abrir el portal: comprueba el enlace o la conexión"); } } }, 12000);   // pase lo que pase, nunca se queda en «Abriendo tu portal…»
@@ -13741,37 +13844,38 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
  .has-team-presence .projects-header{top:0!important}
 }
 </style>
-<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2013">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2083">
+<link rel="stylesheet" href="/brand/reui-app-shell.css?v=2086">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2086">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2025">
-<link rel="stylesheet" href="/brand/mail-ui.css?v=36743">
+<link rel="stylesheet" href="/brand/mail-ui.css?v=2086">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=2066"></script>
-<script src="/reui-app-shell.js?v=2036"></script>
-<script src="/desktop-shell.js?v=2029"></script>
+<script src="/reui-app-shell.js?v=2086"></script>
+<script src="/desktop-shell.js?v=2086"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365148">
 <script src="/project-workspace.js?v=2046"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2084"></script>
-<script src="/projects-overview.js?v=2083"></script>
+<script src="/profile-component.js?v=2086"></script>
+<script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2083"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2084">
 <script src="/document-pdf.js?v=2027"></script>
 <script src="/document-line-editor.js?v=2084"></script>
-<script src="/document-editor.js?v=2084"></script>
+<script src="/document-editor.js?v=2086"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
-<script src="/page-breadcrumbs.js?v=2031"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2085">
-<script src="/finance-grid.js?v=2085"></script>
+<script src="/expense-sheet.js?v=1"></script>
+<script src="/page-breadcrumbs.js?v=2086"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2086">
+<script src="/finance-grid.js?v=2086"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work.js?v=2082"></script>
 <script src="/calendar-ui.js?v=2082"></script>
@@ -13788,16 +13892,16 @@ shoppingRoomAddEnhance();
 <link rel="stylesheet" href="/brand/secretario.css?v=2083">
 <script src="/secretario-bridge.js?v=5"></script>
 <script src="/secretary-feedback.js?v=2"></script>
-<script src="/secretario-ui.js?v=2083"></script>
+<script src="/secretario-ui.js?v=2086"></script>
 <script src="/secretario-corner.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/project-studio.css?v=2083">
 <script src="/project-task-detail.js?v=2083"></script>
 <script src="/project-shopping.js?v=2083"></script>
 <script src="/project-notes.js?v=2083"></script>
-<script src="/project-drive.js?v=2083"></script>
+<script src="/project-drive.js?v=2086"></script>
 <script src="/project-finance.js?v=2083"></script>
-<script src="/project-finance-chat.js?v=2083"></script>
-<script src="/project-studio.js?v=2083"></script>
+<script src="/project-finance-chat.js?v=2086"></script>
+<script src="/project-studio.js?v=2086"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2083"></script>
 </body>

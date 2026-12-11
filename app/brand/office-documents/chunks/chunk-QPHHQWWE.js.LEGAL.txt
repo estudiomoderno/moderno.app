@@ -95,11 +95,17 @@ lucide-react/dist/esm/icons/chevron-right.mjs:
 lucide-react/dist/esm/icons/chevron-up.mjs:
 lucide-react/dist/esm/icons/chevrons-up-down.mjs:
 lucide-react/dist/esm/icons/circle-alert.mjs:
+lucide-react/dist/esm/icons/circle-check.mjs:
+lucide-react/dist/esm/icons/circle-dot.mjs:
 lucide-react/dist/esm/icons/circle-plus.mjs:
+lucide-react/dist/esm/icons/clock.mjs:
+lucide-react/dist/esm/icons/cloud-upload.mjs:
 lucide-react/dist/esm/icons/code.mjs:
 lucide-react/dist/esm/icons/columns-3.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
+lucide-react/dist/esm/icons/corner-up-left.mjs:
+lucide-react/dist/esm/icons/corner-up-right.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
 lucide-react/dist/esm/icons/external-link.mjs:
@@ -107,16 +113,19 @@ lucide-react/dist/esm/icons/file-plus-corner.mjs:
 lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
+lucide-react/dist/esm/icons/funnel.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/heading-1.mjs:
 lucide-react/dist/esm/icons/heading-2.mjs:
 lucide-react/dist/esm/icons/heading-3.mjs:
 lucide-react/dist/esm/icons/highlighter.mjs:
+lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/italic.mjs:
 lucide-react/dist/esm/icons/layers.mjs:
 lucide-react/dist/esm/icons/layout-grid.mjs:
 lucide-react/dist/esm/icons/link-2-off.mjs:
+lucide-react/dist/esm/icons/list-checks.mjs:
 lucide-react/dist/esm/icons/link.mjs:
 lucide-react/dist/esm/icons/list-filter-plus.mjs:
 lucide-react/dist/esm/icons/list-filter.mjs:
@@ -124,6 +133,7 @@ lucide-react/dist/esm/icons/list-ordered.mjs:
 lucide-react/dist/esm/icons/list-todo.mjs:
 lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
+lucide-react/dist/esm/icons/message-square.mjs:
 lucide-react/dist/esm/icons/minus.mjs:
 lucide-react/dist/esm/icons/panel-top.mjs:
 lucide-react/dist/esm/icons/pencil.mjs:
@@ -149,7 +159,9 @@ lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/undo-2.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:
 lucide-react/dist/esm/icons/upload.mjs:
+lucide-react/dist/esm/icons/wrench.mjs:
 lucide-react/dist/esm/icons/x.mjs:
+lucide-react/dist/esm/icons/zap.mjs:
 lucide-react/dist/esm/lucide-react.mjs:
   /**
    * @license lucide-react v1.17.0 - ISC

@@ -14,6 +14,21 @@ def check_geist(locator,size,weight,line_height):
  }""")
  assert style==['"Geist Variable", sans-serif',size,weight,line_height,True],style
 
+def check_workspace_scroll(page,width):
+ geometry=page.locator('#moderno-reui-shell [data-reui-workspace] > .main').evaluate("""main=>{
+  const view=main.querySelector('#view');
+  const probe=document.createElement('span');
+  probe.style.cssText='display:block;height:150vh';
+  view.append(probe);
+  main.scrollTop=100;
+  const result={right:main.getBoundingClientRect().right,padding:getComputedStyle(main).paddingInlineEnd,
+    commonScroll:main.scrollTop>0 && window.scrollY===0 && getComputedStyle(main).overflowY==='auto'};
+  probe.remove();
+  main.scrollTop=0;
+  return result;
+ }""")
+ assert geometry=={'right':width,'padding':('26px' if width<=600 else '30px' if width<=810 else '16px'),'commonScroll':True},geometry
+
 with socket.socket() as sock:
  sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
@@ -70,6 +85,7 @@ try:
    check_geist(welcome,'24px','600','32px')
    expect(page.get_by_text('Escribe un mensaje para el Secretario',exact=False)).to_have_count(0)
    assert page.url==origin+'/es/'
+   check_workspace_scroll(page,width)
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    menu=drawer if width<768 else page.locator('#moderno-reui-shell [data-slot=sidebar][data-variant=floating]')
@@ -86,6 +102,7 @@ try:
    office.click()
    expect(main.locator('#subnav-oficina')).to_be_visible()
    expect(main.locator('#subnav-oficina').get_by_role('button',name='Calendario',exact=True)).to_have_count(0)
+   expect(main.locator('#subnav-oficina').get_by_role('button',name='Ver Oficina',exact=True)).to_have_count(0)
    office.click()
    assert label.bounding_box()['y']<projects.bounding_box()['y']
    project_group=projects.locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]').bounding_box()
@@ -137,6 +154,7 @@ try:
     expand=menu.get_by_role('button',name='Desplegar menú lateral')
     expect(expand).to_be_focused()
     page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
+    check_workspace_scroll(page,width)
     expect(main.get_by_role('button',name='Tareas',exact=True)).to_be_visible()
     expect(profile).to_be_visible()
     main.get_by_role('button',name='Calendario',exact=True).click()
@@ -201,7 +219,7 @@ try:
    search=finder.get_by_role('textbox',name='Buscar proyecto')
    expect(search).to_be_focused()
    search.fill('PR-9001')
-   expect(finder.get_by_role('link',name='Proyecto ficticio PR-9001')).to_be_visible()
+   expect(finder.get_by_role('link',name='Abrir proyecto PR-9001 Proyecto ficticio')).to_be_visible()
    search.press('Enter')
    expect(page.locator('#project-window-bar').get_by_role('tab',selected=True)).to_have_text('PR-9001 Proyecto ficticio')
    expect(breadcrumb).to_have_count(0)
@@ -288,6 +306,13 @@ try:
     logo_scope=page.locator('#moderno-reui-shell')
    expect(logo_scope.locator('img[src*="moderno_app_simbolo_blanco.svg"]:visible').first).to_be_visible()
    expect(logo_scope.locator('img[src*="moderno_app_simbolo_negro.svg"]:visible')).to_have_count(0)
+   if width==1440:
+    page.evaluate("history.pushState({},'','/es/oficina?origen=prueba');window.dispatchEvent(new PopStateEvent('popstate'))")
+    expect(page).to_have_url(origin+'/es/agenda?origen=prueba')
+    trail=header.get_by_role('navigation',name='Ruta de Oficina')
+    expect(trail.get_by_text('Oficina',exact=True)).to_be_visible()
+    expect(trail.get_by_role('link',name='Oficina',exact=True)).to_have_count(0)
+    expect(page.locator('[data-office-view]')).to_have_count(0)
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    expect(header).to_have_count(0)
    assert page.evaluate("document.querySelector('.main')===originalMain && originalMain.parentElement.classList.contains('app')")

@@ -9,6 +9,7 @@ const dir = fileURLToPath(new URL('.', import.meta.url));
 const profile = path.resolve(dir, '..');
 const out = path.resolve(dir, '../../../app/brand/finance-summary');
 const requireProfile = createRequire(path.join(profile, 'package.json'));
+const requireSummary = createRequire(path.join(dir, 'package.json'));
 await mkdir(out, { recursive: true });
 const result = await build({
   entryPoints: [path.join(dir, 'index.tsx')], outfile: path.join(out, 'charts.js'), absWorkingDir: dir,
@@ -17,10 +18,11 @@ const result = await build({
   alias: {
     react: path.dirname(requireProfile.resolve('react/package.json')),
     'react-dom': path.dirname(requireProfile.resolve('react-dom/package.json')),
+    recharts: path.dirname(requireSummary.resolve('recharts/package.json')),
     '@/app/(create)/components/icon-placeholder': path.join(profile, 'icon-placeholder.tsx'),
     '@/registry/bases/base/ui/separator': path.join(profile, 'vendor/reui/separator.tsx'),
   },
-  banner: { js: '/*! ReUI Pro Dashboard 7 (licensed), ReUI and shadcn/ui (MIT). Dependency licenses: /brand/finance-summary/LICENSES.txt. */' },
+  banner: { js: '/*! ReUI Pro Dashboard 7 and Cashflow Trend (licensed), ReUI and shadcn/ui (MIT). Dependency licenses: /brand/finance-summary/LICENSES.txt. */' },
 });
 const packageDirectories = new Set();
 for (const name of Object.keys(result.metafile.inputs)) {

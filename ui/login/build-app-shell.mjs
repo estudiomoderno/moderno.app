@@ -20,7 +20,7 @@ try {
   if (workspace) await writeWorkspaceSources(temp, cwd);
   else {
     for (const name of Object.keys(sourceHashes)) {
-      const dir = name.startsWith('c-sidebar-') ? 'vendor/' : 'vendor/app-shell-2/components/';
+      const dir = name.startsWith('c-') ? 'vendor/' : 'vendor/app-shell-2/components/';
       const original = await readFile(new URL(dir + name + '.tsx', import.meta.url), 'utf8');
       await writeFile(temp + '/' + name + '.tsx', adapt(name, original));
     }
@@ -40,6 +40,7 @@ try {
       'lucide-react': resolve(cwd, 'node_modules/lucide-react'),
       '@/app-shell-source': temp,
       '@/moderno-workspace': './app-shell-workspace.tsx',
+      '@/moderno-project-search': './project-search-dialog.tsx',
       '@/moderno-screens': './workspace-entry.tsx',
       '@/components/ui': './vendor/components/ui',
       '@/components/reui': './vendor/components/reui',
@@ -89,7 +90,7 @@ try {
 @import "shadcn/tailwind.css";
 @source ".";
 @source "../${workspace ? 'workspace-entry.tsx' : 'app-shell-workspace.tsx'}";
-${workspace ? '' : '@source "../office-breadcrumb.tsx";'}
+${workspace ? '' : '@source "../office-breadcrumb.tsx";\n@source "../project-search-dialog.tsx";'}
 ${primitiveSources}
 @custom-variant dark (&:where(body.dark, body.dark *));
 ${light}

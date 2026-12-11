@@ -112,3 +112,4 @@ body.dark .mail-account-card{box-shadow:none}body.dark .mail-add-account{backgro
 .mail-signature-host{position:fixed;inset:0;z-index:40002;display:block}
 .mail-settings-host{position:relative;z-index:50;display:inline-flex;flex:0 0 36px;width:36px;height:36px;align-items:center;justify-content:center;overflow:visible}.mail-inbox-toolbar .mail-toolbar-actions{overflow:visible}
 .mail-composer-emoji-reui{left:280px;width:auto;max-width:none;padding:0;overflow:visible}
+.mail-message-row[hidden]{display:none}

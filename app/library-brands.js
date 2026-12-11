@@ -4,7 +4,7 @@ const ModernoBrands=(()=>{
  let owner='',rows=[],checked=0,pending=false,selected=false,query='',active=null;
  const key=()=>ESTUDIO_ID+'|'+(state.sessionUser?.id||'')+'|'+_accessRole;
  function refresh(){
-  const next=key();if(owner!==next){owner=next;rows=[];checked=0;selected=false;active=null;pending=false;}
+  const next=key();if(owner!==next){owner=next;rows=[];checked=0;selected=false;query='';active=null;pending=false;}
   if(!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)||pending||Date.now()-checked<60000)return;
   pending=true;checked=Date.now();const study=ESTUDIO_ID;
   sb.rpc('biblioteca_marcas_leer',{p_estudio:study}).then(({data,error})=>{
@@ -15,7 +15,7 @@ const ModernoBrands=(()=>{
   }).catch(()=>{}).finally(()=>{if(owner===next)pending=false;});
  }
  function tabs(){refresh();return `<div class="pill-tabs" style="margin:14px 0"><button class="${selected?'':'on'}" onclick="ModernoBrands.choose(false)">Mi estudio</button><button class="${selected?'on':''}" onclick="ModernoBrands.choose(true)">Marcas</button></div>`;}
- function choose(value){const direction=value?1:-1;selected=!!value;if(typeof WorkflowPolish!=='undefined')WorkflowPolish.change(()=>{},direction);else render();}
+ function choose(value){const direction=value?1:-1;if(selected!==!!value){query='';delete state.libQ;}selected=!!value;if(typeof WorkflowPolish!=='undefined')WorkflowPolish.change(()=>{},direction);else render();}
  function view(){
   refresh();if(!selected)return null;
   if(!rows.length)return `<h1 class="big">Tu biblioteca de productos</h1>${tabs()}<section class="widget" style="padding:40px 24px;text-align:center"><h2>Próximamente</h2><p>Catálogos de marcas para tus proyectos.</p></section>`;
@@ -49,5 +49,5 @@ const ModernoBrands=(()=>{
   }catch(e){if(message.isConnected)message.textContent=e.message;}
   finally{ctx.busy=false;if(button.isConnected)button.disabled=false;}
  }
- return {reset(){selected=false;query='';},tabs,view,choose,open,save,search(el){query=el.value;renderKeep(el);}};
+ return {reset(){selected=false;query='';},resetSearch(){query='';},tabs,view,choose,open,save,search(el){query=el.value;renderKeep(el);}};
 })();

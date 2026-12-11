@@ -128,7 +128,7 @@ window.ModernoOfficeDocuments = (() => {
       close();
       slot.textContent = 'No se pudo abrir la biblioteca de documentos. Vuelve a abrir la sección.';
     };
-    import('/brand/office-documents/index.js?v=3').then(module => {
+    import('/brand/office-documents/index.js?v=4').then(module => {
       if (!context(entry).valid()) return;
       host.textContent = '';
       entry.component = module.mount(host, context(entry), failure);

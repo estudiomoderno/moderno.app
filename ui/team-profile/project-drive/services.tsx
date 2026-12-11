@@ -15,7 +15,7 @@ export type DriveSession={
   library?:()=>void;
   owner:string;
   projectId:string;
-  settings:{view?:'list'|'grid';search?:string;format?:string};
+  settings:{view?:'list'|'grid';format?:string};
   valid():boolean;
   localPreview(name:string,generate:()=>Promise<Blob>):boolean;
 };
