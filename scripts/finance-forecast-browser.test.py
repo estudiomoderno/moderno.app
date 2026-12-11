@@ -81,7 +81,9 @@ try:
                 payPlan:[{id:507,concept:'Cobro de otro espacio',amount:330,due:'2026-12-23'}]});
               state.brandFilter='cm';
               go('prevision');window.financeBaseline=financeRecords();
+              ModernoAppLoading.refresh();
             }''')
+            expect(page.locator('html')).not_to_have_class(re.compile(r'\bapp-boot\b'), timeout=20000)
             host = page.locator('[data-finance-forecast-cashflow]')
             expect(host.get_by_role('heading', name='Previsión de cobros')).to_be_visible()
             chart = host.locator('[data-slot=chart]')
