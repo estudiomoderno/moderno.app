@@ -17,6 +17,7 @@ var ModernoPageBreadcrumbs=(()=>{
  function clearFinance(){financeComponent?.unmount();financeComponent=null;financeBar?.remove();financeBar=null;}
  function navigate(view){
   if(document.querySelector('.overlay.open,dialog[open]')){toast('Guarda o cancela la edición antes de cambiar de sección.');return false;}
+  if(view==='facturas'||view==='presupuestos')return openFinanceListing(view);
   if(canView(view)){go(view);return state.view===view;}
   return false;
  }
@@ -133,5 +134,5 @@ var ModernoPageBreadcrumbs=(()=>{
  };
  const originalEnable=ModernoDesktopShell.setEnabled;ModernoDesktopShell.setEnabled=function(){const result=originalEnable.apply(this,arguments);safeRefresh();return result;};
  media.addEventListener('change',safeRefresh);safeRefresh();
- return {refresh:safeRefresh,openGenerator,selectBudgetMode,projectBudgetSelected:()=>budgetMode==='projects',setEnabled(value){enabled=value===true;safeRefresh();}};
+ return {refresh:safeRefresh,openGenerator,selectBudgetMode,resetBudgetMode(){budgetMode='quotes';},projectBudgetSelected:()=>budgetMode==='projects',setEnabled(value){enabled=value===true;safeRefresh();}};
 })();

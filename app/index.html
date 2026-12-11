@@ -4512,7 +4512,13 @@ function go(view, arg){
   if(view==="portalcli"||view==="portalobra") setTimeout(portalBootDone,0);
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active", b.dataset.view===view || ((view==="proyecto"||view==="estancia")&&b.dataset.view==="proyectos")));
   render(); V.parentElement.scrollTop=0; }
-document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{_wantProject=null;if(b.dataset.view==='biblioteca'){state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};ModernoBrands.reset();}if(b.dataset.view==='agenda'){state.agendaTab='Clientes';state.agQ='';}go(b.dataset.view);});
+document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{
+  _wantProject=null;
+  const view=b.dataset.view;
+  if(view==='biblioteca'){state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};ModernoBrands.reset();}
+  if(view==='agenda'){state.agendaTab='Clientes';state.agQ='';}
+  if(view==='facturas'||view==='presupuestos')openFinanceListing(view);else go(view);
+});
 drawBrandSwitch();
 
 function render(){
@@ -6605,7 +6611,7 @@ function vExpenseList(){
 function vInvoice(kind, legacy=false){
   const isF = kind==="factura";
   if(!isF && state.qView!=="nuevo") return vQuotesList();
-  if(isF && state.fView!=="nuevo" && !draftMeaningful("factura")) return vInvoiceList();
+  if(isF && state.fView!=="nuevo") return vInvoiceList();
   const existingDraft=!!(state.draft&&state.draft.kind===kind);
   const d = existingDraft ? state.draft : (state.draft = {
     kind, brand:"cm", clientIdx:-1, lines:[], iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, date:isF?new Date().toISOString().slice(0,10):esToIso(hoyEs()), editRef:null
@@ -9198,6 +9204,7 @@ function payToInvoice(entryId, pid){
     lines:[{name:e.concept.split(" · ")[0]+" — "+p.num+" "+p.name, qty:1, price:e.amount}],
     iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, fromEntry:entryId };
   toast("Factura del "+e.concept.split(" · ")[0]+" preparada — revisa y guarda");
+  state.fView="nuevo";
   go("facturas");
 }
 /* ===== PLAN DE PAGOS = PREVISIÓN. Hitos {id, concept, amount, due(ISO), invRef}. Nunca crea asientos. =====
@@ -9251,6 +9258,7 @@ function hitoInvoiceDraft(pid, hid){
     lines:[{name:h.concept+" — "+p.num+" "+p.name, qty:1, unit:"ud", price:+h.amount||0, cap:"Servicios"}],
     iva:{on:true,pct:state.account.vat}, irpf:{on:false,pct:retPct()}, disc:{on:false,pct:10}, legend:"", validUntil:"", num:null, fromEntry:null, fromHito:{pid,hid}, projectId:pid };
   toast("Factura de «"+h.concept+"» preparada — revisa y guarda");
+  state.fView="nuevo";
   go("facturas");
 }
 /* ---- Migración: asientos de planes de pago antiguos → hitos previstos ---- */
@@ -10171,11 +10179,50 @@ function draftDirty(){
     d.iva&&(d.iva.on!==true||Number(d.iva.pct)!==Number(vat))||d.irpf&&(d.irpf.on!==false||Number(d.irpf.pct)!==Number(ret))||d.disc&&(d.disc.on!==false||Number(d.disc.pct)!==10));
 }
 function draftMeaningful(kind){ const d=state.draft; return !!d && d.kind===kind && !!(d.editRef||d.fromEntry||d.fromHito||d._draftId||(d.lines&&d.lines.length)||d.clientIdx>=0); }
-function draftEditing(){ const v=state.view; return !!state.draft && ((v==="presupuestos" && state.qView==="nuevo") || (v==="facturas" && (state.fView==="nuevo"||draftMeaningful("factura")))); }
+function draftEditing(){
+  const d=state.draft;
+  return d?.kind==='presupuesto'&&state.view==='presupuestos'&&state.qView==='nuevo'||
+    d?.kind==='factura'&&state.view==='facturas'&&state.fView==='nuevo';
+}
+function draftRecoveryIdentity(study=ESTUDIO_ID,user=state.sessionUser?.id||state.sessionUser?.mail){
+  return user&&(!sb||study)?JSON.stringify([study,user]):null;
+}
+function restoreInterruptedDraft(snapshot){
+  const draft=state.draft;
+  const interrupted=draftEditing()||state.view==='facturas'&&draftMeaningful('factura');
+  const pending=snapshot.state.draftOnClose??(interrupted&&draftDirty());
+  if(draft&&(draft._localDraftId||pending)&&['factura','presupuesto'].includes(draft.kind)){
+    const user=state.sessionUser?.id||state.sessionUser?.mail||null;
+    const study=snapshot.sync?.user===user?snapshot.sync.study:null;
+    const scope=JSON.stringify([study,user]);
+    const savedAt=snapshot.when||Date.now();
+    const id=draft._localDraftId||`local-${draft.kind}-${savedAt}`;
+    const copies=Array.isArray(state.documentRecovery)?state.documentRecovery:[];
+    state.documentRecovery=[...copies.filter(copy=>copy.id!==id||copy.scope!==scope),{id,scope,kind:draft.kind,draft,savedAt}];
+  }
+  state.fView=state.qView=state.draft=null;
+  delete state.draftOnClose;
+}
+function interruptedDrafts(){
+  const scope=draftRecoveryIdentity();
+  if(!scope||_accessLoading)return [];
+  const copies=Array.isArray(state.documentRecovery)?state.documentRecovery:[];
+  return copies.filter(copy=>copy.scope===scope&&canView(copy.kind==='factura'?'facturas':'presupuestos')&&wsVisible(copy.draft.brand));
+}
+function openFinanceListing(view){
+  if(!canView(view))return false;
+  const enter=()=>{
+    if(view==='presupuestos')window.ModernoPageBreadcrumbs?.resetBudgetMode();
+    delete state.financeSearch;
+    go(view);
+  };
+  if(draftEditing()){draftExitModal(view,undefined,enter);return false;}
+  enter();return state.view===view;
+}
 function draftSave(schedule=true){
   if(!state.draft) return;
   state.borradores = state.borradores||[];
-  const d=JSON.parse(JSON.stringify(state.draft)); delete d._editLine;
+  const d=JSON.parse(JSON.stringify(state.draft)); delete d._editLine; delete d._localDraftId;
   const id = state.draft._draftId || Date.now();
   const i = state.borradores.findIndex(b=>b.id===id);
   const item={id, kind:d.kind, draft:d, savedAt:new Date().toISOString(), by:meName()};
@@ -10229,20 +10276,39 @@ function draftExitModal(view, arg, onExit=()=>go(view,arg)){
     },
   });
 }
-function draftResume(id){
-  const b=(state.borradores||[]).find(x=>x.id===id); if(!b) return;
-  state.draft=JSON.parse(JSON.stringify(b.draft)); state.draft._draftId=b.id; state.draft.disc=state.draft.disc||{on:false,pct:10}; draftTrack(state.draft);
-  if(b.kind==="factura") go("facturas"); else { state.qView="nuevo"; go("presupuestos"); }
+function draftResume(id,local=false){
+  const b=(local?interruptedDrafts():state.borradores||[]).find(x=>x.id===id); if(!b) return;
+  const view=b.kind==='factura'?'facturas':'presupuestos';
+  if(!canView(view)||!wsVisible(b.draft.brand))return;
+  if(draftEditing()&&draftDirty()){draftExitModal(state.view,undefined,()=>draftResume(id,local));return;}
+  state.draft=structuredClone(b.draft);
+  if(local){state.draft._localDraftId=b.id;state.documentRecovery=state.documentRecovery.filter(copy=>copy!==b);}
+  else state.draft._draftId=b.id;
+  state.draft.disc=state.draft.disc||{on:false,pct:10}; draftTrack(state.draft);
+  if(view==='facturas')state.fView='nuevo';else state.qView='nuevo';
+  go(view);
 }
 function draftDelete(id){ askConfirm("¿Eliminar este borrador? No se puede deshacer.","Eliminar",()=>{ state.borradores=(state.borradores||[]).filter(x=>x.id!==id); try{ cloudDirty(); }catch(e){} render(); }); }
+function discardInterruptedDraft(id){
+  const copy=interruptedDrafts().find(item=>item.id===id);if(!copy)return;
+  askConfirm('¿Eliminar este borrador de este navegador?','Eliminar',()=>{
+    if(!interruptedDrafts().includes(copy))return;
+    state.documentRecovery=state.documentRecovery.filter(item=>item!==copy);render();
+  });
+}
 function draftsBox(kind){
-  const list=(state.borradores||[]).filter(b=>b.kind===kind);
+  const local=interruptedDrafts();
+  const list=[...local,...(state.borradores||[])].filter(b=>b.kind===kind&&wsVisible(b.draft.brand));
   if(!list.length) return "";
   return `<div class="entry-col" style="margin-bottom:14px">
     <h2 class="sec" style="margin-top:0">Borradores <span class="sec-note">${kind==="factura"?"Facturas":"Presupuestos"} sin terminar — sigue editándolos o elimínalos.</span></h2>
     ${list.map(b=>{ const d=b.draft; const cli=d.clientIdx>=0&&state.clients[d.clientIdx]?state.clients[d.clientIdx].name:"Sin cliente"; const tot=(d.lines||[]).reduce((s,l)=>s+(l.qty||0)*(l.price||0),0);
-      return `<div class="entry" style="background:var(--white);flex-wrap:wrap;gap:8px"><b style="font-size:12.5px;flex:1">${cli}</b><small style="color:var(--ink-faint)">${(d.lines||[]).length} líneas · ${fmt(tot)} · ${new Date(b.savedAt).toLocaleDateString(APP_LOCALE())}${b.by?" · "+b.by:""}</small>
-        <button class="btn btn-ghost" onclick="draftResume(${b.id})">${ico("editar")} Continuar</button><button class="btn btn-ghost" onclick="draftDelete(${b.id})">${ico("eliminar")}</button></div>`; }).join("")}
+      const recovered=local.includes(b),id=ModernoDaily.escape(String(b.id));
+      const actions=recovered
+        ?`<button class="btn btn-ghost" data-draft-id="${id}" onclick="draftResume(this.dataset.draftId,true)">${ico("editar")} Recuperar borrador local</button><button class="btn btn-ghost" aria-label="Eliminar borrador local" data-draft-id="${id}" onclick="discardInterruptedDraft(this.dataset.draftId)">${ico("eliminar")}</button>`
+        :`<button class="btn btn-ghost" onclick="draftResume(${b.id})">${ico("editar")} Continuar</button><button class="btn btn-ghost" onclick="draftDelete(${b.id})">${ico("eliminar")}</button>`;
+      return `<div class="entry" style="background:var(--white);flex-wrap:wrap;gap:8px"><b style="font-size:12.5px;flex:1">${ModernoDaily.escape(cli)}</b><small style="color:var(--ink-faint)">${(d.lines||[]).length} líneas · ${fmt(tot)} · ${new Date(b.savedAt).toLocaleDateString(APP_LOCALE())}${b.by?" · "+ModernoDaily.escape(b.by):""}</small>
+        ${actions}</div>`; }).join("")}
   </div>`;
 }
 /* Reordenar líneas del presupuesto / factura arrastrando por el asa */
@@ -10703,8 +10769,8 @@ function loadDoc(i,kind){
     iva:{...doc.iva}, irpf:{...doc.irpf}, disc:{...(doc.disc||{on:false,pct:10})}, legend:doc.legend||"", validUntil:doc.validUntil||"",
     num:+doc.ref.split("-").at(-1), date:doc.date||(isF?new Date().toISOString().slice(0,10):esToIso(hoyEs())), due:doc.due||"", editRef:doc.ref, fromEntry:null, fromHito:null, capSummary:!!doc.capSummary, projectId:doc.projectId||null };
   draftTrack(state.draft);
+  if(isF)state.fView="nuevo";else state.qView="nuevo";
   go(isF?"facturas":"presupuestos");
-  if(!isF){ state.qView="nuevo"; render(); }
   toast("✎ Editando "+doc.ref+" — guarda para aplicar los cambios");
 }
 function editInvoiceRef(ref){
@@ -11396,7 +11462,7 @@ function askInputCancel(){ const cb=_inpCancel; _inpOk=_inpCancel=null; closeMod
 /* =================== UI HELPERS =================== */
 const ov=document.getElementById("overlay"), mb=document.getElementById("modalBox");
 function modal(html){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
-function closeModal(){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
+function closeModal(){ delete state.lpQ; CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
 document.addEventListener("keydown",e=>{if(!globalThis.ModernoUnsavedChanges?.active()&&ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
 function toast(msg){
@@ -12368,6 +12434,10 @@ const LS_KEY="moderno_prod_v1";
 let _saveT=null, _lastSave=null, _saveErr=false, _saveErrDetail='', _localRepair=null, _localRepairAfter=0;
 let _verifiedLocalContent=null,_verifiedLocalReference=null;
 let _localWrite=null,_localRevision=0,_localResumePending=false,_localResumeFailed=false,_localResumeBypassed=false;
+const searchTextKeys=['projQ','catQ','catSearch','libQ','lpQ','agQ','libPickQ','roomSearch','wsProjQ','wsQuery','financeSearch','accQ'];
+function clearSearchTexts(snapshot){
+  for(const key of searchTextKeys)delete snapshot[key];
+}
 function localSnapshotSync(){
   if(typeof _cloudLoadedStudy==='undefined'||_cloudLoadedStudy!==ESTUDIO_ID||_accessLoading||!_cloudUserId||state.sessionUser?.id!==_cloudUserId)return undefined;
   return ModernoPendingRecovery.capture({study:ESTUDIO_ID,user:_cloudUserId,role:_accessRole,loaded:true,hashes:_cloudHash,versions:_cloudSeen,values:Object.fromEntries(Object.entries(CLOUD_BLOCKS).map(([b,io])=>[b,io.get()])),canonical:canon,conflicts:window._cloudConflicts||{}});
@@ -12406,7 +12476,10 @@ function persistNow(options){
   const revision=++_localRevision,owner=localCopyOwner(),started=Date.now();
   let raw,content;
   try{
-    content=JSON.stringify({state,BRAND,wsOrder,sync:localSnapshotSync()});
+    const snapshot={...state};
+    clearSearchTexts(snapshot);
+    snapshot.draftOnClose=draftEditing()&&draftDirty();
+    content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:localSnapshotSync()});
     if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty();return;}
     raw='{"v":1,"when":'+Date.now()+','+content.slice(1);
     if(raw.length>524288||typeof ModernoPendingArchive.pointer==='function'&&ModernoPendingArchive.pointer(localStorage.getItem(LS_KEY))){const expanded=new Error('Usar almacenamiento ampliado');expanded.modernoExpanded=true;throw expanded;}
@@ -12479,6 +12552,8 @@ function applyLocalSnapshot(raw){
   if(Array.isArray(d.wsOrder)&&d.wsOrder.length)wsOrder=d.wsOrder;
   _resumeRaw=raw;
   _verifiedLocalContent=JSON.stringify({state,BRAND,wsOrder,sync:d.sync});_verifiedLocalReference=localStorage.getItem(LS_KEY);
+  clearSearchTexts(state);
+  restoreInterruptedDraft(d);
   _resumed=true;
 }
 let _localResumePointer=null;
@@ -13412,9 +13487,26 @@ window.addEventListener('hashchange',()=>{if(/^#\//.test(location.hash))routeHis
 
 const __origRender = render;
 let _lastVisualRoute='',_viewFade=null;
+let lastSearchScope;
+function updateSearchScope(){
+  const project=['proyecto','estancia','presedit'].includes(state.view);
+  const scope=JSON.stringify([
+    ESTUDIO_ID,state.sessionUser?.id||state.sessionUser?.mail,_accessRole,state.brandFilter,state.view,
+    project?state.currentProject:null,project?state.projTab:null,state.view==='estancia'?state.currentRoom:null,
+    state.view==='proyectos'?Boolean(state.showArchived):null,
+    state.view==='facturas'?state.fView:null,state.view==='presupuestos'?state.qView:null,
+  ]);
+  if(lastSearchScope!==undefined&&scope!==lastSearchScope){
+    clearSearchTexts(state);
+    ModernoBrands.resetSearch();
+    WorkflowPolish.forecastState().q='';
+  }
+  lastSearchScope=scope;
+}
 render = function(){
   const loading=_accessLoading&&!['portalcli','portalobra'].includes(state.view);
   V.setAttribute('aria-busy',String(!!loading));
+  updateSearchScope();
   __origRender();V.setAttribute('data-page',state.view);persistSoon();roomsHint();routeWrite();
   try{presenceTrack();}catch(e){}
   const key=state.view+'|'+state.currentProject+'|'+state.currentRoom+'|'+(typeof presCur!=='undefined'&&presCur?presCur.prid:'');
@@ -13583,7 +13675,7 @@ if(_restoredAppStarted)return;_restoredAppStarted=true;
   console.log("Moderno.app beta "+MODERNO_VER); })();
 if(typeof drawBrandSwitch==="function") drawBrandSwitch();
 if(state.account && state.account.accent && typeof applyAccent==="function") applyAccent(state.account.accent);
-["projQ","catQ","libQ","lpQ","agQ","libPickQ","roomSearch","wsProjQ","catPickType"].forEach(k=>{ if(k in state) delete state[k]; }); state.accQ={}; state.accN={}; if(state.cal) state.cal.pid=null;   // los buscadores nacen vacíos
+delete state.catPickType; state.accN={}; if(state.cal) state.cal.pid=null;
 fixBrands(); routeParse(); go(state.view, state.currentProject);
 if(!sb) portalBootDone();
 setTimeout(()=>{ if(document.documentElement.classList.contains("portalboot")){ portalBootDone(); if(_wantCliToken){ showLogin(true); toast("No he podido abrir el portal: comprueba el enlace o la conexión"); } } }, 12000);   // pase lo que pase, nunca se queda en «Abriendo tu portal…»
