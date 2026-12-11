@@ -129,6 +129,7 @@ window.ModernoDocumentEditor = (() => {
         if (operation === 'price') delete line.catalogPriceIntent;
       }
     }
+    persistSoon();
     refresh();
   }
 

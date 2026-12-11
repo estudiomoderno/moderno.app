@@ -86,6 +86,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
        {finance.map(item=>{
         const Icon=financeIcons[item.view as keyof typeof financeIcons]??LayoutGridIcon;
         return <TabsTrigger key={item.view} value={item.view} data-finance-view={item.view}
+         onClick={() => { if (current === item.view && (item.view === 'facturas' || item.view === 'presupuestos')) onNavigate(item.view); }}
          aria-current={current===item.view?'page':undefined} className="shrink-0 gap-2 motion-reduce:transition-none motion-reduce:after:transition-none"
          onFocus={event=>revealTab(event.currentTarget)}>
          <Icon className="size-4" aria-hidden="true" />{item.label}

@@ -249,6 +249,10 @@ export function DocumentForm(form: DocumentFormProps) {
                       <InputGroup>
                         <InputGroupAddon><HashIcon aria-hidden="true" />{series}</InputGroupAddon>
                         <InputGroupInput id="document-number" type="number" min="1" step="1" defaultValue={form.number}
+                          onChange={event => {
+                            const next = event.currentTarget.valueAsNumber
+                            if (Number.isSafeInteger(next) && next >= 1 && next !== form.number) onField("number", next)
+                          }}
                           onBlur={event => {
                             const value = event.currentTarget.valueAsNumber
                             const next = Number.isFinite(value) ? Math.max(1, Math.floor(value)) : form.number
