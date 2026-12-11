@@ -580,8 +580,10 @@ function FinanceGrid({
   const title = quotes ? "Presupuestos" : book === "sales" ? "Facturas emitidas" : "Facturas recibidas"
   const mobile = useFinanceMobile()
   const cardRef = useRef<HTMLDivElement>(null)
+  const workspace = useRef<HTMLElement | null>(null)
   const mobileViewport = useRef<HTMLDivElement>(null)
   const nextTranche = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
   const [limit, setLimit] = useState(MOBILE_TRANCHE)
   const [query, setQuery] = useState<FilterQuery>(initialQuery ?? seed)
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? [
@@ -601,6 +603,7 @@ function FinanceGrid({
     if (!card) return
     const root = card.getRootNode()
     const main = root instanceof ShadowRoot ? root.host.closest<HTMLElement>(".main") : null
+    workspace.current = main
     const route = document.getElementById("page-route-bar")
     const records = card.querySelector<HTMLElement>(".finance-ledger-records")
     let animationFrame = 0
@@ -616,7 +619,7 @@ function FinanceGrid({
         const controls = records ? card.offsetHeight - records.offsetHeight : 0
         const minimum = controls + (mobile ? 128 : 96)
         card.style.setProperty("--finance-ledger-height", `${Math.max(minimum, available)}px`)
-        card.toggleAttribute("data-compact-ledger", available < minimum)
+        setCompact(mobile && Boolean(main) && available < minimum)
       })
     }
     schedule()
@@ -637,7 +640,9 @@ function FinanceGrid({
   }, [mobile])
 
   useLayoutEffect(() => {
-    const viewport = mobileViewport.current || cardRef.current?.querySelector('[data-slot="scroll-area-viewport"]')
+    const card = cardRef.current
+    const viewport = card?.hasAttribute("data-compact-ledger") ? workspace.current
+      : mobileViewport.current || card?.querySelector('[data-slot="scroll-area-viewport"]')
     viewport?.scrollTo({ top: 0 })
     setLimit(MOBILE_TRANCHE)
   }, [query, sorting, mobile])
@@ -821,14 +826,15 @@ function FinanceGrid({
   const sortedRows = table.getRowModel().rows
   const hasMore = limit < sortedRows.length
   useEffect(() => {
-    const root = mobileViewport.current, sentinel = nextTranche.current
+    const root = compact ? workspace.current : mobileViewport.current
+    const sentinel = nextTranche.current
     if (!mobile || !root || !sentinel || !hasMore) return
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setLimit(limit + MOBILE_TRANCHE)
     }, { root, rootMargin: "0px 0px 100px" })
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [hasMore, limit, mobile])
+  }, [compact, hasMore, limit, mobile])
   const openCount = rows.filter(row => row.statusTone !== "paid" && row.status !== "none").length
   const overdueCount = rows.filter(row => row.statusTone === "overdue").length
   const paidCount = rows.filter(row => row.statusTone === "paid").length
@@ -854,7 +860,8 @@ function FinanceGrid({
       tableLayout={{ dense: true, headerSticky: true }}
       tableClassNames={{ headerSticky: "sticky top-0 z-10 bg-muted/90 backdrop-blur-xs" }}
     >
-      <Card className="finance-ledger w-full gap-0 p-0" data-finance-ledger={book} data-mobile={mobile || undefined} ref={cardRef}>
+      <Card className="finance-ledger w-full gap-0 p-0" data-finance-ledger={book}
+        data-mobile={mobile || undefined} data-compact-ledger={compact || undefined} ref={cardRef}>
         <CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <CardTitle className="truncate text-sm font-medium">{title}</CardTitle>
@@ -899,7 +906,7 @@ function FinanceGrid({
           }))} />
         </div> : <InvoiceOverview cards={cards} highlightTotal={!quotes} />}
         <CardContent className="finance-ledger-records relative min-h-0 flex-1 border-y p-0">
-          {mobile ? <div ref={mobileViewport} data-finance-records-viewport tabIndex={0} role="region" aria-label={title}
+          {mobile ? <div ref={mobileViewport} data-finance-records-viewport tabIndex={compact ? undefined : 0} role="region" aria-label={title}
             className="size-full overflow-y-auto overscroll-contain focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
             <FinanceCardList rows={sortedRows.slice(0, limit)} page={0} emptyMessage={emptyMessage} renderRow={item =>
               <FinanceDocumentSummary item={item} format={formatter.format} onAction={onAction} onProject={onProject}

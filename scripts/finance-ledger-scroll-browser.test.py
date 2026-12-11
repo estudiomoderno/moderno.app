@@ -121,6 +121,11 @@ try:
                 expect(host.locator('[data-slot="data-grid-pagination"]')).to_have_count(0)
                 expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
                 viewport = host.locator("[data-finance-records-viewport]" if width < 900 else '[data-slot="scroll-area-viewport"]')
+                page.wait_for_function("""book=>Boolean(document.querySelector('[data-finance-grid-book='+book+']')
+                    ?.shadowRoot?.querySelector('[data-finance-ledger]')?.style.getPropertyValue('--finance-ledger-height'))""", arg=book)
+                if width < 900 and card.get_attribute("data-compact-ledger") is not None:
+                    assert viewport.evaluate("node=>getComputedStyle(node).overflowY==='visible'&&node.scrollHeight===node.clientHeight")
+                    viewport = page.locator(".main").filter(has=host)
                 records = host.locator("[data-finance-record]" if width < 900 else 'tbody tr[data-row-id]')
                 expect(records.first.get_by_text(first, exact=True)).to_be_visible()
                 assert records.count() < count, (book, width, records.count())
@@ -196,7 +201,9 @@ try:
                       const bottom=Math.min(innerHeight,main.getBoundingClientRect().bottom)-parseFloat(getComputedStyle(main).paddingBottom);
                       if(card.hasAttribute('data-compact-ledger')){
                         const records=card.querySelector('.finance-ledger-records');
-                        return records.getBoundingClientRect().height>=127&&card.getBoundingClientRect().bottom>=bottom-3;
+                        const viewport=records.querySelector('[data-finance-records-viewport]');
+                        return records.getBoundingClientRect().height>=127&&card.getBoundingClientRect().bottom>=bottom-3
+                          &&getComputedStyle(viewport).overflowY==='visible';
                       }
                       return Math.abs(card.getBoundingClientRect().bottom-bottom)<=3;
                     }""", arg=book)
