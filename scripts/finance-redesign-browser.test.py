@@ -162,7 +162,8 @@ try:
 
             route = page.locator("#desktop-header").get_by_role("navigation", name="Ruta de Oficina", exact=True)
             expect(route).to_be_visible()
-            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_attribute("href", "/es/oficina")
+            expect(route.get_by_text("Oficina", exact=True)).to_be_visible()
+            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_count(0)
             expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
             sections = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
             expect(sections.get_by_role("tab")).to_have_text(

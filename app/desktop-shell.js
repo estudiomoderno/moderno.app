@@ -6,9 +6,6 @@ var ModernoDesktopShell=(()=>{
  const desktop=window.matchMedia('(min-width:1100px)');
  const finance=new Map([['informes','Resumen'],['facturas','Ventas'],['presupuestos','Presupuestos'],['contabilidad','Gastos'],['prevision','Previsión']]);
  const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
- const officeRoutes=[
-  ['agenda','Agenda'],['informes','Finanzas'],['documentos','Documentos'],['mail','Mail'],['biblioteca','Productos'],['catalogo','Servicios'],
- ];
  const resources=[
   ['plantillas','Plantillas'],['tutoriales','Tutoriales'],['documentacion','Documentación'],['soporte','Soporte'],
  ];
@@ -20,14 +17,15 @@ var ModernoDesktopShell=(()=>{
  const allowed=view=>!!original(view)&&(view==='documentacion'||canView(view));
  const projectView=()=>['proyecto','estancia'].includes(state.view);
 
- function financeRoute(){return [...finance.keys()].find(allowed);}
+ const officeLinks=()=>ModernoRouter.officeLinks(allowed);
+ function financeRoute(){return officeLinks().find(item=>finance.has(item.view))?.view;}
  const settingsActive=()=>['ajustes','admin'].includes(state.view);
  function settingsButtons(){
   return [...document.querySelectorAll('#settings-nav button[data-settings-section],#settings-nav button[data-settings-action="back"]')];
  }
  const settingsKey=button=>'settings:'+(button.dataset.settingsSection||'back');
  function navigate(view){
-  if(view==='home'||view==='oficina'){go(view);return;}
+  if(view==='home'){go(view);return;}
   if(view==='informes'&&window.MODERNO_SECRETARY_CONFIG?.financeNavigation===true&&window.ModernoSecretary?.enabled){
    ModernoSecretary.openFinance();return;
   }
@@ -35,10 +33,8 @@ var ModernoDesktopShell=(()=>{
    settingsButtons().find(button=>settingsKey(button)===view)?.click();
   }else original(view==='informes'?financeRoute():view)?.click();
  }
- function officeLinks(){return officeRoutes.filter(([view])=>view!=='mail').map(([view,label])=>({view:view==='informes'?financeRoute():allowed(view)?view:null,label})).filter(item=>item.view);}
  function officeTrail(){
-  const view=state.view, root={view:'oficina',label:'Oficina'};
-  if(view==='oficina')return [root];
+  const view=state.view, root={label:'Oficina'};
   if(finance.has(view)&&allowed(view)){
    const first=financeRoute(),trail=[root,{view:first,label:'Finanzas'}];
    if(view!==first||draftEditing())trail.push({view,label:finance.get(view)});
@@ -53,11 +49,6 @@ var ModernoDesktopShell=(()=>{
   if(view===state.view&&draftEditing()){draftExitModal(view);return;}
   go(view);
  }
- function officeView(){
-  const escape=ModernoDaily.escape;
-  return '<h1 class="big">Oficina</h1><div class="entry-col">'+officeLinks().map(({view,label})=>
-   '<a class="entry" data-office-view="'+escape(view)+'" href="'+escape(ModernoRouter.path({view}))+'">'+escape(label)+'</a>').join('')+'</div>';
- }
  function settingsRoutes(){
   return settingsButtons().map(button=>({
    view:settingsKey(button),label:button.getAttribute('aria-label')||button.textContent.trim(),
@@ -66,9 +57,9 @@ var ModernoDesktopShell=(()=>{
  }
  function title(){
   if(projectView())return state.projects?.find(project=>String(project.id)===String(state.currentProject))?.name||'Proyecto';
-  const titles={home:'Secretario',oficina:'Oficina',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
+  const titles={home:'Secretario',mail:'Mail',proyectos:'Proyectos',facturas:'Facturas',presupuestos:'Presupuestos',contabilidad:'Contabilidad',prevision:'Previsión',
    ajustes:'Ajustes',admin:'Administración',integraciones:'Integraciones',automatizaciones:'Automatizaciones',plugins:'Plugins'};
-  return titles[state.view]||[...workspaceRoutes,...officeRoutes].find(([view])=>view===state.view)?.[1]||
+  return titles[state.view]||officeLinks().find(({view})=>view===state.view)?.label||workspaceRoutes.find(([view])=>view===state.view)?.[1]||
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';
  }
  function sections(items){
@@ -126,13 +117,14 @@ var ModernoDesktopShell=(()=>{
  }
  function snapshot(){
   const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};
+  const officeRoutes = [...officeLinks().map(item=>({...item,current:finance.has(item.view)?finance.has(state.view):item.view===state.view})),
+   ...sections([['mail','Mail']])];
   return {
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
-   settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes:sections(officeRoutes),
+   settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes,
    resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
    officeTrail:officeTrail().map(item=>({...item,href:item.view?ModernoRouter.path({view:item.view}):undefined})),
    navigateCrumb,
-   officeHome:{view:'oficina',label:'Ver Oficina',current:state.view==='oficina'},
    account:account(),listProjects:allowed('proyectos')?{
     view:'proyectos',label:'Ver todos los proyectos',current:state.view==='proyectos',href:ModernoRouter.path({view:'proyectos'}),
    }:null,
@@ -178,14 +170,9 @@ var ModernoDesktopShell=(()=>{
   }
  }
  function recover(error){enabled=false;unmount();console.warn('Se conserva la navegación anterior de Moderno.app.',error);}
- document.addEventListener('click',event=>{
-  const link=event.target.closest?.('[data-office-view]');
-  if(!link||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();navigate(link.dataset.officeView);
- });
  function safeRefresh(){try{refresh();}catch(error){recover(error);}}
  desktop.addEventListener('change',safeRefresh);
  const originalRender=render;render=function(){const result=originalRender.apply(this,arguments);safeRefresh();return result;};
  safeRefresh();
- return {refresh:safeRefresh,officeView,setEnabled(value){enabled=value===true;safeRefresh();}};
+ return {refresh:safeRefresh,setEnabled(value){enabled=value===true;safeRefresh();}};
 })();

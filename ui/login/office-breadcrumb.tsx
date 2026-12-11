@@ -15,12 +15,12 @@ export function OfficeBreadcrumb({ trail, onNavigate }: { trail: OfficeCrumb[]; 
           <Fragment key={label}>
             {index > 0 && <BreadcrumbSeparator />}
             <BreadcrumbItem>
-              {index === trail.length - 1 ? <BreadcrumbPage>{label}</BreadcrumbPage> :
+              {index === trail.length - 1 ? <BreadcrumbPage>{label}</BreadcrumbPage> : view && href ?
                 <BreadcrumbLink href={href} onClick={event => {
-                  if (!view || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   event.preventDefault();
                   onNavigate(view);
-                }}>{label}</BreadcrumbLink>}
+                }}>{label}</BreadcrumbLink> : <span>{label}</span>}
             </BreadcrumbItem>
           </Fragment>
         ))}

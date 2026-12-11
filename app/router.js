@@ -1,5 +1,18 @@
 (function(root){
   const locales={es:{home:'',oficina:'oficina',workspace:'workspace',biblioteca:'biblioteca',proyectos:'proyectos',agenda:'agenda',calendario:'calendario',contabilidad:'contabilidad',prevision:'prevision-cobros',facturas:'facturas',presupuestos:'presupuestos',catalogo:'catalogo',compras:'compras',informes:'informes',documentos:'documentos',plantillas:'plantillas',tutoriales:'tutoriales',soporte:'soporte',utilidades:'utilidades',automatizaciones:'automatizaciones',integraciones:'integraciones',plugins:'plugins',mail:'mail',conversaciones:'conversaciones',admin:'administracion',ajustes:'ajustes'}};
+  const officeSections = [
+    {label:'Agenda',views:['agenda']},
+    {label:'Finanzas',views:['informes','facturas','presupuestos','contabilidad','prevision']},
+    {label:'Documentos',views:['documentos']},
+    {label:'Productos',views:['biblioteca']},
+    {label:'Servicios',views:['catalogo']},
+  ];
+  function officeLinks(canView) {
+    return officeSections.flatMap(({label,views})=>{
+      const view=views.find(canView);
+      return view?[{label,view}]:[];
+    });
+  }
   const id=v=>/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))?Number(v):null;
   function authCallback(location){return !!(location.hash&&!/^#\//.test(location.hash)&&location.hash!=='#')||/[?&](code|error|access_token|refresh_token)=/.test(location.search||'');}
   function parse(location){
@@ -26,5 +39,5 @@
     }
     return '/es/'+(locales.es[route.view]||'');
   }
-  const api={locales,parse,path,authCallback};root.ModernoRouter=api;if(typeof module!=='undefined')module.exports=api;
+  const api={locales,parse,path,authCallback,officeLinks};root.ModernoRouter=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

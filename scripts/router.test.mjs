@@ -13,6 +13,22 @@ test('retired project trial paths are no longer application routes',()=>{
 });
 test('portal tokens, endpoints and OAuth are excluded from clean app routing',()=>{for(const path of ['/#/cliente/TestToken','/#/obra/TestToken/planos','/cliente/TestToken','/api/test','/auth/callback','/storage/file','/es/obra/token'])assert.equal(parse(path),null);assert.equal(router.authCallback(new URL('https://x.invalid/#access_token=secret')),true);assert.equal(router.authCallback(new URL('https://x.invalid/?code=secret')),true);assert.equal(router.authCallback(new URL('https://x.invalid/#/proyectos')),false);assert.equal(parse('/fr/proyectos'),null);assert.throws(()=>router.path({locale:'fr',view:'proyectos'}));});
 const html=readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
+test('legacy Office resolves to the first authorized submenu after access is known',()=>{
+ assert.equal(parse('/es/oficina').view,'oficina');
+ assert.equal(parse('/#/oficina').view,'oficina');
+ let granted=new Set(['oficina','agenda','informes','documentos','biblioteca','catalogo']);
+ const c={_accessLoading:true,ModernoRouter:router,canView:view=>granted.has(view)};
+ vm.createContext(c);vm.runInContext(html.slice(html.indexOf('function resolveOfficeView('),html.indexOf('function go(view, arg)')),c);
+ assert.equal(c.resolveOfficeView('oficina'),'oficina');
+ c._accessLoading=false;
+ assert.equal(c.resolveOfficeView('oficina'),'agenda');
+ granted.delete('agenda');granted.delete('informes');granted.add('presupuestos');
+ assert.equal(c.resolveOfficeView('oficina'),'presupuestos');
+ granted.delete('presupuestos');granted.delete('documentos');
+ assert.equal(c.resolveOfficeView('oficina'),'biblioteca');
+ granted.delete('oficina');
+ assert.equal(c.resolveOfficeView('oficina'),'home');
+});
 test('initial normalization replaces history, navigation pushes, rerender does not push',()=>{const calls=[],location={protocol:'https:',pathname:'/',search:'',hash:'#/proyectos'};const c={location,history:{replaceState(_,__,url){calls.push(['replace',url]);location.pathname=url;location.hash='';},pushState(_,__,url){calls.push(['push',url]);location.pathname=url;location.hash='';}},state:{view:'proyectos'},ModernoRouter:router,_wantCliToken:null,_wantProject:null,_accessLoading:false,_routingBack:false,_navDepth:0};vm.createContext(c);vm.runInContext(html.slice(html.indexOf('let _routeReady=false;'),html.indexOf('function routeAuthRedirect()')),c);c.routeWrite();c.routeWrite();c.state.view='calendario';c.routeWrite();c.routeWrite();assert.deepEqual(calls,[['replace','/es/proyectos'],['push','/es/calendario']]);c._wantProject=1;c.state.view='proyectos';c.routeWrite();assert.equal(calls.length,2);});
 test('back navigation keeps the current editor until the shared confirmation accepts',()=>{
  let confirmed,restored=false,back=0;

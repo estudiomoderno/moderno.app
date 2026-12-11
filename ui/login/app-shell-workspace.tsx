@@ -65,7 +65,6 @@ export type Workspace = {
   projectId: string;
   projectTools?: ProjectTools;
   officeTrail?: OfficeCrumb[];
-  officeHome?: Route;
   navigateCrumb: (view: string) => void;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
   commands: { label: string; run: () => void }[];
@@ -127,8 +126,8 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   });
   if (office.length) main.push({
     id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
-    isActive: Boolean(workspace.officeHome?.current) || office.some(route => route.current),
-    children: [...(workspace.officeHome ? [child(workspace.officeHome)] : []), ...office.map(child)],
+    isActive: office.some(route => route.current),
+    children: office.map(child),
   });
   if (mail) main.push(leaf(mail));
   if (calendar) main.push(leaf(calendar));
