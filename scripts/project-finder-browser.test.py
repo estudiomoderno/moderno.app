@@ -66,7 +66,18 @@ try:
             page.evaluate("""() => {
               if (sb !== null) throw Error('Fixture must be disconnected');
               state.brandFilter='cm';ESTUDIO_ID='estudio-ficticio';
-              const cover='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+              const canvas=document.createElement('canvas');canvas.width=360;canvas.height=270;
+              const drawing=canvas.getContext('2d');
+              drawing.fillStyle='#eee8dd';drawing.fillRect(0,0,360,270);
+              drawing.fillStyle='#e2d4b8';drawing.fillRect(52,38,256,192);
+              drawing.strokeStyle='#61584a';drawing.lineWidth=6;
+              drawing.strokeRect(52,38,256,192);
+              drawing.beginPath();drawing.moveTo(52,136);drawing.lineTo(208,136);drawing.lineTo(208,230);
+              drawing.moveTo(208,136);drawing.lineTo(208,94);drawing.moveTo(208,66);drawing.lineTo(208,38);drawing.stroke();
+              drawing.strokeStyle='#84766a';drawing.lineWidth=2;
+              drawing.strokeRect(65,51,100,34);drawing.strokeRect(65,159,61,57);
+              drawing.beginPath();drawing.ellipse(255,176,29,25,0,0,2*Math.PI);drawing.stroke();
+              const cover=canvas.toDataURL();
               const project=state.projects[0];
               Object.assign(project,{name:'Reforma Álamo',client:'Aurora Estudio',status:'En progreso',files:[],folderPhotos:[cover]});
               const projects=[
@@ -104,7 +115,9 @@ try:
             expect(region.get_by_text('Aurora Estudio', exact=True)).to_be_visible()
             expect(region.get_by_text('En progreso', exact=True)).to_be_visible()
             expect(region.get_by_text('PR-9001', exact=True)).to_be_visible()
-            expect(region.locator('[data-project-id="9001"] img')).to_have_count(1)
+            image = region.locator('[data-project-id="9001"] img')
+            expect(image).to_have_count(1)
+            assert image.evaluate('image => image.complete && image.naturalWidth === 360')
             if output and width >= 768:
                 page.screenshot(path=str(output / f'buscador-proyectos-{width}.png'))
 
@@ -114,7 +127,10 @@ try:
             expect(region.get_by_text('Reforma Álamo', exact=True)).to_be_visible()
             expect(region.get_by_text('Reforma histórica', exact=True)).to_have_count(0)
             expect(region.get_by_text('Plantilla Aurora', exact=True)).to_have_count(0)
-            finder.get_by_role('button', name='Limpiar búsqueda', exact=True).click()
+            clear = finder.get_by_role('button', name='Limpiar búsqueda', exact=True)
+            field.press('Tab')
+            expect(clear).to_be_focused()
+            clear.press('Enter')
             expect(field).to_be_focused()
             expect(field).to_have_value('')
             expect(region.locator('[data-project-id]')).to_have_count(2)
@@ -122,8 +138,7 @@ try:
             expect(finder.get_by_text('0 proyectos activos', exact=True)).to_be_visible()
             expect(region.locator('[data-project-id]')).to_have_count(0)
             field.fill('pr-9002')
-            expect(region.get_by_role('link', name='Abrir proyecto PR-9002 Vivienda Olivar', exact=True)).to_be_visible()
-            field.press('Enter')
+            region.get_by_role('link', name='Abrir proyecto PR-9002 Vivienda Olivar', exact=True).click()
             expect(finder).to_be_hidden()
             expect(tabs).to_contain_text(['PR-9001 Reforma Álamo', 'PR-9002 Vivienda Olivar'])
             expect(page.locator('#project-window-bar').get_by_role('tab', selected=True)).to_have_text('PR-9002 Vivienda Olivar')
@@ -134,8 +149,11 @@ try:
             expect(field).to_have_value('')
             field.fill('ALAMO')
             expect(region.get_by_text('Reforma Álamo', exact=True)).to_be_visible()
-            page.keyboard.press('Escape')
+            field.press('Enter')
             expect(finder).to_be_hidden()
+            expect(tabs).to_contain_text(['PR-9001 Reforma Álamo', 'PR-9002 Vivienda Olivar'])
+            expect(page.locator('#project-window-bar').get_by_role('tab', selected=True)).to_have_text('PR-9001 Reforma Álamo')
+            assert page.evaluate('state.projTab === "tareas"')
             page.keyboard.press('Control+k')
             expect(field).to_have_value('')
             field.fill('Aurora')
