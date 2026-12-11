@@ -219,7 +219,7 @@ try:
    search=finder.get_by_role('textbox',name='Buscar proyecto')
    expect(search).to_be_focused()
    search.fill('PR-9001')
-   expect(finder.get_by_role('link',name='Proyecto ficticio PR-9001')).to_be_visible()
+   expect(finder.get_by_role('link',name='Abrir proyecto PR-9001 Proyecto ficticio')).to_be_visible()
    search.press('Enter')
    expect(page.locator('#project-window-bar').get_by_role('tab',selected=True)).to_have_text('PR-9001 Proyecto ficticio')
    expect(breadcrumb).to_have_count(0)

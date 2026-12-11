@@ -68,23 +68,34 @@ var ModernoDesktopShell=(()=>{
    count:view==='mail'?Math.max(0,Number(state.mailUnread??state.mailCount??state.mails?.filter?.(message=>message?.read!==true).length)||0):0,
   }));
  }
- const normalize=value=>String(value||'').trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
  function records(){
-  const list=byBrand((state.projects||[]).filter(project=>!project.tpl));
+  const list=byBrand((state.projects||[]).filter(project=>!project.tpl&&project.status!=='Archivado'));
   const recentIds=typeof homeRecent==='function'?homeRecent().map(String):[];
-  const projects=list.map(project=>({
-   id:String(project.id),title:project.name||project.num||'Proyecto',updatedLabel:project.num||'',
-   search:normalize([project.name,project.num,project.client].filter(Boolean).join(' ')),
-   href:ModernoRouter.path({view:'proyecto',project:project.id}),
-  })).sort((a,b)=>a.title.localeCompare(b.title,'es',{sensitivity:'base'}));
-  const unarchived=list.filter(project=>project.status!=='Archivado').map(project=>String(project.id));
-  const orderedIds=[...new Set([...recentIds,...unarchived])].filter(id=>unarchived.includes(id));
-  const recent=orderedIds.slice(0,4).map(id=>projects.find(project=>project.id===id)).filter(Boolean);
-  return {projects,recent};
+  const projects=new Map(list.map(project=>[String(project.id),{id:String(project.id),title:project.name||project.num||'Proyecto'}]));
+  return [...new Set([...recentIds,...projects.keys()])].filter(id=>projects.has(id)).slice(0,4).map(id=>projects.get(id));
  }
  function openProject(id){
   const project=state.projects?.find(project=>String(project.id)===id);
   if(project&&canView('proyecto'))projectOpen(project.id);
+ }
+ function searchScope(){
+  if(!internal()||!canView('proyecto')||!canView('proyectos'))return '';
+  return JSON.stringify([fileViewIdentity(),state.sessionUser?.mail,state.brandFilter,state.view,
+   projectView()?state.currentProject:null,projectView()?state.projTab:null]);
+ }
+ function mountSearchCards(host,onError){
+  const mount=window.ModernoProfileComponent?.mountProjectSearchResults, overview=window.ModernoProjectsOverview;
+  if(!mount||!overview)return null;
+  const component=mount(host,onError);
+  return {update:props=>component.update({...props,resolveCover:overview.resolveCover}),unmount:component.unmount};
+ }
+ function projectSearch(){
+  const scope=searchScope();
+  if(!scope)return null;
+  return {scope,mount:mountSearchCards,
+   rows:query=>scope===searchScope()?window.ModernoProjectsOverview?.searchRows(query)||[]:[],
+   open:id=>{if(scope===searchScope())window.ModernoProjectsOverview?.openSearchProject(id);},
+  };
  }
  function account(){
   const member=state.sessionUser;
@@ -116,13 +127,13 @@ var ModernoDesktopShell=(()=>{
   };
  }
  function snapshot(){
-  const {projects,recent}=canView('proyecto')?records():{projects:[],recent:[]};
+  const recent=canView('proyecto')?records():[];
   const officeRoutes = [...officeLinks().map(item=>({...item,current:finance.has(item.view)?finance.has(state.view):item.view===state.view})),
    ...sections([['mail','Mail']])];
   return {
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
    settings:settingsActive()?settingsRoutes():null,workspaceRoutes:sections(workspaceRoutes),officeRoutes,
-   resources:sections(resources),projects,recent,projectId:projectView()?String(state.currentProject):'',
+   resources:sections(resources),recent,projectId:projectView()?String(state.currentProject):'',projectSearch:projectSearch(),
    officeTrail:officeTrail().map(item=>({...item,href:item.view?ModernoRouter.path({view:item.view}):undefined})),
    navigateCrumb,
    account:account(),listProjects:allowed('proyectos')?{

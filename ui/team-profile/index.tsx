@@ -27,7 +27,7 @@ import {QuoteProductPicker} from './quote-product-picker';
 import {PartsExportSheet} from './parts-export-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
-import {ProjectsOverview} from './projects-overview';
+import {ProjectsOverview,ProjectSearchResults} from './projects-overview';
 
 import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
@@ -70,3 +70,5 @@ export function mountUnsavedChanges(host:HTMLElement,onError?:()=>void,onReady?:
 export function mountProjectStudio(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectStudioControls,onError,onReady);}
 
 export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectsOverview,onError);}
+
+export function mountProjectSearchResults(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectSearchResults,onError);}
