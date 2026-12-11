@@ -28,7 +28,7 @@ const grid = original('card-grid.tsx', 'b8c6968e3aa151874e0e3e3758f598996578b54f
   .replace('import { CARDS } from "./data"', 'import type { InvoiceTile } from "./card-item"')
   .replace('function CardGrid()', 'function InvoiceTiles({cards}: {cards: InvoiceTile[]})')
   .replace('className="@container w-full"', 'data-finance-overview data-finance-invoice-tiles className="@container w-full shrink-0"')
-  .replace('grid gap-1 @2xl:grid-cols-2 @4xl:grid-cols-4', 'grid grid-cols-2 gap-1 @min-[34rem]:grid-cols-3 @max-[34rem]:[&>:first-child]:col-span-2')
+  .replace('grid gap-1 @2xl:grid-cols-2 @4xl:grid-cols-4', 'grid grid-cols-2 gap-1 @min-[26rem]:grid-cols-[minmax(0,1.25fr)_repeat(2,minmax(0,1fr))] @min-[44rem]:grid-cols-3 @max-[26rem]:[&>:first-child]:col-span-2')
   .replace('CARDS.map', 'cards.map');
 
 const item = original('card-item.tsx', '0681de108e29c1b9c3e681b8cc589cbf8985dab3553caf07ac3778fb53f2391b')
@@ -38,7 +38,7 @@ const item = original('card-item.tsx', '0681de108e29c1b9c3e681b8cc589cbf8985dab3
   .replace('card: ICard', 'card: InvoiceTile')
   .replace('<FramePanel className="relative isolate flex flex-col gap-3">', '<FramePanel role="region" aria-label={card.title} className="relative isolate flex min-w-0 flex-col gap-3">')
   .replace('<div className="relative z-10 flex flex-col gap-3">', '<div className="relative z-10 flex min-w-0 flex-col gap-1">')
-  .replace('<span className="text-muted-foreground text-relaxed text-sm">\n          {card.title}\n        </span>', `<div className="flex items-start justify-between gap-1">
+  .replace('<span className="text-muted-foreground text-relaxed text-sm">\n          {card.title}\n        </span>', `<div className="flex items-start justify-between gap-1 @min-[26rem]:min-h-10 @min-[44rem]:min-h-5">
           <span data-finance-invoice-tile-label className="text-muted-foreground text-relaxed text-sm">{card.title}</span>
           {card.count && <span aria-label={card.count + " documentos"} className="text-muted-foreground shrink-0 text-xs tabular-nums">{card.count}</span>}
         </div>`)

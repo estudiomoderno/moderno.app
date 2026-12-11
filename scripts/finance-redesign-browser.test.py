@@ -420,7 +420,7 @@ try:
             else:
                 expect(quotes.locator("thead th")).to_contain_text(["Presupuesto", "Estado", "Cliente", "Proyecto", "Importe"])
             expect(quotes.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
-            expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_be_visible()
+            expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_have_count(0)
             expect(quotes.get_by_role("region", name="Aceptados")).to_contain_text("14.520,00")
             assert quotes.locator('[data-slot="card-title"]').evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"

@@ -3,6 +3,7 @@ import argparse
 import ast
 from pathlib import Path
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -131,15 +132,42 @@ try:
                     expect(tiles[1]).to_contain_text("vencidas")
                     for tile, tone in zip(tiles[1:], ("due", "paid")):
                         expect(tile.locator("[data-finance-invoice-tile-amount]")).to_have_attribute("data-tone", tone)
-                    if width == 1440:
+                    if width in (1440, 820):
                         positions = [tile.locator("[data-finance-invoice-tile-amount]").bounding_box()["y"] for tile in tiles]
                         assert max(positions) - min(positions) < 1, positions
+                        assert tiles[0].locator("[data-finance-invoice-tile-amount]").evaluate(
+                            "node=>node.getBoundingClientRect().height<=parseFloat(getComputedStyle(node).lineHeight)+1"
+                        )
+                    if width == 1440:
+                        colored_amounts = [tile.locator("[data-finance-invoice-tile-amount]") for tile in tiles]
+                        colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
+                        assert len(set(colors)) == 3, colors
+                        page.evaluate("document.body.classList.add('dark')")
+                        expect(host).to_have_class(re.compile(r"\bdark\b"))
+                        dark_colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
+                        assert dark_colors != colors and len(set(dark_colors)) == 3, dark_colors
+                        page.evaluate("document.body.classList.remove('dark')")
+                        assert records.locator("td:first-child > div > div:first-child").all_text_contents()[:9] == [
+                            "FC-105", "FC-104", "FC-103", "FC-102", "FC-101", "FC-100", "FC-0100", "FA-100", "FC-99",
+                        ]
+                        card.get_by_role("button", name="Filtro avanzado").click()
+                        host.locator('[data-slot="filters-advanced"]').get_by_role("button", name="Seleccionar…", exact=True).click()
+                        page.get_by_text("Cobrada", exact=True).last.click()
+                        page.keyboard.press("Escape")
+                        page.keyboard.press("Escape")
+                        expect(card.locator("[data-finance-filtered-total]")).to_have_text("33.183,00 €")
+                        viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
+                        expect(records.last.get_by_text("FC-1", exact=True)).to_be_visible()
+                        expect(card.locator("[data-finance-filtered-total]")).to_have_text("33.183,00 €")
+                        card.get_by_role("button", name="Restablecer", exact=True).click()
+                        expect(records.first.get_by_text("FC-105", exact=True)).to_be_visible()
 
                 if width < 900:
                     while records.count() < count:
                         previous = records.count()
-                        viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
+                        scroll_top = viewport.evaluate("el=>{el.scrollTop=el.scrollHeight;return el.scrollTop}")
                         expect(records).to_have_count(min(previous + 24, count))
+                        assert abs(viewport.evaluate("el=>el.scrollTop") - scroll_top) <= 1
                         expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
                     assert len(set(records.evaluate_all("nodes=>nodes.map(node=>node.dataset.financeRecord)"))) == count
                 else:

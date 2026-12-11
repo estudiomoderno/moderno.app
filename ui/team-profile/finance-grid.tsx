@@ -606,7 +606,9 @@ function FinanceGrid({
     const schedule = () => {
       cancelAnimationFrame(animationFrame)
       animationFrame = requestAnimationFrame(() => {
-        const viewportBottom = Math.min(window.innerHeight, main?.getBoundingClientRect().bottom ?? window.innerHeight)
+        const viewport = window.visualViewport
+        const screenBottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight
+        const viewportBottom = Math.min(screenBottom, main?.getBoundingClientRect().bottom ?? screenBottom)
         const gutter = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
         const top = card.getBoundingClientRect().top + (main?.scrollTop ?? 0)
         card.style.setProperty("--finance-ledger-height", `${Math.max(0, Math.floor(viewportBottom - top - gutter))}px`)
@@ -896,7 +898,7 @@ function FinanceGrid({
                 onStatus={onStatus} onClient={onClient} statuses={quoteStatuses} />
             } />
             {hasMore && <div ref={nextTranche} className="h-px" aria-hidden="true" />}
-          </div> : <DataGridScrollArea className="size-full">
+          </div> : <DataGridScrollArea className="size-full" role="region" aria-label={title}>
             <DataGridTableVirtual estimateSize={56} />
           </DataGridScrollArea>}
           {mobile && <span className="sr-only" aria-live="polite">
