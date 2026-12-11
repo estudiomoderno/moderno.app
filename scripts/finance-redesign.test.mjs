@@ -48,7 +48,7 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
  const block=html.slice(html.indexOf('function financeGridComponentData('),html.indexOf('function invoiceListHtml()'));
  assert.match(block,/entry\.kind==="out"/);
  assert.match(block,/finance-reui-grid-host/);
- for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridPagination','DataGridScrollArea','DataGridTable','Filters','CardHeader','CardContent','CardFooter'])assert.match(component,new RegExp(primitive));
+ for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridScrollArea','DataGridTableVirtual','Filters','CardHeader','CardContent'])assert.match(component,new RegExp(primitive));
  for(const label of ['Factura','Estado','Cliente','Proyecto','Importe \\(con IVA\\)','Total filtrado'])assert.match(component,new RegExp(label));
  assert.match(block,/dueDate:String\(financeDateISO\(row\.e\?\.due/);
  assert.match(component,/folder-simple-star-light\.svg/);
@@ -75,13 +75,13 @@ test('invoice grid copies the supplied Card and filter composition classes exact
  assert.match(component,/useState<FilterQuery>\(initialQuery \?\? seed\)/);
  assert.match(component,/Button[\s\S]*variant="ghost"[\s\S]*disabled=\{query === seed\}/);
  assert.match(component,/>\s*Restablecer\s*</);
- assert.match(component,/CardContent className="border-y px-0"/);
- assert.match(component,/CardFooter className="finance-ledger-footer border-t-0 px-4 py-2\.5"/);
- assert.match(component,/sizes=\{pageSizes\}/);
- assert.match(component,/function fitRowsToViewport/);
+ assert.match(component,/DataGridScrollArea[\s\S]*DataGridTableVirtual/);
+ assert.match(component,/manualPagination:\s*true/);
+ assert.doesNotMatch(component,/DataGridPagination|finance-ledger-footer/);
+ assert.match(component,/data-finance-filtered-total/);
  assert.match(component,/useLayoutEffect/);
  assert.match(component,/ResizeObserver/);
- assert.match(component,/viewportBottom - cardRect\.top/);
+ assert.match(component,/viewportBottom - top - gutter/);
  assert.match(component,/FilterValueDisplayContext/);
  assert.match(component,/function StackedTones/);
  assert.match(component,/function TermReach/);

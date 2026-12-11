@@ -37,6 +37,7 @@
 @source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
+@source "./licensed/finance-invoice-tiles/*.tsx";
 @source "./finance-responsive.tsx";
 @source "./service-catalog.tsx";
 @source "./catalog-picker.tsx";
@@ -148,6 +149,12 @@
 .finance-navbar-controls {flex:0 1 34rem}
 .finance-navbar-search {flex:1 1 17rem}
 .finance-subsections {margin-bottom:4px}
+.finance-ledger[data-finance-ledger] {height:max(320px,var(--finance-ledger-height,420px))}
+.finance-ledger[data-finance-ledger] > :is(.finance-ledger-header,[data-finance-overview]) {flex-shrink:0}
+.finance-ledger-records > :has(> [data-slot=data-grid-scroll-area]) {height:100%}
+.invoice-tile-amount[data-tone=due] {color:var(--destructive)}
+.invoice-tile-amount[data-tone=paid] {color:var(--success-foreground)}
+.dark .invoice-tile-amount[data-tone=paid] {color:var(--success)}
 @container (max-width: 54rem) {
  .finance-navbar-row {flex-wrap:wrap;row-gap:8px}
  .finance-navbar-row>[data-slot=tabs] {width:100%}
@@ -188,9 +195,6 @@
  .finance-mobile-filters{max-width:calc(100dvw - 24px)}
  .finance-mobile-filters [data-filter-cell]{min-height:40px}
  .finance-mobile-filters [data-slot=filter-static-field]{padding-inline:6px}
- .finance-ledger-footer [data-slot=data-grid-pagination] button{min-width:44px;min-height:44px}
- .finance-ledger-footer [data-slot=data-grid-pagination] [role=combobox]{min-height:44px}
- .finance-ledger-footer [data-slot=data-grid-pagination]>div{max-width:100%}
  .finance-card-list{scroll-margin-block-start:12px}
  .finance-card-list .finance-status-trigger{min-height:44px}
 

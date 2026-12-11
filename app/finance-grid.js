@@ -3,6 +3,7 @@
  let mounted=null;
  let queryOwner=null;
  const queries=new Map();
+ const sortings=new Map();
  let forecast=null;
  let summary=null;
  let focusSummaryPeriod=false;
@@ -34,9 +35,11 @@
   const data=budget?global.financeProjectBudgetData():global.financeGridComponentData(book);
   if(book){
    const owner=JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.brandFilter]);
-   if(owner!==queryOwner){queryOwner=owner;queries.clear();}
+   if(owner!==queryOwner){queryOwner=owner;queries.clear();sortings.clear();}
    data.initialQuery=queries.get(book);
    data.onQueryChange=query=>{queries.set(book,query);};
+   data.initialSorting=sortings.get(book);
+   data.onSortChange=sorting=>{sortings.set(book,sorting);};
   }
   mounted.component.update({...data,onProject:projectId=>{
    const id=(state.projects||[]).find(project=>String(project.id)===String(projectId))?.id;

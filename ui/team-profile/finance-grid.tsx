@@ -1,6 +1,6 @@
 "use client"
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { es } from "date-fns/locale/es"
 import {
   DataGrid,
@@ -8,13 +8,8 @@ import {
   type DataGridFeatures,
 } from "./vendor/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "./vendor/reui/data-grid/data-grid-column-header"
-import { DataGridPagination } from "./vendor/reui/data-grid/data-grid-pagination"
 import { DataGridScrollArea } from "./vendor/reui/data-grid/data-grid-scroll-area"
-import {
-  DataGridTable,
-  DataGridTableFootRow,
-  DataGridTableFootRowCell,
-} from "./vendor/reui/data-grid/data-grid-table"
+import { DataGridTableVirtual } from "./vendor/reui/data-grid/data-grid-table-virtual"
 import { Filters } from "./vendor/reui/filters/filters"
 import type { FilterOperatorLabels } from "./vendor/reui/filters/filters-operators"
 import {
@@ -33,8 +28,8 @@ import type {
 } from "./vendor/reui/filters/filters-types"
 import {
   type ColumnDef,
-  type PaginationState,
   type SortingState,
+  type Updater,
   useTable,
 } from "@tanstack/react-table"
 import {
@@ -53,7 +48,6 @@ import {
   CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "./vendor/reui/card"
@@ -61,6 +55,7 @@ import { CalendarPortal } from "./calendar-ui/portal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./calendar-ui/dropdown-menu"
 import { InvoiceOverview } from "./finance-insights"
 import { FinanceCardList, FinanceSortMenu, useFinanceMobile } from "./finance-responsive"
+import { InvoiceTiles } from "./licensed/finance-invoice-tiles/card-grid"
 
 export interface FinanceGridRow {
   id: string
@@ -94,6 +89,8 @@ interface FinanceGridProps {
   emptyMessage?: string
   initialQuery?: FilterQuery
   onQueryChange?: (query: FilterQuery) => void
+  initialSorting?: SortingState
+  onSortChange?: (sorting: SortingState) => void
   onStatus?: (id: string, status: string) => void
   onClient?: (id: string) => void
 }
@@ -121,10 +118,17 @@ const QUOTE_SEED = createFilterQuery<unknown>([
 ], "and")
 const GUTTER_START = "ps-4"
 const GUTTER_END = "pe-4"
-const MIN_PAGE_SIZE = 5
-const MAX_PAGE_SIZE = 100
-const FALLBACK_ROW_HEIGHT = 48
+const MOBILE_TRANCHE = 24
 const displayDate = (date: string) => date ? date.split("-").reverse().join("/") : "Sin fecha"
+
+function invoiceOrder(a: FinanceGridRow, b: FinanceGridRow) {
+  const left = /\d+$/.exec(a.ref.trim())?.[0].replace(/^0+(?=\d)/, "") ?? ""
+  const right = /\d+$/.exec(b.ref.trim())?.[0].replace(/^0+(?=\d)/, "") ?? ""
+  return left.length - right.length || left.localeCompare(right) ||
+    a.date.slice(0, 4).localeCompare(b.date.slice(0, 4)) ||
+    a.ref.replace(/\d+\s*$/, "").localeCompare(b.ref.replace(/\d+\s*$/, ""), "es", { numeric: true }) ||
+    a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref) || a.id.localeCompare(b.id)
+}
 
 function FinanceStatus({item, statuses, onStatus}: {
   item: FinanceGridRow
@@ -207,14 +211,6 @@ function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, on
       <FinanceRowActions item={item} onAction={onAction} directDocument />
     </div>
   </>
-}
-
-function fitRowsToViewport(available: number, chrome: number, rowHeight: number) {
-  const safeRowHeight = Math.max(1, rowHeight)
-  return Math.max(
-    MIN_PAGE_SIZE,
-    Math.min(MAX_PAGE_SIZE, Math.floor((available - chrome) / safeRowHeight))
-  )
 }
 
 const SPANISH_OPERATORS: FilterOperatorLabels = {
@@ -573,6 +569,8 @@ function FinanceGrid({
   emptyMessage = "Ninguna factura coincide con estos filtros",
   initialQuery,
   onQueryChange,
+  initialSorting,
+  onSortChange,
   onStatus,
   onClient,
 }: FinanceGridProps) {
@@ -582,14 +580,12 @@ function FinanceGrid({
   const title = quotes ? "Presupuestos" : book === "sales" ? "Facturas emitidas" : "Facturas recibidas"
   const mobile = useFinanceMobile()
   const cardRef = useRef<HTMLDivElement>(null)
-  const autoFit = useRef(true)
+  const mobileViewport = useRef<HTMLDivElement>(null)
+  const nextTranche = useRef<HTMLDivElement>(null)
+  const [limit, setLimit] = useState(MOBILE_TRANCHE)
   const [query, setQuery] = useState<FilterQuery>(initialQuery ?? seed)
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 5,
-  })
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "amount", desc: true },
+  const [sorting, setSorting] = useState<SortingState>(initialSorting ?? [
+    { id: book === "sales" ? "invoice" : "amount", desc: true },
   ])
   const formatter = useMemo(
     () => new Intl.NumberFormat(locale, { style: "currency", currency }),
@@ -601,55 +597,40 @@ function FinanceGrid({
   )
 
   useLayoutEffect(() => {
-    if (mobile) return
     const card = cardRef.current
     if (!card) return
+    const root = card.getRootNode()
+    const main = root instanceof ShadowRoot ? root.host.closest<HTMLElement>(".main") : null
+    const route = document.getElementById("page-route-bar")
     let animationFrame = 0
     const schedule = () => {
       cancelAnimationFrame(animationFrame)
       animationFrame = requestAnimationFrame(() => {
-        if (!autoFit.current) return
-        const cardRect = card.getBoundingClientRect()
-        const rootNode = card.getRootNode()
-        const host = rootNode instanceof ShadowRoot ? rootNode.host : null
-        const main = host instanceof HTMLElement ? host.closest(".main") : null
-        const mainBottom = main?.getBoundingClientRect().bottom ?? window.innerHeight
-        const viewportBottom = Math.min(window.innerHeight, mainBottom)
-        const heightOf = (selector: string) =>
-          card.querySelector<HTMLElement>(selector)?.getBoundingClientRect().height ?? 0
-        const sampleRow = card.querySelector<HTMLElement>(
-          '[data-slot="data-grid-table-body"] > tr'
-        )
-        const rowHeight = sampleRow?.getBoundingClientRect().height || FALLBACK_ROW_HEIGHT
-        const chrome =
-          heightOf('[data-slot="card-header"]') +
-          heightOf('[data-finance-overview]') +
-          heightOf('[data-slot="data-grid-table"] thead') +
-          heightOf('[data-slot="data-grid-table-foot"]') +
-          heightOf('[data-slot="card-footer"]') +
-          4
-        const pageSize = fitRowsToViewport(
-          Math.max(0, viewportBottom - cardRect.top - 12),
-          chrome,
-          rowHeight
-        )
-        setPagination((current) =>
-          current.pageSize === pageSize
-            ? current
-            : { pageIndex: Math.floor(current.pageIndex * current.pageSize / pageSize), pageSize }
-        )
+        const viewportBottom = Math.min(window.innerHeight, main?.getBoundingClientRect().bottom ?? window.innerHeight)
+        const gutter = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
+        const top = card.getBoundingClientRect().top + (main?.scrollTop ?? 0)
+        card.style.setProperty("--finance-ledger-height", `${Math.max(0, Math.floor(viewportBottom - top - gutter))}px`)
       })
     }
     schedule()
     window.addEventListener("resize", schedule)
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule)
-    observer?.observe(card)
+    window.visualViewport?.addEventListener("resize", schedule)
+    const observer = new ResizeObserver(schedule)
+    if (main) observer.observe(main)
+    if (route) observer.observe(route)
     return () => {
       cancelAnimationFrame(animationFrame)
       window.removeEventListener("resize", schedule)
-      observer?.disconnect()
+      window.visualViewport?.removeEventListener("resize", schedule)
+      observer.disconnect()
     }
   }, [mobile])
+
+  useLayoutEffect(() => {
+    const viewport = mobileViewport.current || cardRef.current?.querySelector('[data-slot="scroll-area-viewport"]')
+    viewport?.scrollTo({ top: 0 })
+    setLimit(MOBILE_TRANCHE)
+  }, [query, sorting, mobile])
 
   const fields = useMemo<FilterField[]>(() => {
     const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
@@ -724,7 +705,12 @@ function FinanceGrid({
   const applyQuery = (next: FilterQuery) => {
     setQuery(next)
     onQueryChange?.(next)
-    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }
+
+  function applySorting(update: Updater<SortingState>) {
+    const next = typeof update === "function" ? update(sorting) : update
+    setSorting(next)
+    onSortChange?.(next)
   }
 
   const columns = useMemo<ColumnDef<DataGridFeatures, FinanceGridRow>[]>(
@@ -745,8 +731,10 @@ function FinanceGrid({
         ),
         size: 125,
         enableSorting: true,
+        sortFn: book === "sales" ? (a, b) => invoiceOrder(a.original, b.original) : "auto",
         meta: { headerClassName: GUTTER_START, cellClassName: GUTTER_START },
       },
+      { id: "date", accessorKey: "date", enableSorting: true },
       {
         id: "status",
         accessorFn: (row) => row.statusLabel,
@@ -810,35 +798,27 @@ function FinanceGrid({
     [book, formatter, onAction, onClient, onProject, onStatus, quotes, quoteStatuses]
   )
 
-  const pageCount = Math.ceil(rows.length / pagination.pageSize)
-  const pageIndex = Math.max(0, Math.min(pagination.pageIndex, pageCount - 1))
   const table = useTable({
     features: dataGridFeatures,
     columns,
     data: rows,
-    pageCount,
+    manualPagination: true,
     getRowId: (row: FinanceGridRow) => row.id,
-    state: { pagination: {...pagination, pageIndex}, sorting },
-    onPaginationChange: (updater) => {
-      autoFit.current = false
-      setPagination(current => typeof updater === "function" ? updater({...current, pageIndex}) : updater)
-    },
-    onSortingChange: setSorting,
+    state: { sorting, columnVisibility: { date: false } },
+    onSortingChange: applySorting,
   })
 
-  const footer = (
-    <DataGridTableFootRow>
-      <DataGridTableFootRowCell colSpan={4} className={GUTTER_START}>
-        <span className="text-muted-foreground">Total filtrado</span>
-      </DataGridTableFootRowCell>
-      <DataGridTableFootRowCell className={`text-right font-medium tabular-nums rtl:text-left ${GUTTER_END}`}>
-        {formatter.format(total)}
-      </DataGridTableFootRowCell>
-    </DataGridTableFootRow>
-  )
-  const pageSizes = Array.from(
-    new Set([pagination.pageSize, 10, 25, 50, 100])
-  ).sort((a, b) => a - b)
+  const sortedRows = table.getRowModel().rows
+  const hasMore = limit < sortedRows.length
+  useEffect(() => {
+    const root = mobileViewport.current, sentinel = nextTranche.current
+    if (!mobile || !root || !sentinel || !hasMore) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setLimit(limit + MOBILE_TRANCHE)
+    }, { root, rootMargin: "0px 0px 100px" })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, limit, mobile])
   const openCount = rows.filter(row => row.statusTone !== "paid" && row.status !== "none").length
   const overdueCount = rows.filter(row => row.statusTone === "overdue").length
   const paidCount = rows.filter(row => row.statusTone === "paid").length
@@ -859,11 +839,12 @@ function FinanceGrid({
     <DataGrid
       table={table}
       recordCount={rows.length}
-      i18n={{ labels: quotes ? { ...SPANISH_DATA_GRID_LABELS, rowsPerPage: "Presupuestos por página" } : SPANISH_DATA_GRID_LABELS }}
+      i18n={{ labels: SPANISH_DATA_GRID_LABELS }}
       emptyMessage={emptyMessage}
-      tableLayout={{ dense: true }}
+      tableLayout={{ dense: true, headerSticky: true }}
+      tableClassNames={{ headerSticky: "sticky top-0 z-10 bg-muted/90 backdrop-blur-xs" }}
     >
-      <Card className="finance-ledger w-full gap-0 p-0" data-mobile={mobile || undefined} ref={cardRef}>
+      <Card className="finance-ledger w-full gap-0 p-0" data-finance-ledger={book} data-mobile={mobile || undefined} ref={cardRef}>
         <CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2">
           <div className="flex min-w-0 flex-col gap-0.5">
             <CardTitle className="truncate text-sm font-medium">{title}</CardTitle>
@@ -896,33 +877,36 @@ function FinanceGrid({
               Restablecer
             </Button>
             {mobile && <FinanceSortMenu choices={[
-              ["invoice", "Fecha"], ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
+              ...(book === "sales" ? [["invoice", "Número de factura"], ["date", "Fecha"]] as const : [["invoice", "Fecha"]] as const),
+              ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
               ["project", "Proyecto"], ["amount", "Importe"],
             ]} sorting={sorting} onChange={table.setSorting} />}
           </CardAction>
         </CardHeader>
-        <InvoiceOverview cards={cards} highlightTotal={!quotes} />
-        <CardContent className="border-y px-0">
-          {mobile ? <>
-            <FinanceCardList rows={table.getRowModel().rows} page={pageIndex} emptyMessage={emptyMessage} renderRow={item =>
+        {book === "sales" ? <div className="shrink-0 px-4 pb-3">
+          <InvoiceTiles cards={cards.map(({title, value, note, count}, index) => ({
+            title, total: value, note, count, tone: index === 1 ? "due" : index === 2 ? "paid" : undefined,
+          }))} />
+        </div> : <InvoiceOverview cards={cards} highlightTotal={!quotes} />}
+        <CardContent className="finance-ledger-records relative min-h-0 flex-1 border-y p-0">
+          {mobile ? <div ref={mobileViewport} data-finance-records-viewport tabIndex={0} role="region" aria-label={title}
+            className="size-full overflow-y-auto overscroll-contain focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
+            <FinanceCardList rows={sortedRows.slice(0, limit)} page={0} emptyMessage={emptyMessage} renderRow={item =>
               <FinanceDocumentSummary item={item} format={formatter.format} onAction={onAction} onProject={onProject}
                 onStatus={onStatus} onClient={onClient} statuses={quoteStatuses} />
             } />
-            <div className="flex flex-wrap justify-between gap-2 border-t px-3 py-2 text-sm">
-              <span className="text-muted-foreground">Total filtrado</span>
-              <strong className="ms-auto wrap-anywhere font-medium tabular-nums">{formatter.format(total)}</strong>
-            </div>
-          </> : <DataGridScrollArea>
-            <DataGridTable footerContent={footer} />
+            {hasMore && <div ref={nextTranche} className="h-px" aria-hidden="true" />}
+          </div> : <DataGridScrollArea className="size-full">
+            <DataGridTableVirtual estimateSize={56} />
           </DataGridScrollArea>}
+          {mobile && <span className="sr-only" aria-live="polite">
+            {Math.min(limit, sortedRows.length)} de {sortedRows.length} {recordLabel}
+          </span>}
         </CardContent>
-        <CardFooter className="finance-ledger-footer border-t-0 px-4 py-2.5">
-          <DataGridPagination
-            sizes={pageSizes}
-            moreLimit={mobile ? 3 : undefined}
-            className={mobile ? "py-0 *:py-0!" : "flex-row py-0 *:py-0! **:order-none! *:last:flex-row!"}
-          />
-        </CardFooter>
+        <div className="flex shrink-0 flex-wrap justify-between gap-2 px-4 py-2 text-sm">
+          <span className="text-muted-foreground">Total filtrado</span>
+          <strong data-finance-filtered-total className="ms-auto wrap-anywhere font-medium tabular-nums">{formatter.format(total)}</strong>
+        </div>
       </Card>
     </DataGrid>
   )

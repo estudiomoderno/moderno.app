@@ -304,8 +304,8 @@ try:
                 total_box = page.get_by_role("region", name="Importe de facturas").bounding_box()
                 open_box = page.get_by_role("region", name="Por cobrar").bounding_box()
                 paid_box = page.get_by_role("region", name="Cobradas").bounding_box()
-                assert total_box["width"] > 2 * open_box["width"], (width, total_box, open_box)
                 assert open_box["y"] == paid_box["y"], width
+                assert total_box["y"] <= open_box["y"], width
                 expect(grid.get_by_text("Cliente ficticio", exact=True)).to_have_count(2)
                 expect(grid.get_by_text("03/11/2026", exact=True)).to_be_visible()
             else:
@@ -359,10 +359,7 @@ try:
                 "element=>{const style=getComputedStyle(element);return {size:style.fontSize,weight:style.fontWeight,lineHeight:style.lineHeight}}"
             )
             assert description_style == {"size": "12px", "weight": "400", "lineHeight": "16px"}, description_style
-            adaptive_page_size = int(page.get_by_role("combobox", name="Facturas por página").inner_text())
-            assert adaptive_page_size >= 5, adaptive_page_size
-            if width == 1440:
-                assert adaptive_page_size > 5, adaptive_page_size
+            expect(page.get_by_role("combobox", name="Facturas por página")).to_have_count(0)
             if width in (1440, 320):
                 page.get_by_role("button", name="Filtro avanzado").click()
                 advanced_filters = page.locator('[data-slot="filters-advanced"]')
@@ -503,48 +500,31 @@ try:
                 page.screenshot(path=str(output / "finance-summary-dark-1440.png"), full_page=True)
 
             if width == 390:
-                # Exercise a full last page and preserve the same filtered order across the breakpoint.
+                # Exercise a second tranche and preserve the order after switching layouts.
                 page.evaluate("""()=>{
-                    state.invoices.push(...Array.from({length:11},(_,i)=>({
+                    state.invoices.push(...Array.from({length:32},(_,i)=>({
                         ...state.invoices[0],ref:`F-02${String(i+1).padStart(2,'0')}`,num:201+i,total:100+i,
                     })));
                     go('facturas');
                 }""")
-                expect(cards.locator("[data-finance-record]")).to_have_count(5)
+                records = cards.locator("[data-finance-record]")
+                expect(records).to_have_count(24)
                 page.get_by_role("button", name="Ordenar", exact=True).click()
                 page.get_by_role("menuitemradio", name="Importe · Ascendente").click()
-                expect(cards.locator("[data-finance-record]").first).to_contain_text("F-0201")
-                page.get_by_role("combobox", name="Facturas por página").click()
-                page.get_by_role("option", name="10", exact=True).click()
-                expect(cards.locator("[data-finance-record]")).to_have_count(10)
-                pagination = page.locator('[data-slot="data-grid-pagination"]')
-                next_page = pagination.get_by_role("button", name="Página siguiente")
-                next_page.scroll_into_view_if_needed()
-                assert_fits(next_page, width)
-                next_page.click()
-                expect(cards.locator("[data-finance-record]")).to_have_count(3)
-                expect(cards.locator("[data-finance-record]").last).to_contain_text("F-0101")
+                expect(records.first).to_contain_text("F-0201")
+                total = page.locator("[data-finance-filtered-total]")
+                expected_total = total.inner_text()
+                viewport = page.locator("[data-finance-records-viewport]")
+                viewport.evaluate("node=>node.scrollTop=node.scrollHeight")
+                expect(records).to_have_count(34)
+                expect(records.last).to_contain_text("F-0101")
+                expect(total).to_have_text(expected_total)
                 page.set_viewport_size({"width": 1440, "height": 1000})
-                expect(table.locator("tbody tr")).to_have_count(3)
-                expect(table.locator("tbody tr").last).to_contain_text("F-0101")
+                expect(table.get_by_text("F-0201", exact=True)).to_be_visible()
+                expect(total).to_have_text(expected_total)
                 page.set_viewport_size({"width": width, "height": height})
-                last = cards.locator("[data-finance-record]").last
-                expect(last).to_contain_text("F-0101")
-                last.scroll_into_view_if_needed()
-                assert last.evaluate("""card=>{
-                    const box=card.getBoundingClientRect();
-                    const viewport=card.getRootNode().host.closest('.main').getBoundingClientRect();
-                    return box.top>=viewport.top&&box.bottom<=viewport.bottom+1;
-                }""")
-                assert cards.evaluate("""list=>{
-                    for(let node=list;node;node=node.parentElement){
-                        if(['auto','scroll'].includes(getComputedStyle(node).overflowY)&&node.scrollHeight>node.clientHeight+1)return false;
-                    }
-                    return true;
-                }""")
-                pagination.scroll_into_view_if_needed()
-                expect(pagination.get_by_role("button", name="Página siguiente")).to_be_disabled()
-                assert_fits(pagination, width)
+                expect(records.first).to_contain_text("F-0201")
+                expect(total).to_have_text(expected_total)
 
             page.evaluate("""()=>{
              state.entries=[];state.invoices=[];state.quotes=[];state.projects[0].payPlan=[];

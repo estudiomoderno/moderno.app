@@ -6552,11 +6552,12 @@ function financeGridComponentData(book){
     if(action==="editar")return editEntry(selected.entry.id);
     if(action==="eliminar")return delEntry(selected.entry.id);
   }
-  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction};
+  const emptyMessage=source.length ? undefined : sales
+    ? "Todavía no has emitido ninguna factura."
+    : "Registra un gasto y adjunta su factura o justificante para verlo aquí.";
+  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction,emptyMessage};
 }
 function financeInvoiceGrid(book){
-  const data=financeGridComponentData(book);
-  if(!data.rows.length)return `<div class="finance-empty"><b>Sin facturas</b><span>${book==="sales"?"Todavía no has emitido ninguna factura.":"Registra un gasto y adjunta su factura o justificante para verlo aquí."}</span></div>`;
   return `<div class="finance-reui-grid-host" data-finance-grid-book="${book}"></div>`;
 }
 function financeProjectBudgetData(){
@@ -6607,12 +6608,12 @@ function delInvoice(ref){
   });
 }
 function vInvoiceList(){
-  return `<section class="finance-page finance-invoices" data-ai-panel-ready="true">
+  return `<section class="finance-page finance-ledger-page finance-invoices" data-ai-panel-ready="true">
   ${draftsBox("factura")}
   ${invoiceListHtml()}</section>`;
 }
 function vExpenseList(){
-  return `<section class="finance-page finance-invoices finance-expenses" data-ai-panel-ready="true">${financeInvoiceGrid("expenses")}</section>`;
+  return `<section class="finance-page finance-ledger-page finance-invoices finance-expenses" data-ai-panel-ready="true">${financeInvoiceGrid("expenses")}</section>`;
 }
 function vInvoice(kind, legacy=false){
   const isF = kind==="factura";
@@ -10689,7 +10690,7 @@ function financeQuoteGridData(){
 }
 function vQuotesList(){
   if(window.ModernoPageBreadcrumbs?.projectBudgetSelected?.()&&canView("informes")&&canView("proyectos"))return vFinanceProjectBudget();
-  return `<section class="finance-page finance-quotes" data-ai-panel-ready="true">
+  return `<section class="finance-page finance-ledger-page finance-quotes" data-ai-panel-ready="true">
     ${draftsBox("presupuesto")}
     <div class="finance-reui-grid-host" data-finance-grid-book="quotes"></div>
   </section>`;

@@ -1,0 +1,179 @@
+"""Ventas, Gastos and Presupuestos with a fully isolated fictitious ledger."""
+import argparse
+import ast
+from pathlib import Path
+import os
+import shutil
+import socket
+import subprocess
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--baseline", action="store_true")
+parser.add_argument("--output", type=Path)
+parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
+args = parser.parse_args()
+repo = args.repo.resolve()
+if args.output:
+    args.output.mkdir(parents=True, exist_ok=True)
+
+tree = ast.parse((repo / "scripts/shopping-loading-browser.test.py").read_text())
+session = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+               and any(isinstance(target, ast.Name) and target.id == "fixture_setup" for target in node.targets))
+ledger = """() => {
+    const project=state.projects[0], pid=project.id;
+    state.account.currency='EUR';state.brandFilter='cm';
+    const record = (n) => ({
+      ref:'FC-'+n, date:n===105?'2025-01-03':'2026-03-'+String(n%28+1).padStart(2,'0'),
+      due:n%2 ? '2024-01-01' : '2090-01-01', brand:'cm',projectId:pid,client:'Cliente ficticio',clientIdx:0,
+      total:1000-n, sub:1000-n, lines:[],
+    });
+    state.invoices=Array.from({length:105},(_,i)=>record(i+1));
+    state.invoices.push({...record(100),ref:'FA-100',date:'2025-02-01',total:3});
+    state.invoices.push({...record(100),ref:'FC-0100',date:'2025-02-01',total:5});
+    state.entries=state.invoices.map((item,i)=>({
+       id:2000+i,kind:'in',brand:'cm',concept:'Factura '+item.ref,link:item.ref,pid,date:item.date,
+       due:item.due.split('-').reverse().join('/'),base:item.total,amount:item.total,status:i%3===0?'cobr':'env',
+    }));
+    state.entries.push(...Array.from({length:105},(_,i)=>({
+       id:4000+i,kind:'out',brand:'cm',concept:'Gasto ficticio '+(i+1),sup:'Proveedor ficticio',date:'2026-04-04',
+       amount:1000-i,pid,status:'pend'
+    })));
+    state.quotes=Array.from({length:105},(_,i)=>({
+       ref:'PS-'+(i+1),brand:'cm',date:'2026-04-05',client:'Cliente ficticio',clientIdx:0,
+       projectId:pid,total:1000-i,status:'pend',lines:[],
+    }));
+    state.financeSearch='';state.fView=null;state.qView=null;state.borradores=[];
+    state.accTab='in';state.accF={}; state.period={mode:'todo'};
+    window.ledgerRecords=()=>JSON.stringify([state.invoices,state.entries,state.quotes]);
+    window.originalLedgerRecords=ledgerRecords();
+}"""
+
+books = [
+    ("sales", "facturas", "ventas", "99.443,00 €", "FC-105", "FC-1", 107),
+    ("expenses", "contabilidad", "gastos", "99.540,00 €", "Gasto ficticio 1", "Gasto ficticio 105", 105),
+    ("quotes", "presupuestos", "presupuestos", "99.540,00 €", "PS-1", "PS-105", 105),
+]
+
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+origin = f"http://127.0.0.1:{port}"
+server = subprocess.Popen(
+    ["node", "scripts/dev-server.mjs"], cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    env=dict(os.environ, PORT=str(port), SUPABASE_URL="https://finance-ledger-fixture.supabase.co",
+             SUPABASE_ANON_KEY="sb_publishable_offline_fixture_only_no_credentials_78"),
+)
+
+try:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(100):
+        try:
+            with opener.open(origin, timeout=1) as response:
+                assert "moderno_pruebas_finance-ledger-fixture" in response.read().decode()
+            break
+        except OSError:
+            time.sleep(.05)
+    else:
+        raise AssertionError("Isolated server unavailable")
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=shutil.which("chromium"), args=["--no-sandbox"])
+        for width, height in ((1440, 1000), (820, 1024), (390, 844)):
+            if args.baseline and width == 390:
+                continue
+            page = browser.new_page(viewport={"width": width, "height": height}, locale="es-ES",
+                                    reduced_motion="reduce", has_touch=width < 900)
+            errors, writes = [], []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+            def route(routed):
+                request = routed.request
+                if request.method not in ("GET", "HEAD"):
+                    writes.append(request.method)
+                    routed.abort()
+                elif request.url.startswith(origin + "/"):
+                    routed.continue_()
+                else:
+                    routed.abort()
+
+            page.route("**/*", route)
+            page.goto(origin, wait_until="networkidle")
+            page.wait_for_function("!!window.ModernoProfileComponent && !document.documentElement.classList.contains('app-boot')")
+            page.evaluate(session)
+            page.evaluate(ledger)
+
+            for book, view, label, amount, first, last, count in books:
+                page.evaluate("(view)=>go(view)", view)
+                host = page.locator(f'[data-finance-grid-book="{book}"]')
+                card = host.locator(".finance-ledger")
+                expect(card).to_be_visible()
+                if args.output and width != 390:
+                    version = "antes" if args.baseline else "despues"
+                    page.screenshot(path=str(args.output / f"{label}-{version}-{width}.png"))
+                if args.baseline:
+                    continue
+                expect(host.locator('[data-slot="data-grid-pagination"]')).to_have_count(0)
+                expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
+                viewport = host.locator("[data-finance-records-viewport]" if width < 900 else '[data-slot="scroll-area-viewport"]')
+                records = host.locator("[data-finance-record]" if width < 900 else 'tbody tr[data-row-id]')
+                expect(records.first.get_by_text(first, exact=True)).to_be_visible()
+                assert records.count() < count, (book, width, records.count())
+
+                if book == "sales":
+                    tiles = [card.get_by_role("region", name=name, exact=True) for name in
+                             ("Importe de facturas", "Por cobrar", "Cobradas")]
+                    expect(tiles[0]).to_contain_text(amount)
+                    expect(tiles[1]).to_contain_text("vencidas")
+                    for tile, tone in zip(tiles[1:], ("due", "paid")):
+                        expect(tile.locator("[data-finance-invoice-tile-amount]")).to_have_attribute("data-tone", tone)
+                    if width == 1440:
+                        positions = [tile.locator("[data-finance-invoice-tile-amount]").bounding_box()["y"] for tile in tiles]
+                        assert max(positions) - min(positions) < 1, positions
+
+                if width < 900:
+                    while records.count() < count:
+                        previous = records.count()
+                        viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
+                        expect(records).to_have_count(min(previous + 24, count))
+                        expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
+                    assert len(set(records.evaluate_all("nodes=>nodes.map(node=>node.dataset.financeRecord)"))) == count
+                else:
+                    viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
+                expect(records.last.get_by_text(last, exact=True)).to_be_visible()
+                expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
+                expect(card.get_by_role("button", name="Filtro avanzado")).to_be_visible()
+                assert viewport.evaluate("node=>node.scrollHeight>node.clientHeight")
+
+            assert page.evaluate("ledgerRecords()===originalLedgerRecords")
+            if not args.baseline:
+                page.evaluate("""() => {
+                    state.invoices=state.invoices.slice(0,1);state.quotes=state.quotes.slice(0,1);
+                    state.entries=state.entries.filter(entry=>!entry.link||entry.link===state.invoices[0].ref)
+                        .filter((entry,i)=>i<2);
+                }""")
+                for book, view, *_ in books:
+                    page.evaluate("(view)=>go(view)", view)
+                    card = page.locator(f'[data-finance-ledger="{book}"]')
+                    expect(card).to_be_visible()
+                    page.wait_for_function("""book=>{
+                      const host=document.querySelector('[data-finance-grid-book='+book+']');
+                      const card=host?.shadowRoot?.querySelector('[data-finance-ledger]');
+                      const main=host?.closest('.main');
+                      if(!card||!main)return false;
+                      const bottom=Math.min(innerHeight,main.getBoundingClientRect().bottom)-parseFloat(getComputedStyle(main).paddingBottom);
+                      return Math.abs(card.getBoundingClientRect().bottom-bottom)<=3;
+                    }""", arg=book)
+
+            assert not writes, writes
+            assert not errors, errors
+            page.close()
+            print(f"{width} PASS: {'baseline views' if args.baseline else 'continuous ledgers, stable full totals and bounds'}", flush=True)
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=5)
