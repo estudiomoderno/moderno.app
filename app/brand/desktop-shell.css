@@ -35,6 +35,9 @@
  html body.reui-shell-live:not(.project-studio-active) #moderno-reui-shell .main {
   padding-inline-end:var(--workspace-content-end)!important;
  }
+ html body.reui-shell-live #moderno-reui-shell .main:has(.finance-ledger-page) {
+  padding-bottom:0;
+ }
  @media (max-width:810px) {
   html body.reui-shell-live:not(.project-studio-active) #moderno-reui-shell .main {
    padding-inline-end:calc(var(--workspace-content-end) + 14px)!important;

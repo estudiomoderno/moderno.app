@@ -95,6 +95,7 @@ try:
                 page.get_by_role('button', name='Abrir menú').click()
             trigger = page.get_by_role('button', name='Buscar proyecto', exact=True)
             expect(trigger).to_be_visible()
+            expect(trigger).to_have_text('Buscar proyecto')
             assert '⌘K' not in trigger.locator('xpath=..').inner_text()
             expect(trigger.locator('xpath=..').locator('[data-slot=kbd]')).to_have_count(0)
             trigger.click()

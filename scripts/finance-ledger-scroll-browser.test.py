@@ -67,6 +67,8 @@ def assert_workspace_edge(page, viewport, host, width):
     assert abs(box["x"] + box["width"] - edge) <= 2, (width, edge, box)
     assert main.evaluate("node=>node.scrollHeight-node.clientHeight<=2")
     card = host.locator("[data-finance-ledger]").bounding_box()
+    bottom = main.evaluate("node=>node.getBoundingClientRect().bottom")
+    assert abs(card["y"] + card["height"] - bottom) <= 2, (width, bottom, card)
     rightmost = host.locator('[data-slot="data-grid-table"]' if width >= 900 else '[data-finance-record]').first.bounding_box()
     assert rightmost["x"] + rightmost["width"] <= card["x"] + card["width"] + 2, (width, card, rightmost)
     if width == 1440:

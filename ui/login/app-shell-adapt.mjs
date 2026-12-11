@@ -279,7 +279,7 @@ function adaptSearch(source) {
     .replace('<form {...props}>', '<div>')
     .replace('id="search"', 'aria-label="Buscar proyecto" aria-haspopup="dialog"')
     .replace('onClick={() => setOpen(true)}', 'onClick={onRequest}')
-    .replace('Search...', 'Buscar proyecto…')
+    .replace('Search...', 'Buscar proyecto')
     .replace(/          <Kbd[^>]*>[\s\S]*?<\/Kbd>\n/, '');
   return `import { Button } from "@/components/ui/button"
 import { SidebarGroup, SidebarGroupContent } from "@/components/ui/sidebar"
