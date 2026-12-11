@@ -143,7 +143,10 @@ try:
             expect(sheet.get_by_text('Justificante-ficticio.pdf', exact=True)).to_be_visible()
             expect(sheet.get_by_label('Concepto', exact=True)).to_have_value('Factura FC-554 · Proveedor ficticio', timeout=15000)
             expect(sheet.get_by_text('Datos leídos del PDF.', exact=False)).to_be_visible()
-            expect(sheet.get_by_label('Fecha', exact=True)).to_have_value('2026-12-05')
+            expect(sheet.get_by_role('button', name='Fecha', exact=True)).to_have_text('05/12/2026')
+            sheet.get_by_role('button', name='Fecha', exact=True).click()
+            expect(page.get_by_text('diciembre', exact=False).first).to_be_visible()
+            page.get_by_role('button', name='Aplicar', exact=True).click()
             expect(sheet.get_by_label('Importe total (€)', exact=True)).to_have_value('121.00')
             sheet.get_by_label('Concepto', exact=True).fill('Gasto ficticio de verificación')
             sheet.get_by_label('Proveedor', exact=True).fill('Proveedor ficticio')
@@ -155,6 +158,11 @@ try:
             page.get_by_role('option', name='Pagado', exact=True).click()
             sheet.get_by_text('Aplicar Retención IRPF', exact=True).click()
             expect(sheet.get_by_text('106,00 €', exact=True)).to_be_visible()
+            if output:
+                directory = Path(output)
+                directory.mkdir(parents=True, exist_ok=True)
+                sheet.locator('[data-slot=scroll-area-viewport]').evaluate('e=>e.scrollTop=0')
+                page.screenshot(path=str(directory / f'nuevo-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
             if width == 1440:
                 sheet.get_by_role('button', name='Nuevo proveedor', exact=True).click()
                 expect(page.get_by_text('Nuevo contacto', exact=True)).to_be_visible()
@@ -171,11 +179,6 @@ try:
             for button in (footer, sheet.get_by_role('button', name='Cancelar', exact=True)):
                 bottom = button.bounding_box()
                 assert bottom['y'] + bottom['height'] <= height
-            if output:
-                directory = Path(output)
-                directory.mkdir(parents=True, exist_ok=True)
-                scroller.evaluate('e=>e.scrollTop=0')
-                page.screenshot(path=str(directory / f'nuevo-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
             footer.click()
             expect(sheet.get_by_role('alert')).to_contain_text('El archivo sigue seleccionado')
             expect(sheet.get_by_label('Concepto', exact=True)).to_have_value('Gasto ficticio de verificación')

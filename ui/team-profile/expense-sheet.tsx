@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from './vendor/reui/alert'
 import { Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from './vendor/reui/attachment'
 import { Autocomplete, AutocompleteContent, AutocompleteEmpty, AutocompleteInput, AutocompleteItem, AutocompleteList } from './vendor/reui/autocomplete'
 import { Button } from './vendor/reui/button'
+import { BudgetDateSelector } from './vendor/reui/c-date-selector-2'
 import { Checkbox } from './vendor/reui/checkbox'
 import { Field, FieldDescription, FieldLabel } from './vendor/reui/field'
 import { Input } from './vendor/reui/input'
@@ -104,7 +105,7 @@ export function ExpenseSheet({ visible, initial, suppliers, brands, projects, cu
   if (!visible) return null
   const totals = breakdown(values)
   return <RelaySheet title="Nuevo gasto" formId={formId} container={container} fullScreenMobile finalFocus={() => finalFocus}
-    className={besideSecretary ? "lg:right-[calc(var(--secretary-width)+1.5rem)]" : undefined}
+    className={besideSecretary ? "lg:right-[calc(var(--secretary-width)+2.5rem)]" : undefined}
     busy={busy} disabled={reading} submitLabel="Guardar gasto" onClose={onClose} onSubmit={submit}>
     {(error || errors.length > 0) && <Alert variant="destructive"><CircleAlertIcon aria-hidden="true" />
       <AlertDescription>{error || errors[0]}</AlertDescription>
@@ -152,7 +153,8 @@ export function ExpenseSheet({ visible, initial, suppliers, brands, projects, cu
     </div>
     <Field>
       <FieldLabel htmlFor={identifier('date')}>Fecha</FieldLabel>
-      <Input id={identifier('date')} type="date" value={values.date} disabled={disabled || reading} onChange={event => change('date', event.currentTarget.value)} />
+      <BudgetDateSelector id={identifier('date')} label="Fecha" value={values.date} disabled={disabled || reading}
+        onChange={value => change('date', value)} container={container} />
     </Field>
     {retentionLabel && <>
       <Field orientation="horizontal">

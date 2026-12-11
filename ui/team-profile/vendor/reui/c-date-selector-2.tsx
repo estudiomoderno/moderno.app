@@ -50,12 +50,13 @@ function isoDay(iso: string) {
   if (isValid(parsed) && format(parsed, "yyyy-MM-dd") === iso) return parsed
 }
 
-export function BudgetDateSelector({ id, label, value, minimum, required, error, onChange, container }: {
+export function BudgetDateSelector({ id, label, value, minimum, required, disabled, error, onChange, container }: {
   id: string
   label: string
   value: string
   minimum?: string
   required?: boolean
+  disabled?: boolean
   error?: string
   onChange: (value: string) => void
   container: HTMLElement
@@ -100,7 +101,7 @@ export function BudgetDateSelector({ id, label, value, minimum, required, error,
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger
         render={
-          <Button type="button" id={id} variant="outline" className="w-56 max-w-full justify-start"
+          <Button type="button" id={id} disabled={disabled} variant="outline" className="w-56 max-w-full justify-start"
             aria-label={label} aria-invalid={Boolean(error) || undefined}
             aria-describedby={id + "-value" + (error ? " " + id + "-error" : "")}>
             <IconPlaceholder
