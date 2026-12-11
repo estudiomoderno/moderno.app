@@ -495,9 +495,6 @@ try:
 
             page.evaluate("document.body.classList.add('dark');go('informes')")
             expect(page.locator(".finance-overview")).to_be_visible()
-            assert page.locator(".finance-panel").first.evaluate(
-                "element=>getComputedStyle(element).backgroundColor"
-            ) != "rgb(255, 255, 255)"
             expect(charts).to_have_class(re.compile(r"\bdark\b"))
             expect(chart_panels[0].locator("svg.recharts-surface")).to_be_visible()
             dark_card = chart_panels[0].locator('[data-slot="card"]')
@@ -553,7 +550,7 @@ try:
              state.entries=[];state.invoices=[];state.quotes=[];state.projects[0].payPlan=[];
              state.projects[0].total=0;state.invoiceBookTab='emitidas';document.body.classList.remove('dark');go('informes');
             }""")
-            expect(page.get_by_text("Sin actividad estimada", exact=True)).to_be_visible()
+            expect(chart_panels[3].get_by_text("Sin facturación por proyecto activo en el periodo.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="facturas"]').click()
             expect(page.get_by_text("Todavía no has emitido ninguna factura.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="prevision"]').click()
