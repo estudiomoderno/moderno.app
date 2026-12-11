@@ -51,7 +51,8 @@ test('publication checks every public entry/module with no credentials and a fix
  const toolChunks=(await readdir(new URL('../app'+toolRoot+'chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(tools.every(name=>seen.includes(name)));
  assert.ok(toolChunks.length&&toolChunks.every(name=>seen.includes(toolRoot+'chunks/'+name)));
- assert.equal(seen.length,230+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
+ assert.equal(seen.length,231+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
+ assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));
  assert.ok(notesFiles.every(name=>seen.includes(name)));

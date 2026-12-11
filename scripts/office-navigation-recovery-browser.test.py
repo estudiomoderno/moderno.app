@@ -117,7 +117,7 @@ try:
             expect(editor.get_by_role('textbox', name='Leyenda', exact=True)).to_have_value(text)
             original = 'state.invoices[0]' if kind == 'factura' else 'state.quotes[0]'
             assert page.evaluate(f'!{original}.legend')
-            page.evaluate(f"openFinanceListing('{view}')")
+            close_link.click()
             expect(editor).to_have_count(0)
 
         context.close()

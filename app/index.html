@@ -1248,7 +1248,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/flow-recovery.js?v=331"></script>
 <script src="/router.js?v=2086"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
-<script src="/office-documents.js?v=4"></script>
+<script src="/office-documents.js?v=2086"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -4521,7 +4521,7 @@ document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{
   _wantProject=null;
   const view=b.dataset.view;
   if(view==='biblioteca'){state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};ModernoBrands.reset();}
-  if(view==='agenda'){state.agendaTab='Clientes';state.agQ='';}
+  if(view==='agenda'){state.agendaTab='Todos';state.agQ='';}
   if(view==='facturas'||view==='presupuestos')openFinanceListing(view);else go(view);
 });
 drawBrandSwitch();
@@ -6243,7 +6243,7 @@ function agendaContactBadge(type){return ({Cliente:"client",Proveedor:"provider"
 function agendaContactList(){
   const rows = byBrand(state.clients.map((c,i)=>({...c,__i:i})));
   const tabs=["Todos","Clientes","Proveedores","Contratistas","Técnicos","Team"];
-  const tab = tabs.includes(state.agendaTab)?state.agendaTab:"Clientes";
+  const tab = tabs.includes(state.agendaTab)?state.agendaTab:"Todos";
   const normalize=value=>String(value??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const q=normalize(state.agQ).trim();
   const inCategory=rows.filter(c=>tab==="Todos"||c.type===TYPE_TAB[tab]);
@@ -12487,7 +12487,7 @@ function persistNow(options){
   try{
     const snapshot={...state};
     clearSearchTexts(snapshot);
-    snapshot.draftOnClose=draftEditing()&&draftDirty();
+    if(state.draft)snapshot.draftOnClose=draftEditing()&&draftDirty();
     content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:localSnapshotSync()});
     if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty();return;}
     raw='{"v":1,"when":'+Date.now()+','+content.slice(1);
@@ -13896,9 +13896,9 @@ shoppingRoomAddEnhance();
 <script src="/project-task-detail.js?v=2083"></script>
 <script src="/project-shopping.js?v=2083"></script>
 <script src="/project-notes.js?v=2083"></script>
-<script src="/project-drive.js?v=2083"></script>
+<script src="/project-drive.js?v=2086"></script>
 <script src="/project-finance.js?v=2083"></script>
-<script src="/project-finance-chat.js?v=2083"></script>
+<script src="/project-finance-chat.js?v=2086"></script>
 <script src="/project-studio.js?v=2086"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2083"></script>
