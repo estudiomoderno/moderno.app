@@ -152,6 +152,7 @@
 .finance-ledger[data-finance-ledger] {height:max(320px,var(--finance-ledger-height,420px))}
 .finance-ledger[data-finance-ledger] > :is(.finance-ledger-header,[data-finance-overview]) {flex-shrink:0}
 .finance-ledger-records > :has(> [data-slot=data-grid-scroll-area]) {height:100%}
+.finance-ledger[data-compact-ledger] [data-finance-records-viewport] {overscroll-behavior-y:auto}
 .invoice-tile-amount[data-tone=due] {color:var(--destructive)}
 .invoice-tile-amount[data-tone=paid] {color:var(--success-foreground)}
 .dark .invoice-tile-amount[data-tone=paid] {color:var(--success)}

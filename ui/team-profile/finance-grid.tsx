@@ -602,6 +602,7 @@ function FinanceGrid({
     const root = card.getRootNode()
     const main = root instanceof ShadowRoot ? root.host.closest<HTMLElement>(".main") : null
     const route = document.getElementById("page-route-bar")
+    const records = card.querySelector<HTMLElement>(".finance-ledger-records")
     let animationFrame = 0
     const schedule = () => {
       cancelAnimationFrame(animationFrame)
@@ -611,7 +612,11 @@ function FinanceGrid({
         const viewportBottom = Math.min(screenBottom, main?.getBoundingClientRect().bottom ?? screenBottom)
         const gutter = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
         const top = card.getBoundingClientRect().top + (main?.scrollTop ?? 0)
-        card.style.setProperty("--finance-ledger-height", `${Math.max(0, Math.floor(viewportBottom - top - gutter))}px`)
+        const available = Math.floor(viewportBottom - top - gutter)
+        const controls = records ? card.offsetHeight - records.offsetHeight : 0
+        const minimum = controls + (mobile ? 128 : 96)
+        card.style.setProperty("--finance-ledger-height", `${Math.max(minimum, available)}px`)
+        card.toggleAttribute("data-compact-ledger", available < minimum)
       })
     }
     schedule()
@@ -620,6 +625,9 @@ function FinanceGrid({
     const observer = new ResizeObserver(schedule)
     if (main) observer.observe(main)
     if (route) observer.observe(route)
+    for (const section of card.children) {
+      if (section !== records) observer.observe(section)
+    }
     return () => {
       cancelAnimationFrame(animationFrame)
       window.removeEventListener("resize", schedule)
