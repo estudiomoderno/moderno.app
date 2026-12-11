@@ -1279,7 +1279,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/purchase-logistics.js?v=344"></script>
 <script src="/dialog-access.js?v=345"></script>
 <script src="/workflow-help.js?v=345"></script>
-<script src="/orders-dashboard.js?v=3626"></script><script src="/folder-automations.js?v=3651"></script>
+<script src="/orders-dashboard.js?v=2086"></script><script src="/folder-automations.js?v=3651"></script>
 <script src="/product-operations.js?v=3626"></script>
 <script src="/purchase-finance.js?v=339"></script>
 <style>#catalogSearch,#catalogPickerSearch{border-radius:12px;border:1px solid var(--card);padding:10px 12px;background:var(--white);color:var(--ink);font:inherit}</style>
@@ -5403,7 +5403,7 @@ function wsSlideView(element,direction){
 }
 function wsViewSet(v){
  const order=['tablero','lista'],previous=wsViewGet();if(!order.includes(v)||previous===v)return;
- wsSessionViews.set(wsViewKey(),v);render();
+ wsSessionViews.set(wsViewKey(),v);delete state.wsQuery;render();
  if(typeof document!=='undefined')wsSlideView(document.querySelector('.ws-view-content'),order.indexOf(v)>order.indexOf(previous)?1:-1);
 }
 function wsViewControls(){return `<div class="opt-pills daily-scope ws-views" role="group" aria-label="Vista de tareas">${[['tablero','Board','board'],['lista','Lista','list']].map(([v,label,icon])=>`<button aria-pressed="${wsViewGet()===v}" class="${wsViewGet()===v?'on':''}" onclick="wsViewSet('${v}')">${taskIdentityIcon(icon)}${label}</button>`).join('')}</div>`;}
@@ -13508,6 +13508,7 @@ function updateSearchScope(){
   if(lastSearchScope!==undefined&&scope!==lastSearchScope){
     clearSearchTexts(state);
     ModernoBrands.resetSearch();
+    OrdersDashboard.resetSearch();
     WorkflowPolish.forecastState().q='';
   }
   lastSearchScope=scope;
