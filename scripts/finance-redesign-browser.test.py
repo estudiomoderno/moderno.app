@@ -480,11 +480,11 @@ try:
             page.wait_for_function("state.view==='prevision'")
             forecast = page.locator(".finance-forecast")
             expect(forecast.get_by_text("Segundo pago", exact=True)).to_be_visible()
-            expect(forecast.get_by_text("No representa un saldo bancario", exact=False)).to_be_visible()
+            expect(forecast.locator("[data-finance-forecast-total]")).to_have_text("5.000,00 €")
+            expect(forecast.get_by_text("Saldo al cierre", exact=True)).to_be_visible()
+            expect(forecast.get_by_text("Sin datos", exact=True)).to_have_count(2)
             if mobile:
                 assert_mobile_layout(page, width)
-                expect(forecast.get_by_role("region", name="Previsto sin facturar")).to_contain_text("5.000,00")
-                expect(forecast.locator(":scope > .fin-cards")).to_be_hidden()
                 assert_fits(forecast.locator(".prev-row").first.get_by_role("button", name="Emitir factura"), width)
 
             assert page.evaluate("financeRecords()===financeBaseline")

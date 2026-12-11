@@ -7,7 +7,8 @@
  let forecast=null;
  let summary=null;
  let focusSummaryPeriod=false;
- const mobile=global.matchMedia('(max-width: 900px)');
+ let focusForecastPeriod=false;
+ const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2085');
 
  function clear(){
   if(!mounted)return;
@@ -95,7 +96,7 @@
    host.replaceWith(fallback);
    entry.host=fallback;
   });
-  import('/brand/finance-summary/charts.js?v=2085').then(module=>{
+  loadDashboard().then(module=>{
    if(!current())return;
    const dashboard=JSON.parse(host.dataset.financeSummaryDashboard);
    const refocus=focusSummaryPeriod;
@@ -115,27 +116,43 @@
  }
 
  function syncForecast(){
-  const host=mobile.matches?document.querySelector('[data-finance-forecast-overview]'):null;
+  const host=document.querySelector('[data-finance-forecast-cashflow]');
   if(forecast?.host===host)return;
-  if(forecast){
-   forecast.component.unmount();
-   delete forecast.host.dataset.reuiReady;
-   forecast.host.replaceChildren();
-   forecast=null;
-  }
-  const mount=global.ModernoProfileComponent?.mountFinanceOverview;
-  if(!host||!mount)return;
-  const container=document.createElement('span');
-  container.style.display='block';
-  host.replaceChildren(container);
-  const component=mount(container,()=>{delete host.dataset.reuiReady;},()=>{host.dataset.reuiReady='true';});
-  forecast={host,component};
-  component.update({cards:JSON.parse(host.dataset.financeForecastOverview),highlightTotal:true});
+  forecast?.component?.unmount();
+  forecast=null;
+  if(!host||!canView('prevision')){focusForecastPeriod=false;return;}
+  const entry={host,component:null};
+  forecast=entry;
+  const current=()=>forecast===entry&&host.isConnected&&state.view==='prevision'&&canView('prevision');
+  const recover=()=>queueMicrotask(()=>{
+   if(!current()||!host.shadowRoot)return;
+   entry.component?.unmount();
+   entry.component=null;
+   const fallback=host.cloneNode(false);
+   fallback.append(...host.childNodes);
+   host.replaceWith(fallback);
+   entry.host=fallback;
+  });
+  loadDashboard().then(module=>{
+   if(!current())return;
+   const data=JSON.parse(host.dataset.financeForecastCashflow);
+   const refocus=focusForecastPeriod;
+   focusForecastPeriod=false;
+   entry.component=module.mountForecast(host,{...data,format:fmt,locale:APP_LOCALE(),onPeriodChange:value=>{
+    if(!current()||value===data.period.value||!data.options.some(option=>option.value===value))return;
+    focusForecastPeriod=true;
+    WorkflowPolish.forecastChange('period',value);
+   },onDetails:()=>{
+    if(!current())return;
+    const heading=document.getElementById('finance-forecast-details');
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start'});
+   }},recover,refocus);
+  }).catch(recover);
  }
 
  const previous=global.render;
  global.render=function(){clear();clearSummary();const result=previous.apply(this,arguments);sync();return result;};
  sync();
- mobile.addEventListener('change',syncForecast);
  global.ModernoFinanceGrid={refresh:sync,clear};
 })(window);

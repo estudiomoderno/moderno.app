@@ -22,8 +22,8 @@ const WorkflowPolish=(()=>{
  function tax(){const panel=document.getElementById('accounting-tax-summary');if(panel)modal('<h3>Resumen fiscal</h3>'+panel.innerHTML+'<button class="btn btn-ghost" onclick="closeModal()">Cerrar</button>');}
  function exportDialog(){const html=vAccounting(),box=document.createElement('div');box.innerHTML=html;const panel=box.querySelector('#accounting-export-source');if(panel)modal('<h3>Periodo y exportación</h3>'+panel.innerHTML+'<button class="btn btn-ghost" onclick="closeModal();render()">Cerrar</button>');}
  function exportPDF(){closeModal();render();exportAccountingPDF();}
- const forecast={view:'lista',month:'',q:'',anchor:iso(new Date())};
- let forecastOwner='';function forecastState(){const key=ESTUDIO_ID+'|'+(state.sessionUser?.id||'');if(key!==forecastOwner){forecastOwner=key;Object.assign(forecast,{view:'lista',month:'',q:'',anchor:iso(new Date())});}return forecast;}
+ const forecast={view:'lista',month:'',period:'all',q:'',anchor:iso(new Date())};
+ let forecastOwner='';function forecastState(){const key=ESTUDIO_ID+'|'+(state.sessionUser?.id||'');if(key!==forecastOwner){forecastOwner=key;Object.assign(forecast,{view:'lista',month:'',period:'all',q:'',anchor:iso(new Date())});}return forecast;}
  function forecastRows(rows){const f=forecastState(),q=f.q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return rows.filter(({p,h})=>(!f.month||(h.due||'').startsWith(f.month))&&[h.concept,p.num,p.name,p.client].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));}
  function forecastChange(key,value){const f=forecastState();change(()=>{f[key]=value;if(key==='month'&&value)f.anchor=value+'-01';if(key==='anchor'&&f.month)f.month=value.slice(0,7);});}
  function forecastMove(delta){const f=forecastState(),d=new Date(f.anchor+'T12:00:00');if(f.view==='mes'){d.setDate(1);d.setMonth(d.getMonth()+delta);}else d.setDate(d.getDate()+delta*(f.view==='dia'?1:7));f.anchor=iso(d);if(f.month)f.month=f.anchor.slice(0,7);change(()=>{});}

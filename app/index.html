@@ -6311,41 +6311,62 @@ function ventaEstimadaHtml(compact){
     ${V.rows.map(r=>`<div class="entry" style="background:var(--white);display:grid;grid-template-columns:minmax(160px,2fr) 1fr 1fr 1fr;gap:10px;cursor:pointer" onclick="state.projTab='fin';go('proyecto',${r.p.id})"><span style="min-width:0"><b style="font-size:12.5px">${r.p.num} ${r.p.name}</b>${r.p.client?`<br><small style="color:var(--ink-soft)">${r.p.client}</small>`:""}</span><span style="text-align:right">${fmt(r.facturado)}</span><span style="text-align:right;color:var(--ink-soft)">${fmt(r.previsto)}</span><b style="text-align:right">${fmt(r.total)}</b></div>`).join("")}
   </div>`:``);
 }
+function forecastCashflow(rows,visible,selected){
+  const years=[...new Set(rows.map(({h})=>financeChartDate(h.due).slice(0,4)).filter(Boolean))].sort();
+  const options=[{value:"all",label:"Todo lo previsto"},...years.map(year=>({value:year,label:year}))];
+  const period=options.find(option=>option.value===selected)||options[0];
+  const displayed=period.value==="all"?visible:visible.filter(({h})=>financeChartDate(h.due).startsWith(period.value+"-"));
+  const byMonth=new Map();
+  let total=0,undated=0;
+  const locale=APP_LOCALE();
+  const monthLabel=new Intl.DateTimeFormat(locale,{month:"short",year:"2-digit",timeZone:"UTC"});
+  const monthCaption=new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"});
+  for(const {h} of displayed){
+    const date=financeChartDate(h.due),amount=Number(h.amount);
+    if(!Number.isFinite(amount))continue;
+    if(!date){undated+=amount;continue;}
+    const key=date.slice(0,7);
+    const month=byMonth.get(key)||{key,inflow:0,count:0};
+    month.inflow+=amount;
+    month.count++;
+    byMonth.set(key,month);
+    total+=amount;
+  }
+  const months=[...byMonth.values()].sort((a,b)=>a.key.localeCompare(b.key)).map(month=>{
+    const date=new Date(month.key+"-01T00:00:00Z");
+    return {...month,label:monthLabel.format(date),caption:monthCaption.format(date)};
+  });
+  return {displayed,cashflow:{period,options,months,total,undated}};
+}
 function vPrevision(){
-  const hoy=new Date().toISOString().slice(0,10);
+  const hoy=WorkflowPolish.iso(new Date());
   const rows=[];
   byBrand((state.projects||[]).filter(p=>!p.tpl && p.status!=="Archivado")).forEach(p=>planHitos(p).forEach(h=>{ if(hitoStatus(h)==="previsto") rows.push({p,h}); }));
   rows.sort((a,b)=>(a.h.due||"9999")<(b.h.due||"9999")?-1:(a.h.due||"9999")>(b.h.due||"9999")?1:0);
-  const total=rows.reduce((s,r)=>s+(+r.h.amount||0),0), vencido=rows.filter(r=>r.h.due&&r.h.due<hoy).reduce((s,r)=>s+(+r.h.amount||0),0);
-  const displayed=WorkflowPolish.forecastRows(rows);
-  const meses=[]; displayed.forEach(r=>{ const k=r.h.due?r.h.due.slice(0,7):"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
+  const forecast=WorkflowPolish.forecastState();
+  const {displayed,cashflow}=forecastCashflow(rows,WorkflowPolish.forecastRows(rows),forecast.period);
+  const meses=[]; displayed.forEach(r=>{ const k=financeChartDate(r.h.due).slice(0,7)||"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
   const mesLabel=k=>k==="sin"?"Sin fecha prevista":(MESES[+k.slice(5,7)-1]+" "+k.slice(0,4));
   const enMes=k=>k===hoy.slice(0,7);
-  const projectCount=new Set(rows.map(r=>r.p.id)).size;
-  const figures=[
-    {title:"Previsto sin facturar",value:fmt(total),note:`${rows.length} hito${rows.length===1?"":"s"} en ${projectCount} proyecto${projectCount===1?"":"s"}`,tone:"info"},
-    {title:"Con fecha vencida",value:fmt(vencido),note:vencido?"toca emitir factura":"todo al día",tone:"warning"},
-    {title:"Este mes",value:fmt(rows.filter(r=>r.h.due&&enMes(r.h.due.slice(0,7))).reduce((s,r)=>s+(+r.h.amount||0),0)),note:"",tone:"info"},
-  ];
+  const escape=ModernoDaily.escape;
   return `<section class="finance-page finance-forecast" data-ai-panel-ready="true">
-  <header class="finance-page-heading"><div><p class="finance-eyebrow">Tesorería prevista</p><h1 class="big">Previsión</h1>
-  <p class="sub">Cobros planificados todavía no facturados, ordenados por su fecha prevista.</p></div><p class="finance-heading-note">Esta vista proyecta hitos de proyectos. No representa un saldo bancario ni movimientos contables confirmados.</p></header>
   ${planMigrateBanner()}
-  <h2 class="sec">Calendario de cobros previstos</h2>
-  <div data-finance-forecast-overview="${ModernoDaily.escape(JSON.stringify(figures))}"></div>
-  <div class="fin-cards" style="margin-bottom:16px">
-    <div class="fin-card" style="background:var(--ink);color:#fff"><span class="lab" style="background:rgba(255,255,255,.15)">${figures[0].title}</span><div class="val">${figures[0].value}</div><div style="font-size:11px;opacity:.75;margin-top:3px">${figures[0].note}</div></div>
-    <div class="fin-card" style="background:${vencido?"#F6DBD7":"var(--card)"}"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[1].title}</span><div class="val" style="${vencido?"color:var(--red-ink)":""}">${figures[1].value}</div><div style="font-size:11px;color:var(--ink-faint);margin-top:3px">${figures[1].note}</div></div>
-    <div class="fin-card" style="background:var(--gold-soft)"><span class="lab" style="background:rgba(255,255,255,.7)">${figures[2].title}</span><div class="val">${figures[2].value}</div></div>
+  <div data-finance-forecast-cashflow="${escape(JSON.stringify(cashflow))}">
+    <header class="finance-page-heading"><div><h1 class="big">Previsión de cobros</h1><p class="sub">Entradas previstas con fecha · ${fmt(cashflow.total)}</p></div>
+      <label class="finance-period"><span>Periodo de previsión</span><select aria-label="Periodo de previsión" onchange="WorkflowPolish.forecastChange('period',this.value)">
+        ${cashflow.options.map(option=>`<option value="${escape(option.value)}" ${option.value===cashflow.period.value?"selected":""}>${escape(option.label)}</option>`).join("")}
+      </select></label>
+    </header>
   </div>
+  <h2 class="sec" id="finance-forecast-details" tabindex="-1">Detalle de cobros previstos</h2>
   ${WorkflowPolish.forecastControls()}
-  ${WorkflowPolish.forecastState().view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
+  ${forecast.view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
     <h2 class="sec" style="display:flex;align-items:baseline;gap:10px">${mesLabel(m.k)}${enMes(m.k)?`<span class="chip" style="font-size:10px;background:var(--gold-soft)">este mes</span>`:""}<span style="margin-left:auto;font-size:14px">${fmt(m.sum)}</span></h2>
     <div class="entry-col" style="margin-bottom:14px">
-      ${m.rows.map(({p,h})=>{ const late=h.due&&h.due<hoy; return `<div class="entry prev-row" style="background:var(--white)">
+      ${m.rows.map(({p,h})=>{ const due=financeChartDate(h.due),late=due&&due<hoy; return `<div class="entry prev-row" style="background:var(--white)">
         <span style="cursor:pointer;font-size:11.5px;color:var(--ink-faint)" onclick="state.projTab='fin';go('proyecto',${p.id})" title="Abrir Finanzas del proyecto">${p.num}</span>
         <span style="font-size:12.5px;min-width:0"><b>${(h.concept||"").replace(/</g,"&lt;")}</b><br><small style="color:var(--ink-soft)">${p.name}${p.client?" · "+p.client:""}</small></span>
-        <input class="inp" type="date" value="${h.due||""}" style="padding:6px 10px;font-size:12px;${late?"border-color:var(--red)":""}" title="Fecha prevista de cobro" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
+        <input class="inp" type="date" value="${due}" style="padding:6px 10px;font-size:12px;${late?"border-color:var(--red)":""}" title="Fecha prevista de cobro" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
         <div class="hito-st">${hitoChip(h)}</div>
         <b style="text-align:right;white-space:nowrap">${fmt(h.amount||0)}</b>
         <span style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="hitoInvoiceDraft(${p.id},${h.id})">${ico("factura")} Emitir factura</button><button class="collbtn" title="Quitar este hito del plan" onclick="hitoDel(${p.id},${h.id})">✕</button></span>
