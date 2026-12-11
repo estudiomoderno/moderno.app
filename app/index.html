@@ -10833,6 +10833,7 @@ function quoteToInvoice(i){
   const q=quoteConversionSource(selected.ref,selected.brand);
   if(!q)return false;
   state.draft = {kind:"factura", sourceQuoteRef:q.ref, brand:q.brand, clientIdx:q.clientIdx, projectId:q.projectId||null, lines:q.lines.filter(lineOn).map(l=>({...l})), iva:{...q.iva}, irpf:{...q.irpf}, disc:{...(q.disc||{on:false,pct:10})}, legend:"Según presupuesto "+q.ref, validUntil:"", num:null, date:new Date().toISOString().slice(0,10), editRef:null};
+  state.fView="nuevo";
   toast("Presupuesto "+q.ref+" cargado como factura — revisa y guarda");
   go("facturas");
   return true;
