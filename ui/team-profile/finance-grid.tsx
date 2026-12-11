@@ -612,14 +612,24 @@ function FinanceGrid({
       animationFrame = requestAnimationFrame(() => {
         const viewport = window.visualViewport
         const screenBottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight
-        const viewportBottom = Math.min(screenBottom, main?.getBoundingClientRect().bottom ?? screenBottom)
+        const workspaceBox = main?.getBoundingClientRect()
+        const cardBox = card.getBoundingClientRect()
+        const viewportBottom = Math.min(screenBottom, workspaceBox?.bottom ?? screenBottom)
         const gutter = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0
-        const top = card.getBoundingClientRect().top + (main?.scrollTop ?? 0)
+        const top = cardBox.top + (main?.scrollTop ?? 0)
         const available = Math.floor(viewportBottom - top - gutter)
         const controls = records ? card.offsetHeight - records.offsetHeight : 0
         const minimum = controls + (mobile ? 128 : 96)
+        const useWorkspaceScroll = mobile && Boolean(main) && available < minimum
+        // Extend only the scroll viewport through the workspace's actual gutter.
+        // The table, cards and controls keep their existing content edge.
+        const workspaceEnd = main && workspaceBox ? workspaceBox.left + main.clientWidth : cardBox.right
+        const edge = useWorkspaceScroll || document.body.classList.contains("secretary-lateral")
+          ? 0 : Math.max(0, workspaceEnd - cardBox.right)
         card.style.setProperty("--finance-ledger-height", `${Math.max(minimum, available)}px`)
-        setCompact(mobile && Boolean(main) && available < minimum)
+        card.style.setProperty("--finance-ledger-end-gutter", `${edge}px`)
+        card.toggleAttribute("data-ledger-edge", edge > 0)
+        setCompact(useWorkspaceScroll)
       })
     }
     schedule()

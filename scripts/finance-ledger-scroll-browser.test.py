@@ -60,6 +60,25 @@ books = [
     ("quotes", "presupuestos", "presupuestos", "99.540,00 €", "PS-1", "PS-105", 105),
 ]
 
+def assert_workspace_edge(page, viewport, host, width):
+    main = page.locator(".main").filter(has=host)
+    edge = main.evaluate("node=>node.getBoundingClientRect().left+node.clientWidth")
+    box = viewport.bounding_box()
+    assert abs(box["x"] + box["width"] - edge) <= 2, (width, edge, box)
+    assert main.evaluate("node=>node.scrollHeight-node.clientHeight<=2")
+    card = host.locator("[data-finance-ledger]").bounding_box()
+    rightmost = host.locator('[data-slot="data-grid-table"]' if width >= 900 else '[data-finance-record]').first.bounding_box()
+    assert rightmost["x"] + rightmost["width"] <= card["x"] + card["width"] + 2, (width, card, rightmost)
+    if width == 1440:
+        assert host.locator("tbody tr[data-row-id] td:last-child").first.evaluate(
+            "node=>parseFloat(getComputedStyle(node).paddingInlineEnd)>=8"
+        )
+        page.mouse.move(edge - 16, box["y"] + box["height"] / 2)
+        page.mouse.wheel(0, 360)
+        page.wait_for_function("node=>node.scrollTop>0", arg=viewport.element_handle())
+        viewport.evaluate("node=>node.scrollTop=0")
+
+
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
@@ -126,6 +145,14 @@ try:
                 if width < 900 and card.get_attribute("data-compact-ledger") is not None:
                     assert viewport.evaluate("node=>getComputedStyle(node).overflowY==='visible'&&node.scrollHeight===node.clientHeight")
                     viewport = page.locator(".main").filter(has=host)
+                else:
+                    assert_workspace_edge(page, viewport, host, width)
+                    if width == 1440 and book == "sales":
+                        page.get_by_role("button", name="Comprimir menú lateral", exact=True).click()
+                        expand = page.get_by_role("button", name="Desplegar menú lateral", exact=True)
+                        expect(expand).to_be_visible()
+                        assert_workspace_edge(page, viewport, host, width)
+                        expand.click()
                 records = host.locator("[data-finance-record]" if width < 900 else 'tbody tr[data-row-id]')
                 expect(records.first.get_by_text(first, exact=True)).to_be_visible()
                 assert records.count() < count, (book, width, records.count())
