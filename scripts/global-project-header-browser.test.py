@@ -27,6 +27,7 @@ try:
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.wait_for_function('!!window.ModernoProjectWorkspace')
+   expect(page).to_have_title('Moderno App')
    page.evaluate("""()=>{
     if(sb!==null)throw Error('Backend must be disabled');
     state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fictional-user'};state.onboarded=true;state.myRole='admin';_accessRole='admin';_accessLoading=false;
@@ -44,6 +45,7 @@ try:
    }""")
    assert page.evaluate('sb===null')
    header=page.locator('#desktop-header')
+   expect(page).to_have_title('Moderno App')
    route=header.get_by_role('navigation',name='Ruta de Oficina',exact=True)
    trail=route.locator('[data-slot=breadcrumb-item]')
    bar=header.locator('#project-window-bar')
@@ -67,6 +69,7 @@ try:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view)
     page.wait_for_function('view=>state.view===view',arg=view)
+    expect(page).to_have_title('Moderno App')
     if view in office:
      expect(trail).to_have_text(office[view])
      expect(route.locator('[aria-current=page]')).to_have_text(office[view][-1])
