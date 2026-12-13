@@ -262,6 +262,8 @@ const transforms = {
     'Recent chats': 'Conversaciones recientes',
   }),
   'ai-chat-1/composer.tsx': source => translate(source
+    .replace('<InputGroup className="border-0 bg-transparent shadow-none">',
+      '<InputGroup className="border-0 bg-transparent shadow-none [&:has(>[data-slot=input-group-control]:focus):not(:has([aria-invalid=true]))]:[box-shadow:none]!">')
     .replace('  onSend,\n  onStop,','  onSend,\n  onStop,\n  value,\n  onValueChange,')
     .replace('  onStop: () => void\n','  onStop: () => void\n  value: string\n  onValueChange: (value: string) => void\n')
     .replace('  const [value, setValue] = useState("")\n','')

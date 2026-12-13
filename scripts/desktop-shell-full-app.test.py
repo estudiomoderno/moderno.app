@@ -417,10 +417,11 @@ try:
     page.evaluate('ModernoPageBreadcrumbs.setEnabled(true)')
     assert page.locator('#page-route-bar').count()==1
     page.locator('aside.sidebar .nav-item[data-view="agenda"]').evaluate('(button)=>button.click()')
-    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Agenda')
+    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_count(0)
     assert page.locator('#page-route-bar').is_hidden()
     assert page.locator('#view>h1.big').count()==0
     agenda=page.locator('[data-agenda-grid]')
+    expect(agenda.get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
     expect(agenda.get_by_role('table')).to_be_visible()
     assert page.evaluate('state.agendaTab')=='Todos'
     expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Todos')
