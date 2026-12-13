@@ -113,8 +113,8 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
   </header>
   {budgetMode && <Tabs value={budgetMode} data-horizontal="" onValueChange={value=>onBudgetMode?.(String(value))}>
    <TabsList variant="line" aria-label="Vistas de presupuestos" className="finance-subsections max-w-full">
-    <TabsTrigger value="quotes" className="px-2.5 text-xs motion-reduce:transition-none motion-reduce:after:transition-none">Documentos</TabsTrigger>
-    <TabsTrigger value="projects" className="px-2.5 text-xs motion-reduce:transition-none motion-reduce:after:transition-none">Seguimiento por proyecto</TabsTrigger>
+    <TabsTrigger value="quotes" className="motion-reduce:transition-none motion-reduce:after:transition-none">Documentos</TabsTrigger>
+    <TabsTrigger value="projects" className="motion-reduce:transition-none motion-reduce:after:transition-none">Seguimiento por proyecto</TabsTrigger>
    </TabsList>
   </Tabs>}
  </div>;

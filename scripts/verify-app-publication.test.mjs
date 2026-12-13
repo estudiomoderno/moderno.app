@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {readdir} from 'node:fs/promises';
 import {verifyDirectSignupEndpoint,verifyPublication} from './verify-app-publication.mjs';
 
+const settingsAssets=['settings-ui.js','settings-ui.css','team-settings.js'];
+const settingsEntries=['preferencias','cuenta','estudio','equipo','facturacion','impuestos'].map(section=>'/es/ajustes/'+section);
 const expectedAssets=[
+ ...settingsAssets,
  'router.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css',
  'studio-password.js',
  'secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css',
@@ -25,7 +28,7 @@ const expectedAssets=[
  ...['agenda','ajustes','automatizacion','calendario','facturacion','finanzas','integraciones','mail','notificacion','perfil','plugins','productos','proyectos-recientes','servicios','sign-out','soporte','tareas','ver-todos'].map(name=>'brand/sidebar-icons/'+name+'.svg'),
  'unsaved-changes.js','document-editor.js','document-pdf.js','gestoria.js','brand/document-pdf/pdf.js','brand/document-pdf/pdf.worker.js','brand/document-pdf/writer.js','brand/document-editor.css','plan-gallery.js','brand/plan-gallery.css','spec-master.js','project-quotes.js','home-map.js','home-map.css','places.js','places-config.json','new-project.js','shopping-export.js','team-invitation.js','studio-login.js','studio-login.css','studio-login-grid.js','brand/login-cover.webp','brand/moderno_app_simbolo_blanco.svg','private-files.js','pending-recovery.js','pending-archive.js','daily-work.js','shopping-cards.css','settings-ui.js','specifications.js','product-clipper.js','product-clipper.css','brand/illustrations/subir-planos.webp','brand/illustrations/nuevo-producto.webp','brand/illustrations/nueva-estancia.webp','brand/moderno_app_simbolo_negro.svg','calendar-ui.js','brand/calendar-ui.css','calendar-component.js','page-breadcrumbs.js','brand/page-breadcrumbs.css','brand/finance-ui.css','finance-grid.js','project-options.js','brand/project-options.css','profile-component.js','brand/reui/team-profile.css','brand/reui/font.css','brand/reui/inter-latin-wght-normal.woff2','header-presence.js','header-actions.js','brand/header-actions.css','brand/neutral-theme.css','cad-viewer.js','brand/icons/plan-viewer/Capas.svg','brand/icons/plan-viewer/Comentar.svg','brand/icons/plan-viewer/Dibujar.svg','brand/icons/plan-viewer/Flecha.svg','brand/icons/plan-viewer/Medir.svg','brand/icons/plan-viewer/zoom-in.svg','brand/icons/plan-viewer/zoom-out.svg','index.html','project-workspace.js','brand/project-workspace.css','accounting-report.js','accounting-report.css','plan-editor.css','client-portal-site.js','client-portal-site.css','brand/project-ui.css','desktop-shell.js','brand/desktop-shell.css','brand/desktop-project-overview.css'
 ];
-const appEntries=['/','/es/oficina','/es/documentos','/es/informes','/es/proyectos','/es/presupuestos'];
+const appEntries=['/','/es/oficina','/es/documentos','/es/informes','/es/proyectos','/es/presupuestos',...settingsEntries];
 const appAssetName=pathname=>appEntries.includes(pathname)?'index.html':pathname.slice(1);
 
 test('publication checks every public entry/module with no credentials and a fixed host',async()=>{
@@ -51,7 +54,7 @@ test('publication checks every public entry/module with no credentials and a fix
  const toolChunks=(await readdir(new URL('../app'+toolRoot+'chunks/',import.meta.url))).filter(name=>name.endsWith('.js'));
  assert.ok(tools.every(name=>seen.includes(name)));
  assert.ok(toolChunks.length&&toolChunks.every(name=>seen.includes(toolRoot+'chunks/'+name)));
- assert.equal(seen.length,234+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
+ assert.equal(seen.length,234+settingsAssets.length+settingsEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));
@@ -71,6 +74,7 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(seen.includes('/project-insights.js'));
  assert.ok(seen.includes('/retire-project-trial.js'));
  assert.ok(expectedAssets.every(name=>seen.includes(name==='index.html'?'/':'/'+name)));
+ assert.ok(settingsEntries.every(entry=>seen.includes(entry)));
  assert.ok(chunks.every(name=>seen.includes('/brand/office-documents/chunks/'+name)));
  assert.ok(seen.includes('/es/oficina'));
  assert.ok(seen.includes('/es/documentos'));

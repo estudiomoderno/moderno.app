@@ -161,6 +161,7 @@ lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/lock.mjs:
 lucide-react/dist/esm/icons/log-out.mjs:
+lucide-react/dist/esm/icons/mail-x.mjs:
 lucide-react/dist/esm/icons/map-pin.mjs:
 lucide-react/dist/esm/icons/map.mjs:
 lucide-react/dist/esm/icons/maximize.mjs:
@@ -191,6 +192,7 @@ lucide-react/dist/esm/icons/search.mjs:
 lucide-react/dist/esm/icons/send.mjs:
 lucide-react/dist/esm/icons/settings-2.mjs:
 lucide-react/dist/esm/icons/share-2.mjs:
+lucide-react/dist/esm/icons/shield-check.mjs:
 lucide-react/dist/esm/icons/shopping-cart.mjs:
 lucide-react/dist/esm/icons/signpost.mjs:
 lucide-react/dist/esm/icons/sliders-horizontal.mjs:
@@ -204,6 +206,8 @@ lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:
 lucide-react/dist/esm/icons/unlink.mjs:
 lucide-react/dist/esm/icons/upload.mjs:
+lucide-react/dist/esm/icons/user-plus.mjs:
+lucide-react/dist/esm/icons/user-round-x.mjs:
 lucide-react/dist/esm/icons/user-round.mjs:
 lucide-react/dist/esm/icons/users.mjs:
 lucide-react/dist/esm/icons/wallet.mjs:

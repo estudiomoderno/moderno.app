@@ -7,8 +7,18 @@ const root=new URL('../',import.meta.url),base=new URL('ui/team-profile/',root);
 test('the original ReUI components retain their upstream source identity',async()=>{
  const source=JSON.parse(await readFile(new URL('vendor/reui/SOURCE.json',base),'utf8'));
  assert.equal(source.repository,'https://github.com/keenthemes/reui');
+ const orientationFlags='      data-horizontal={orientation === "horizontal" ? "" : undefined}\n      data-vertical={orientation === "vertical" ? "" : undefined}\n';
  for(const [name,info] of Object.entries(source.files)){
   let text=await readFile(new URL('vendor/reui/'+name,base),'utf8');
+  if(name==='tabs.tsx'||name==='separator.tsx'){
+   assert.ok(text.includes(orientationFlags),name+' must expose the orientation flags used by Base Nova');
+   text=text.replace(orientationFlags,'');
+  }
+  if(name==='tabs.tsx'){
+   const orientationProp='      orientation={orientation}\n';
+   assert.ok(text.includes(orientationProp),name+' must pass the orientation to Base UI for keyboard navigation');
+   text=text.replace(orientationProp,'');
+  }
   if(name==='dropdown-menu.tsx')text=text.replace('  className,\n  container,\n  ...props\n}: MenuPrimitive.Popup.Props & {container?: HTMLElement}','  className,\n  ...props\n}: MenuPrimitive.Popup.Props').replace('<MenuPrimitive.Portal container={container}>','<MenuPrimitive.Portal>');
   if(name==='sheet.tsx')text=text.replace('  showCloseButton = true,\n  container,','  showCloseButton = true,').replace('  container?: HTMLElement\n','').replace('<SheetPortal container={container}>','<SheetPortal>');
   if(name==='alert-dialog.tsx')text=text.replace('  size = \"default\",\n  container,\n  ...props','  size = \"default\",\n  ...props').replace('  container?: HTMLElement\n','').replace('<AlertDialogPortal container={container}>','<AlertDialogPortal>');
@@ -19,7 +29,7 @@ test('the original ReUI components retain their upstream source identity',async(
   if(name==='context-menu.tsx')text=text.replace('  sideOffset = 0,\n  container,','  sideOffset = 0,').replace('ContextMenuPrimitive.Popup.Props & {container?: HTMLElement} &','ContextMenuPrimitive.Popup.Props &').replace('<ContextMenuPrimitive.Portal container={container}>','<ContextMenuPrimitive.Portal>');
   if(name==='event-calendar/event-calendar-month-view.tsx')text=text.replace('  const instance = useEventCalendar() // Moderno: overflow reservation\n','').replace(/  \/\/ Moderno: reserve a row[\s\S]*?  \/\/ Moderno: end overflow reservation.\n/,'').replace('const visibleBars = bars.filter((b) => (b.lane ?? 0) < barCap)','const visibleBars = bars.filter((b) => (b.lane ?? 0) < cap)').replace('.filter((b) => (b.lane ?? 0) >= barCap && covers(b, offsets[col]))','.filter((b) => (b.lane ?? 0) >= cap && covers(b, offsets[col]))');
   const bytes=Buffer.from(text),blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
-  assert.equal(blob,info.git_blob,name+' differs from the original source beyond the declared portal adaptation');
+  assert.equal(blob,info.git_blob,name+' differs from the original source beyond the declared adaptations');
  }
 });
 test('project notes publishes every local editor chunk and pins the Base Nova registry blocks',async()=>{
@@ -93,5 +103,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2088/);assert.match(html,/finance-grid\.js\?v=2087/);
+ assert.match(html,/profile-component\.js\?v=2089/);assert.match(html,/finance-grid\.js\?v=2087/);
 });

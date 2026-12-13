@@ -23,7 +23,12 @@ body.navmini .settings-switch summary{padding:5px;justify-content:center}
 body.navmini .settings-switch[open]{position:static}
 body.navmini .settings-switch .settings-popup{position:fixed;top:116px;left:76px;width:240px}
 body.navmini .settings-nav button{justify-content:center;padding:12px 4px}
-.settings-page{max-width:1080px;margin:8px auto 48px;color:var(--ink)}
+#reui-account-settings{display:block;width:100%;min-width:0}
+html body.reui-shell-live.settings-mode #moderno-reui-shell .main {
+  padding-inline:var(--workspace-content-end,1rem)!important;
+}
+.settings-mode #view{width:100%;min-width:0}
+.settings-page{max-width:56rem;margin:8px auto 48px;color:var(--ink)}
 .settings-page>header{margin-bottom:30px}
 .settings-fieldset{border:0;padding:0;margin:0;min-width:0}
 .settings-page h1{font-size:30px;margin:0 0 10px}

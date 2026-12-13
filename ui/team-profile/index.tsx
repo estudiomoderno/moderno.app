@@ -29,7 +29,7 @@ import {PartsExportSheet} from './parts-export-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 import {ProjectsOverview,ProjectSearchResults} from './projects-overview';
-import {AccountSettings} from './account-settings';
+import {SettingsWorkspace} from './settings-workspace';
 
 import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
@@ -76,4 +76,4 @@ export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.s
 
 export function mountProjectSearchResults(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectSearchResults,onError);}
 
-export function mountAccountSettings(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,AccountSettings,onError);}
+export function mountAccountSettings(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,SettingsWorkspace,onError);}

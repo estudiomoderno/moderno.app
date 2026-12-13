@@ -12,6 +12,12 @@
 @source "./notifications.tsx";
 @source "./project-settings.tsx";
 @source "./account-settings.tsx";
+@source "./account-notification-preferences.tsx";
+@source "./settings-workspace.tsx";
+@source "./settings-study-team.tsx";
+@source "./settings-phone-field.tsx";
+@source "./settings-team-grid.tsx";
+@source "./tax-settings.tsx";
 @source "./licensed/account-*.ts";
 @source "./licensed/account-*.tsx";
 @source "./shopping-delete.tsx";
