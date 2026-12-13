@@ -557,6 +557,7 @@ window.ModernoProjectStudio=(()=>{
  function showFiles(panel,p,ctx){
   panel.classList.add('studio-panel-drive');
   panel.replaceChildren();
+  const googleLinks=host(panel,'project-google-drive');
   const target=host(panel,'studio-drive-host'),own=identity();
   const selectedProject=()=>inProject()?.id===p.id&&section()==='archivos'&&identity()===own?inProject():null;
   ModernoProjectDrive.show(target,{
@@ -569,6 +570,7 @@ window.ModernoProjectStudio=(()=>{
    },
    error:()=>{target.textContent='No se pudo cargar el explorador. Vuelve a abrir Documentos.';target.setAttribute('role','alert');},
   });
+  ModernoProjectDrive.showGoogleLinks(googleLinks);
  }
  function showWork(panel,p,ctx){
   panel.classList.add('studio-panel-work');
@@ -658,7 +660,7 @@ window.ModernoProjectStudio=(()=>{
   });
  }
  function refresh(){
-  cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();removeTools();contexts.clear();notes=null;owner=next;}
+  cleanup();window.ModernoGoogleDrive?.resetIfChanged();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();removeTools();contexts.clear();notes=null;owner=next;}
   ModernoProjectTaskDetail.validate();ModernoProjectDiary.validate();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(rayonDialog&&!rayonProject(rayonDialog))closeRayon(rayonDialog);

@@ -4,7 +4,7 @@ var ModernoProjectDocuments = (() => {
   const types = {pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',dxf:'application/dxf',dwg:'application/vnd.dwg'};
   const dwgTypes=new Set(['application/acad','application/x-autocad','application/x-dwg','image/vnd.dwg','image/x-dwg']);
   function type(file) {
-    if(!file || typeof file !== 'object' || file.cat==='rayon-link' || file.docRef || file.body) return '';
+    if(!file || typeof file !== 'object' || ['rayon-link','google-drive-link'].includes(file.cat) || file.docRef || file.body) return '';
     const extension=String(file.name || '').match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
     const mime=String(file.type||'').split(';')[0].trim().toLowerCase();
     if(extension==='dxf')return types.dxf;
@@ -31,7 +31,7 @@ var ModernoProjectDocuments = (() => {
   }
   function card(project,index,{available,clientVisible,actions=true,selection=false}={}) {
     const stored=(project.files||[])[index],file=typeof stored==='string'?{name:stored}:stored||{},name=String(file.name||'Archivo');
-    if(file.cat==='rayon-link')return '';
+    if(['rayon-link','google-drive-link'].includes(file.cat))return '';
     if(available===undefined)available=Boolean(file.url||file.data||file.body||file.docRef);
     if(clientVisible===undefined)clientVisible=file.cli!==false;
     const ext=name.includes('.')?name.split('.').pop().slice(0,5).toUpperCase():'DOC',id=E(project.id),label=E(name);

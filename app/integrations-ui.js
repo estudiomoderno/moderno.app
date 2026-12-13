@@ -1,4 +1,5 @@
 window.IntegrationsUI = (() => {
+  const driveConnector = window.ModernoGoogleDrive;
   const defaults = () => ({tab: 'catalog', query: '', category: 'all'});
   const identity = () => {
     const user = state.sessionUser;
@@ -20,12 +21,13 @@ window.IntegrationsUI = (() => {
   function show() {
     if (!entry?.host.isConnected || !entry.component) return;
     const hasStudy = Boolean(loadedFor);
+    const drive = hasStudy ? driveConnector.status() : undefined;
     entry.component.update({
-      controls, connections: list, appleAvailable, mailError, loading: Boolean(pending),
+      controls, connections: drive ? [...list, drive] : list, appleAvailable, mailError, loading: Boolean(pending),
       production: isProduction(),
       canOpen: {
         projects: hasStudy && canView('proyectos'), contacts: hasStudy && canView('agenda'), calendar: hasStudy && canView('calendario'),
-        mail: hasStudy && canOpenMail(), products: hasStudy && isProduction() && canView('biblioteca'),
+        drive: hasStudy && driveConnector.enabled(), mail: hasStudy && canOpenMail(), products: hasStudy && isProduction() && canView('biblioteca'),
       },
       onChange: next => { controls = next; queueMicrotask(show); }, onAction: act, onRetry: () => void load(),
     });
@@ -63,7 +65,7 @@ window.IntegrationsUI = (() => {
     return data.filter(row => row.provider === 'gmail' && typeof row.email === 'string' && typeof row.id === 'string')
       .map(row => ({
         id: row.id, provider: 'gmail', account: row.email,
-        status: row.status === 'connected' && row.lastCheckedAt ? 'connected' : 'review',
+        scope: 'Personal', status: row.status === 'connected' && row.lastCheckedAt ? 'connected' : 'review',
       }));
   }
 
@@ -86,7 +88,7 @@ window.IntegrationsUI = (() => {
       mailError = mail.status === 'rejected' ? mailFailure : '';
       appleAvailable = feed.status === 'fulfilled' && Boolean(feed.value);
       if (feed.status === 'fulfilled' && feed.value?.issued) {
-        list.push({id: 'calendario-personal', provider: 'apple-calendar', account: 'Calendario de Moderno', status: 'issued'});
+        list.push({id: 'calendario-personal', provider: 'apple-calendar', account: 'Calendario de Moderno', scope: 'Personal', status: 'issued'});
       }
     }).finally(() => {
       if (pending !== request) return;
@@ -103,6 +105,16 @@ window.IntegrationsUI = (() => {
     if (!actor || actor !== loadedFor) throw Error('Vuelve a abrir Integraciones para continuar.');
     function checkSession() {
       if (actor !== identity() || revision !== generation) throw Error('Tu sesión ha cambiado. Vuelve a abrir la integración.');
+    }
+    if (action === 'driveConnect' && driveConnector.enabled()) {
+      await driveConnector.connect();
+      checkSession();
+      return;
+    }
+    if (action === 'driveDisconnect' && id === driveConnector.status()?.id) {
+      await driveConnector.disconnect();
+      checkSession();
+      return;
     }
     if (action === 'projects' && canView('proyectos')) { go('proyectos'); return; }
     if (action === 'contacts' && canView('agenda')) { go('agenda'); return; }
@@ -140,12 +152,14 @@ window.IntegrationsUI = (() => {
   }
 
   function mount() {
+    driveConnector.resetIfChanged();
     const host = document.getElementById('reui-integrations');
     const mountComponent = window.ModernoProfileComponent?.mountIntegrations;
     const actor = sb ? identity() : '';
     if (!host || !mountComponent || !state.sessionUser) { leave(); return; }
     if (loadedFor && loadedFor !== actor) { reset(); release(); }
     if (entry?.host !== host) {
+      driveConnector.prepare();
       release();
       // A host can remain in the DOM during an access refresh. Use a fresh node for its Shadow Root.
       const target = host.shadowRoot ? host.cloneNode(false) : host;
@@ -163,5 +177,6 @@ window.IntegrationsUI = (() => {
     else show();
   }
 
+  document.addEventListener('moderno:drive-connection', () => queueMicrotask(show));
   return {render, mount, leave};
 })();

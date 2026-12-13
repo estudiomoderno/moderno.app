@@ -165,3 +165,10 @@ body.project-studio-active #project-tab-panel.studio-panel-drive{margin:0;paddin
 
 body.project-studio-active #project-tab-panel.studio-panel-finance-chat{margin:0;padding:0!important}
 .project-finance-chat-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
+
+.project-google-drive:empty,.project-google-drive p:empty{display:none}
+.project-google-drive{padding:.75rem 1rem;border-bottom:1px solid var(--line);background:var(--app-surface)}
+.project-google-drive-header,.project-google-drive li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.project-google-drive h3,.project-google-drive p{margin:0;font-size:.875rem}
+.project-google-drive ul{list-style:none;padding:0;margin:.25rem 0 0;max-height:24vh;overflow:auto}
+.project-google-drive a{overflow-wrap:anywhere;text-decoration:underline}

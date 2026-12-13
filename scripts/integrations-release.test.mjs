@@ -14,11 +14,12 @@ function fixture(backend) {
     state: {sessionUser: {id: 'persona-ficticia'}, view: 'ajustes'},
     canView: () => true,
     sb: {rpc: async (name, args) => { calls.push([name, args]); return {data: []}; }},
-    document: {getElementById: () => host},
+    document: {getElementById: () => host, addEventListener() {}},
     go: view => { calls.push(['go', view]); context.state.view = view; },
     calIcsAll: () => calls.push(['exportar .ics']),
     queueMicrotask,
     window: {
+      ModernoGoogleDrive: { enabled: () => false, status() {}, resetIfChanged() {}, prepare() {} },
       ModernoMail: {open: (provider, surface) => calls.push(['Mail', provider, surface])},
       ModernoCalendarSubscriptions: {
         create: () => {

@@ -161,7 +161,7 @@ var ModernoProjectDrive = (() => {
     attachments.forEach((raw, index) => {
       if (!raw) return;
       const file = object(raw);
-      if (file.docRef || file.docKind || ['plano','notas','rayon-link'].includes(file.cat) || file.subiendo) return;
+      if (file.docRef || file.docKind || ['plano','notas','rayon-link','google-drive-link'].includes(file.cat) || file.subiendo) return;
       const group = contract(file.cat, file.name) ? 'contratos' : 'otros';
       const id = rowKey('files', file, index);
       add({ id, starred: starred.has(id), type: file.body != null ? 'text' : 'attachment',
@@ -486,6 +486,75 @@ var ModernoProjectDrive = (() => {
     });
   }
 
+  function showGoogleLinks(container) {
+    const entry = active;
+    if (!entry || !valid(entry)) return;
+    const project = current(entry), drive = window.ModernoGoogleDrive;
+    const links = () => (project.files || []).filter(file => file?.cat === 'google-drive-link' && drive.link(file.googleDrive?.url));
+    if (!drive.enabled() && !links().length) return;
+    const E = ModernoDaily.escape;
+    function draw(message = '', focus = false) {
+      if (!valid(entry) || !container.isConnected || current(entry) !== project) return;
+      const connected = drive.status()?.status === 'connected';
+      const action = drive.enabled()
+        ? `<button type="button" class="btn btn-ghost" data-drive-action="${connected ? 'pick' : 'connect'}">${connected
+          ? 'Vincular desde Google Drive' : 'Conectar Google Drive en Integraciones'}</button>`
+        : '';
+      const records = links();
+      container.innerHTML = '<div class="project-google-drive-header"><h3>Google Drive</h3>' + action + '</div>' +
+        (records.length ? '<ul>' + records.map(file =>
+          '<li><a href="' + E(drive.link(file.googleDrive.url)) + '" target="_blank" rel="noopener noreferrer">' + E(file.name) + '</a>' +
+          '<button type="button" class="btn btn-ghost" data-drive-action="remove" data-reference="' + E(file.id) +
+          '" aria-label="Desvincular ' + E(file.name) + '">Desvincular</button></li>').join('') + '</ul>' : '') +
+        '<p role="status">' + E(message) + '</p>';
+      if (focus) container.querySelector('button')?.focus();
+      position(entry);
+    }
+    const usable = () => valid(entry) && container.isConnected && current(entry) === project;
+    async function apply(remove, selected) {
+      await serialize(entry, async () => {
+        if (!usable()) throw Error('El proyecto ha cambiado.');
+        const files = project.files ||= [];
+        if (remove) {
+          const index = files.indexOf(selected);
+          if (index < 0) throw Error('El enlace ya no está disponible.');
+          files.splice(index, 1);
+          await commit(entry, () => { if (!files.includes(selected)) files.splice(index, 0, selected); });
+        } else {
+          if (links().some(file => file.googleDrive.fileId === selected.fileId)) throw Error('El documento ya está vinculado a este proyecto.');
+          const { name, ...reference } = selected;
+          const file = { id: crypto.randomUUID(), name, cli: false, cat: 'google-drive-link', googleDrive: reference };
+          files.push(file);
+          await commit(entry, () => { const index = files.indexOf(file); if (index >= 0) files.splice(index, 1); });
+        }
+      });
+      draw(remove ? 'Documento desvinculado. El original sigue en Drive.' : 'Documento vinculado al proyecto.', true);
+    }
+    container.onclick = async event => {
+      const button = event.target.closest('button[data-drive-action]');
+      if (!button || !usable()) return;
+      if (button.dataset.driveAction === 'connect') {
+        SettingsUI.open('integraciones');
+        return;
+      }
+      if (button.dataset.driveAction === 'remove') {
+        const selected = links().find(file => file.id === button.dataset.reference);
+        if (!selected) return;
+        askConfirm('¿Desvincular el documento del proyecto? El original seguirá en Google Drive.', 'Desvincular', () => {
+          void apply(true, selected).catch(error => draw(error.message, true));
+        });
+        return;
+      }
+      button.disabled = true;
+      try {
+        const selected = await drive.pick(usable);
+        if (selected) await apply(false, selected);
+      } catch (error) { draw(error.message, true); }
+      finally { button.disabled = false; if (button.isConnected) button.focus(); }
+    };
+    draw();
+  }
+
   function session(entry) {
     return {
       preview: id => preview(entry, id),
@@ -503,6 +572,6 @@ var ModernoProjectDrive = (() => {
     };
   }
 
-  return { catalogue, tree, readFolders, projectSources, show, suspend, stop };
+  return { catalogue, tree, readFolders, projectSources, show, showGoogleLinks, suspend, stop };
 })();
 if (typeof module !== 'undefined') module.exports = ModernoProjectDrive;

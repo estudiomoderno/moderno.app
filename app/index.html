@@ -1262,7 +1262,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-editor.js?v=2044"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
-<script src="/project-documents.js?v=2091"></script>
+<script src="/project-documents.js?v=2094"></script>
 <script src="/plan-options.js?v=2087"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -9340,8 +9340,8 @@ function planMigrateRun(){
 const fname = f => typeof f==="string" ? f : f.name;
 const fobj = f => typeof f==="string" ? {name:f} : f;
 const fileOk = f => { const o=fobj(f); return !!(o && (fileSrc(o) || o.body || o.docRef)); };
-const fileCli = f => { const o=fobj(f); return !!o && o.cat!=='rayon-link' && o.cli!==false; };
-function fileCliToggle(pid,i){ const p=state.projects.find(x=>x.id===pid); if(!p||!p.files||p.files[i]===undefined||p.files[i]?.cat==='rayon-link') return; if(typeof p.files[i]==="string") p.files[i]={name:p.files[i]}; p.files[i].cli=!fileCli(p.files[i]); persistSoon(); render(); }
+const fileCli = f => { const o=fobj(f); return !!o && !['rayon-link','google-drive-link'].includes(o.cat) && o.cli!==false; };
+function fileCliToggle(pid,i){ const p=state.projects.find(x=>x.id===pid); if(!p||!p.files||p.files[i]===undefined||['rayon-link','google-drive-link'].includes(p.files[i]?.cat)) return; if(typeof p.files[i]==="string") p.files[i]={name:p.files[i]}; p.files[i].cli=!fileCli(p.files[i]); persistSoon(); render(); }
 async function fileView(pid,i,fromPortal){
   const p = state.projects.find(x=>x.id===pid);
   const f = fobj(p.files[i]);
@@ -9405,7 +9405,7 @@ async function addFiles(pid,files,section='archivos'){
 }
 /* Visor de archivo de proyecto para los portales (sin borrar ni firmar): imagen, PDF o descarga */
 async function portalProjFileView(pid,i){
-  const p=state.projects.find(x=>x.id===pid); const f=fobj((p.files||[])[i]); if(!f||f.cat==='rayon-link') return;
+  const p=state.projects.find(x=>x.id===pid); const f=fobj((p.files||[])[i]); if(!f||['rayon-link','google-drive-link'].includes(f.cat)) return;
   const srcOk=await fileResolveForView(f); if(srcOk===false)return;
   const body = !srcOk ? `<p style="font-size:13px">\ud83d\udcc4 ${f.name}</p><p style="font-size:11.5px;color:var(--ink-faint)">Archivo sin contenido (subido en una versión anterior).</p>`
     : f.type==="application/pdf" ? `<embed src="${srcOk}" type="application/pdf" style="width:100%;height:78vh;border-radius:12px">`
@@ -13876,7 +13876,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/team-settings.js?v=2089"></script>
 <script src="/billing-ui.js?v=2090"></script>
 <script src="/calendar-subscriptions.js?v=2091"></script>
-<script src="/integrations-ui.js?v=2093"></script>
+<script>window.MODERNO_GOOGLE_DRIVE_CONFIG=Object.freeze(null);</script>
+<script src="/google-drive-connector.js?v=1"></script>
+<script src="/integrations-ui.js?v=2094"></script>
 <script src="/settings-ui.js?v=2091"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
@@ -13913,7 +13915,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2093"></script>
+<script src="/profile-component.js?v=2094"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -13948,15 +13950,15 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2086"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2087">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2094">
 <script src="/project-task-detail.js?v=2083"></script>
 <script src="/project-shopping.js?v=2087"></script>
 <script src="/project-notes.js?v=2087"></script>
-<script src="/project-drive.js?v=2087"></script>
+<script src="/project-drive.js?v=2094"></script>
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2087"></script>
-<script src="/project-studio.js?v=2091"></script>
+<script src="/project-studio.js?v=2094"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2087"></script>
 </body>

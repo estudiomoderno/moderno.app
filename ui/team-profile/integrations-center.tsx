@@ -11,7 +11,6 @@ import { Field } from './vendor/reui/field';
 import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './vendor/reui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from './vendor/reui/item';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './vendor/reui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './vendor/reui/tabs';
 
 const icons = {
@@ -24,8 +23,8 @@ const catalogStatus: Record<string, string> = {
   whatsapp: 'Business planificada', clipper: 'Extensión planificada', autodesk: 'Conexión planificada',
 };
 
-type Connection = { id: string; provider: 'gmail' | 'apple-calendar'; account: string; status: 'connected' | 'review' | 'issued'; };
-type Action = 'projects' | 'contacts' | 'products' | 'calendar' | 'calendarExport' | 'appleOpen' | 'appleRotate' | 'appleRevoke' | 'mail' | 'gmailConnect' | 'mailDisconnect';
+type Connection = { id: string; provider: 'gmail' | 'apple-calendar' | 'drive'; account: string; scope: string; permissions?: string; status: 'connected' | 'review' | 'issued'; };
+type Action = 'projects' | 'contacts' | 'products' | 'calendar' | 'calendarExport' | 'appleOpen' | 'appleRotate' | 'appleRevoke' | 'mail' | 'gmailConnect' | 'mailDisconnect' | 'driveConnect' | 'driveDisconnect';
 type Feedback = { url: string; webcal: string };
 type Controls = { tab: 'catalog' | 'connections'; query: string; category: string };
 type Props = {
@@ -35,7 +34,7 @@ type Props = {
   connections: Connection[];
   appleAvailable: boolean;
   production: boolean;
-  canOpen: { projects: boolean; contacts: boolean; products: boolean; calendar: boolean; mail: boolean };
+  canOpen: { projects: boolean; contacts: boolean; products: boolean; calendar: boolean; mail: boolean; drive: boolean };
   loading: boolean;
   onChange: (controls: Controls) => void;
   onAction: (action: Action, id?: string) => Promise<Feedback | undefined>;
@@ -46,6 +45,12 @@ type Selection = { item: Integration; connection?: Connection };
 type Primary = { label: string; confirmation: string; action: Action };
 
 function primary(item: Integration, { canOpen, appleAvailable }: Props, connection?: Connection): Primary | null {
+  if (item.id === 'drive' && canOpen.drive) {
+    if (connection?.status === 'connected' && canOpen.projects) return { label: 'Abrir Proyectos', confirmation: 'Abrir Proyectos', action: 'projects' };
+    if (connection?.status === 'connected') return null;
+    const label = connection ? 'Reconectar cuenta' : 'Conectar cuenta';
+    return { label, confirmation: label, action: 'driveConnect' };
+  }
   if (item.id === 'rayon' && canOpen.projects) return { label: 'Vincular enlace', confirmation: 'Abrir Proyectos', action: 'projects' };
   if (item.id === 'autodesk' && canOpen.projects) return { label: 'Subir archivo', confirmation: 'Abrir Proyectos', action: 'projects' };
   if (item.id === 'whatsapp' && canOpen.contacts) return { label: 'Abrir Agenda', confirmation: 'Abrir Agenda', action: 'contacts' };
@@ -77,8 +82,7 @@ function Logo({ item, type }: { item: Integration; type?: string }) {
 }
 
 function ConnectionBadge({ status }: { status: Connection['status'] }) {
-  return <Badge variant="outline">
-    <span className={'size-1.5 rounded-full ' + (status === 'review' ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
+  return <Badge variant={status === 'connected' ? 'success' : status === 'review' ? 'warning-outline' : 'outline'}>
     {{ connected: 'Conectada', review: 'Requiere reconexión', issued: 'Enlace emitido' }[status]}
   </Badge>;
 }
@@ -86,14 +90,15 @@ function ConnectionBadge({ status }: { status: Connection['status'] }) {
 function Details({ selection, props, close, trigger }: {
   selection: Selection; props: Props; close: () => void; trigger: HTMLElement | null;
 }) {
-  const { item, connection } = selection;
+  const { item } = selection;
+  const connection = props.connections.find(row => row.provider === item.id && row.id === selection.connection?.id);
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const acting = useRef(false);
   const [notice, setNotice] = useState('');
   const [copyState, setCopyState] = useState(false);
   const [link, setLink] = useState<Feedback>();
-  const [confirm, setConfirm] = useState<'appleRevoke' | 'appleRotate' | 'mailDisconnect'>();
+  const [confirm, setConfirm] = useState<'appleRevoke' | 'appleRotate' | 'mailDisconnect' | 'driveDisconnect'>();
   useLayoutEffect(() => {
     const root = props.container.getRootNode();
     if (!(root instanceof ShadowRoot)) return;
@@ -101,8 +106,12 @@ function Details({ selection, props, close, trigger }: {
     return () => root.host.removeAttribute('data-integration-sheet-open');
   }, [props.container]);
   const action = primary(item, props, connection);
-  const detail = props.production ? liveDetails[item.id] ?? item.detail : item.detail;
-  const confirmText = confirm === 'mailDisconnect'
+  const detail = item.id === 'drive' && props.canOpen.drive
+    ? 'Autoriza tu cuenta de prueba. En Documentos del proyecto podrás elegir un archivo de la unidad compartida autorizada. Google comprueba el acceso de cada persona al abrirlo.'
+    : props.production ? liveDetails[item.id] ?? item.detail : item.detail;
+  const confirmText = confirm === 'driveDisconnect'
+    ? 'Se cerrará la conexión de Drive de esta sesión. Los enlaces del proyecto y los originales de Drive se conservarán.'
+    : confirm === 'mailDisconnect'
     ? 'Moderno dejará de leer y enviar correo con esta cuenta y retirará la credencial guardada. Tus mensajes y archivos permanecerán en Gmail.'
     : confirm === 'appleRotate' ? 'El enlace anterior dejará de actualizarse. Después tendrás que suscribirte con el enlace nuevo.'
     : 'Los calendarios suscritos con el enlace actual dejarán de actualizarse. Las citas de Moderno se conservarán.';
@@ -127,13 +136,14 @@ function Details({ selection, props, close, trigger }: {
     footer={<>
       <Button type="button" className="w-full" variant="outline" disabled={busy} onClick={confirm ? () => { setConfirm(undefined); setNotice(''); } : close}>{confirm ? 'Cancelar' : 'Cerrar'}</Button>
       {confirm ? <Button type="submit" form={formId} disabled={busy} variant={confirm === 'appleRotate' ? 'default' : 'destructive'}>
-        {confirm === 'mailDisconnect' ? 'Desconectar' : confirm === 'appleRotate' ? 'Renovar enlace' : 'Revocar enlace'}
+        {confirm === 'mailDisconnect' || confirm === 'driveDisconnect' ? 'Desconectar' : confirm === 'appleRotate' ? 'Renovar enlace' : 'Revocar enlace'}
       </Button> : !link && action ? <Button type="submit" form={formId} disabled={busy}>{action.confirmation}</Button> : null}
     </>}>
     <dl className="space-y-3 text-sm">
       <div><dt className="font-medium">Dónde se utiliza</dt><dd className="text-muted-foreground">{item.module}</dd></div>
-      <div><dt className="font-medium">Ámbito</dt><dd className="text-muted-foreground">{item.scope}</dd></div>
+      <div><dt className="font-medium">Ámbito</dt><dd className="text-muted-foreground">{connection?.scope ?? item.scope}</dd></div>
       {connection && <div><dt className="font-medium">Cuenta o servicio</dt><dd className="text-muted-foreground break-all">{connection.account}</dd></div>}
+      {connection?.permissions && <div><dt className="font-medium">Permisos</dt><dd className="text-muted-foreground">{connection.permissions}</dd></div>}
     </dl>
     <p className="text-muted-foreground text-sm">{detail}</p>
     {action?.action === 'calendarExport' && <Button type="button" size="sm" variant="outline" disabled={busy}
@@ -150,6 +160,7 @@ function Details({ selection, props, close, trigger }: {
       <p className="mt-1 text-xs text-muted-foreground">También puedes pegar el enlace en Archivo → Nueva suscripción a calendario de Apple Calendar.</p>
     </RelaySheetRow>}
     {confirm && <Alert variant={confirm === 'appleRotate' ? 'default' : 'destructive'}><AlertDescription>{confirmText}</AlertDescription></Alert>}
+    {!confirm && connection?.provider === 'drive' && <Button type="button" variant="outline" onClick={() => setConfirm('driveDisconnect')}>Desconectar cuenta</Button>}
     {!confirm && connection?.provider === 'gmail' && <Button type="button" variant="outline" onClick={() => setConfirm('mailDisconnect')}>Desconectar cuenta</Button>}
     {!confirm && connection?.provider === 'apple-calendar' && <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirm('appleRotate')}>Renovar enlace</Button>
@@ -164,8 +175,13 @@ export function IntegrationsCenter(props: Props) {
   const [selection, setSelection] = useState<Selection>();
   const trigger = useRef<HTMLElement | null>(null);
   const open = (item: Integration, button: HTMLElement | null, connection?: Connection) => { trigger.current = button; setSelection({ item, connection }); };
-  const categoryChoices = [{ id: 'all', label: 'Todos los tipos' }, ...categories];
-  const groups = filterIntegrations(controls.query, controls.category);
+  const matches = filterIntegrations(controls.query, 'all');
+  const categoriesById = new Map(matches.map(category => [category.id, category]));
+  const visible = controls.category === 'all' ? matches : matches.filter(category => category.id === controls.category);
+  const categoryChoices = [
+    { id: 'all', label: 'Todas', count: matches.reduce((sum, category) => sum + category.entries.length, 0) },
+    ...categories.map(category => ({ id: category.id, label: category.label, count: categoriesById.get(category.id)?.entries.length ?? 0 })),
+  ];
   const g = layouts.gallery;
   const list = layouts.list;
   const row = layouts.row;
@@ -197,21 +213,22 @@ export function IntegrationsCenter(props: Props) {
               </InputGroupButton></InputGroupAddon>}
             </InputGroup>
           </Field>
-          <Select value={controls.category} onValueChange={category => { if (typeof category === 'string') onChange({ ...controls, category }); }}>
-            <SelectTrigger aria-label="Tipo de integración"><SelectValue>{categoryChoices.find(category => category.id === controls.category)?.label}</SelectValue></SelectTrigger>
-            <SelectContent container={props.container} alignItemWithTrigger={false}>
-              {categoryChoices.map(category => <SelectItem key={category.id} value={category.id}>{category.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
         </div>
-        {groups.length === 0 && <p className={g.subtitle} role="status">No se han encontrado integraciones.</p>}
-        {groups.map(category => <section key={category.id} className="space-y-2" aria-labelledby={'integration-group-' + category.id}>
-          <h2 className="text-sm font-semibold" id={'integration-group-' + category.id}>{category.label}</h2>
-          <div className={g.grid}>
-            {category.entries.map(item => {
+        <Tabs value={controls.category} onValueChange={category => {
+          if (typeof category === 'string') onChange({ ...controls, category });
+        }}>
+          <TabsList aria-label="Tipo de integración" variant="line" className="mb-3.5 h-auto w-full flex-wrap justify-start gap-y-1">
+            {categoryChoices.map(category => <TabsTrigger key={category.id} value={category.id} className="gap-2">
+              {category.label}<Badge variant="primary-light" size="sm" aria-hidden="true">{category.count}</Badge>
+            </TabsTrigger>)}
+          </TabsList>
+          <TabsContent value={controls.category}>
+            {visible.length === 0 && <p className={g.subtitle} role="status">No se han encontrado integraciones.</p>}
+            <div className={g.grid} data-integrations-grid>
+            {visible.flatMap(category => category.entries.map(item => {
               const connection = connections.find(connection => connection.provider === item.id);
               const action = primary(item, props, connection);
-              const status = props.production && item.id === 'gmail' ? '' : catalogStatus[item.id] ?? 'Planificada';
+              const status = (props.production && item.id === 'gmail') || (props.canOpen.drive && item.id === 'drive') ? '' : catalogStatus[item.id] ?? 'Planificada';
               return <Frame key={item.id} className="flex flex-col" data-integration={item.id}>
                 <FramePanel className={g.panel + ' flex-1'}>
                   <div className={g.top}><Item className={g.media}><ItemMedia variant="icon" className={g.logo}><Logo item={item} type={category.id} /></ItemMedia></Item></div>
@@ -230,9 +247,10 @@ export function IntegrationsCenter(props: Props) {
                   </Button>
                 </FrameFooter>
               </Frame>;
-            })}
-          </div>
-        </section>)}
+            }))}
+            </div>
+          </TabsContent>
+        </Tabs>
       </TabsContent>
       <TabsContent value="connections">
         <Frame className={list.root}>
@@ -258,7 +276,7 @@ export function IntegrationsCenter(props: Props) {
                 <ItemMedia className={row.media}><Item className={row.icon}><Logo item={item} /></Item></ItemMedia>
                 <ItemContent className="min-w-0">
                   <ItemTitle>{item.name}</ItemTitle>
-                  <ItemDescription className="break-all">{connection.account} · Personal</ItemDescription>
+                  <ItemDescription className="break-all">{connection.account} · {connection.scope}</ItemDescription>
                 </ItemContent>
                 <ItemActions className={row.actions}>
                   <ConnectionBadge status={connection.status} />
