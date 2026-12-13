@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('new brand preserves supplied path and transform without active SVG content',()=>{
  const original=read('app/brand/simbolo-original.svg');
@@ -15,4 +16,15 @@ test('favicon is self-contained outlined artwork with square canvas',()=>{
  const svg=read('app/brand/favicon.svg');assert.match(svg,/viewBox="0 0 40 40"/);assert.match(svg,/<path/);
  assert.doesNotMatch(svg,/<text|<script|<foreignObject|\bhref=|\bon\w+=|url\(/i);
  const png=fs.readFileSync(new URL('../app/brand/icon-180.png',import.meta.url));assert.equal(png.readUInt32BE(16),180);assert.equal(png.readUInt32BE(20),180);
+});
+
+test('browser tab uses the fixed title and the approved versioned icon',()=>{
+ const head=read('app/index.html').split('</head>',1)[0];
+ const ico=fs.readFileSync(new URL('../app/brand/favicon-moderno-app.ico',import.meta.url));
+ const expectedHash='fcfd8981e556925acb7c985cc25439915c29630c9a72219ce373ee034a3c7ba9';
+ assert.equal(createHash('sha256').update(ico).digest('hex'),expectedHash);
+ assert.deepEqual([...head.matchAll(/<title>([^<]+)<\/title>/g)].map(match=>match[1]),['Moderno App']);
+ assert.deepEqual([...head.matchAll(/<link\s+rel="(?:shortcut )?icon"[^>]+>/g)].map(match=>match[0]),[
+  `<link rel="icon" type="image/x-icon" href="/brand/favicon-moderno-app.ico?v=${expectedHash.slice(0,12)}">`,
+ ]);
 });
