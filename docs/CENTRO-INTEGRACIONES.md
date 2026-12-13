@@ -29,13 +29,13 @@ Las tarjetas consultan las autorizaciones de la sesión y del estudio activo. La
 
 ## Interfaz Base Nova
 
-- `@reui/settings-13` aporta el patrón de tarjetas, adaptado a una cuadrícula continua de hasta cuatro columnas con un borde por tarjeta.
-- `@reui/c-tabs-7` aporta las pestañas con contadores. El filtro por tipo empieza en «Todas» y se puede desplazar horizontalmente en tablet y móvil.
-- `@reui/c-badge-4` aporta la etiqueta verde para conexiones activas y verificadas.
+- `@reui/settings-13` conserva el marco, el panel interior, el pie separado y los espaciados de la galería. Las tarjetas muestran datos y acciones de Moderno en una cuadrícula continua de hasta cuatro columnas.
+- `@reui/c-tabs-7` conserva la variante Base Nova con subrayado activo y los contadores pequeños. El filtro empieza en «Todas» y su fila se desplaza horizontalmente cuando falta espacio.
+- `@reui/c-badge-4` usa la variante `success` y el verde del tema para conexiones activas y verificadas.
 - `@reui/sheet-8` reutiliza el panel instalado para explicar el ámbito, abrir el módulo y gestionar una conexión.
 - `@reui/c-input-group-4` aporta el buscador. Busca por nombre y función dentro del tipo seleccionado, conserva la consulta al cambiar de tipo y se reinicia al salir.
 
-El instalador `ui/team-profile/install-integrations.mjs` consulta el registro Base Nova, valida las huellas SHA-256 y guarda las fuentes licenciadas fuera del control de versiones. El compilado versionado utiliza las primitivas ya instaladas. [Integrations Gallery](https://reui.io/blocks/application/settings/settings-13) · [Tabs 7](https://reui.io/components/tabs/c-tabs-7) · [Badge 4](https://reui.io/components/badge/c-badge-4) · [Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [Input Group 4](https://reui.io/components/input-group/c-input-group-4)
+El instalador `ui/team-profile/install-integrations.mjs` consulta el registro Base Nova y valida las huellas SHA-256. A partir del JSX original prepara los componentes enlazados con el catálogo, los filtros y los estados de Moderno. Las fuentes licenciadas quedan fuera del control de versiones. [Integrations Gallery](https://reui.io/blocks/application/settings/settings-13) · [Tabs 7](https://reui.io/components/tabs/c-tabs-7) · [Badge 4](https://reui.io/components/badge/c-badge-4) · [Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [Input Group 4](https://reui.io/components/input-group/c-input-group-4)
 
 Los logotipos se sirven desde la aplicación. Google Drive usa su marca de 2020 a partir de una copia de AEM Design cotejada con otra copia pública. Dropbox y OneDrive proceden de ejemplos del proveedor. [Google Drive](https://github.com/aem-design/aem.design/tree/82df4b44edec82c79673864817ee25e09f03dc9d/services/nginx/content/logos) · [Dropbox](https://github.com/dropbox/agent-filesystem-samples/blob/4657c7e5a7d56bb29f1a032d0f2abd19546359f8/foldersync/src/renderer/assets/dropbox-glyph.svg) · [OneDrive](https://github.com/microsoft/agent-academy/blob/848e4c6e6ee4b58db37260e7f384735a0556a3b7/docs/public/product-icons/onedrive.svg)
 

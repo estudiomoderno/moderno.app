@@ -251,8 +251,12 @@ try:
                 expect(center.locator(f'[data-integration-filter={category}] [data-slot=badge]')).to_have_text(str(count))
             all_filter = center.get_by_role('tab', name='Todas', exact=True)
             mail_filter = center.get_by_role('tab', name='Correo', exact=True)
+            expect(center.get_by_role('tablist', name='Tipo de integración')).to_have_attribute('data-variant', 'line')
             expect(all_filter).to_have_attribute('aria-selected', 'true')
+            assert all_filter.evaluate('tab => getComputedStyle(tab, "::after").opacity === "1"')
+            assert mail_filter.evaluate('tab => getComputedStyle(tab, "::after").opacity === "0"')
             gmail = grid.locator('[data-integration=gmail]')
+            expect(gmail.locator(':scope > [data-slot=frame-panel] + [data-slot=frame-panel-footer]')).to_have_count(1)
             connection_badges = grid.locator('[data-integration-connected]')
             expect(connection_badges).to_have_count(1)
             gmail_badge = gmail.locator('[data-integration-connected]')
@@ -291,11 +295,6 @@ try:
             assert max(geometry['widths']) - min(geometry['widths']) <= 1, geometry
             assert all(max(row) - min(row) <= 1 for row in geometry['rowHeights']), geometry
             assert geometry['inside'] and geometry['pageWidth'] <= geometry['viewport'], geometry
-            if width >= 1440:
-                assert center.locator('[data-integration-filters]').evaluate('''async row => {
-                    await document.fonts.ready;
-                    return row.scrollWidth <= row.clientWidth + 1;
-                }''')
             capture(page, 'catalogo-integraciones', width)
             if CAPTURES and width >= 1100:
                 complete_height = int(grid.evaluate('element => element.getBoundingClientRect().bottom')) + 24
