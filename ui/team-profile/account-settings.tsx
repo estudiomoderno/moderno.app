@@ -1,8 +1,8 @@
 import { useRef, type FormEvent } from 'react';
-import { ArrowLeftIcon, CircleAlertIcon, CreditCardIcon, MoonIcon, ReceiptTextIcon, SunIcon, UploadIcon, UserCircleIcon } from 'lucide-react';
+import { CircleAlertIcon, MoonIcon, SunIcon, UploadIcon, UserCircleIcon } from 'lucide-react';
 import { layouts } from './licensed/account-settings-layouts';
 import { SettingField } from './licensed/account-setting-field';
-import { SettingsSection } from './licensed/account-billing-section';
+import { AccountBilling, type BillingAction, type BillingActionResult, type BillingOverview } from './account-billing';
 import { AccountNotificationPreferences } from './account-notification-preferences';
 import { SaveFailureAlert } from './save-failure-alert';
 import { Alert, AlertDescription } from './vendor/reui/alert';
@@ -29,6 +29,10 @@ type Props = {
   failedSave: boolean;
   preferences: [string, string][];
   container?: HTMLElement;
+  billing?: BillingOverview;
+  canManageBilling?: boolean;
+  reloadBilling?: () => void;
+  billingAction?: (action: BillingAction) => Promise<void | BillingActionResult>;
   edit: (key: string, value: string | boolean) => void;
   upload: (file: File) => void;
   save: (form?: HTMLFormElement) => void;
@@ -144,40 +148,6 @@ function Profile(props: Props) {
   </section>;
 }
 
-function Billing({ showProfile }: Props) {
-  const { billing: b, plan, invoices } = layouts;
-  return <section className={b.page.replace(' max-w-3xl', '')}>
-    <div className={`${b.header} justify-end`}>
-      <Button type="button" variant="outline" className={b.back} onClick={showProfile}>
-        <ArrowLeftIcon aria-hidden="true" /> Volver al perfil
-      </Button>
-    </div>
-    <SettingsSection title="Plan">
-      <div className={b.cards}>
-        <Card className={plan.card}>
-          <CardContent className={plan.body}>
-            <div className={plan.identity}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg border bg-muted text-muted-foreground"><CreditCardIcon className="size-5" aria-hidden="true" /></span>
-              <div className={plan.copy}>
-                <p className={plan.label}>Suscripción de Moderno.app</p>
-                <p className={plan.description}>Tu estudio todavía no tiene datos de suscripción disponibles.</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </SettingsSection>
-    <SettingsSection title="Facturas de la suscripción">
-      <Card className={invoices.card}>
-        <CardContent className="flex items-center gap-4 px-5 py-5 sm:px-6">
-          <ReceiptTextIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">No tienes facturas de la suscripción.</p>
-        </CardContent>
-      </Card>
-    </SettingsSection>
-  </section>;
-}
-
 function Preferences(props: Props) {
   const { values, edit, dark, setDark, showNotifications, preferences, canSave, busy, save } = props;
   const s = layouts.settings;
@@ -225,7 +195,7 @@ function Preferences(props: Props) {
 }
 
 export function AccountSettings(props: Props) {
-  if (props.page === 'facturacion') return <Billing {...props} />;
+  if (props.page === 'facturacion') return <AccountBilling {...props} />;
   if (props.page === 'preferencias') return <Preferences {...props} />;
   return <Profile {...props} />;
 }

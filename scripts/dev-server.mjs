@@ -29,6 +29,10 @@ const secretaryConfig=secretaryEnabled?{
   endpoint:safeBackend+'/functions/v1/secretario',
   feedbackEnabled:process.env.MODERNO_SECRETARY_FEEDBACK_ENABLED==='true'
 }:null;
+const billingEnabled=process.env.MODERNO_BILLING_SANDBOX==='true';
+if(billingEnabled&&(!previewEnabled||backend.hostname!==testHost)){
+  throw new Error('Facturación Sandbox solo está disponible con --preview y Moderno Prueba.');
+}
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const server = http.createServer(async (req, res) => {
   if (!['GET', 'HEAD'].includes(req.method)) {
@@ -49,6 +53,7 @@ const server = http.createServer(async (req, res) => {
       body=Buffer.from(body.toString()
       .replace('const SUPABASE_URL = "https://auth.moderno.app";', 'const SUPABASE_URL = '+JSON.stringify(safeBackend)+';')
       .replace(/const SUPABASE_ANON_KEY = "[^"]+";/,'const SUPABASE_ANON_KEY = '+JSON.stringify(anonKey)+';')
+      .replace('window.MODERNO_BILLING_CONFIG=Object.freeze({enabled:false});', 'window.MODERNO_BILLING_CONFIG=Object.freeze('+JSON.stringify({enabled:billingEnabled})+');')
       .replace(/window\.MODERNO_SECRETARY_CONFIG=Object\.freeze\([^;]+\);/,'window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');')
       .replace('const LS_KEY="moderno_prod_v1";', 'const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';'));
       if(!body.includes('const SUPABASE_URL = '+JSON.stringify(safeBackend)+';') || !body.includes('const LS_KEY='+JSON.stringify('moderno_pruebas_'+backend.hostname.split('.')[0])+';') || !body.includes('window.MODERNO_SECRETARY_CONFIG=Object.freeze('+JSON.stringify(secretaryConfig||{enabled:false})+');'))throw new Error('No se pudo aislar el HTML');
