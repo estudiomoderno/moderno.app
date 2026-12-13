@@ -39,19 +39,109 @@ for (const [resource, hashes] of Object.entries(resources)) {
   }
 }
 
-function layout(name, positions) {
-  const classes = Array.from(sources[name].matchAll(/className="([^"]+)"/g), match => match[1]);
-  return Object.fromEntries(Object.entries(positions).map(([key, index]) => [key, classes[index]]));
+function original(file, pattern) {
+  const fragment = sources[file].match(pattern)?.[0];
+  if (!fragment) throw Error('No se encontró la composición original en ' + file);
+  return fragment;
 }
-const layouts = {
-  gallery: layout('integrations-gallery.tsx', {
-    media: 2, logo: 3, description: 5, footer: 6,
-    root: 7, heading: 9, title: 10, subtitle: 11,
-  }),
-  tabs: layout('c-tabs-7.tsx', { trigger: 2 }),
-  connected: sources['c-badge-4.tsx'].match(/<Badge variant="([^"]+)"/)?.[1],
-  input: layout('c-input-group-4.tsx', { wrapper: 0 }),
-};
-await writeFile(new URL('../integrations-layouts.ts', folder),
-  '// ReUI Base Nova, licensed end product. https://reui.io/legal/license\n' +
-  'export const layouts = ' + JSON.stringify(layouts, null, 2) + ' as const;\n', { mode: 0o600 });
+
+const gallery = 'integrations-gallery.tsx';
+const card = original(gallery, /<Frame>[\s\S]*?<\/Frame>/)
+  .replace('<Frame>', '<Frame data-integration={id}>')
+  .replace('{app.logo}', '{logo}')
+  .replace(/<Button variant="ghost"[\s\S]*?<\/Button>/, `<div className="min-w-0 flex-1">
+            <FrameTitle>{name}</FrameTitle>
+            <FrameDescription>{category}</FrameDescription>
+          </div>`)
+  .replace('{app.description}', '{description}')
+  .replace('variant={connected ? "outline" : "default"}', 'variant={canConnect ? "default" : "outline"}')
+  .replace('aria-pressed={connected}', 'aria-label={`${label} · ${name}`}')
+  .replace('onClick={() => setConnected((c) => !c)}', 'onClick={onOpen}')
+  .replace(/\{!connected \? \([\s\S]*?\{connected \? "Disconnect" : "Connect"\}/, '{canConnect && <PlugZapIcon aria-hidden="true" />}\n          {label}')
+  .replace('<Switch checked={connected} onCheckedChange={setConnected} />', '{connected && <ConnectedBadge />}');
+
+const galleryStart = original(gallery, /<div className="w-full max-w-4xl[\s\S]*?\n      <\/div>/)
+  .replace('<div className="w-full max-w-4xl space-y-4">', '<section className="@container mx-auto w-full max-w-6xl min-w-0 space-y-4" aria-labelledby="integrations-heading" data-integrations-center>')
+  .replace('<div className="flex flex-col gap-4">', '<header className="flex flex-col gap-4">')
+  .replace(/\n      <\/div>$/, '\n      </header>')
+  .replace('<h1 className=', '<h1 id="integrations-heading" className=')
+  .replace('>Integrations</h1>', '>Integraciones</h1>')
+  .replace(/Enhance your workspace[\s\S]*?automation\./, 'Vincula herramientas externas y administra los accesos que has autorizado.');
+
+const grid = original(gallery, /<div className="grid grid-cols-1[^\n]*>/)
+  .replace('sm:grid-cols-2 md:grid-cols-3', '@min-[30rem]:grid-cols-2 @min-[46rem]:grid-cols-3 @min-[62rem]:grid-cols-4')
+  .replace('">', '" data-integrations-grid>');
+
+const tabs = 'c-tabs-7.tsx';
+const tabsList = original(tabs, /<TabsList [^\n]*>/)
+  .replace('w-full', 'w-full min-w-max justify-start')
+  .replace('>', ' aria-label="Tipo de integración">');
+const tab = original(tabs, /<TabsTrigger value="inbox"[\s\S]*?<\/TabsTrigger>/)
+  .replace('value="inbox"', 'key={category.id} value={category.id} data-integration-filter={category.id} aria-label={category.label} aria-description={describeCount(category.count)}')
+  .replace('Inbox', '{category.label}')
+  .replace('variant="primary-light"', 'variant={category.id === "all" ? "primary-light" : "info-light"}')
+  .replace('12', '{category.count}');
+
+const badge = original('c-badge-4.tsx', /<Badge variant="success">Badge<\/Badge>/)
+  .replace('>Badge', ' data-integration-connected>Conectada');
+
+await writeFile(new URL('../integrations-gallery.tsx', folder), `// ReUI Base Nova, licensed end product. https://reui.io/legal/license
+import type { MouseEventHandler, ReactNode } from "react"
+import { PlugZapIcon } from "lucide-react"
+import { Badge } from "../vendor/reui/badge"
+import { Button } from "../vendor/reui/button"
+import { Frame, FrameDescription, FrameFooter, FramePanel, FrameTitle } from "../vendor/reui/frame"
+import { Item, ItemMedia } from "../vendor/reui/item"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../vendor/reui/tabs"
+
+function ConnectedBadge() {
+  return ${badge}
+}
+
+type CardProps = {
+  id: string; name: string; category: string; description: string; logo: ReactNode;
+  label: string; connected: boolean; canConnect: boolean; onOpen: MouseEventHandler<HTMLButtonElement>;
+}
+
+export function IntegrationCard({ id, name, category, description, logo, label, connected, canConnect, onOpen }: CardProps) {
+  return (
+    ${card}
+  )
+}
+
+export function IntegrationGallery({ children }: { children: ReactNode }) {
+  return (
+    ${galleryStart}
+      {children}
+    </section>
+  )
+}
+
+export function IntegrationGrid({ children }: { children: ReactNode }) {
+  return ${grid}{children}</div>
+}
+
+type TabsProps = {
+  categories: { id: string; label: string; count: number }[];
+  value: string; onChange: (value: string) => void; children: ReactNode;
+}
+
+function describeCount(count: number) {
+  return count === 1 ? "1 integración" : count + " integraciones"
+}
+
+export function IntegrationTypeTabs({ categories, value, onChange, children }: TabsProps) {
+  return (
+    <Tabs value={value} onValueChange={onChange} className="min-w-0">
+      <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain" data-integration-filters>
+        ${tabsList}
+          {categories.map(category => (
+            ${tab}
+          ))}
+        </TabsList>
+      </div>
+      <TabsContent value={value} className="min-w-0 space-y-4">{children}</TabsContent>
+    </Tabs>
+  )
+}
+`, { mode: 0o600 });
