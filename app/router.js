@@ -1,5 +1,6 @@
 (function(root){
   const locales={es:{home:'',oficina:'oficina',workspace:'workspace',biblioteca:'biblioteca',proyectos:'proyectos',agenda:'agenda',calendario:'calendario',contabilidad:'contabilidad',prevision:'prevision-cobros',facturas:'facturas',presupuestos:'presupuestos',catalogo:'catalogo',compras:'compras',informes:'informes',documentos:'documentos',plantillas:'plantillas',tutoriales:'tutoriales',soporte:'soporte',utilidades:'utilidades',automatizaciones:'automatizaciones',integraciones:'integraciones',plugins:'plugins',mail:'mail',conversaciones:'conversaciones',admin:'administracion',ajustes:'ajustes'}};
+  const settingsSections=new Set(['preferencias','cuenta','estudio','equipo','facturacion','impuestos']);
   const officeSections = [
     {label:'Agenda',views:['agenda']},
     {label:'Finanzas',views:['informes','facturas','presupuestos','contabilidad','prevision']},
@@ -21,6 +22,7 @@
     const parts=path.replace(/^\/+|\/+$/g,'').split('/');if(parts[0]==='es')parts.shift();if(!parts.length)parts.push('');
     if(['cliente','obra','api','auth','storage'].includes(parts[0]))return null;
     if(parts[0]==='index.html')parts[0]='';
+    if(parts[0]==='ajustes'&&parts.length===2&&settingsSections.has(parts[1]))return {locale:'es',view:'ajustes',settingsSection:parts[1]};
     if(parts[0]==='proyecto'&&id(parts[1])!==null){
       const route={locale:'es',view:'proyecto',project:id(parts[1])};
       if(parts.length===4&&['estancia','presentacion'].includes(parts[2])&&id(parts[3])!==null){route.view=parts[2]==='estancia'?'estancia':'presedit';route.detail=id(parts[3]);}
@@ -32,6 +34,7 @@
   }
   function path(route){
     if(!locales[route.locale||'es'])throw Error('Idioma no disponible');
+    if(route.view==='ajustes'&&settingsSections.has(route.settingsSection))return '/es/ajustes/'+route.settingsSection;
     if(['proyecto','estancia','presedit'].includes(route.view)){
       if(id(route.project)===null)return '/es/proyectos';
       const base='/es/proyecto/'+route.project;

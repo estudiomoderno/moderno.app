@@ -1006,7 +1006,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 </style>
 <link rel="stylesheet" href="/appearance-b.css?v=345">
 <link rel="stylesheet" href="/brand/identity.css?v=351">
-<link rel="stylesheet" href="/settings-ui.css?v=353">
+<link rel="stylesheet" href="/settings-ui.css?v=2089">
 <link rel="stylesheet" href="/brand/tasks-identity.css?v=2087">
 <link rel="stylesheet" href="/shopping-cards.css?v=365119">
 <link rel="stylesheet" href="/studio-login.css?v=2015">
@@ -1246,9 +1246,9 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
-<script src="/router.js?v=2086"></script>
+<script src="/router.js?v=2089"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
-<script src="/office-documents.js?v=2087"></script>
+<script src="/office-documents.js?v=2089"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -11575,7 +11575,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.87";
+const MODERNO_VER="v2.0.88";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12730,7 +12730,11 @@ function routeSlug(){
 }
 let _navDepth=0;
 let _routeReady=false;
-function routeCurrent(){return {locale:'es',view:state.view,project:state.currentProject,detail:state.view==='estancia'?state.currentRoom:state.view==='presedit'&&presCur?presCur.prid:undefined};}
+function routeCurrent(){
+  const route={locale:'es',view:state.view,project:state.currentProject,detail:state.view==='estancia'?state.currentRoom:state.view==='presedit'&&presCur?presCur.prid:undefined};
+  if(route.view==='ajustes')route.settingsSection=window.SettingsUI?.currentSection()??ModernoRouter.parse(location)?.settingsSection;
+  return route;
+}
 function routeWrite(){
   try{
     if(location.protocol==='file:'||_wantCliToken||_wantProject!=null||_accessLoading||ModernoRouter.authCallback(location))return;
@@ -12769,7 +12773,10 @@ function routeParse(){
         _wantProject=null;state.currentProject=route.project;state.view='proyecto';
         if(route.view==='estancia'&&(project.rooms||[]).some(r=>r.id===route.detail)){state.currentRoom=route.detail;state.view='estancia';}
         if(route.view==='presedit'&&(project.pres||[]).some(r=>r.id===route.detail)){presCur={pid:route.project,prid:route.detail};presClient=false;presPg=0;presSel=null;presComm=false;presHist=[];presHistI=-1;state.view='presedit';}
-      }else{_wantProject=null;state.view=route.view;}
+      }else{
+        _wantProject=null;state.view=route.view;
+        if(route.view==='ajustes'||route.view==='admin')window.SettingsUI?.setRouteSection(route.settingsSection);
+      }
       return;
     }
     const raw=/^#\//.test(location.hash||'')?location.hash.slice(1):location.pathname;
@@ -13866,8 +13873,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/project-folio.css?v=3586">
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
-<script src="/team-settings.js?v=3531"></script>
-<script src="/settings-ui.js?v=2087"></script>
+<script src="/team-settings.js?v=2089"></script>
+<script src="/settings-ui.js?v=2089"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13903,7 +13910,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2088"></script>
+<script src="/profile-component.js?v=2089"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -13922,7 +13929,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/finance-grid.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work.js?v=2082"></script>
-<script src="/calendar-ui.js?v=2082"></script>
+<script src="/calendar-ui.js?v=2089"></script>
 <script src="/workspace-views.js?v=2087"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
@@ -13946,7 +13953,7 @@ shoppingRoomAddEnhance();
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2087"></script>
-<script src="/project-studio.js?v=2087"></script>
+<script src="/project-studio.js?v=2089"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2087"></script>
 </body>

@@ -26,6 +26,19 @@ test('switching studies after confirmation prevents cancellation',async()=>{
  const f=fixture();await f.team.load();f.team.cancelInvite(0);f.context.ESTUDIO_ID='study-b';await f.confirm.fn();
  assert.equal(f.calls.length,1);
 });
+test('the Settings snapshot and confirmation keep the invitation in its original study',async()=>{
+ const f=fixture();await f.team.load();
+ const id=f.team.snapshot().invitations[0].id;
+ f.team.actions.cancelInvite(id);
+ f.context.ESTUDIO_ID='study-b';
+ assert.equal(f.team.snapshot().invitations.length,0);
+ await f.team.load();
+ assert.equal(f.team.snapshot().invitations[0].id,id);
+ await f.confirm.fn();
+ assert.equal(f.calls.some(c=>c.name==='app_equipo_cancelar_invitacion'),false);
+ f.team.actions.cancelInvite(id);await f.confirm.fn();
+ assert.equal(f.calls.find(c=>c.name==='app_equipo_cancelar_invitacion').args.p_estudio,'study-b');
+});
 test('non-admin cannot start cancellation',async()=>{
  const f=fixture();await f.team.load();f.context._accessRole='gestoria';f.team.cancelInvite(0);
  assert.equal(f.confirm,undefined);

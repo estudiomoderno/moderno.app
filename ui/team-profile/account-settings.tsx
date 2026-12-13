@@ -3,6 +3,7 @@ import { ArrowLeftIcon, CircleAlertIcon, CreditCardIcon, MoonIcon, ReceiptTextIc
 import { layouts } from './licensed/account-settings-layouts';
 import { SettingField } from './licensed/account-setting-field';
 import { SettingsSection } from './licensed/account-billing-section';
+import { AccountNotificationPreferences } from './account-notification-preferences';
 import { SaveFailureAlert } from './save-failure-alert';
 import { Alert, AlertDescription } from './vendor/reui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from './vendor/reui/avatar';
@@ -10,11 +11,10 @@ import { Button } from './vendor/reui/button';
 import { Card, CardContent, CardFooter } from './vendor/reui/card';
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from './vendor/reui/combobox';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from './vendor/reui/field';
-import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame';
+import { Frame, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame';
 import { Input } from './vendor/reui/input';
 import { InputGroup, InputGroupInput } from './vendor/reui/input-group';
 import { Separator } from './vendor/reui/separator';
-import { Switch } from './vendor/reui/switch';
 import { ToggleGroup, ToggleGroupItem } from './vendor/reui/toggle-group';
 
 type Props = {
@@ -59,11 +59,7 @@ function Profile(props: Props) {
     event.preventDefault();
     save(event.currentTarget);
   }
-  return <section className={p.page} data-account-view="perfil">
-    <header className={p.heading}>
-      <h1 className={p.title}>Perfil</h1>
-      <p className={p.description}>Edita tus datos de acceso y tu zona horaria en Moderno.app.</p>
-    </header>
+  return <section className={p.page}>
     <PageFeedback {...props} />
     <form id="settings-form" onSubmit={submit}>
       <Card className={p.card}>
@@ -150,16 +146,12 @@ function Profile(props: Props) {
 
 function Billing({ showProfile }: Props) {
   const { billing: b, plan, invoices } = layouts;
-  return <section className={b.page} data-account-view="facturacion">
-    <header className={b.header}>
-      <div className={b.heading}>
-        <h1 className={b.title}>Facturación</h1>
-        <p className={b.description}>Consulta la suscripción de tu estudio y sus facturas de Moderno.app.</p>
-      </div>
+  return <section className={b.page.replace(' max-w-3xl', '')}>
+    <div className={`${b.header} justify-end`}>
       <Button type="button" variant="outline" className={b.back} onClick={showProfile}>
         <ArrowLeftIcon aria-hidden="true" /> Volver al perfil
       </Button>
-    </header>
+    </div>
     <SettingsSection title="Plan">
       <div className={b.cards}>
         <Card className={plan.card}>
@@ -193,47 +185,36 @@ function Preferences(props: Props) {
     event.preventDefault();
     save(event.currentTarget);
   }
-  return <section className={layouts.profile.page} data-account-view="ajustes">
-    <header className={layouts.profile.heading}>
-      <h1 className={layouts.profile.title}>Ajustes</h1>
-      <p className={layouts.profile.description}>Gestiona la apariencia y las preferencias de notificaciones de tu cuenta.</p>
-    </header>
+  return <section className="w-full space-y-6">
     <PageFeedback {...props} />
     <form id="settings-form" className="flex flex-col gap-5" onSubmit={submit}>
-      <Frame className={s.frame}>
-        <FrameHeader className={s.heading}>
+      <Frame variant="ghost" className="w-full bg-transparent p-0">
+        <FrameHeader>
           <FrameTitle role="heading" aria-level={2}>Preferencias generales</FrameTitle>
         </FrameHeader>
         <FramePanel className={s.panel}>
           <FieldGroup className={s.fields}>
-            <SettingField title="Apariencia" description="Se aplica en este navegador.">
+            <SettingField title="Apariencia" description="Se aplica en este navegador." contentClassName="items-start @md/field-group:items-end" last>
               <ToggleGroup multiple={false} value={[dark ? 'dark' : 'light']} variant="outline" size="sm" aria-label="Apariencia"
+                className="max-w-full flex-wrap"
                 onValueChange={value => { if (value.includes('dark')) setDark(true); else if (value.includes('light')) setDark(false); }}>
                 <ToggleGroupItem value="light"><SunIcon aria-hidden="true" /> Claro</ToggleGroupItem>
                 <ToggleGroupItem value="dark"><MoonIcon aria-hidden="true" /> Oscuro</ToggleGroupItem>
               </ToggleGroup>
             </SettingField>
-            <SettingField title="Idioma de la aplicación" description="Idioma disponible en Moderno.app." last>
+            <Separator />
+            <SettingField title="Idioma de la aplicación" description="Idioma disponible en Moderno.app." contentClassName="items-start @md/field-group:items-end" last>
               <span className="text-sm text-muted-foreground">Español</span>
             </SettingField>
           </FieldGroup>
         </FramePanel>
       </Frame>
-      <Frame className={s.frame}>
-        <FrameHeader className={s.heading}>
+      <Frame variant="ghost" className="w-full bg-transparent p-0">
+        <FrameHeader>
           <FrameTitle role="heading" aria-level={2}>Notificaciones</FrameTitle>
-          <FrameDescription>Las preferencias de correo se conservan para cuando se activen los avisos de tareas por correo.</FrameDescription>
         </FrameHeader>
-        <FramePanel className={s.panel}>
-          <FieldGroup className={s.fields}>
-            <SettingField title="Actividad en la aplicación" description="Consulta los avisos de tu estudio.">
-              <Button type="button" variant="outline" onClick={showNotifications}>Ver notificaciones</Button>
-            </SettingField>
-            {preferences.map(([key, title], index) => <SettingField key={key} title={title} description="Aviso por correo"
-              labelFor={'settings-' + key} last={index === preferences.length - 1}>
-              <Switch id={'settings-' + key} defaultChecked={values[key] === true} disabled={busy} onCheckedChange={value => edit(key, value)} />
-            </SettingField>)}
-          </FieldGroup>
+        <FramePanel>
+          <AccountNotificationPreferences {...{ preferences, values, busy, edit, showNotifications }} />
         </FramePanel>
         <FrameFooter className={s.footer}>
           <Button type="submit" disabled={!canSave || busy}>Guardar cambios</Button>

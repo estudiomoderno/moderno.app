@@ -608,7 +608,7 @@ window.ModernoProjectStudio=(()=>{
   }
   target.setAttribute('role','status');target.textContent='Cargando Obra…';
   sizeLayout();
-  ganttModule||=import('/project-work-gantt.js?v=2082').catch(error=>{ganttModule=undefined;throw error;});
+  ganttModule||=import('/project-work-gantt.js?v=2089').catch(error=>{ganttModule=undefined;throw error;});
   ganttModule.then(module=>{
    if(!valid())return;
    target.removeAttribute('role');target.replaceChildren();

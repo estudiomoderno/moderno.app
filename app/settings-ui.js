@@ -4,10 +4,9 @@ window.SettingsUI=(()=>{
   const E=ModernoDaily.escape, C=ModernoSettingsCore;
   const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
   const personal=new Set(['cuenta','preferencias']);
-  const redesigned=new Set(['cuenta','facturacion','preferencias']);
   const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
   const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
-  let section='preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='';
+  let section=window.ModernoRouter?.parse(location)?.settingsSection||'preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='', teamAttempt='';
   let mounted=null, mountedFailure=null;
   const clone=x=>JSON.parse(JSON.stringify(x));
   const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(ModernoSettingsIcons[name]||'')+'</span>';
@@ -60,7 +59,7 @@ window.SettingsUI=(()=>{
     const save=editable.has(section);
     const feedback=failedSave?`<div id="settings-save-failure"><p role="alert">No se han podido guardar los cambios</p><p>${E(message)}</p><button class="btn btn-ghost" type="button" data-settings-action="retry">Reintentar</button></div>`:'';
     const fallback=`<div class="settings-page"><header><h1>${title}</h1><p>Ajustes de Moderno.app</p></header><form id="settings-form"><fieldset class="settings-fieldset" ${busy?'disabled':''}>${content()}</fieldset>${save?`${feedback}<div class="settings-actions"><span class="settings-status" id="settings-status" role="status" aria-live="polite" data-error="${error}">${failedSave?'':E(message)}</span><button class="btn btn-dark" type="submit" ${busy||(personal.has(section)&&!metadata)?'disabled':''}>Guardar cambios</button></div>`:''}</form></div>`;
-    return redesigned.has(section)&&window.ModernoProfileComponent?.mountAccountSettings
+    return sections.some(([key])=>key===section)&&window.ModernoProfileComponent?.mountAccountSettings
       ?`<div id="reui-account-settings"><template>${fallback}</template></div>`:fallback;
   }
   function formElement(){
@@ -82,14 +81,40 @@ window.SettingsUI=(()=>{
       mounted=entry;
       try{entry.component=mount(host,recover);}catch{recover();return;}
     }
-    const values={...draft};
-    if(values.avatar)values.avatar=window.ModernoHeaderPresence?.photo?.(values.avatar)||'';
-    mounted.component?.update({
-      page:section,values,canSave:!!metadata,canEditEmail:isAdmin(),dark:document.body.classList.contains('dark'),busy,
-      message,error,failedSave,preferences,edit,upload:file=>image(file,'avatar'),save,
-      showProfile:()=>open('cuenta'),showNotifications:()=>notifModal(),setDark:theme,
+    const formValues={...draft};
+    for(const key of ['avatar','logo'])if(formValues[key])formValues[key]=window.ModernoHeaderPresence?.photo?.(formValues[key])||'';
+    const props={page:section,values:formValues,canSave:personal.has(section)?!!metadata:isAdmin(),
+      message,error,failedSave,busy,edit,save};
+    if(personal.has(section)||section==='facturacion')Object.assign(props,{
+      canEditEmail:isAdmin(),dark:document.body.classList.contains('dark'),preferences,
+      upload:file=>image(file,'avatar'),showProfile:()=>open('cuenta'),showNotifications:()=>notifModal(),setDark:theme,
     });
+    if(section==='estudio'||section==='impuestos')Object.assign(props,{
+      countries:PAISES,countryCodes:PAIS_ISO,phoneCountry:state.account?.country,
+    });
+    if(section==='impuestos')Object.assign(props,{
+      currencies:Object.keys(CURR),bankChoices:C.bankConflict(state.account,state.emitter)?[state.account.iban,state.emitter.iban]:[],
+    });
+    if(section==='estudio')Object.assign(props,{
+      upload:file=>image(file,'logo'),
+      workspaces:visibleWsOrder().map(id=>({id,name:BRAND[id]?.name||'Espacio de trabajo',current:state.brandFilter===id})),
+      studioAction,
+    });
+    if(section==='equipo')Object.assign(props,{team:TeamSettings.snapshot(),teamActions:TeamSettings.actions});
+    mounted.component?.update(props);
   }
+  function studioAction(action,workspace){
+    if(section!=='estudio'||!isAdmin()||owner!==sessionKey()||busy)return;
+    if(action==='workspace')discardThen(()=>{
+      if(workspace===undefined)addWorkspace();
+      else if(visibleWsOrder().includes(workspace))wsEditModal(workspace);
+    });
+    if(action==='import')discardThen(()=>importDataModal());
+    if(action==='history')open('historial');
+    if(action==='trash')trashModal();
+    if(action==='sync')syncDetails();
+  }
+  document.addEventListener('moderno:team-settings',()=>{if(section==='equipo'&&active())refreshAccount();});
   function refreshFailure(){
     const slot=document.getElementById('settings-save-failure');
     const mount=window.ModernoProfileComponent?.mountSyncFeedback;
@@ -119,11 +144,16 @@ window.SettingsUI=(()=>{
     });
   }
   function discardThen(fn){if(!guardExit(fn))fn();}
+  function selectSection(key){
+    if(section===key)return;
+    section=key;draft=null;metadata=null;profileAttempt='';teamAttempt='';
+  }
+  function setRouteSection(key){selectSection(key||'preferencias');}
   function open(k='preferencias'){
     if(k==='ordenes')k='facturacion';
     if(k==='idioma'||k==='notificaciones')k='preferencias';
     if(!allowed(k))return;
-    discardThen(()=>{if(!active())previous=state.view;section=k;draft=null;metadata=null;profileAttempt='';go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();if(k==='equipo')TeamSettings.load();});
+    discardThen(()=>{if(!active())previous=state.view;selectSection(k);go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();});
   }
   async function loadPersonal(){
     if(!personal.has(section)||!sb)return;
@@ -280,6 +310,10 @@ window.SettingsUI=(()=>{
     const result=oldRender.apply(this,arguments);
     chrome();refreshAccount();refreshFailure();
     if(active()&&personal.has(section)&&!metadata&&!_accessLoading&&profileAttempt!==sessionKey()+'|'+section)loadPersonal();
+    if(!active()||section!=='equipo')teamAttempt='';
+    else if(sb&&isAdmin()&&!_accessLoading&&teamAttempt!==sessionKey()){
+      teamAttempt=sessionKey();TeamSettings.load();
+    }
     return result;
   };
   const oldGo=go;go=function(v,arg){if(active()&&v!==state.view&&(dirty()||busy)){discardThen(()=>{draft=null;oldGo(v,arg);});return;}const out=oldGo(v,arg);if(active()&&!metadata)loadPersonal();return out;};
@@ -287,5 +321,5 @@ window.SettingsUI=(()=>{
   vAjustes=view;vAdmin=view;
   try{const t=localStorage.getItem('moderno.settings.theme');if(t)theme(t==='dark');}catch{}
   chrome();if(active()){render();loadPersonal();}
-  return {open,view,save,theme,dirty,guardExit};
+  return {open,view,save,theme,dirty,guardExit,setRouteSection,currentSection:()=>section};
 })();

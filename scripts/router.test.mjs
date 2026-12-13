@@ -8,6 +8,15 @@ const parse=url=>{const u=new URL(url,'https://app.example.invalid');return rout
 test('every Spanish view round trips through localized path',()=>{for(const view of Object.keys(router.locales.es)){const path=router.path({view});assert.equal(parse(path).view,view);assert.ok(path.startsWith('/es/'));}});
 test('legacy hashes and unprefixed routes preserve their destinations',()=>{assert.equal(parse('/#/proyectos').view,'proyectos');assert.equal(parse('/proyectos').view,'proyectos');assert.equal(parse('/index.html#/calendario').view,'calendario');assert.equal(parse('/es/proyectos?filter=a').view,'proyectos');assert.equal(parse('/es/').view,'home');});
 test('project room and presentation identifiers round trip',()=>{for(const view of ['proyecto','estancia','presedit']){const path=router.path({view,project:123,detail:456});const r=parse(path);assert.equal(r.view,view);assert.equal(r.project,123);if(view!=='proyecto')assert.equal(r.detail,456);}assert.equal(parse('/es/proyecto/no'),null);assert.equal(parse('/es/proyecto/1/estancia/bad'),null);});
+test('settings link directly to the six sections and preserve the original entry',()=>{
+ for(const settingsSection of ['preferencias','cuenta','estudio','equipo','facturacion','impuestos']){
+  const path=router.path({view:'ajustes',settingsSection});
+  assert.equal(path,'/es/ajustes/'+settingsSection);
+  assert.deepEqual(parse(path),{locale:'es',view:'ajustes',settingsSection});
+ }
+ assert.deepEqual(parse('/es/ajustes'),{locale:'es',view:'ajustes'});
+ assert.equal(parse('/es/ajustes/desconocido'),null);
+});
 test('retired project trial paths are no longer application routes',()=>{
  for(const path of ['/es/pruebas','/#/pruebas','/es/vista-proyecto','/es/pruebas/proyecto-demo'])assert.equal(parse(path),null);
 });
