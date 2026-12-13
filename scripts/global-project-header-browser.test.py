@@ -68,7 +68,13 @@ try:
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view)
-    page.wait_for_function('view=>state.view===view',arg=view)
+    if view=='integraciones':
+     page.wait_for_function("state.view==='ajustes'&&SettingsUI.currentSection()==='integraciones'")
+     expect(page).to_have_url(origin+'/es/ajustes/integraciones')
+     integrations=page.locator('[data-integrations-center]')
+     expect(integrations.get_by_role('heading',name='Integraciones',exact=True)).to_be_visible()
+     expect(integrations.locator('[data-integration]')).to_have_count(18)
+    else:page.wait_for_function('view=>state.view===view',arg=view)
     expect(page).to_have_title('Moderno App')
     if view in office:
      expect(trail).to_have_text(office[view])

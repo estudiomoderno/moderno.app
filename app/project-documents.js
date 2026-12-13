@@ -7,6 +7,7 @@ var ModernoProjectDocuments = (() => {
     if(!file || typeof file !== 'object' || file.cat==='rayon-link' || file.docRef || file.body) return '';
     const extension=String(file.name || '').match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
     const mime=String(file.type||'').split(';')[0].trim().toLowerCase();
+    if(extension==='dxf')return types.dxf;
     if(types[extension]===types.dwg||dwgTypes.has(mime))return types.dwg;
     if(Object.values(types).includes(mime))return mime;
     return Object.hasOwn(types,extension)?types[extension]:'';

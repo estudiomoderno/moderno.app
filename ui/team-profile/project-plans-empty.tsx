@@ -56,12 +56,12 @@ export function Pattern({ onUpload }: { onUpload: (files: File[]) => void }) {
             Subir archivos
           </Button>
           <EmptyDescription className="text-xs">
-            PDF, DWG
+            PDF, DWG, DXF
           </EmptyDescription>
           <input
             ref={input}
             type="file"
-            accept=".pdf,.dwg"
+            accept=".pdf,.dwg,.dxf"
             multiple
             hidden
             onChange={event => {

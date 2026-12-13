@@ -88,8 +88,8 @@ export function ProjectPlanAdd({ busy, onAdd, onRayon, container }: {
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
             Subir archivos
           </Button>
-          <span className="text-muted-foreground text-xs">PDF, DWG</span>
-          <input ref={input} type="file" accept=".pdf,.dwg" aria-label="Añadir archivos de planos" multiple hidden onChange={event => {
+          <span className="text-muted-foreground text-xs">PDF, DWG, DXF</span>
+          <input ref={input} type="file" accept=".pdf,.dwg,.dxf" aria-label="Añadir archivos de planos" multiple hidden onChange={event => {
             const files = Array.from(event.currentTarget.files ?? [])
             event.currentTarget.value = ""
             if (files.length === 0) return

@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 export type AgendaRow = {
   id: string; pinKey: string; avatar: string; num: string; name: string; fiscal: string; trade: string;
-  type: string; phone: string; email: string; nif: string; city: string; country: string; workspace: string
+  type: string; phone: string; canWhatsApp: boolean; email: string; nif: string; city: string; country: string; workspace: string
 }
 
 export const EMPTY_QUERY = createFilterQuery()

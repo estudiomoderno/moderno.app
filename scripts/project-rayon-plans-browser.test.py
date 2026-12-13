@@ -53,14 +53,14 @@ try:
 
             def route(request):
                 url = request.request.url
-                if url in responses:
+                if request.request.method not in ['GET', 'HEAD']:
+                    writes.append((request.request.method, url))
+                    request.abort()
+                elif url in responses:
                     status, body = responses[url]
                     external.append((url, status))
                     request.fulfill(status=status, body=body, content_type='text/plain; charset=utf-8')
                 elif not url.startswith(origin + '/'):
-                    request.abort()
-                elif request.request.method not in ['GET', 'HEAD']:
-                    writes.append(url)
                     request.abort()
                 else:
                     request.continue_()
@@ -79,8 +79,9 @@ try:
               state.projects.push({...structuredClone(state.projects[0]),id:9002,num:'PR-9002',name:'Otro proyecto ficticio'});
               const save=persistEditorCopy;let pending=true;
               persistEditorCopy=async()=>{if(pending){pending=false;throw Error('Fallo ficticio de la copia local.');}return save();};
-              projTab('planos');
+              render();
             }""")
+            page.locator('.studio-project-tools').get_by_role('tab', name='Planos', exact=True).click()
             start = page.locator('.studio-plans-empty')
             expect(start.get_by_role('button', name='Subir archivos', exact=True)).to_be_visible()
             start.get_by_role('button', name='Vincular plano de Rayon', exact=True).click()
@@ -146,13 +147,17 @@ try:
             expect(resources).to_have_count(0)
             page.evaluate("projectOpen(9001);projTab('planos');persistNow({sync:false})")
             expect(public).to_be_visible()
-            page.reload(wait_until='networkidle')
-            page.wait_for_function('window.ModernoProjectStudio && window.ModernoRayonPlans')
-            page.evaluate("""()=>{
-              if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
-              ESTUDIO_ID='fixture-rayon-study';_accessRole='admin';_accessLoading=false;
-              applySessionUI();showLogin(false);render();ModernoProjectStudio.refresh();
-            }""")
+
+            def reload_project():
+                page.reload(wait_until='networkidle')
+                page.wait_for_function('window.ModernoProjectStudio && window.ModernoRayonPlans')
+                page.evaluate("""()=>{
+                  if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
+                  ESTUDIO_ID='fixture-rayon-study';_accessRole='admin';_accessLoading=false;
+                  applySessionUI();showLogin(false);render();ModernoProjectStudio.refresh();
+                }""")
+
+            reload_project()
             expect(public).to_be_visible()
             original_id = public.get_attribute('data-rayon-resource')
             public.get_by_role('button', name='Opciones de Planta de prueba', exact=True).click()
@@ -168,10 +173,18 @@ try:
             changed.get_by_role('button', name='Opciones de Plano actualizado', exact=True).click()
             page.get_by_role('menuitem', name='Desvincular', exact=True).click()
             unlink = page.get_by_role('alertdialog', name='Desvincular plano de Rayon', exact=True)
+            expect(unlink.get_by_text('El modelo seguirá en Rayon.', exact=False)).to_be_visible()
+            unlink.get_by_role('button', name='Cancelar', exact=True).click()
+            expect(unlink).to_have_count(0)
+            expect(changed).to_be_visible()
+            changed.get_by_role('button', name='Opciones de Plano actualizado', exact=True).click()
+            page.get_by_role('menuitem', name='Desvincular', exact=True).click()
             unlink.get_by_role('button', name='Desvincular plano', exact=True).click()
             expect(unlink).to_have_count(0)
             expect(changed).to_have_count(0)
+            reload_project()
             expect(generic).to_be_visible()
+            expect(changed).to_have_count(0)
             assert external == [(public_url, 200), (private_url, 200), (private_url, 403), (private_url, 404)]
             assert not writes and not errors, (writes, errors)
             context.close()

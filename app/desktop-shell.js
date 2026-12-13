@@ -142,6 +142,7 @@ var ModernoDesktopShell=(()=>{
    }:null,
    commands:[
     {label:'Perfil',run:()=>userModal()},
+    {label:'Integraciones',current:settingsActive()&&window.SettingsUI?.currentSection?.()==='integraciones',run:()=>SettingsUI.open('integraciones')},
     ...(_accessRole==='admin'?[{label:'Facturación',run:()=>SettingsUI.open('facturacion')}]:[]),
     {label:'Ajustes',run:()=>SettingsUI.open('preferencias')},
     {label:'Notificaciones',run:()=>notifModal()},

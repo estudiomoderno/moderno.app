@@ -10,7 +10,7 @@ test('ASCII DXF is parsed locally with layers and supported geometry',()=>{
 });
 
 test('CAD formats are identified without changing stored file objects',()=>{
- const dxf={name:'planta.DXF',data:'private'},dwg={name:'modelo.dwg',data:'private'},before=JSON.stringify([dxf,dwg]);assert.equal(docs.type(dxf),'application/dxf');assert.equal(docs.type(dwg),'application/vnd.dwg');assert.equal(JSON.stringify([dxf,dwg]),before);assert.match(docs.action({id:1,files:[dxf]},0),/Abrir visor/);
+ const dxf={name:'planta.DXF',type:'application/x-autocad',data:'private'},dwg={name:'modelo.dwg',data:'private'},before=JSON.stringify([dxf,dwg]);assert.equal(docs.type(dxf),'application/dxf');assert.equal(docs.type(dwg),'application/vnd.dwg');assert.equal(JSON.stringify([dxf,dwg]),before);assert.match(docs.action({id:1,files:[dxf]},0),/Abrir visor/);
 });
 
 test('binary and empty DXF fail with explicit compatibility errors',()=>{

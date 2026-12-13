@@ -100,6 +100,7 @@ lucide-react/dist/esm/icons/arrow-up-right.mjs:
 lucide-react/dist/esm/icons/arrow-up.mjs:
 lucide-react/dist/esm/icons/bell.mjs:
 lucide-react/dist/esm/icons/bold.mjs:
+lucide-react/dist/esm/icons/box.mjs:
 lucide-react/dist/esm/icons/calendar-days.mjs:
 lucide-react/dist/esm/icons/calendar.mjs:
 lucide-react/dist/esm/icons/camera.mjs:
@@ -116,6 +117,7 @@ lucide-react/dist/esm/icons/circle-check.mjs:
 lucide-react/dist/esm/icons/circle-dot.mjs:
 lucide-react/dist/esm/icons/circle-plus.mjs:
 lucide-react/dist/esm/icons/circle-user.mjs:
+lucide-react/dist/esm/icons/circuit-board.mjs:
 lucide-react/dist/esm/icons/clipboard-list.mjs:
 lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
@@ -161,7 +163,9 @@ lucide-react/dist/esm/icons/list.mjs:
 lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/lock.mjs:
 lucide-react/dist/esm/icons/log-out.mjs:
+lucide-react/dist/esm/icons/mail-plus.mjs:
 lucide-react/dist/esm/icons/mail-x.mjs:
+lucide-react/dist/esm/icons/mail.mjs:
 lucide-react/dist/esm/icons/map-pin.mjs:
 lucide-react/dist/esm/icons/map.mjs:
 lucide-react/dist/esm/icons/maximize.mjs:
@@ -180,6 +184,7 @@ lucide-react/dist/esm/icons/pencil-line.mjs:
 lucide-react/dist/esm/icons/pencil.mjs:
 lucide-react/dist/esm/icons/pin.mjs:
 lucide-react/dist/esm/icons/pin-off.mjs:
+lucide-react/dist/esm/icons/plug-zap.mjs:
 lucide-react/dist/esm/icons/plus.mjs:
 lucide-react/dist/esm/icons/printer.mjs:
 lucide-react/dist/esm/icons/receipt-text.mjs:
@@ -196,6 +201,7 @@ lucide-react/dist/esm/icons/shield-check.mjs:
 lucide-react/dist/esm/icons/shopping-cart.mjs:
 lucide-react/dist/esm/icons/signpost.mjs:
 lucide-react/dist/esm/icons/sliders-horizontal.mjs:
+lucide-react/dist/esm/icons/sparkles.mjs:
 lucide-react/dist/esm/icons/sticky-note.mjs:
 lucide-react/dist/esm/icons/stretch-horizontal.mjs:
 lucide-react/dist/esm/icons/sun.mjs:

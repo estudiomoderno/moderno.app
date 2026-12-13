@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source not "./licensed/project-finance-chat";
+@source not "./licensed/integrations-source";
 @import "tw-animate-css";
 @import "sonner/dist/styles.css";
 @import "./vendor/reui/theme.css";
