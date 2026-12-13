@@ -23,6 +23,7 @@
 @source "./licensed/account-*.ts";
 @source "./licensed/account-*.tsx";
 @source "./licensed/integrations-gallery.tsx";
+@source "./licensed/team-upgrade/*.tsx";
 @source "./shopping-delete.tsx";
 @source "./mail-delete.tsx";
 @source "./mail-emoji.tsx";

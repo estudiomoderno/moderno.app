@@ -28,6 +28,11 @@
   }
   const invoiceLink=value=>verifiedUrl(value,['invoice.stripe.com','pay.stripe.com'],/^\/(?:i|invoice)\//);
 
+  function canOfferTeamUpgrade(overview){
+    return !!overview&&!overview.loading&&!overview.error&&!overview.review_required&&overview.return_status!=='pending'&&
+      (overview.state==='free'||overview.state==='paid')&&overview.entitlements?.collaboration===false;
+  }
+
   function details(result){
     if(!result||typeof result!=='object')return {};
     const data={
@@ -60,7 +65,7 @@
       entry.checkoutAllowed=overview.checkout_available===true;
       entry.portalAllowed=overview.portal_available===true;
       entry.view={...overview,checkout_available:false,portal_available:false,change_available:false,
-        loading:false,return_status:entry.returnStatus,details_loading:['free','trial','paid'].includes(overview.state)};
+        loading:false,return_status:entry.returnStatus,details_loading:!entry.overviewOnly&&['free','trial','paid'].includes(overview.state)};
       publish(entry);
     }
     async function readDetails(entry,ticket){
@@ -86,7 +91,7 @@
         if(error)throw error;
         publishOverview(entry,data);
         if(entry.view.details_loading)await readDetails(entry,ticket);
-        if(current(entry)&&entry.read===ticket&&entry.returnStatus==='pending'&&entry.view.state!=='paid'&&entry.polls++<3){
+        if(current(entry)&&entry.read===ticket&&!entry.overviewOnly&&entry.returnStatus==='pending'&&entry.view.state!=='paid'&&entry.polls++<3){
           defer(()=>{if(current(entry)&&entry.read===ticket&&!entry.busy)load(entry,true);},2500);
         }
       }catch{
@@ -96,12 +101,12 @@
         }
       }
     }
-    function view(study,identity){
+    function view(study,identity,{overviewOnly=false}={}){
       if(!study||!identity){leave();return undefined;}
-      if(active?.study!==study||active?.identity!==identity){
+      if(active?.study!==study||active?.identity!==identity||active?.overviewOnly!==overviewOnly){
         leave();
         const marker=new URLSearchParams(search()).get('billing');
-        const entry={study,identity,polls:0,read:0,busy:false,returnStatus:Object.hasOwn(returns,marker)?returns[marker]:undefined,view:{loading:true}};
+        const entry={study,identity,overviewOnly,polls:0,read:0,busy:false,returnStatus:Object.hasOwn(returns,marker)?returns[marker]:undefined,view:{loading:true}};
         active=entry;
         Promise.resolve().then(()=>{if(current(entry))load(entry);});
       }
@@ -111,8 +116,8 @@
     function reload(){if(active&&!active.busy)return load(active);}
     async function act(action,study,identity){
       const entry=active;
-      if(!entry||entry.study!==study||entry.identity!==identity||entry.busy||entry.view.loading||entry.view.error){
-        throw Error('Vuelve a abrir Facturación y repite la acción.');
+      if(!entry||entry.overviewOnly||entry.study!==study||entry.identity!==identity||entry.busy||entry.view.loading||entry.view.error){
+        throw Error('Vuelve a abrir Plan y repite la acción.');
       }
       const type=action?.type;
       const legal=(type==='start_trial'&&entry.view.state==='free'&&entry.view.trial?.available===true)||
@@ -153,5 +158,5 @@
     return {view,leave,reload,act};
   }
 
-  return {isSandbox,hostedUrl,create};
+  return {isSandbox,hostedUrl,canOfferTeamUpgrade,create};
 });

@@ -63,6 +63,17 @@ var ModernoDesktopShell=(()=>{
   return titles[state.view]||officeLinks().find(({view})=>view===state.view)?.label||workspaceRoutes.find(([view])=>view===state.view)?.[1]||
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';
  }
+ function accountCommands(){
+  const sections=[['cuenta','Perfil'],['preferencias','Preferencias'],['estudio','Estudio'],
+   ['impuestos','Ajustes'],['facturacion','Plan'],['equipo','Team'],['integraciones','Integraciones']];
+  const current=settingsActive()&&window.SettingsUI?.currentSection?.();
+  return [
+   ...sections.filter(([id])=>_accessRole==='admin'||['cuenta','preferencias','integraciones'].includes(id))
+    .map(([id,label])=>({id,label,current:current===id,run:()=>SettingsUI.open(id)})),
+   {id:'notifications',label:'Notificaciones',run:()=>notifModal()},
+   {id:'logout',label:'Cerrar sesión',run:()=>sbLogout()},
+  ];
+ }
  function sections(items){
   return items.filter(([view])=>view==='informes'?financeRoute():allowed(view)).map(([view,label])=>({
    view,label,current:view==='informes'?finance.has(state.view):view===state.view||(view==='proyectos'&&projectView()),
@@ -140,14 +151,7 @@ var ModernoDesktopShell=(()=>{
    account:account(),listProjects:allowed('proyectos')?{
     view:'proyectos',label:'Ver todos los proyectos',current:state.view==='proyectos',href:ModernoRouter.path({view:'proyectos'}),
    }:null,
-   commands:[
-    {label:'Perfil',run:()=>userModal()},
-    {label:'Integraciones',current:settingsActive()&&window.SettingsUI?.currentSection?.()==='integraciones',run:()=>SettingsUI.open('integraciones')},
-    ...(_accessRole==='admin'?[{label:'Facturación',run:()=>SettingsUI.open('facturacion')}]:[]),
-    {label:'Ajustes',run:()=>SettingsUI.open('preferencias')},
-    {label:'Notificaciones',run:()=>notifModal()},
-    {label:'Cerrar sesión',run:()=>sbLogout()},
-   ],
+   commands:accountCommands(),
    navigate,openProject,mountContent,
   };
  }

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CircleAlertIcon, ImageIcon, PlusIcon, UploadIcon, XIcon } from 'lucide-react'
 import { accountTeamLayouts } from './licensed/account-team-layouts'
 import { SettingRow } from './licensed/account-team-setting-row'
+import { TeamUpgrade } from './licensed/team-upgrade/team-upgrade'
 import { SaveFailureAlert } from './save-failure-alert'
 import { SettingsPhoneField } from './settings-phone-field'
 import { SettingsTeamGrid, type TeamActions, type TeamSnapshot } from './settings-team-grid'
@@ -37,6 +38,7 @@ type Props = {
   studioAction: (action: StudioAction, workspaceId?: string) => void
   team?: TeamSnapshot
   teamActions?: TeamActions
+  showTeamPlans?: () => void
   container?: HTMLElement
 }
 
@@ -168,6 +170,8 @@ function Study(props: Props) {
 
 export function StudyTeamSettings(props: Props) {
   if (props.page === 'estudio') return <Study {...props} />
-  if (props.team && props.teamActions) return <SettingsTeamGrid team={props.team} actions={props.teamActions} container={props.container} />
-  return null
+  return <div className="space-y-4">
+    {props.showTeamPlans && <TeamUpgrade onPlans={props.showTeamPlans} container={props.container} />}
+    {props.team && props.teamActions && <SettingsTeamGrid team={props.team} actions={props.teamActions} container={props.container} />}
+  </div>
 }

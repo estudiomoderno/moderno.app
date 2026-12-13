@@ -594,7 +594,7 @@ try:
    if width>=1100:
     contrast_navigation(page)
     page.get_by_role('button',name='Perfil').click()
-    page.get_by_role('menuitem',name='Facturación',exact=True).click()
+    page.get_by_role('menuitem',name='Plan',exact=True).click()
     page.evaluate("SettingsUI.open('cuenta')")
     assert page.evaluate('state.view')=='ajustes'
     assert page.locator('#desktop-header').count()==1

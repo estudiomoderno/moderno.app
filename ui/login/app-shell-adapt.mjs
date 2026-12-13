@@ -202,7 +202,7 @@ export function ProjectSidebar({ workspace, navigation, run, onBack, mobileProps
 
 function adaptAccount(source) {
   const account = source.slice(source.indexOf('function AccountMenu()'), source.indexOf('// One run in the deployment list.'));
-  return `import { PlugIcon, SettingsIcon } from "lucide-react"
+  return `import { BellIcon, Building2Icon, CreditCardIcon, LogOutIcon, PlugIcon, SettingsIcon, SlidersHorizontalIcon, UserIcon, UsersRoundIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -214,10 +214,36 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
-import { type RunAction, type Workspace } from "@/moderno-workspace"
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+import { type AccountCommand, type RunAction, type Workspace } from "@/moderno-workspace"
 
-` + account.replace('function AccountMenu()', 'export function AccountMenu({ account, commands, run, compact = true }: { account: Workspace["account"]; commands: Workspace["commands"]; run: RunAction; compact?: boolean })')
+const accountIcons = {
+  cuenta: UserIcon, preferencias: SlidersHorizontalIcon, estudio: Building2Icon,
+  impuestos: SettingsIcon, facturacion: CreditCardIcon, equipo: UsersRoundIcon,
+  integraciones: PlugIcon, notifications: BellIcon, logout: LogOutIcon,
+}
+
+function CommandItem({ command, run }: { command: AccountCommand; run: RunAction }) {
+  const Icon = accountIcons[command.id]
+  return <DropdownMenuItem aria-current={command.current ? "page" : undefined} onClick={() => run(command.run)}>
+    <Icon aria-hidden="true" />
+    {command.label}
+  </DropdownMenuItem>
+}
+
+function utilityCommand(command: AccountCommand) {
+  return command.id === "notifications" || command.id === "logout"
+}
+
+` + between(account, '<DropdownMenuItem>', '</DropdownMenuGroup>', `{commands.filter(command => !utilityCommand(command)).map(command => (
+                <CommandItem key={command.id} command={command} run={run} />
+              ))}
+            `)
+    .replace(/<DropdownMenuItem>[\s\S]*?<\/DropdownMenuItem>/, `{commands.filter(utilityCommand).map(command => (
+                <CommandItem key={command.id} command={command} run={run} />
+              ))}`)
+    .replace('function AccountMenu() {', 'export function AccountMenu({ account, commands, run, compact = true }: { account: Workspace["account"]; commands: Workspace["commands"]; run: RunAction; compact?: boolean }) {\n  const { isMobile } = useSidebar()')
+    .replace('<DropdownMenuContent side="right" align="end">', '<DropdownMenuContent side={isMobile ? "top" : "right"} align={isMobile ? "start" : "end"}>')
     .replace('size="lg"', 'size="lg" aria-label="Perfil"')
     .replace('<Avatar>', '<Avatar className={compact ? "group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:shrink-0" : undefined}>')
     .replace('<AvatarImage src="https://github.com/shadcn.png" alt="" />', '<AvatarImage src={account.avatar || undefined} alt="" />')
@@ -225,24 +251,7 @@ import { type RunAction, type Workspace } from "@/moderno-workspace"
     .replaceAll('Nadia Rahman', '{account.name}')
     .replace('nadia@reui.io', '{account.email}')
     .replace('className="grid min-w-0 flex-1 text-left leading-tight"', 'className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden"')
-    .replace('className="ml-auto opacity-60"', 'className="ml-auto opacity-60 group-data-[collapsible=icon]:hidden"')
-    .replace(/<DropdownMenuItem>([\s\S]*?)<\/DropdownMenuItem>/g, item => {
-      const labels = { Profile: 'Perfil', Billing: 'Facturación', Notifications: 'Notificaciones', 'Sign out': 'Cerrar sesión' };
-      const [original, label] = Object.entries(labels).find(([name]) => item.includes('\n                ' + name + '\n')) ?? [];
-      if (!original) throw Error('Cambió el perfil de ReUI');
-      const control = item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "' + label + '"); if (action) run(action.run) }}>')
-        .replace('\n                ' + original + '\n', '\n                ' + label + '\n')
-        .replace(/                <DropdownMenuShortcut>.*<\/DropdownMenuShortcut>\n/, '');
-      if (original === 'Profile') return control + `
-              {commands.filter(command => command.label === "Integraciones").map(command => (
-                <DropdownMenuItem key={command.label} aria-current={command.current ? "page" : undefined} onClick={() => run(command.run)}>
-                  <PlugIcon aria-hidden="true" />
-                  {command.label}
-                </DropdownMenuItem>
-              ))}`;
-      if (original !== 'Billing') return control;
-      return '{commands.some(command => command.label === "Facturación") && (' + control + ')}\n              <DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "Ajustes"); if (action) run(action.run) }}>\n                <SettingsIcon aria-hidden="true" />\n                Ajustes\n              </DropdownMenuItem>';
-    });
+    .replace('className="ml-auto opacity-60"', 'className="ml-auto opacity-60 group-data-[collapsible=icon]:hidden"');
 }
 
 function adaptMain(source) {

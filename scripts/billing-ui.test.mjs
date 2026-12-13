@@ -46,6 +46,30 @@ test('the first open reads a Free account and neither opens nor creates a Checko
   assert.deepEqual(navigations,[]);
 });
 
+test('Team waits for an explicit collaboration entitlement and reads only the overview', async()=>{
+  const individual={...free,entitlements:{collaboration:false}};
+  assert.equal(Billing.canOfferTeamUpgrade(individual),true);
+  assert.equal(Billing.canOfferTeamUpgrade({...individual,state:'paid',plan:'profesional'}),true);
+  for(const overview of [undefined,free,{...individual,loading:true},{...individual,error:'Timeout'},
+    {...individual,review_required:true},{...individual,return_status:'pending'},
+    {...individual,state:'pilot'},{...individual,state:'owner'},{...individual,state:'trial'},
+    {...individual,state:'paid',plan:'estudio',entitlements:{collaboration:true}}]){
+    assert.equal(Billing.canOfferTeamUpgrade(overview),false);
+  }
+  const {model,rpcCalls,edgeCalls,navigations}=fixture(individual);
+  const team={overviewOnly:true};
+  assert.equal(model.view('study-a','admin-a',team).loading,true);
+  await settled();
+  assert.equal(Billing.canOfferTeamUpgrade(model.view('study-a','admin-a',team)),true);
+  await assert.rejects(model.act({type:'start_trial'},'study-a','admin-a'));
+  assert.deepEqual(rpcCalls,[{name:'app_billing_overview',args:{p_estudio:'study-a'}}]);
+  assert.deepEqual(edgeCalls,[]);
+  assert.deepEqual(navigations,[]);
+  assert.equal(model.view('study-a','admin-a').loading,true);
+  await settled();
+  assert.deepEqual(edgeCalls,[{name:'billing-portal',body:{studioId:'study-a',action:'details'}}]);
+});
+
 test('trial starts in Supabase even with the sandbox unavailable and never opens Checkout',async()=>{
   const {model,rpcCalls,edgeCalls,navigations,disableEdge}=fixture();
   disableEdge();

@@ -50,6 +50,13 @@ export type Project = {
   title: string;
 };
 
+export type AccountCommand = {
+  id: 'cuenta' | 'preferencias' | 'estudio' | 'impuestos' | 'facturacion' | 'equipo' | 'integraciones' | 'notifications' | 'logout';
+  label: string;
+  current?: boolean;
+  run: () => void;
+};
+
 export type ProjectSearch = {
   scope: string;
   rows: (query: string) => ProjectRow[];
@@ -74,7 +81,7 @@ export type Workspace = {
   officeTrail?: OfficeCrumb[];
   navigateCrumb: (view: string) => void;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
-  commands: { label: string; current?: boolean; run: () => void }[];
+  commands: AccountCommand[];
   listProjects: (Route & { href: string }) | null;
   navigate: (view: string) => void;
   openProject: (id: string) => void;
