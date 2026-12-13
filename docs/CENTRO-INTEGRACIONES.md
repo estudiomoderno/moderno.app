@@ -81,3 +81,11 @@ La autorización personal dura la sesión del navegador y utiliza `drive.file`. 
 `python3 scripts/google-drive-browser.test.py` recorre en Chromium 1440 y 390 px la conexión, el rechazo de otra unidad, la vinculación, la apertura, el duplicado, la desvinculación, la conservación del original y la desaparición del estado conectado tras revocar. La app y su navegador son reales; OAuth, Picker, Drive y la sesión de Moderno usan respuestas ficticias. Falta repetir con Google y Supabase de Prueba accesibles. Se verificó el proyecto Supabase aislado y la existencia de las RPC de Gmail y Apple Calendar mediante el conector. El acceso HTTP local desde Cloud al proyecto devolvió 403 en el proxy y la configuración publicada del entorno rechazó la ampliación de red desde esta sesión.
 
 La reversión en pruebas consiste en retirar las variables de Drive y volver al commit anterior. Los documentos originales permanecen en Drive. Las referencias nuevas se pueden retirar individualmente desde Documentos.
+
+### Evidencia adicional del candidato
+
+- La suite de Node pasó. La prueba de navegador de Ajustes confirmó en 1440 y 820 px la desconexión de Gmail con error recuperable y desaparición del estado, y la emisión y revocación del enlace de Apple Calendar. La ejecución usó sesiones y respuestas ficticias.
+- Compras pasó en 1440, 768, 390 y 320 px. El recorrido de importación web desde una URL ficticia comprobó la revisión y el guardado en la lista mediante un transporte simulado. La función `product-clipper` está instalada en el Supabase de Prueba. Falta probar su esquema y la pasarela desde el navegador con datos ficticios.
+- Agenda comprobó en escritorio la acción que abre el número internacional de WhatsApp. La ejecución completa se interrumpió al cambiar de tamaño. No se envió un mensaje.
+- Planos pasó las pruebas de lectura local CAD de Node. La suite amplia de navegador quedó incompleta en cambios de vista DWG tanto en el candidato como en una ejecución sobre la revisión base, en pasos distintos. El recorrido de Rayon sí pasó en escritorio y tablet.
+- El Secretario recorrió consultas y navegación con el transporte de OpenAI interceptado. La prueba amplia excedió el tiempo de espera al mostrar una respuesta completa. Supabase de Prueba tiene instaladas las funciones de Secretario. Falta verificar una llamada real de prueba.
