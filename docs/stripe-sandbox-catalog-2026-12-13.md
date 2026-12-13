@@ -51,6 +51,24 @@ Configuración predeterminada existente de sandbox: `bpc_1UF9gDDMoeLRgGbPcmqsLAl
 - **No modificada** en esta operación.
 - **No se ha verificado el envío automático de facturas por email** ni la configuración de identidad fiscal, logo, numeración, términos y condiciones; no confundir la emisión automática de facturas en Billing con los correos automáticos de Stripe.
 
+## Portal propio creado y verificado (fase 2, 13-12-2026)
+
+- **Nueva configuración dedicada de sandbox**: `bpc_1UmB11DMoeLRgGbPUaxpA4ry`.
+- Nombre: `Moderno.app - Portal suscripciones prueba 2026`, `livemode=false`, `active=true`, `is_default=false`.
+- `invoice_history.enabled=true`, `payment_method_update.enabled=true`, actualización de nombre/correo/dirección/teléfono/identificación fiscal habilitada.
+- `subscription_cancel.enabled=true`, cancelación **al final del periodo** y sin prorrateo; recopilar razón de baja.
+- `subscription_update.enabled=false`, porque el backend de derechos y la lógica de cambio de plan todavía no están implementados. Activar solo después de probar sincronización.
+- No se ha modificado la configuración predeterminada `bpc_1UF9gDDMoeLRgGbPcmqsLAl0`. La URL de retorno, privacidad y términos deben fijarse para el **dominio de Moderno Prueba** validado; no introducir la URL de producción por error.
+- El conector de Stripe no expone en este contexto una API para leer/escribir la configuración general del envío de emails de facturas o Smart Retries. **Estos ajustes siguen pendientes de comprobación y pruebas**; no afirmar que están activados ni que se envían correos.
+
+## Diagnóstico de base de datos de pruebas
+
+- Proyecto de Supabase **solo pruebas**: `moderno-pruebas` (`chsilowzrtumbcofspwv`). Consultas **solo lectura**.
+- `public.estudios`: `id uuid`, `nombre text`, `created_at timestamptz`.
+- `public.miembros`: `user_id uuid`, `estudio_id uuid`, `rol text`, `created_at timestamptz`.
+- **No se detectaron tablas de suscripción/pagos Stripe** en `public` ni `billing`. Revisar migraciones y RLS antes de crear tablas nuevas; no deducir permisos de `rol` sin leer las políticas existentes.
+- **Tarea GitHub #339**: https://github.com/estudiomoderno/moderno.app/issues/339 — integración y tests en Moderno Prueba con Codex, sin cambios de producción.
+
 ## Siguientes tareas para Moderno Prueba
 
 1. Crear tablas, relaciones y RLS de suscripciones/derechos/capacidad por estudio en **Supabase Prueba**; auditoría de permisos e idempotencia.
