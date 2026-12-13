@@ -20,6 +20,7 @@ const result = await build({
     'react-dom': path.dirname(requireProfile.resolve('react-dom/package.json')),
     recharts: path.dirname(requireSummary.resolve('recharts/package.json')),
     '@/app/(create)/components/icon-placeholder': path.join(profile, 'icon-placeholder.tsx'),
+    '@/registry/bases/base/ui/button': path.join(profile, 'vendor/reui/button.tsx'),
     '@/registry/bases/base/ui/separator': path.join(profile, 'vendor/reui/separator.tsx'),
   },
   banner: { js: '/*! ReUI Pro Dashboard 7 and Cashflow Trend (licensed), ReUI and shadcn/ui (MIT). Dependency licenses: /brand/finance-summary/LICENSES.txt. */' },

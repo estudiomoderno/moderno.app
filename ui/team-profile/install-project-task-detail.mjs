@@ -57,7 +57,9 @@ await save('delete-task.tsx', aliases(warning)
 const row = original('editable-detail-row.tsx', '90d25ed5c487b64f12713094eb1d337346c358be476d8b5021e0467a67faef41');
 await save('editable-detail-row.tsx', aliases(row)
   .replaceAll('Edit ${label}', 'Editar ${label}').replaceAll('Discard ${label}', 'Cancelar ${label}')
-  .replaceAll('Saving ${label}', 'Guardando ${label}').replaceAll('Save ${label}', 'Guardar ${label}'));
+  .replace('aria-label={saving ? `Saving ${label}` : `Save ${label}`}', 'aria-label={`Guardar ${label}`}')
+  .replace(/\{saving \? \(\s*<Spinner[^>]+\/>\s*\) : \(\s*(<IconPlaceholder[\s\S]*?\/>)\s*\)\}/, '$1')
+  .replace('import { Spinner } from "../../vendor/reui/spinner"\n', ''));
 
 const sheet = original('ticket-details-sheet.tsx', 'ac0b3b8cf8e7f3ff918900cb85b0a86aca842555ed72e8bd438d4bc8a7b9793b');
 const between = (start, end) => sheet.slice(sheet.indexOf(start), sheet.indexOf(end, sheet.indexOf(start)));
@@ -70,7 +72,8 @@ const shell = sheet.slice(sheet.indexOf('  return (\n    <TooltipProvider delay=
   .replace('Close sheet', 'Cerrar detalle').replace('Review and edit ticket details.', 'Consulta y edita los datos de la tarea.')
   .replace(/(<div className="flex min-h-full flex-col px-2 pt-2 pb-6">)[\s\S]*?(\n              <\/div>\n            <\/ScrollArea>)/, '$1{children}$2')
   .replace('disabled={!hasEditingRows || isSaving}', 'disabled={!canSave || isSaving}')
-  .replace('{isSaving ? "Saving" : "Save changes"}', '{isSaving ? "Guardando…" : saveLabel}')
+  .replace('{isSaving ? <Spinner className="size-4" /> : null}', '')
+  .replace('{isSaving ? "Saving" : "Save changes"}', '{saveLabel}')
   .replace('                      Close', '                      Cerrar');
 
 const controls = [
@@ -119,7 +122,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Spinner } from "@/components/ui/spinner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
 import { PRIORITY_OPTIONS, STATUS_OPTIONS, type TicketDetailsValue, type SupportMember, type TicketSelectOption } from "../../project-task-detail-data"

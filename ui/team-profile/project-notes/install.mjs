@@ -136,8 +136,7 @@ for(const [file,original] of Object.entries(rich)){
    .replace('  editor,\n  editable,','  editor, title, save, readOnly,\n  editable,')
    .replace('{DOCUMENT_META.title}','{title}').replace('{DOCUMENT_META.kind}','Documento')
    .replace('{edited ? "just now" : EDITED_ON}','{edited ? "en esta sesión" : "anteriormente"}').replace('Edited {edited','Editado {edited')
-   .replace('{saveState === "saving" ? "Saving…" : "Saved"}','{{saving:"Guardando…",saved:"Guardado",pending:"Cambios pendientes",error:"Error de guardado"}[saveState]}')
-   .replace(/            <span className="inline-flex items-center gap-1\.5">\n              <Dot \/>\n              <span aria-live="polite">[\s\S]*?\n            <\/span>/,'')
+   .replace(/ {12}<span className="inline-flex items-center gap-1\.5">\n {14}<Dot \/>\n {14}<span aria-live="polite">[\s\S]*?\n {14}<\/span>\n {12}<\/span>\n/,'')
    .replace(/      \{\/\* One reveal[\s\S]*?      <DocumentActions/, '      <DocumentActions')
    .replace('        onEditableChange={onEditableChange}','        onEditableChange={next => { if (!readOnly) onEditableChange(next) }}')
    .replace('View only','Solo lectura');

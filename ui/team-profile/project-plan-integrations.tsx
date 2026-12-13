@@ -14,7 +14,7 @@ const providers = [
 
 // ReUI Base Nova c-item-11. The demo content is replaced with the two plan providers.
 // https://reui.io/r/base-nova/c-item-11.json · SHA-256: 4be1997087941964bb31c3e359bb1b5f71790468189be9c2e2118e3c7bcb0bed
-function PlanIntegrationOptions() {
+function PlanIntegrationOptions({ onRayon }: { onRayon?: () => void }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-2">
       <div className="text-muted-foreground flex items-center gap-3 text-xs">
@@ -31,11 +31,13 @@ function PlanIntegrationOptions() {
               </ItemMedia>
             )}
             <ItemContent className="min-w-0 @min-[290px]:grow-0 @min-[290px]:basis-[max-content]">
-              <ItemTitle>{provider.name}</ItemTitle>
+                <ItemTitle>{provider.name}</ItemTitle>
               <ItemDescription>{provider.description}</ItemDescription>
             </ItemContent>
             <ItemActions className="ml-auto">
-              <Button variant="outline" size="sm" disabled aria-label={"Vincular " + provider.name}>
+              <Button variant="outline" size="sm" disabled={provider.name !== "Rayon Design" || !onRayon}
+                onClick={provider.name === "Rayon Design" ? onRayon : undefined}
+                aria-label={provider.name === "Rayon Design" ? "Vincular plano de Rayon" : "Vincular " + provider.name}>
                 Vincular
               </Button>
             </ItemActions>
@@ -46,20 +48,23 @@ function PlanIntegrationOptions() {
   )
 }
 
-export function ProjectPlansStart({ onUpload }: { onUpload: (files: File[]) => void }) {
+export function ProjectPlansStart({ onUpload, onRayon, showIntegrations = true }: {
+  onUpload: (files: File[]) => void;
+  onRayon?: () => void;
+  showIntegrations?: boolean;
+}) {
   return (
     <div className="mx-auto w-full max-w-[30rem]" data-plan-start="">
       <ProjectPlansEmpty onUpload={onUpload} />
-      <div className="px-4 pb-4">
-        <PlanIntegrationOptions />
-      </div>
+      {showIntegrations && <div className="px-4 pb-4"><PlanIntegrationOptions onRayon={onRayon} /></div>}
     </div>
   )
 }
 
-export function ProjectPlanAdd({ busy, onAdd, container }: {
+export function ProjectPlanAdd({ busy, onAdd, onRayon, container }: {
   busy: boolean;
   onAdd: (files: File[]) => void;
+  onRayon?: () => void;
   container: HTMLElement;
 }) {
   const [open, setOpen] = useState(false)
@@ -92,7 +97,7 @@ export function ProjectPlanAdd({ busy, onAdd, container }: {
             onAdd(files)
           }} />
         </div>
-        <PlanIntegrationOptions />
+        <PlanIntegrationOptions onRayon={onRayon ? () => { setOpen(false); queueMicrotask(onRayon) } : undefined} />
       </DialogContent>
     </Dialog>
   )

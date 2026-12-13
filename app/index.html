@@ -1007,7 +1007,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <link rel="stylesheet" href="/appearance-b.css?v=345">
 <link rel="stylesheet" href="/brand/identity.css?v=351">
 <link rel="stylesheet" href="/settings-ui.css?v=353">
-<link rel="stylesheet" href="/brand/tasks-identity.css?v=2012">
+<link rel="stylesheet" href="/brand/tasks-identity.css?v=2087">
 <link rel="stylesheet" href="/shopping-cards.css?v=365119">
 <link rel="stylesheet" href="/studio-login.css?v=2015">
 <script src="/team-invitation.js?v=202"></script>
@@ -1015,8 +1015,8 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/studio-password.js?v=2018"></script>
 <script src="/studio-login.js?v=2021" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
-<script src="/workflow-polish.js?v=2086"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
-<script src="/client-portal-site.js?v=365153"></script>
+<script src="/workflow-polish.js?v=2087"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
+<script src="/client-portal-site.js?v=2087"></script>
 <link rel="stylesheet" href="/client-portal-site.css?v=365153">
 <link rel="stylesheet" href="/home-dashboard.css?v=3640">
 <link rel="stylesheet" href="/home-map.css?v=365135">
@@ -1248,7 +1248,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/flow-recovery.js?v=331"></script>
 <script src="/router.js?v=2086"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
-<script src="/office-documents.js?v=2086"></script>
+<script src="/office-documents.js?v=2087"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -1257,28 +1257,28 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365134"></script>
-<script src="/project-management.js?v=1"></script>
+<script src="/project-management.js?v=2087"></script>
 <script src="/shopping-export.js?v=365113"></script>
 <script src="/plan-annotations.js?v=202.10"></script>
 <script src="/plan-editor.js?v=2044"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
-<script src="/project-documents.js?v=2066"></script>
-<script src="/plan-options.js?v=202.6"></script>
+<script src="/project-documents.js?v=2087"></script>
+<script src="/plan-options.js?v=2087"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
 <link rel="stylesheet" href="/plan-editor.css?v=202.23">
-<script src="/document-builder.js?v=3604"></script>
+<script src="/document-builder.js?v=3605"></script>
 <script src="/library-origin.js?v=3570"></script>
-<script src="/library-brands.js?v=2086"></script>
+<script src="/library-brands.js?v=2087"></script>
 <script src="/project-quotes.js?v=365137"></script>
 <script src="/quote-product-picker.js?v=2084"></script>
 <script src="/spec-audit.js?v=340"></script>
 <script src="/spec-master.js?v=2083"></script>
-<script src="/room-boards.js?v=342"></script>
+<script src="/room-boards.js?v=2087"></script>
 <script src="/purchase-logistics.js?v=344"></script>
 <script src="/dialog-access.js?v=345"></script>
-<script src="/workflow-help.js?v=345"></script>
+<script src="/workflow-help.js?v=2087"></script>
 <script src="/orders-dashboard.js?v=2086"></script><script src="/folder-automations.js?v=3651"></script>
 <script src="/product-operations.js?v=3626"></script>
 <script src="/purchase-finance.js?v=339"></script>
@@ -1291,8 +1291,8 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
-<script src="/product-clipper.js?v=2083"></script>
-<script src="/mail-connections.js?v=2086"></script>
+<script src="/product-clipper.js?v=2087"></script>
+<script src="/mail-connections.js?v=2087"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
 //
@@ -3823,7 +3823,7 @@ function cliWelcomeDefault(p){
 function cliWelSave(pid){
   const p=state.projects.find(x=>x.id===pid);
   p.cliWelcome=(document.getElementById("cliWelTa").value||"").trim();
-  state._welEdit=false; persistNow(); cloudFlush(); render(); toast("Bienvenida guardada \u2713");
+  state._welEdit=false; persistNow(); cloudFlush(); render();
 }
 function cliModeOf(r){ return (r.cliMode===undefined||r.cliMode===null||r.cliMode==="") ? "ver" : r.cliMode; }
 function cliItems(p, soloEnviados){
@@ -4548,6 +4548,7 @@ function render(){
   if(state.view!=='proyectos'||!window.ModernoProjectsOverview?.available()||!V.querySelector(':scope > #projects-overview'))V.innerHTML=r();
   window.ModernoOfficeDocuments?.refresh();
   window.ModernoDocumentEditor?.refresh();
+  window.ModernoProducts?.refresh();
   wire();
   if(state.view==='home')mountHomeMap();
   /* Main navigation supplies the entrance fade; project view changes retain their local motion. */
@@ -4574,9 +4575,10 @@ function obrasRetrasadas(){
 function notif(txt,view,arg){
   const history=state.notifs||=[];
   const owner=state.sessionUser?.id||meMail();
-  if(!history.some(n=>!n.read&&n.txt===txt&&n.view===view&&n.arg===arg&&n.owner===owner&&n.study===ESTUDIO_ID)){
+  if(!history.some(n=>!n.read&&n.txt===txt&&n.view===view&&n.arg===arg&&n.owner===owner&&n.study===ESTUDIO_ID&&!window.ModernoNotificationCenter?.legacyRead(n))){
     const now=new Date();
-    history.unshift({id:crypto.randomUUID(),txt,when:now.toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),ts:now.getTime(),read:false,view,arg,owner,study:ESTUDIO_ID});
+    history.unshift({id:crypto.randomUUID(),txt,when:now.toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),ts:now.getTime(),read:false,view,arg,owner,study:ESTUDIO_ID,
+      brand: state.brandFilter!=='all'?state.brandFilter:undefined});
     if(!state.portalAnon&&state.sessionUser)persistSoon();
   }
   notifBadge();
@@ -4648,8 +4650,8 @@ function vAjustes(){
         const raw = localStorage.getItem(LS_KEY);
         const kb = raw ? Math.round(raw.length/1024) : 0;
         return raw
-          ? `Guardado autom\u00e1tico <b>activo</b> en este navegador \u00b7 ~${kb} KB${_lastSave?" \u00b7 \u00faltima vez "+_lastSave.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):""}.${_saveErr?" <span style=\"color:var(--red-ink);font-weight:700\">\u26a0 El \u00faltimo guardado fall\u00f3 (\u00bfdemasiadas im\u00e1genes?).</span>":""} Consulta el estado de guardado para comprobar la nube y descargar copias pendientes.`
-          : "Guardado autom\u00e1tico activo: en cuanto toques algo, tus datos quedan guardados en este navegador entre sesiones. Exporta copias con frecuencia.";
+          ? `La copia de este navegador ocupa ~${kb} KB. Abre Sincronización para consultar la conexión y recuperar copias pendientes.`
+          : "Los cambios se conservan en este navegador entre sesiones. Exporta copias con frecuencia.";
       })()}</p>
       <div class="entry-col">
         <button class="entry pm-it" onclick="backupExport()">${ico("abajo")} Exportar copia de seguridad</button>
@@ -5496,6 +5498,9 @@ function wsNewTask(col,projs=state.projects.filter(p=>!p.tpl && p.status!=="Arch
   <button class="btn btn-dark" onclick="taskModal(+document.getElementById('wsP').value,-1,'${col}')">Continuar</button></div>`);
 }
 function vLibrary(){
+  return window.ModernoProducts?.available()?'<div data-product-library></div>':vLegacyLibrary();
+}
+function vLegacyLibrary(){
   const brandView=ModernoBrands.view();if(brandView!==null)return brandView;
   const q=(state.libQ||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const F = state.libF = state.libF||{cat:"",sup:"",min:"",max:""};
@@ -5620,13 +5625,17 @@ function lbNewCatGo(){
 let catImgTarget=null;
 function catImgPick(c){ catImgTarget=c; document.getElementById("catImgInp").click(); }
 function catRenameModal(c){
+  if(_accessRole!=='admin')return;
+  const label=ModernoDaily.escape(c);
+  const handle=ModernoDaily.escape(JSON.stringify(c));
   modal(`<h3>${ico("editar")} Renombrar categoría</h3>
-  <p style="font-size:12px;color:var(--ink-soft);margin-top:2px">Se actualizan todos los productos de «${c}» y su carpeta.</p>
-  <label>Nombre nuevo</label><input id="catRenInp" value="${c}" onkeydown="if(event.key==='Enter')catRenameGo('${c}')">
-  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="catRenameGo('${c}')">Guardar</button></div>`);
+  <p style="font-size:12px;color:var(--ink-soft);margin-top:2px">Se actualizan todos los productos de «${label}» y su carpeta.</p>
+  <label>Nombre nuevo</label><input id="catRenInp" value="${label}" onkeydown="if(event.key==='Enter')catRenameGo(${handle})">
+  <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="catRenameGo(${handle})">Guardar</button></div>`);
   const el=document.getElementById("catRenInp"); if(el){ el.focus(); el.select(); }
 }
 function catRenameGo(oldName){
+  if(_accessRole!=='admin')return;
   const el=document.getElementById("catRenInp");
   const n=(el&&el.value||"").trim();
   if(!n){ toast("Escribe el nombre nuevo"); return; }
@@ -5636,12 +5645,23 @@ function catRenameGo(oldName){
   state.library.forEach(x=>{ if((x.cat||"Otros")===oldName) x.cat=n; });
   if(state.customCats){ const i=state.customCats.indexOf(oldName); if(i>=0) state.customCats[i]=n; }
   if(state.catImgs && state.catImgs[oldName]){ state.catImgs[n]=state.catImgs[oldName]; delete state.catImgs[oldName]; }
+  if(state.account.libraryCategoryOrder)state.account.libraryCategoryOrder=state.account.libraryCategoryOrder.map(name=>name===oldName?n:name);
   if(state.libF && state.libF.cat===oldName) state.libF.cat=n;
   closeModal(); render(); toast("✓ Categoría renombrada: «"+oldName+"» → «"+n+"»");
 }
 function catImgLoad(inp){
-  const f=inp.files[0]; inp.value=""; if(!f||!catImgTarget) return;
-  fileUp(f).then(__u=>{ if(__u==null) return; (state.catImgs=state.catImgs||{})[catImgTarget]=__u; catImgTarget=null; render(); toast("🗂 Imagen de la carpeta actualizada"); });
+  const file=inp.files[0],name=catImgTarget;
+  inp.value="";catImgTarget=null;
+  if(file&&name)setLibraryCategoryImage(name,file);
+}
+async function setLibraryCategoryImage(name,file){
+  if(_accessRole!=='admin')return;
+  const owner=fileViewIdentity();
+  const image=await fileUp(file);
+  if(image==null||owner!==fileViewIdentity()||_accessRole!=='admin')return;
+  if(!(state.customCats||[]).includes(name)&&!state.library.some(product=>(product.cat||'Otros')===name))return;
+  state.catImgs={...state.catImgs,[name]:image};
+  persistSoon();render();
 }
 function libNewCatFolder(){
   const i=document.getElementById("libNewCatInp"); if(!i||!i.value.trim()) return;
@@ -5668,6 +5688,7 @@ function newLibraryId(){
 let lbImg="",libraryUploadDraft=null;
 function libEdit(i){
   const x = i>=0? state.library[i] : {name:"",url:"",sku:"",supplier:"",price:null,cost:null,unit:"ud",img:"",dims:"",material:"",color:""};
+  if(!x)return;
   lbImg = x.img||"";
   modal(`<h3>${i>=0?"Editar":"Añadir"} producto de biblioteca</h3>
   <label>URL de la tienda</label>
@@ -5703,7 +5724,7 @@ function libEdit(i){
   ${mgUI("lb", mgAuto(x))}
   <div class="modal-foot">${i>=0?`<button class="btn btn-ghost" onclick="closeModal();libUse(${i})">Usar en proyecto</button><button class="btn btn-ghost" onclick="WorkflowPolish.removeLibrary(${i})">Eliminar</button>`:''}<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
   <button class="btn btn-dark" onclick="libSave(${i})">Guardar</button></div>`);
-  libraryUploadDraft={form:document.getElementById("lbN"),pending:0};
+  libraryUploadDraft={form:document.getElementById("lbN"),pending:0,owner:fileViewIdentity(),product:x};
   unitSum("lbQty","lbP","lbU","lbSum","lbC");
 }
 function lbDrawThumb(){ const t=document.getElementById("lbThumb"); if(t) t.innerHTML = lbImg?`<img ${fileImageAttrs(lbImg)}>`:"🛋"; }
@@ -5802,6 +5823,10 @@ function productAmountsValid(priceId,costId,qtyId){
   toast('Revisa precio, coste y cantidad: deben ser números válidos, cero o mayores');return false;
 }
 function libSave(i){
+  const editor=libraryUploadDraft;
+  if(!editor?.form.isConnected||editor.owner!==fileViewIdentity()||(i>=0&&state.library[i]!==editor.product)){
+    toast('La ficha cambió. Vuelve a abrir el producto.');return;
+  }
   if(libraryUploadDraft?.pending){toast("Espera a que termine la imagen");return;}
   if(!productAmountsValid('lbP','lbC','lbQty'))return;
   if(document.getElementById("lbP").value.trim()===""){toast("Indica el precio comprobado; puedes escribir 0 si es gratuito");return;}
@@ -5814,26 +5839,41 @@ function libSave(i){
   if(x.cat==="Otros"){ const g=aiCategory(x.name+" "+x.url); if(g!=="Otros") x.cat=g; }
   if(i>=0){ x.id=state.library[i].id??newLibraryId(); state.library[i]=x;  }
   else { x.id=newLibraryId();state.library.push(x); }
-  closeModal(); render(); toast("🗃 Guardado en la biblioteca");
+  closeModal(); render();
 }
+function libraryAvailableProjects(){
+  if(!canView('proyecto')||_accessLoading||state.portalAnon)return [];
+  return state.projects.filter(p=>!p.tpl&&p.status!=='Archivado'&&(p.rooms||[]).some(room=>room.sections?.[0]));
+}
+let libraryProjectDraft=null;
 function libUse(i){
-  const x = state.library[i];
-  const projs = state.projects.filter(p=>!p.tpl && p.status!=="Archivado" && (p.rooms||[]).length);
-  modal(`<h3>＋ «${x.name}» en un proyecto</h3>
-  <label>Proyecto</label><select id="luP" onchange="luRooms()">${projs.map(p=>`<option value="${p.id}">${p.num} ${p.name}</option>`).join("")}</select>
-  <label>Lista</label><select id="luR"></select>
+  const product=state.library[i],projects=libraryAvailableProjects();
+  if(!product)return;
+  if(!projects.length){toast('Crea una lista de compra para usar este producto.');return;}
+  const E=ModernoDaily.escape;
+  modal(`<h3>Usar «${E(product.name)}» en un proyecto</h3>
+  <label for="luP">Proyecto</label><select id="luP" onchange="luRooms()">${projects.map(p=>`<option value="${E(p.id)}">${E(p.num)} ${E(p.name)}</option>`).join("")}</select>
+  <label for="luR">Lista</label><select id="luR"></select>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
   <button class="btn btn-dark" onclick="luAdd(${i})">Añadir a la lista</button></div>`);
-  window.luRooms = ()=>{ const p=state.projects.find(z=>z.id===+document.getElementById("luP").value);
-    document.getElementById("luR").innerHTML=(p.rooms||[]).map(r=>`<option value="${r.id}">${r.name}</option>`).join(""); };
+  libraryProjectDraft={product,owner:fileViewIdentity(),form:document.getElementById('luP')};
   luRooms();
 }
+function luRooms(){
+  const project=libraryAvailableProjects().find(p=>String(p.id)===document.getElementById('luP')?.value);
+  const select=document.getElementById('luR'),E=ModernoDaily.escape;
+  if(select)select.innerHTML=(project?.rooms||[]).filter(room=>room.sections?.[0]).map(room=>
+    `<option value="${E(room.id)}">${E(room.name)}</option>`).join('');
+}
 function luAdd(i){
-  const x = state.library[i];
-  const p = state.projects.find(z=>z.id===+document.getElementById("luP").value);
-  const r = p.rooms.find(z=>z.id===+document.getElementById("luR").value);
-  r.sections[0].items.push(ModernoSpec.fromProduct(x));
-  closeModal(); toast("＋ Añadido a "+r.name+" ("+p.num+")");
+  const context=libraryProjectDraft;
+  if(!context?.form.isConnected||context.owner!==fileViewIdentity()||context.product!==state.library[i])return;
+  const project=libraryAvailableProjects().find(p=>String(p.id)===context.form.value);
+  const room=project?.rooms.find(r=>String(r.id)===document.getElementById('luR')?.value);
+  if(!room?.sections?.[0]){toast('Elige una lista de compra disponible.');return;}
+  room.sections[0].items.push(ModernoSpec.fromProduct(context.product));
+  libraryProjectDraft=null;persistSoon();closeModal();
+  toast("＋ Añadido a "+room.name+" ("+project.num+")");
 }
 /* Orden natural por serie y número: CM-1, CM-2, … PR-1, PR-2 (prefijo alfabético, número ascendente) */
 function projSortKey(p){ const m=String(p.num||"").match(/^([A-Za-z0-9]+)[\s-]*(\d+)/); return m ? [m[1].toUpperCase(), +m[2]] : [String(p.num||"").toUpperCase(), Number.MAX_SAFE_INTEGER]; }
@@ -6257,6 +6297,7 @@ function vAgenda(){
   const {tabs,tab,shown}=agendaContactList();
   const multiWs = wsOrder.length>1;
   return `
+  <h1 class="page-title">Agenda</h1>
   <div class="contact-toolbar">
     <div class="pill-tabs contact-category-tabs" aria-label="Filtrar contactos">${tabs.map(x=>`<button class="${tab===x?'on':''}" aria-pressed="${tab===x}" onclick="WorkflowPolish.contact('${x}')">${contactCategoryIcon(x)}${x}</button>`).join("")}</div>
     <div class="agenda-search-group" role="search" aria-label="Buscar contactos">
@@ -6311,7 +6352,7 @@ function ventaEstimadaHtml(compact){
     ${V.rows.map(r=>`<div class="entry" style="background:var(--white);display:grid;grid-template-columns:minmax(160px,2fr) 1fr 1fr 1fr;gap:10px;cursor:pointer" onclick="state.projTab='fin';go('proyecto',${r.p.id})"><span style="min-width:0"><b style="font-size:12.5px">${r.p.num} ${r.p.name}</b>${r.p.client?`<br><small style="color:var(--ink-soft)">${r.p.client}</small>`:""}</span><span style="text-align:right">${fmt(r.facturado)}</span><span style="text-align:right;color:var(--ink-soft)">${fmt(r.previsto)}</span><b style="text-align:right">${fmt(r.total)}</b></div>`).join("")}
   </div>`:``);
 }
-function forecastCashflow(rows,visible,selected){
+function forecastCashflow(rows,visible,selected,selectedMonth){
   const years=[...new Set(rows.map(({h})=>financeChartDate(h.due).slice(0,4)).filter(Boolean))].sort();
   const options=[{value:"all",label:"Todo lo previsto"},...years.map(year=>({value:year,label:year}))];
   const period=options.find(option=>option.value===selected)||options[0];
@@ -6332,46 +6373,38 @@ function forecastCashflow(rows,visible,selected){
     byMonth.set(key,month);
     total+=amount;
   }
-  const months=[...byMonth.values()].sort((a,b)=>a.key.localeCompare(b.key)).map(month=>{
+  const keys=selectedMonth?[selectedMonth]:period.value==="all"?[...byMonth.keys()].sort():
+    Array.from({length:12},(_,index)=>period.value+"-"+String(index+1).padStart(2,"0"));
+  const months=keys.map(key=>{
+    const month=byMonth.get(key)||{key,inflow:0,count:0};
     const date=new Date(month.key+"-01T00:00:00Z");
     return {...month,label:monthLabel.format(date),caption:monthCaption.format(date)};
   });
-  return {displayed,cashflow:{period,options,months,total,undated}};
+  return {period,options,months,total,undated,selectedMonth};
 }
 function vPrevision(){
-  const hoy=WorkflowPolish.iso(new Date());
   const rows=[];
   byBrand((state.projects||[]).filter(p=>!p.tpl && p.status!=="Archivado")).forEach(p=>planHitos(p).forEach(h=>{ if(hitoStatus(h)==="previsto") rows.push({p,h}); }));
-  rows.sort((a,b)=>(a.h.due||"9999")<(b.h.due||"9999")?-1:(a.h.due||"9999")>(b.h.due||"9999")?1:0);
   const forecast=WorkflowPolish.forecastState();
-  const {displayed,cashflow}=forecastCashflow(rows,WorkflowPolish.forecastRows(rows),forecast.period);
-  const meses=[]; displayed.forEach(r=>{ const k=financeChartDate(r.h.due).slice(0,7)||"sin"; let m=meses.find(x=>x.k===k); if(!m){ m={k,rows:[],sum:0}; meses.push(m); } m.rows.push(r); m.sum+=(+r.h.amount||0); });
-  const mesLabel=k=>k==="sin"?"Sin fecha prevista":(MESES[+k.slice(5,7)-1]+" "+k.slice(0,4));
-  const enMes=k=>k===hoy.slice(0,7);
+  const cashflow=forecastCashflow(rows,WorkflowPolish.forecastRows(rows),forecast.period,forecast.month);
   const escape=ModernoDaily.escape;
   return `<section class="finance-page finance-forecast" data-ai-panel-ready="true">
   ${planMigrateBanner()}
   <div data-finance-forecast-cashflow="${escape(JSON.stringify(cashflow))}">
-    <header class="finance-page-heading"><div><h1 class="big">Previsión de cobros</h1><p class="sub">Entradas previstas con fecha · ${fmt(cashflow.total)}</p></div>
+    <header class="finance-page-heading"><h1 class="big">Previsión de cobros</h1>
       <label class="finance-period"><span>Periodo de previsión</span><select aria-label="Periodo de previsión" onchange="WorkflowPolish.forecastChange('period',this.value)">
         ${cashflow.options.map(option=>`<option value="${escape(option.value)}" ${option.value===cashflow.period.value?"selected":""}>${escape(option.label)}</option>`).join("")}
       </select></label>
     </header>
+    <div slot="forecast-search">${WorkflowPolish.forecastControls()}</div>
+    <table class="finance-forecast-fallback-table" aria-label="Cobros previstos por mes">
+      <thead><tr><th scope="col">Mes</th><th scope="col">Cobros previstos</th></tr></thead>
+      <tbody>${cashflow.months.map(month=>`<tr><th scope="row">${escape(month.caption)}</th><td>${fmt(month.inflow)}</td></tr>`).join("")||'<tr><td colspan="2">Sin hitos con fecha prevista en el periodo.</td></tr>'}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>${fmt(cashflow.total)}</td></tr></tfoot>
+    </table>
+    ${cashflow.undated?`<p>Hitos sin fecha prevista · ${fmt(cashflow.undated)}</p>`:""}
   </div>
-  <h2 class="sec" id="finance-forecast-details" tabindex="-1">Detalle de cobros previstos</h2>
-  ${WorkflowPolish.forecastControls()}
-  ${forecast.view!=='lista'?WorkflowPolish.forecastCalendar(displayed):displayed.length? meses.map(m=>`
-    <h2 class="sec" style="display:flex;align-items:baseline;gap:10px">${mesLabel(m.k)}${enMes(m.k)?`<span class="chip" style="font-size:10px;background:var(--gold-soft)">este mes</span>`:""}<span style="margin-left:auto;font-size:14px">${fmt(m.sum)}</span></h2>
-    <div class="entry-col" style="margin-bottom:14px">
-      ${m.rows.map(({p,h})=>{ const due=financeChartDate(h.due),late=due&&due<hoy; return `<div class="entry prev-row" style="background:var(--white)">
-        <span style="cursor:pointer;font-size:11.5px;color:var(--ink-faint)" onclick="state.projTab='fin';go('proyecto',${p.id})" title="Abrir Finanzas del proyecto">${p.num}</span>
-        <span style="font-size:12.5px;min-width:0"><b>${(h.concept||"").replace(/</g,"&lt;")}</b><br><small style="color:var(--ink-soft)">${p.name}${p.client?" · "+p.client:""}</small></span>
-        <input class="inp" type="date" value="${due}" style="padding:6px 10px;font-size:12px;${late?"border-color:var(--red)":""}" title="Fecha prevista de cobro" onchange="hitoSet(${p.id},${h.id},'due',this.value)">
-        <div class="hito-st">${hitoChip(h)}</div>
-        <b style="text-align:right;white-space:nowrap">${fmt(h.amount||0)}</b>
-        <span style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><button class="btn btn-dark finance-invoice-action" style="padding:5px 10px;font-size:11.5px;white-space:nowrap" onclick="hitoInvoiceDraft(${p.id},${h.id})">${ico("factura")} Emitir factura</button><button class="collbtn" title="Quitar este hito del plan" onclick="hitoDel(${p.id},${h.id})">✕</button></span>
-      </div>`; }).join("")}
-    </div>`).join("") : `<div class="finance-empty"><b>Sin cobros previstos pendientes</b><span>Define planes de pago en Finanzas de cada proyecto y aparecerán aquí.</span></div>`}</section>`;
+  </section>`;
 }
 function vAccounting(){
   const P = state.period || (state.period={mode:"todo", year:new Date().getFullYear(), month:new Date().getMonth()+1, quarter:Math.ceil((new Date().getMonth()+1)/3)});
@@ -7242,14 +7275,14 @@ function vAdmin(){
     <label>Nombre del impuesto</label>
     <div class="opt-pills">${["IVA","VAT","TAX","IGIC"].map(t=>`<button class="${A.taxName===t?'on':''}" onclick="state.account.taxName='${t}';render()">${t}</button>`).join("")}</div>
     <div class="row2" style="max-width:420px">
-      <div><label>% ${A.taxName} por defecto</label><input type="number" value="${A.vat}" onchange="state.account.vat=+this.value;toast('Guardado ✓ — las facturas nuevas usarán ${""}'+this.value+'%')"></div>
+      <div><label>% ${A.taxName} por defecto</label><input type="number" value="${A.vat}" onchange="state.account.vat=+this.value;persistSoon()"></div>
       <div><label>Aplicar retención</label><div class="opt-pills"><button class="${!state.irpf?"on":""}" onclick="state.irpf=false;persistSoon();render();toast('Sin retención: no aparecerá en ninguna pantalla')">No</button><button class="${state.irpf?"on":""}" onclick="state.irpf=true;if(state.account.irpf==null||state.account.irpf==='')state.account.irpf=fiscal().ret.pct;persistSoon();render();toast('Retención activada')">Sí</button></div></div>
       ${state.irpf?`<div><label>% de ${retLabel()} por defecto</label><input type="number" value="${retPct()}" onchange="state.account.irpf=+this.value;void 0">${retHint()?`<small style="display:block;color:var(--ink-faint);margin-top:4px">${retHint()}</small>`:""}</div>`:""}
     </div>
     <p style="font-size:11.5px;color:var(--ink-faint)">Se aplican a las facturas y presupuestos nuevos (en cada documento puedes cambiarlos). La retención solo aparece si la activas; su nombre y el % sugerido dependen del país fiscal.</p>
     <h2 class="sec">Pagos por transferencia</h2>
     <label>Cuenta bancaria (IBAN) para recibir transferencias</label>
-    <input value="${A.iban}" placeholder="XXXX XXXX XXXX XXXX XXXX XXXX" onchange="state.account.iban=this.value;toast('Guardado ✓ — es la cuenta que verá el cliente al pagar por transferencia')">
+    <input value="${A.iban}" placeholder="XXXX XXXX XXXX XXXX XXXX XXXX" onchange="state.account.iban=this.value;persistSoon()">
     <p style="font-size:11.5px;color:var(--ink-faint)">Cuando el cliente elige "Transferencia" en el portal, se le muestra esta cuenta con la referencia de la factura.</p>`;
   if(sec==="espacios") body = `<h2 class="sec" style="margin-top:0">Espacios de trabajo</h2>
     <p style="font-size:12px;color:var(--ink-soft)">Tus marcas o áreas de negocio. Cada una tiene su serie de proyectos, su logo y su emisor de facturas. El selector de arriba filtra toda la app por espacio.</p>
@@ -7291,16 +7324,16 @@ function vAdmin(){
     <label>Emisor de facturas</label>
     <p style="font-size:11.5px;color:var(--ink-faint);margin:2px 0 8px">Estos datos aparecen en la cabecera de tus facturas y presupuestos. Se guardan solos al salir de cada campo.</p>
     <div class="row2">
-      <div><label style="font-size:10px">Raz\u00f3n social</label><input value="${(state.emitter.name||"").replace(/"/g,"&quot;")}" placeholder="Estudio Moderno S.L." onchange="state.emitter.name=this.value;persistSoon();toast('Emisor guardado \u2713')"></div>
-      <div><label style="font-size:10px">NIF / CIF</label><input value="${(state.emitter.nif||"").replace(/"/g,"&quot;")}" placeholder="B00000000" onchange="state.emitter.nif=this.value;persistSoon();toast('Emisor guardado \u2713')"></div>
+      <div><label style="font-size:10px">Raz\u00f3n social</label><input value="${(state.emitter.name||"").replace(/"/g,"&quot;")}" placeholder="Estudio Moderno S.L." onchange="state.emitter.name=this.value;persistSoon()"></div>
+      <div><label style="font-size:10px">NIF / CIF</label><input value="${(state.emitter.nif||"").replace(/"/g,"&quot;")}" placeholder="B00000000" onchange="state.emitter.nif=this.value;persistSoon()"></div>
     </div>
     <div class="row2">
-      <div><label style="font-size:10px">Direcci\u00f3n</label><input value="${(state.emitter.addr||"").replace(/"/g,"&quot;")}" placeholder="Calle Mayor, 1" onchange="state.emitter.addr=this.value;persistSoon();toast('Emisor guardado \u2713')"></div>
-      <div><label style="font-size:10px">Ciudad</label><input value="${(state.emitter.city||"").replace(/"/g,"&quot;")}" placeholder="Ja\u00e9n" onchange="state.emitter.city=this.value;persistSoon();toast('Emisor guardado \u2713')"></div>
+      <div><label style="font-size:10px">Direcci\u00f3n</label><input value="${(state.emitter.addr||"").replace(/"/g,"&quot;")}" placeholder="Calle Mayor, 1" onchange="state.emitter.addr=this.value;persistSoon()"></div>
+      <div><label style="font-size:10px">Ciudad</label><input value="${(state.emitter.city||"").replace(/"/g,"&quot;")}" placeholder="Ja\u00e9n" onchange="state.emitter.city=this.value;persistSoon()"></div>
     </div>
     <div class="row2">
-      <div><label style="font-size:10px">Pa\u00eds</label><select onchange="state.emitter.country=this.value;persistSoon();toast('Emisor guardado \u2713')">${PAISES.map(x=>`<option ${((state.emitter.country||"Espa\u00f1a")===x)?"selected":""}>${x}</option>`).join("")}</select></div>
-      <div><label style="font-size:10px">Tel\u00e9fono</label>${ModernoPhone.field(state.emitter.phone,PAIS_ISO,state.account?.country,`onchange="state.emitter.phone=this.value;persistSoon();toast('Emisor guardado \u2713')"`)}</div>
+      <div><label style="font-size:10px">Pa\u00eds</label><select onchange="state.emitter.country=this.value;persistSoon()">${PAISES.map(x=>`<option ${((state.emitter.country||"Espa\u00f1a")===x)?"selected":""}>${x}</option>`).join("")}</select></div>
+      <div><label style="font-size:10px">Tel\u00e9fono</label>${ModernoPhone.field(state.emitter.phone,PAIS_ISO,state.account?.country,`onchange="state.emitter.phone=this.value;persistSoon()"`)}</div>
     </div>
     <label>Preferencias comerciales</label>
     <div class="row2" style="max-width:520px">
@@ -7316,7 +7349,7 @@ function vAdmin(){
       <div><label style="font-size:10px">Presupuestos</label><input value="${serie(false)}" maxlength="6" style="text-transform:uppercase" onchange="const v=(this.value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); if(!v){this.value=serie(false);toast('La serie no puede quedar vac\u00eda');return;} state.series=state.series||{}; state.series.ps=v; this.value=v; persistSoon(); toast('Serie de presupuestos: '+v+'- \u2713')"></div>
     </div>
     <label style="font-size:10px">IBAN (transferencias en la factura)</label>
-    <input value="${(state.emitter.iban||"").replace(/"/g,"&quot;")}" placeholder="ES00 0000 0000 0000 0000 0000" style="max-width:380px" onchange="state.emitter.iban=this.value;persistSoon();toast('Emisor guardado \u2713')">
+    <input value="${(state.emitter.iban||"").replace(/"/g,"&quot;")}" placeholder="ES00 0000 0000 0000 0000 0000" style="max-width:380px" onchange="state.emitter.iban=this.value;persistSoon()">
     <div style="height:14px"></div>`;
   if(sec==="fact-fact") body = `<h2 class="sec" style="margin-top:0">Facturación — Facturas</h2><div class="empty" style="padding:18px;max-width:480px">No tienes facturas de la suscripción todavía.</div>`;
   if(sec==="fact-pago") body = `<h2 class="sec" style="margin-top:0">Método de pago</h2><div class="empty" style="padding:18px;max-width:480px">No tienes métodos de pago.</div>
@@ -7588,7 +7621,7 @@ async function duplicateShoppingRoom(pid,rid){
  const copy=roomCloneData(rooms[0],-1);copy.name=rooms[0].name+' (copia)';p.rooms.push(copy);
  const owner=localCopyOwner();if(roomDuplicatePending?.owner!==owner)roomDuplicatePending={owner,copies:[]};
  roomDuplicatePending.copies.push({project:pid,room:copy.id});
- persistNow();closeModal();render();toast('Lista duplicada. Guardando cambios…');
+ persistNow();closeModal();render();toast('Lista duplicada');
  await cloudFlush();return copy;
 }
 function roomMenu(pid,rid){return ModernoRoomSettings.open(pid,rid);}
@@ -8284,7 +8317,7 @@ function vPresEdit(){
     <button class="btn ${presComm?'btn-gold':'btn-ghost'}" onclick="presComm=!presComm;render()">💬 Comentarios${(pr.comments||[]).length?" ("+pr.comments.length+")":""}</button>
     <button class="btn ${pr.visible?'btn-gold':'btn-ghost'}" onclick="presGet().pr.visible=!presGet().pr.visible;render();toast(presGet().pr.visible?'✓ En el portal del cliente':'Oculta del portal')">${pr.visible?"👁 En portal":"Compartir"}</button>
     <button class="btn btn-ghost" onclick="toast('↧ PDF simulado — en la app real exporta en A4 ${""}'+(presGet().pr.orient==='h'?'horizontal':'vertical'))">${ico("pdf")} PDF</button>
-    <button class="btn btn-dark" onclick="presSnap();toast('✓ Guardado')">Guardar</button>`}
+    <button class="btn btn-dark" onclick="presSnap()">Guardar</button>`}
   </div>
   ${!c && el ? presToolbar(el) : ""}
   <div style="display:grid;grid-template-columns:66px 1fr ${presComm?"250px":""};gap:12px;align-items:start">
@@ -8816,7 +8849,7 @@ function projectPortal(pid){
     </div>`).join("")}
   </div>`:""}
     <h4 style="font-weight:900;margin-bottom:8px">Archivos del proyecto</h4>
-  ${(p.files||[]).length?(p.files||[]).map((f,i)=>`<div class="entry" style="background:var(--white);cursor:pointer;${fileSrc(fobj(f))||fobj(f).body?"":"opacity:.5"}" title="${fileSrc(fobj(f))||fobj(f).body?"":"Solo nombre: el cliente no lo ve. Súbelo de nuevo."}" onclick="fileView(${p.id},${i},true)">📄 <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${fname(f)}</span>
+  ${(p.files||[]).some(f=>f?.cat!=='rayon-link')?(p.files||[]).map((f,i)=>f?.cat==='rayon-link'?"":`<div class="entry" style="background:var(--white);cursor:pointer;${fileSrc(fobj(f))||fobj(f).body?"":"opacity:.5"}" title="${fileSrc(fobj(f))||fobj(f).body?"":"Solo nombre: el cliente no lo ve. Súbelo de nuevo."}" onclick="fileView(${p.id},${i},true)">📄 <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${fname(f)}</span>
     ${fobj(f).signed?`<span class="chip" style="background:#DBEBDD;color:#2E6B4F;font-size:10px">✍ Firmado</span>`:`<span class="chip neutral" style="font-size:10px">✍ Pendiente de firma</span>`}
     <button class="chip neutral" style="margin-left:auto;display:flex;align-items:center" title="Descargar" onclick="event.stopPropagation();toast('Descarga simulada')">${ico('download')}</button>
     <button class="chip" style="background:var(--gold)" onclick="event.stopPropagation();fileView(${p.id},${i},true)">Abrir</button></div>`).join(""):`<div class="empty" style="padding:14px">Sin archivos compartidos todavía</div>`}
@@ -9119,7 +9152,7 @@ function saveAsTemplateDo(pid){
   (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; x.status=0; delete x.file; }));
   c.createdBy=meName(); c.createdAt=new Date().toISOString();
   state.projects.push(c); try{ cloudDirty(); }catch(e){}
-  toast("Guardado como plantilla de proyecto — la encontrarás en Plantillas y docs");
+  toast("Plantilla de proyecto creada en Plantillas y docs");
 }
 function tplDelete(id){ const i=state.projects.findIndex(x=>x.tpl&&x.id===id); if(i<0) return; state.projects.splice(i,1); try{ cloudDirty(); }catch(e){} render(); toast("Plantilla eliminada"); }
 function tplUse(id){return ModernoNewProject.openTemplate(id); }
@@ -9308,11 +9341,12 @@ function planMigrateRun(){
 const fname = f => typeof f==="string" ? f : f.name;
 const fobj = f => typeof f==="string" ? {name:f} : f;
 const fileOk = f => { const o=fobj(f); return !!(o && (fileSrc(o) || o.body || o.docRef)); };
-const fileCli = f => { const o=fobj(f); return !!o && o.cli!==false; };
-function fileCliToggle(pid,i){ const p=state.projects.find(x=>x.id===pid); if(!p||!p.files||p.files[i]===undefined) return; if(typeof p.files[i]==="string") p.files[i]={name:p.files[i]}; p.files[i].cli=!fileCli(p.files[i]); persistSoon(); render(); }
+const fileCli = f => { const o=fobj(f); return !!o && o.cat!=='rayon-link' && o.cli!==false; };
+function fileCliToggle(pid,i){ const p=state.projects.find(x=>x.id===pid); if(!p||!p.files||p.files[i]===undefined||p.files[i]?.cat==='rayon-link') return; if(typeof p.files[i]==="string") p.files[i]={name:p.files[i]}; p.files[i].cli=!fileCli(p.files[i]); persistSoon(); render(); }
 async function fileView(pid,i,fromPortal){
   const p = state.projects.find(x=>x.id===pid);
   const f = fobj(p.files[i]);
+  if(f?.cat==='rayon-link')return;
   if(f && f.docRef){ portalInvoicePrint(f.docRef); return; }
   const resolvedSrc=await fileResolveForView(f); if(resolvedSrc===false)return;
   mb.classList.add("wide");
@@ -9335,6 +9369,7 @@ async function fileView(pid,i,fromPortal){
 function signModal(pid,i){
   const p = state.projects.find(x=>x.id===pid);
   const f = fobj(p.files[i]);
+  if(f?.cat==='rayon-link')return;
   modal(`<h3>✍ Firmar «${f.name}»</h3>
   <label>Nombre completo del firmante</label><input id="sgN" placeholder="${p.client||"Nombre y apellidos"}" value="${p.client||""}">
   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;text-transform:none;font-size:12.5px;letter-spacing:0;color:var(--ink-soft)">
@@ -9343,10 +9378,11 @@ function signModal(pid,i){
   <button class="btn btn-dark" onclick="doSign(${pid},${i})">✍ Firmar</button></div>`);
 }
 function doSign(pid,i){
+  const p = state.projects.find(x=>x.id===pid);
+  if(p?.files?.[i]?.cat==='rayon-link')return;
   const name = document.getElementById("sgN").value.trim();
   if(!name){ toast("Escribe el nombre del firmante"); return; }
   if(!document.getElementById("sgOk").checked){ toast("Marca la casilla de conformidad"); return; }
-  const p = state.projects.find(x=>x.id===pid);
   p.files[i] = {...fobj(p.files[i]), signed:{by:name, date:hoyEs()}};
   notif("✍ «"+fname(p.files[i])+"» firmado por "+name+" — "+p.num, "proyecto", p.id);
   closeModal(); render(); fileView(pid,i,true);
@@ -9370,7 +9406,7 @@ async function addFiles(pid,files,section='archivos'){
 }
 /* Visor de archivo de proyecto para los portales (sin borrar ni firmar): imagen, PDF o descarga */
 async function portalProjFileView(pid,i){
-  const p=state.projects.find(x=>x.id===pid); const f=fobj((p.files||[])[i]); if(!f) return;
+  const p=state.projects.find(x=>x.id===pid); const f=fobj((p.files||[])[i]); if(!f||f.cat==='rayon-link') return;
   const srcOk=await fileResolveForView(f); if(srcOk===false)return;
   const body = !srcOk ? `<p style="font-size:13px">\ud83d\udcc4 ${f.name}</p><p style="font-size:11.5px;color:var(--ink-faint)">Archivo sin contenido (subido en una versión anterior).</p>`
     : f.type==="application/pdf" ? `<embed src="${srcOk}" type="application/pdf" style="width:100%;height:78vh;border-radius:12px">`
@@ -10280,7 +10316,6 @@ function draftExitModal(view, arg, onExit=()=>go(view,arg)){
       draft._draftId=id;
       draftTrack(draft);
       cloudDirty();
-      toast('Guardado como borrador ✓');
       return true;
     },
   });
@@ -11098,11 +11133,11 @@ function subeAdjunto(f, obj){
     .then(({error})=>{
       if(error) throw error;
       const {data}=sb.storage.from("archivos").getPublicUrl(path);
-      if(data && data.publicUrl){ obj.url=data.publicUrl; delete obj.subiendo; persistSoon(); render(); toast("\u2601 Factura guardada en la nube \u2713"); }
+      if(data && data.publicUrl){ obj.url=data.publicUrl; delete obj.subiendo; persistSoon(); render(); }
     })
     .catch(()=>{
       const rd=new FileReader();
-      rd.onload=()=>{ if((rd.result||"").length<400000){ obj.data=rd.result; delete obj.subiendo; persistSoon(); render(); toast("Guardada en este dispositivo (sin nube)"); } else { delete obj.subiendo; toast("No se pudo subir y es demasiado grande para guardarla local — reint\u00e9ntalo con conexi\u00f3n"); render(); } };
+      rd.onload=()=>{ if((rd.result||"").length<400000){ obj.data=rd.result; delete obj.subiendo; persistSoon(); render(); } else { delete obj.subiendo; toast("No se pudo subir y es demasiado grande para guardarla local — reint\u00e9ntalo con conexi\u00f3n"); render(); } };
       rd.readAsDataURL(f);
     });
 }
@@ -11169,6 +11204,14 @@ function fileLoadImage(img,refresh=false){
     img.classList.remove('image-failed');img.classList.add('image-ready');window.ModernoShoppingFeedback?.imageState(img,'ready');
   })();
   _imageLoads.set(img,promise);return promise;
+}
+function fileLoadProductImage(img,source){
+  const template=document.createElement('template');
+  template.innerHTML='<img '+fileImageAttrs(source)+'>';
+  const attributes=template.content.firstElementChild;
+  img.removeAttribute('src');img.removeAttribute('data-private-file');
+  for(const name of ['src','data-private-file'])if(attributes.hasAttribute(name))img.setAttribute(name,attributes.getAttribute(name));
+  return fileLoadImage(img);
 }
 document.addEventListener('DOMContentLoaded',()=>{
   const observed=new WeakSet();
@@ -11532,7 +11575,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.86";
+const MODERNO_VER="v2.0.87";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11695,15 +11738,15 @@ let _syncPhase='connecting', _syncDetail='', _syncConfirmed=false, _syncReview=f
 function syncHasChanges(){return Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()));}
 function syncCopyKeys(){const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(LS_KEY+'_pendiente_'))keys.push(k);}}catch(e){}return keys;}
 function syncView(){
-  if(typeof _localWrite!=='undefined'&&_localWrite&&!_syncReview)return {mode:'saving',label:'Guardando',detail:'Conservando y verificando la copia local ampliada.'};
+  if(typeof _localWrite!=='undefined'&&_localWrite&&!_syncReview&&!_saveErr)return {mode:'saving',label:'Guardando',detail:'Conservando y verificando la copia local ampliada.'};
   return ModernoDaily.saveStatus({editing:typeof document!=='undefined'&&!!document.querySelector('.overlay.open input:not([type="hidden"]), .overlay.open textarea, .overlay.open select, .overlay.open [contenteditable="true"]'),localFailure:typeof _saveErr!=='undefined'&&_saveErr,localDetail:typeof _saveErrDetail==='undefined'?'':_saveErrDetail,review:_syncReview,online:navigator.onLine,changed:syncHasChanges(),confirmed:_syncConfirmed,phase:_syncPhase,detail:_syncDetail});
 }
 function syncRefresh(){
   if(!state.sessionUser||state.view==='portalcli'||state.view==='portalobra')return;
   if(_accessRole==='gestoria'){gestoriaStatus();return;}
   const view=syncView();
-  const title=document.querySelector('[data-sync-title]'),detail=document.querySelector('[data-sync-detail]');
-  if(title)title.textContent=view.label;if(detail)detail.textContent=view.detail;
+  const detail=document.querySelector('[data-sync-detail]');
+  if(detail)detail.textContent=view.mode==='saving'||view.mode==='ok'?'':view.detail;
   window.ModernoNotificationCenter?.showSync(view);
 }
 function syncTag(mode,msg){
@@ -11714,6 +11757,7 @@ function syncTag(mode,msg){
   else if(mode==='retry'){_syncReview=false;_syncPhase='retry';}
   else {_syncPhase=mode==='saving'&&msg&&msg.startsWith('Conectando')?'connecting':mode;}
   _syncDetail=msg||'';syncRefresh();
+  if(typeof document!=='undefined'&&typeof Event!=='undefined')document.dispatchEvent(new Event('moderno:sync-state'));
 }
 function syncDownloadCurrent(){
   try{const raw=JSON.stringify({v:1,appVersion:MODERNO_VER,when:Date.now(),state,BRAND,wsOrder,sync:localSnapshotSync()});const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='moderno-cambios-actuales-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){toast('No se pudo descargar la copia. Conserva esta pestaña abierta.');}
@@ -11727,7 +11771,8 @@ function syncDetails(){
   if(_modalAbierto()){toast('Guarda o cancela el formulario antes de abrir el estado de sincronización.');return;}
   const v=syncView(),copies=syncCopyKeys().length;
   const copyNote=copies?(copies===1?'Hay 1 copia de seguridad de una sesión anterior disponible. No representa un error actual.':'Hay '+copies+' copias de seguridad de sesiones anteriores disponibles. No representan '+copies+' errores actuales.') : '';
-  modal('<h3 data-sync-title>'+v.label+'</h3><p data-sync-detail>'+ModernoDaily.escape(v.detail)+'</p><p style="font-size:11px;color:var(--ink-soft)">Versión '+ModernoDaily.escape(MODERNO_VER)+'</p><p>Descargar una copia conserva lo que tienes en esta pestaña. No sustituye automáticamente los datos de la nube.</p>'+(copyNote?'<p>'+copyNote+'</p>':'')+'<div class="modal-foot sync-actions">'+(Object.keys(window._cloudConflicts||{}).length?'<button class="btn btn-gold" onclick="flowReviewOpen()">Resolver cambios</button>':'')+'<button class="btn btn-ghost" onclick="syncDownloadCurrent()">Descargar cambios actuales</button>'+(copies?'<button class="btn btn-ghost" onclick="closeModal();cloudPendingNotice()">Ver copias anteriores</button>':'')+'<button class="btn btn-ghost" onclick="syncDownloadDiagnostics()">Descargar diagnóstico</button><button class="btn btn-ghost" onclick="syncRetrySave()">Reintentar guardado</button><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>');
+  const detail=v.mode==='saving'||v.mode==='ok'?'':v.detail;
+  modal('<h3 data-sync-title>Sincronización</h3><p data-sync-detail>'+ModernoDaily.escape(detail)+'</p><p style="font-size:11px;color:var(--ink-soft)">Versión '+ModernoDaily.escape(MODERNO_VER)+'</p><p>Descargar una copia conserva lo que tienes en esta pestaña. No sustituye automáticamente los datos de la nube.</p>'+(copyNote?'<p>'+copyNote+'</p>':'')+'<div class="modal-foot sync-actions">'+(Object.keys(window._cloudConflicts||{}).length?'<button class="btn btn-gold" onclick="flowReviewOpen()">Resolver cambios</button>':'')+'<button class="btn btn-ghost" onclick="syncDownloadCurrent()">Descargar cambios actuales</button>'+(copies?'<button class="btn btn-ghost" onclick="closeModal();cloudPendingNotice()">Ver copias anteriores</button>':'')+'<button class="btn btn-ghost" onclick="syncDownloadDiagnostics()">Descargar diagnóstico</button><button class="btn btn-ghost" onclick="syncRetrySave()">Reintentar guardado</button><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>');
 }
 window.addEventListener('offline',()=>{syncRefresh();});
 window.addEventListener('online',()=>{syncRefresh();cloudDirty();});
@@ -11902,7 +11947,7 @@ async function cloudFlush(){
       }
       snapshots.push({b,value,valueHash,base:_cloudHash[b],seen:_cloudSeen[b]});
     }
-    if(snapshots.length)syncTag('saving','Guardando…');
+    if(snapshots.length)syncTag('saving');
     const versions=snapshots.length&&typeof cloudReadSaveVersions==='function'?await request(signal=>cloudReadSaveVersions(snapshots,signal)):null;
     for(const s of snapshots){
       const unchanged=versions&&s.base!==undefined&&s.seen&&versions.some(r=>r.bloque===s.b&&r.updated_at===s.seen);
@@ -11944,8 +11989,8 @@ async function cloudFlush(){
     }
     if(typeof _cloudFailures!=='undefined'){_cloudFailures=0;_cloudRetryAfter=0;}
     if(Object.keys(conflicts).length){syncTag('err','Hay cambios de dos personas que necesitan revisión. Abre el estado de guardado para resolverlos.');return;}
-    if(Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()))){syncTag('pending','Guardando los siguientes cambios…');clearTimeout(_cloudRetryT);_cloudRetryT=setTimeout(cloudFlush,CLOUD_SAVE_DEBOUNCE_MS);}
-    else{localStorage.removeItem(LS_KEY+'_dirty');syncTag('ok','Guardado ✓');}
+    if(Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()))){syncTag('pending');clearTimeout(_cloudRetryT);_cloudRetryT=setTimeout(cloudFlush,CLOUD_SAVE_DEBOUNCE_MS);}
+    else{localStorage.removeItem(LS_KEY+'_dirty');syncTag('ok');}
   }catch(e){
     if(ESTUDIO_ID!==estudio||_accessRole!==role)return;
     const conflict=Object.keys(conflicts).length>0;
@@ -12206,7 +12251,7 @@ async function cloudLoad(){
       _resumeRaw=null;
       persistNow(); drawBrandSwitch(); applySessionUI(); render();
       if(recovery.status==='conflict')syncTag('err','Hay cambios conservados de la sesión anterior que necesitan revisión.');
-      else if(recovery.status==='pending'){syncTag('pending','Recuperados los cambios pendientes. Guardando en la nube…');cloudDirty();}
+      else if(recovery.status==='pending'){syncTag('pending');cloudDirty();}
       else syncTag("ok","Estudio cargado ✓");
       cloudRealtimeStart();
       if(_wantProject!=null){
@@ -12227,7 +12272,7 @@ async function cloudLoad(){
       Object.assign(window._cloudConflicts||(window._cloudConflicts={}),recovery.conflicts);_resumeRaw=null;
       persistNow();render();cloudRealtimeStart();
       if(recovery.status==='conflict')syncTag('err','Hay cambios conservados de la sesión anterior que necesitan revisión.');
-      else{syncTag('pending','Recuperados los cambios pendientes. Guardando en la nube…');cloudDirty();}
+      else{syncTag('pending');cloudDirty();}
       afterLoginOnce();
     } else if(localHasData() && state.myRole==="admin" && !_anclaPrevia){
       /* Solo el creador del estudio (admin) y solo con la nube VACÍA puede subir su copia local */
@@ -13586,11 +13631,9 @@ async function prepareAppReload(report=()=>{}){
   if(editorOpen())return stop('Guarda o cancela la ventana abierta antes de actualizar.');
   if(sb&&ESTUDIO_ID){
     const deadline=Date.now()+15000;
-    report('Esperando a que termine el guardado…');
     while(_cloudBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));
     if(!sameSession())return stop('La sesión ha cambiado. Comprueba tu acceso antes de actualizar.');
     if(_cloudBusy)return stop('El guardado sigue en curso. Conserva esta pestaña y vuelve a actualizar cuando termine.');
-    report('Guardando los cambios pendientes…');
     let timer;
     const saved=await Promise.race([Promise.resolve().then(()=>cloudFlush()).then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),Math.max(0,deadline-Date.now()));})]).finally(()=>clearTimeout(timer));
     if(!sameSession())return stop('La sesión ha cambiado. Comprueba tu acceso antes de actualizar.');
@@ -13607,7 +13650,7 @@ async function applyAppUpdate(button){
   if(!button||button.disabled)return;
   const status=document.getElementById('verBarStatus'),label=button.textContent;
   const report=message=>{if(status){status.hidden=false;status.textContent=message;}};
-  button.disabled=true;button.textContent='Preparando actualización…';report('Comprobando el guardado…');
+  button.disabled=true;button.textContent='Preparando actualización…';
   try{
     let explained=false;
     if(!await prepareAppReload(message=>{explained=true;report(message);})){if(!explained)report('Guarda los cambios pendientes antes de actualizar.');return;}
@@ -13824,7 +13867,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
 <script src="/team-settings.js?v=3531"></script>
-<script src="/settings-ui.js?v=2038"></script>
+<script src="/settings-ui.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13846,40 +13889,41 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2086">
 <link rel="stylesheet" href="/brand/desktop-shell.css?v=2086">
-<link rel="stylesheet" href="/brand/agenda-ui.css?v=2025">
+<link rel="stylesheet" href="/brand/agenda-ui.css?v=2087">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=2086">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=2066"></script>
-<script src="/reui-app-shell.js?v=2086"></script>
-<script src="/desktop-shell.js?v=2086"></script>
+<script src="/reui-app-shell.js?v=2087"></script>
+<script src="/desktop-shell.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365148">
 <script src="/project-workspace.js?v=2046"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2086"></script>
+<script src="/profile-component.js?v=2088"></script>
 <script src="/projects-overview.js?v=2086"></script>
-<script src="/unsaved-changes.js?v=2083"></script>
+<script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
+<script src="/product-library.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2084">
 <script src="/document-pdf.js?v=2027"></script>
 <script src="/document-line-editor.js?v=2084"></script>
-<script src="/document-editor.js?v=2086"></script>
+<script src="/document-editor.js?v=2087"></script>
 <script src="/agenda-grid.js?v=2025"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
 <script src="/expense-sheet.js?v=1"></script>
 <script src="/page-breadcrumbs.js?v=2086"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2086">
-<script src="/finance-grid.js?v=2086"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2087">
+<script src="/finance-grid.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work.js?v=2082"></script>
 <script src="/calendar-ui.js?v=2082"></script>
-<script src="/workspace-views.js?v=2082"></script>
+<script src="/workspace-views.js?v=2087"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -13894,15 +13938,16 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2086"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2083">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2087">
 <script src="/project-task-detail.js?v=2083"></script>
-<script src="/project-shopping.js?v=2083"></script>
-<script src="/project-notes.js?v=2083"></script>
-<script src="/project-drive.js?v=2086"></script>
+<script src="/project-shopping.js?v=2087"></script>
+<script src="/project-notes.js?v=2087"></script>
+<script src="/project-drive.js?v=2087"></script>
 <script src="/project-finance.js?v=2083"></script>
-<script src="/project-finance-chat.js?v=2086"></script>
-<script src="/project-studio.js?v=2086"></script>
+<script src="/project-finance-chat.js?v=2087"></script>
+<script src="/rayon-plans.js?v=2087"></script>
+<script src="/project-studio.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
-<script src="/notification-center.js?v=2083"></script>
+<script src="/notification-center.js?v=2087"></script>
 </body>
 </html>

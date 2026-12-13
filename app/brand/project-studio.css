@@ -122,6 +122,7 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
 .plan-task-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
 .plan-task-placement{position:absolute;z-index:12;top:8px;right:8px;width:min(22rem,calc(100% - 16px))}
 .studio-task-detail-host{position:relative;width:0;height:0;z-index:10000}
+.studio-rayon-host{position:relative;width:0;height:0;z-index:10000}
 .plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!important;margin:0}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}

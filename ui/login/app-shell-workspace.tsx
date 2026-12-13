@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
-  ArrowLeftIcon, Building2Icon, BellIcon, GlobeIcon, ReceiptIcon, UsersRoundIcon, UserRoundIcon,
+  ArrowLeftIcon, Building2Icon, BellIcon, ReceiptIcon, SettingsIcon, UsersRoundIcon, UserRoundIcon,
   BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
   ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
@@ -29,14 +29,12 @@ const icons = {
   plugins: BlocksIcon,
   integraciones: PlugIcon,
   'settings:back': ArrowLeftIcon,
+  'settings:preferencias': SettingsIcon,
   'settings:cuenta': UserRoundIcon,
   'settings:estudio': Building2Icon,
   'settings:equipo': UsersRoundIcon,
   'settings:facturacion': ReceiptIcon,
-  'settings:ordenes': ClipboardListIcon,
   'settings:impuestos': ReceiptIcon,
-  'settings:idioma': GlobeIcon,
-  'settings:notificaciones': BellIcon,
 };
 
 export type Route = {

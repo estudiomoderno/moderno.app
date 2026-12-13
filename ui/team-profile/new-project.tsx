@@ -113,7 +113,7 @@ export function ProjectForm({mode,draft,brands,types,clients,code,cover,onChange
    </div>
    <DialogFooter className={dialog9.footer}>
     <DialogClose render={<Button type="button" variant="outline" disabled={busy}/>} onClick={onCancel}>Cancelar</DialogClose>
-    <Button type="submit" form="dialog-9-project-form" disabled={!values.name.trim()||addressBusy||busy}><PlusIcon aria-hidden="true"/>{busy?'Guardando…':'Crear proyecto'}</Button>
+    <Button type="submit" form="dialog-9-project-form" disabled={!values.name.trim()||addressBusy||busy}><PlusIcon aria-hidden="true"/>Crear proyecto</Button>
    </DialogFooter>
   </DialogContent>
  </Dialog>;
@@ -195,7 +195,7 @@ export function ProjectManagement(props:ManagementProps){
      </FieldGroup>
     </form>
    </div>
-   <DialogFooter><DialogClose render={<Button variant="outline" type="button" disabled={busy||photosBusy}/>}>Cancelar</DialogClose><Button form="project-management-form" type="submit" disabled={busy||photosBusy||appearance&&Boolean(values.color)&&!/^#?[0-9a-f]{6}$/i.test(values.color)}>{busy?'Guardando…':appearance?'Guardar cambios':'Duplicar proyecto'}</Button></DialogFooter>
+   <DialogFooter><DialogClose render={<Button variant="outline" type="button" disabled={busy||photosBusy}/>}>Cancelar</DialogClose><Button form="project-management-form" type="submit" disabled={busy||photosBusy||appearance&&Boolean(values.color)&&!/^#?[0-9a-f]{6}$/i.test(values.color)}>{appearance?'Guardar cambios':'Duplicar proyecto'}</Button></DialogFooter>
   </DialogContent>
  </Dialog>;
 }

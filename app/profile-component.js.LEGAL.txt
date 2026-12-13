@@ -115,6 +115,7 @@ lucide-react/dist/esm/icons/circle-alert.mjs:
 lucide-react/dist/esm/icons/circle-check.mjs:
 lucide-react/dist/esm/icons/circle-dot.mjs:
 lucide-react/dist/esm/icons/circle-plus.mjs:
+lucide-react/dist/esm/icons/circle-user.mjs:
 lucide-react/dist/esm/icons/clipboard-list.mjs:
 lucide-react/dist/esm/icons/clock.mjs:
 lucide-react/dist/esm/icons/cloud-upload.mjs:
@@ -122,6 +123,7 @@ lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/corner-down-right.mjs:
 lucide-react/dist/esm/icons/corner-up-left.mjs:
 lucide-react/dist/esm/icons/corner-up-right.mjs:
+lucide-react/dist/esm/icons/credit-card.mjs:
 lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
@@ -167,7 +169,9 @@ lucide-react/dist/esm/icons/message-square.mjs:
 lucide-react/dist/esm/icons/messages-square.mjs:
 lucide-react/dist/esm/icons/minus.mjs:
 lucide-react/dist/esm/icons/minimize.mjs:
+lucide-react/dist/esm/icons/moon.mjs:
 lucide-react/dist/esm/icons/notebook-pen.mjs:
+lucide-react/dist/esm/icons/package.mjs:
 lucide-react/dist/esm/icons/palette.mjs:
 lucide-react/dist/esm/icons/panel-left.mjs:
 lucide-react/dist/esm/icons/paperclip.mjs:
@@ -192,11 +196,13 @@ lucide-react/dist/esm/icons/signpost.mjs:
 lucide-react/dist/esm/icons/sliders-horizontal.mjs:
 lucide-react/dist/esm/icons/sticky-note.mjs:
 lucide-react/dist/esm/icons/stretch-horizontal.mjs:
+lucide-react/dist/esm/icons/sun.mjs:
 lucide-react/dist/esm/icons/trash-2.mjs:
 lucide-react/dist/esm/icons/trash.mjs:
 lucide-react/dist/esm/icons/triangle-alert.mjs:
 lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/ungroup.mjs:
+lucide-react/dist/esm/icons/unlink.mjs:
 lucide-react/dist/esm/icons/upload.mjs:
 lucide-react/dist/esm/icons/user-round.mjs:
 lucide-react/dist/esm/icons/users.mjs:

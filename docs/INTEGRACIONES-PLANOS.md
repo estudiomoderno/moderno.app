@@ -1,8 +1,18 @@
 # Integraciones de planos en Moderno.app
 
-## Alcance de la primera fase
+## Referencias de Rayon en Recursos
 
-Planos muestra las opciones de Rayon Design y AutoCAD debajo de la subida cuando el proyecto está vacío y en el diálogo «Añadir plano» cuando ya existen archivos. Se conserva el bloque ReUI `c-empty-6` y la selección de PDF y DWG. Las fichas reutilizan el patrón oficial `c-item-11`, variante Base Nova. Ambos botones «Vincular» están deshabilitados y la interfaz indica que la vinculación aún no está disponible. [ReUI Empty](https://reui.io/components/empty/c-empty-6) · [ReUI Item](https://reui.io/r/base-nova/c-item-11.json)
+En Proyecto → Planos → Recursos, «Vincular plano de Rayon» abre el panel lateral Sheet 8. El formulario acepta un enlace HTTPS de modelo o vista en `app.rayon.design` con las rutas `/model/`, `/view/`, `/share/` y `/model/…/view/…`. Un enlace guardado muestra su nombre y origen, y abre en otra pestaña con los permisos que aplique Rayon. Dentro del mismo proyecto se detectan las referencias duplicadas. También se puede editar el enlace o desvincularlo. Para ver una lámina en el lienzo, se mantiene la subida de su PDF. [ReUI Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [ReUI Input Group 4](https://reui.io/components/input-group/c-input-group-4)
+
+El recurso guarda el enlace y su nombre como metadatos internos del bloque del proyecto. Reutiliza el guardado versionado y la proyección existente del colaborador. La galería de archivos y el portal no usan esa referencia como documento. Desvincular quita la referencia de Moderno.app. [Compartir modelos y permisos](https://academy.rayon.design/video/how-to-share-and-collaborate-on-models-in-rayon)
+
+### Verificación de apertura e incrustación
+
+La prueba en Chromium a 1440 y 820 px comprueba la apertura en otra pestaña y simula cuatro respuestas del proveedor: enlace público, privado autorizado, privado sin acceso y revocado. También comprueba el rechazo de un enlace ajeno a Rayon, la recuperación tras recargar, la edición y la desvinculación. La salida a los sitios oficiales del proveedor estaba bloqueada desde el entorno de ejecución. Quedan pendientes el contraste de las rutas aceptadas con enlaces copiados de modelos reales y la confirmación de un visor autorizado para webs de terceros. La visualización del conector para chats no acredita un visor web para Moderno.app. [Documentación de Rayon](https://docs.rayon.design/core-concepts/rayon-documentation) · [Conector oficial](https://www.rayon.design/features/rayon-mcp)
+
+## Alcance de la primera fase de diseño
+
+Planos muestra las opciones de Rayon Design y AutoCAD debajo de la subida cuando el proyecto está vacío y en el diálogo «Añadir plano» cuando ya existen archivos. Se conserva el bloque ReUI `c-empty-6` y la selección de PDF y DWG. Las fichas reutilizan el patrón oficial `c-item-11`, variante Base Nova. La opción de AutoCAD permanece deshabilitada. [ReUI Empty](https://reui.io/components/empty/c-empty-6) · [ReUI Item](https://reui.io/r/base-nova/c-item-11.json)
 
 La ficha de Rayon utiliza el AVIF entregado. La ficha de AutoCAD queda sin logotipo porque la imagen facilitada llegó como vista previa en el chat y el archivo original no estaba disponible en el Taller.
 

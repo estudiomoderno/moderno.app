@@ -27,7 +27,9 @@ try:
     if not r.request.url.startswith(origin+'/'):r.abort();return
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.route('**/*',route);page.goto(origin,wait_until='networkidle')
+   page.wait_for_function('window.ModernoProjectStudio && window.ModernoProjectDrive')
+   page.evaluate(setup)
    page.evaluate("""()=>{
     ESTUDIO_ID='sections-fixture';projectOpen(9001);
     Object.assign(state.projects[0],{events:[{id:'other-event',cat:'other',txt:'Keep'}],notes:'Keep project notes',files:[{id:'doc',name:'Contrato.pdf',data:'data:application/pdf;base64,Zg=='},{id:'plan',cat:'plano',name:'Plano.pdf',data:'data:application/pdf;base64,Zg=='}],obraF:[{name:'Fase ficticia',color:'#333333',start:'2026-10-20',end:'2026-10-24',items:[{t:'Revisar',done:false},{t:'Comprobar',done:true,start:'2026-10-22',end:'2026-10-22',color:'#779955'}]},

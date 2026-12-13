@@ -57,20 +57,52 @@ def csv_names(download):
 GRID_LAYOUT = """element=>{
     const root=element.getRootNode(),main=root.host.closest('.main');
     const viewport=element.querySelector('[data-slot=scroll-area-viewport]');
-    const footer=element.querySelector('[data-slot=frame-panel-footer]');
     const table=viewport.querySelector('table');
     const header=table.tHead.getBoundingClientRect();
+    const workspace=main.getBoundingClientRect(),box=viewport.getBoundingClientRect();
     return { height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
       xOverflow:viewport.scrollWidth>viewport.clientWidth+1, headerTop:header.top,
-      frameGap:main.getBoundingClientRect().bottom-parseFloat(getComputedStyle(main).paddingBottom)-element.getBoundingClientRect().bottom,
-      footerBottom:footer.getBoundingClientRect().bottom, mainOverflow:main.scrollHeight-main.clientHeight };
+      bottomGap:workspace.bottom-box.bottom, rightGap:workspace.right-box.right,
+      leftGap:box.left-workspace.left, bottom:box.bottom, mainOverflow:main.scrollHeight-main.clientHeight,
+      mainScroll:main.scrollTop, scrollbarCount:element.querySelectorAll('[data-orientation=vertical][data-slot=data-grid-scrollbar]').length };
 }"""
 
-def check_page_layout(frame):
+def check_agenda_layout(frame):
     layout = frame.evaluate(GRID_LAYOUT)
-    assert abs(layout["frameGap"]) < 2 and layout["mainOverflow"] <= 1, layout
+    assert all(abs(layout[edge]) <= 2 for edge in ("bottomGap","rightGap","leftGap")), layout
+    assert layout["mainOverflow"] <= 1 and layout["mainScroll"] == 0, layout
+    assert layout["scrollbarCount"] <= 1, layout
     assert layout["scrollHeight"] > layout["height"], layout
     return layout
+
+
+def read_contact_window(viewport, loaded, expected_total):
+    seen = {}
+    counts = set()
+    scroll_handle = viewport.element_handle()
+    for _ in range(65):
+        current_count = int(loaded.get_attribute("data-agenda-loaded"))
+        counts.add(current_count)
+        pairs = viewport.locator("tbody tr[data-row-id]").evaluate_all("""rows=>rows.map(row=>
+            [row.dataset.rowId,row.querySelector('[data-agenda-contact]')?.textContent.trim()])""")
+        assert len({key for key, _ in pairs}) == len(pairs), pairs
+        for key, name in pairs:
+            assert name and (key not in seen or name == seen[key]), (key,name,seen.get(key))
+            seen[key] = name
+        at_end = viewport.evaluate("node=>node.scrollHeight-node.clientHeight-node.scrollTop<=1")
+        if current_count == expected_total and at_end:
+            break
+        viewport.evaluate("node=>node.scrollBy(0, Math.max(100, node.clientHeight * 0.75))")
+        viewport.page.wait_for_function("""({node,previous,batch,total})=>{
+            const last = [...node.querySelectorAll('tbody tr[data-row-id]')].at(-1)?.dataset.rowId;
+            const current = Number(node.closest('[data-agenda-loaded]').dataset.agendaLoaded);
+            return last !== previous || current !== batch ||
+                (current===total && node.scrollHeight-node.clientHeight-node.scrollTop<=1);
+        }""",arg={"node":scroll_handle,"previous":pairs[-1][0] if pairs else None,
+                 "batch":current_count,"total":expected_total},polling=50,timeout=5000)
+    assert len(counts) >= 4, counts
+    assert len(seen) == expected_total, (len(seen),expected_total)
+    return set(seen.values())
 
 
 with socket.socket() as local_socket:
@@ -125,6 +157,8 @@ try:
             page.evaluate("window.ModernoAppLoading?.sessionReady()")
             frame = page.locator("[data-agenda-grid] [data-slot=frame]").first
             grid = frame.get_by_role("table")
+            expect(frame.get_by_role("heading",name="Agenda",exact=True)).to_be_visible()
+            expect(page.get_by_role("navigation",name="Ruta de Oficina",exact=True)).to_have_count(0)
             expect(grid).to_be_visible()
             headers = grid.locator("thead th[data-col-id]")
             assert headers.evaluate_all("cells=>cells.map(cell=>cell.dataset.colId)") == [
@@ -166,7 +200,7 @@ try:
             expect(supplier_row.locator("[data-slot=avatar-fallback]")).to_have_text("NM")
             expect(grid.get_by_role("row").filter(has_text="Contratista ficticio").get_by_text("Revisar",exact=True)).to_have_count(2)
             angela.get_by_role("checkbox").check()
-            expect(grid.get_by_role("checkbox",name="Seleccionar todos los contactos visibles")).to_have_attribute("aria-checked","mixed")
+            expect(grid.get_by_role("checkbox",name="Seleccionar todos los contactos cargados")).to_have_attribute("aria-checked","mixed")
             selection = page.get_by_role("region",name="Contactos seleccionados",exact=True)
             expect(selection).to_contain_text("1 contacto seleccionado")
             supplier_row.get_by_role("checkbox").check()
@@ -179,7 +213,7 @@ try:
                 assert csv_names(download.value) == {"Ángela Estudio","Nórdica Materiales"}
             selection.get_by_role("button",name="Limpiar selección").click()
             expect(selection).to_be_hidden()
-            grid.get_by_role("checkbox",name="Seleccionar todos los contactos visibles").check()
+            grid.get_by_role("checkbox",name="Seleccionar todos los contactos cargados").check()
             expect(selection).to_contain_text("5 contactos seleccionados")
             selection.get_by_role("button",name="Limpiar selección").click()
             if width < 640 and not frame.get_by_role("searchbox",name="Buscar contactos").is_visible():
@@ -267,115 +301,97 @@ try:
                 assert page.evaluate("state.clients.some(c=>c.name==='Contacto CSV'&&c.phone==='+351 220 000 001'&&c.nif==='PT100000000'&&c.country==='Portugal')")
 
             page.evaluate("""()=>{
-              for(let i=0;i<120;i++)state.clients.push({name:`Contacto paginado ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
-              state.clients.push({name:'AAA Contacto fuera de la primera página',num:'Cliente - 999',type:'Cliente',brand:'cm'});
+              for(let i=0;i<155;i++)state.clients.push({name:`Contacto ficticio ${i}`,num:`Cliente - ${200+i}`,type:'Cliente',brand:'cm'});
+              state.clients.push({name:'AAA Contacto del último lote',num:'Cliente - 999',type:'Cliente',brand:'cm'});
               render();
             }""")
-            footer = frame.locator("[data-slot=frame-panel-footer]")
             viewport = frame.locator("[data-slot=scroll-area-viewport]")
-            per_page = frame.get_by_role("combobox",name="Por página",exact=True)
+            loaded = frame.locator("[data-agenda-loaded]")
             row_list = grid.locator("tbody tr[data-row-id]")
             total = page.evaluate("agendaContactList().shown.length")
-            expect(per_page).to_have_text("25")
-            expect(footer).to_contain_text(f"1–25 de {total} contactos")
-            expect(footer).to_be_in_viewport(ratio=1)
-            expect(row_list).to_have_count(25)
-            full = check_page_layout(frame)
+            expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_count(0)
+            expect(frame.get_by_role("button",name="Página siguiente",exact=True)).to_have_count(0)
+            expect(frame.locator("[data-slot=frame-panel-description]")).to_contain_text(f"{total} contactos")
+            expect(loaded).to_have_attribute("data-agenda-loaded","40")
+            assert row_list.count() < 40
+            full = check_agenda_layout(frame)
             if captures and width in (1440,820):
                 expect(page.locator("[data-sonner-toast]")).to_have_count(0, timeout=10000)
                 page.screenshot(path=captures/f"agenda-{width}.png", animations="disabled")
             page.set_viewport_size({"width":width,"height":620})
-            expect(footer).to_be_in_viewport(ratio=1)
-            expect(row_list).to_have_count(25)
-            short = check_page_layout(frame)
-            assert short["height"] < full["height"] and short["footerBottom"] < full["footerBottom"]
+            short = check_agenda_layout(frame)
+            assert short["height"] < full["height"] and short["bottom"] < full["bottom"]
             assert short["xOverflow"] == (width < 1440), short
             page.set_viewport_size({"width":width,"height":900})
-            expect(row_list).to_have_count(25)
-            per_page.click()
-            options = page.get_by_role("option")
-            expect(options).to_have_text(["10", "25", "50", "100"])
-            page.keyboard.press("Escape")
 
             if width==1440:
+                page.get_by_role("button",name="Comprimir menú lateral",exact=True).click()
+                expect(page.get_by_role("button",name="Desplegar menú lateral",exact=True)).to_be_visible()
+                check_agenda_layout(frame)
+                page.get_by_role("button",name="Desplegar menú lateral",exact=True).click()
                 angela.get_by_role("checkbox").check()
-                frame.get_by_role("button",name="Página siguiente",exact=True).click()
-                second_page_row = grid.locator("tbody tr[data-row-id]").first
-                second_name = second_page_row.locator("[data-agenda-contact]").inner_text()
-                second_page_row.get_by_role("checkbox").check()
+
+            expected_names = set(page.evaluate("agendaContactList().shown.map(contact=>contact.name)"))
+            start_header = check_agenda_layout(frame)["headerTop"]
+            assert read_contact_window(viewport,loaded,total) == expected_names
+            expect(loaded).to_have_attribute("data-agenda-loaded",str(total))
+            assert row_list.count() < total
+            assert abs(check_agenda_layout(frame)["headerTop"]-start_header) <= 2
+            last_name = "AAA Contacto del último lote"
+            last_contact = grid.get_by_role("row").filter(has_text=last_name)
+            expect(last_contact).to_be_visible()
+            if captures and width in (1440,820):
+                page.screenshot(path=captures/f"agenda-ultimo-lote-{width}.png", animations="disabled")
+
+            if width==1440:
+                last_contact.get_by_role("checkbox").check()
                 expect(selection).to_contain_text("2 contactos seleccionados")
                 with page.expect_download() as download:
                     menu_action("Exportar CSV")
-                assert csv_names(download.value)=={"Ángela Estudio",second_name}
+                assert csv_names(download.value)=={"Ángela Estudio",last_name}
                 page.evaluate("window.agendaPrinted=''")
                 menu_action("Exportar PDF")
                 page.wait_for_function("window.agendaPrinted.includes('Ángela Estudio')")
                 assert page.evaluate("""name=>{
                     const rows=[...document.querySelectorAll('#printZone tr')].slice(1);
                     return rows.length===2&&rows.some(row=>row.cells[1].textContent===name);
-                }""",second_name)
-                frame.get_by_role("button",name="Página anterior",exact=True).click()
+                }""",last_name)
+                viewport.evaluate("element=>element.scrollTop=0")
                 expect(angela.get_by_role("checkbox")).to_be_checked()
                 selection.get_by_role("button",name="Limpiar selección").click()
                 search.fill("Ángela Estudio")
                 with page.expect_download() as download:
                     menu_action("Exportar CSV")
                 expected = {"Ángela Estudio","Nórdica Materiales","Técnica de obra","Equipo ficticio","Contratista ficticio",
-                            "Contacto CSV","Contacto VCF","AAA Contacto fuera de la primera página"} | {f"Contacto paginado {i}" for i in range(120)}
+                            "Contacto CSV","Contacto VCF",last_name} | {f"Contacto ficticio {i}" for i in range(155)}
                 assert csv_names(download.value)==expected
-                search.fill("")
 
-                manual = check_page_layout(frame)
-                viewport.evaluate("element=>element.scrollTop=element.scrollHeight")
-                expect(footer).to_be_in_viewport(ratio=1)
-                assert abs(frame.evaluate(GRID_LAYOUT)["headerTop"]-manual["headerTop"]) <= 1
-                frame.get_by_role("button",name="Página siguiente",exact=True).click()
-                assert viewport.evaluate("element=>element.scrollTop") == 0
-                expect(grid.get_by_role("button",name="Contacto paginado 29",exact=True)).to_be_visible()
-                last = grid.get_by_role("row").filter(has_text="Contacto paginado 29")
-                last.hover()
-                last.get_by_role("button",name="Fijar contacto",exact=True).click()
-                expect(grid.get_by_role("row").filter(has_text="Contacto paginado 29")).to_have_attribute("data-row-pinned","top")
-                frame.get_by_role("button",name="Página anterior",exact=True).click()
-                expect(grid.get_by_role("row").filter(has_text="Contacto paginado 29")).to_have_attribute("data-row-pinned","top")
-                grid.get_by_role("checkbox",name="Seleccionar todos los contactos visibles").check()
-                expect(grid.get_by_role("row").filter(has_text="Contacto paginado 29").get_by_role("checkbox")).to_be_checked()
-                page.get_by_role("region",name="Contactos seleccionados").get_by_role("button",name="Limpiar selección").click()
-                search.fill("Ángela Estudio")
-                expect(grid.get_by_role("button",name="Ángela Estudio",exact=True)).to_be_visible()
+            if width < 640 and not search.is_visible():
+                frame.get_by_role("button",name="Buscar contactos",exact=True).click()
+            search.fill(last_name)
+            expect(loaded).to_have_attribute("data-agenda-loaded","1")
+            expect(last_contact).to_be_visible()
+            assert viewport.evaluate("element=>element.scrollTop") == 0
+            search.fill("")
+            expect(loaded).to_have_attribute("data-agenda-loaded","40")
+            assert viewport.evaluate("element=>element.scrollTop") == 0
+
+            if width==1440:
+                sort = headers.nth(1).get_by_role("button")
+                sort.press("Enter")
+                expect(loaded).to_have_attribute("data-agenda-loaded","40")
+                expect(row_list.first.locator("[data-agenda-contact]")).to_have_text(last_name)
+                expect(sort).to_be_focused()
+                last_contact.hover()
+                last_contact.get_by_role("button",name="Fijar contacto",exact=True).click()
+                expect(last_contact).to_have_attribute("data-row-pinned","top")
+                search.fill("Contactos que no existen")
+                expect(last_contact).to_have_count(0)
                 search.fill("")
                 page.evaluate("go('proyectos');go('agenda')")
-                expect(grid.get_by_role("row").filter(has_text="Contacto paginado 29")).to_have_attribute("data-row-pinned","top")
+                expect(last_contact).to_have_attribute("data-row-pinned","top")
                 frame.get_by_role("button",name="Desfijar todos los contactos").click()
                 expect(grid.locator("tr[data-row-pinned]")).to_have_count(0)
-
-                expect(per_page).to_have_text("25")
-                total = page.evaluate("agendaContactList().shown.length")
-                frame.get_by_role("button",name="Página siguiente",exact=True).click()
-                expect(footer).to_contain_text(f"26–50 de {total} contactos")
-                per_page.click()
-                page.get_by_role("option",name="100",exact=True).click()
-                expect(footer).to_contain_text(f"1–100 de {total} contactos")
-                expect(row_list).to_have_count(100)
-                frame.get_by_role("button",name="Página siguiente",exact=True).click()
-                expect(footer).to_contain_text(f"101–{total} de {total} contactos")
-                expect(row_list).to_have_count(total-100)
-                if captures:
-                    page.screenshot(path=captures/"agenda-ultima-pagina.png", animations="disabled")
-                search.fill("Contacto paginado 0")
-                expect(footer).to_contain_text("1–1 de 1 contacto")
-                expect(grid.get_by_role("button",name="Contacto paginado 0",exact=True)).to_be_visible()
-                search.fill("")
-                expect(footer).to_contain_text(f"1–100 de {total} contactos")
-                frame.get_by_role("button",name="Página siguiente",exact=True).click()
-                headers.nth(1).get_by_role("button").click()
-                expect(footer).to_contain_text(f"1–100 de {total} contactos")
-                expect(row_list.first.locator("[data-agenda-contact]")).to_have_text("AAA Contacto fuera de la primera página")
-                for size in (10,50):
-                    per_page.click()
-                    page.get_by_role("option",name=str(size),exact=True).click()
-                    expect(footer).to_contain_text(f"1–{size} de {total} contactos")
-                    expect(row_list).to_have_count(size)
 
                 frame.get_by_role("button",name="Filtros avanzados").click()
                 builder = page.locator("[data-slot=filters-advanced]")
@@ -387,10 +403,12 @@ try:
                 page.get_by_placeholder("Escribe un valor…").press("Enter")
                 expect(grid.get_by_role("button",name="Ángela Estudio",exact=True)).to_be_visible()
                 expect(grid.get_by_role("button",name="Contacto CSV",exact=True)).to_have_count(0)
+                expect(loaded).to_have_attribute("data-agenda-loaded","1")
+                assert viewport.evaluate("element=>element.scrollTop") == 0
 
             assert not errors,errors
             assert not writes,writes
-            print(width,"PASS: Agenda grid, types, search, theme, sheet, project links and original editor",flush=True)
+            print(width,"PASS: Agenda a página completa, cuatro lotes sin duplicados, búsqueda, filtros y operaciones",flush=True)
             page.close()
 
         page=browser.new_page()

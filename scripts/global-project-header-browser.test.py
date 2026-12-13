@@ -57,11 +57,11 @@ try:
     expect(page.get_by_role('navigation',name='Menú principal',exact=True)).to_be_visible()
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
 
-   office={'agenda':['Oficina','Agenda'],'informes':['Oficina','Finanzas'],
+   office={'informes':['Oficina','Finanzas'],
            'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
            'presupuestos':['Oficina','Finanzas','Presupuestos'],'prevision':['Oficina','Finanzas','Previsión'],
            'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
-   routes=['home','proyectos','workspace','calendario','mail','plantillas','tutoriales','soporte','utilidades',
+   routes=['home','proyectos','workspace','agenda','calendario','mail','plantillas','tutoriales','soporte','utilidades',
            'automatizaciones','integraciones','plugins','ajustes','admin',*office]
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
@@ -85,10 +85,11 @@ try:
    page.evaluate("go('oficina')")
    page.wait_for_function("state.view==='agenda'")
    expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
-   expect(trail).to_have_text(['Oficina','Agenda'])
+   expect(route).to_have_count(0)
    page.evaluate("document.body.classList.add('dark');go('facturas')")
    expect(trail).to_have_text(['Oficina','Finanzas','Ventas'])
    expect(route.get_by_role('link',name='Finanzas',exact=True)).to_be_visible()
+   page.mouse.move(0,0)
    assert route.evaluate("""nav=>{
     const current=nav.querySelector('[aria-current=page]'), link=nav.querySelector('a');
     return getComputedStyle(current).color!==getComputedStyle(link).color;

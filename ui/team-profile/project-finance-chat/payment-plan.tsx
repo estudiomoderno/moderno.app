@@ -103,7 +103,7 @@ function MilestoneDialog({selection, initial, session, close}: {selection: Selec
       </form>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={busy} />}>Cancelar</DialogClose>
-        <Button type="submit" form="finance-milestone" disabled={busy}>{busy ? 'Guardando…' : edit ? 'Guardar hito' : 'Guardar plan'}</Button>
+        <Button type="submit" form="finance-milestone" disabled={busy}>{edit ? 'Guardar hito' : 'Guardar plan'}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

@@ -52,6 +52,11 @@ import { type BoardTask, type BoardView, normalize } from "@/moderno-screens"
 ` + translate(source
     .replace('useState, type ComponentProps', 'useEffect, useMemo, useState, type ComponentProps')
     .replace('  INITIAL_SUPPORT_TICKETS,\n', '').replace('  SUPPORT_ASSIGNEES,\n', '')
+    .replace('className="mx-auto flex w-full max-w-[1280px] flex-col gap-4"', 'className="flex w-full min-w-0 flex-col gap-4"')
+    .replace('data-slot="scroll-area-viewport"', 'data-slot="scroll-area-viewport" role="region" aria-label="Tablero de tareas"')
+    .replace('className="min-w-max"', 'className="w-full min-w-0"')
+    .replace('className="flex w-max items-start gap-5 p-1"', 'className="grid w-full grid-cols-[repeat(4,minmax(16rem,1fr))] items-start gap-5 p-1"')
+    .replace('className="w-64 shrink-0 self-start"', 'className={isOverlay ? "w-64 shrink-0 self-start" : "min-w-0 self-start"}')
     .replace('const FALLBACK_ASSIGNEE', `const names = [["pend","Pendientes"], ["prog","En progreso"], ["rev","En revisión"], ["listo","Listo"]]
 const columns = names.map(([id, title], index) => ({
   ...SUPPORT_COLUMNS[index], id, title, description: title, addLabel: "Añadir tarea a " + title,
@@ -257,6 +262,8 @@ const transforms = {
     'Recent chats': 'Conversaciones recientes',
   }),
   'ai-chat-1/composer.tsx': source => translate(source
+    .replace('<InputGroup className="border-0 bg-transparent shadow-none">',
+      '<InputGroup className="border-0 bg-transparent shadow-none [&:has(>[data-slot=input-group-control]:focus):not(:has([aria-invalid=true]))]:[box-shadow:none]!">')
     .replace('  onSend,\n  onStop,','  onSend,\n  onStop,\n  value,\n  onValueChange,')
     .replace('  onStop: () => void\n','  onStop: () => void\n  value: string\n  onValueChange: (value: string) => void\n')
     .replace('  const [value, setValue] = useState("")\n','')

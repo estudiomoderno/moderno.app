@@ -52,7 +52,7 @@ profile = """()=>{
       ? Promise.resolve(new Response(uploads.get(url.split('/fixture-upload/')[1])))
       : network(url,options);
     _cloudHash.proyectos=canon(state.projects);
-    window.acknowledgeFixture=()=>{_cloudHash.proyectos=canon(state.projects);syncTag('ok','Guardado en la prueba');document.dispatchEvent(new Event('moderno:sync-feedback'));};
+    window.acknowledgeFixture=()=>{_cloudHash.proyectos=canon(state.projects);syncTag('ok');};
     cloudFlush=async()=>{};
     projTab('planos');
     render();

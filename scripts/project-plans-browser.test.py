@@ -15,8 +15,8 @@ def open_plan_uploader(page,sidebar):
  expect(dialog).to_be_visible()
  expect(dialog.get_by_text('O vincula tus planos',exact=True)).to_be_visible()
  expect(dialog.get_by_text('Vinculación aún no disponible.',exact=True)).to_have_count(0)
- for provider in ['Rayon Design','AutoCAD']:
-  expect(dialog.get_by_role('button',name='Vincular '+provider,exact=True)).to_be_disabled()
+ expect(dialog.get_by_role('button',name='Vincular plano de Rayon',exact=True)).to_be_enabled()
+ expect(dialog.get_by_role('button',name='Vincular AutoCAD',exact=True)).to_be_disabled()
  expect(dialog.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
  with page.expect_file_chooser() as picker:
   dialog.get_by_role('button',name='Subir archivos',exact=True).click()

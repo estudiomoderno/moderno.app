@@ -66,3 +66,19 @@ test('el historial local solo almacena metadatos y respeta permisos actuales', (
   assert.equal(JSON.stringify(restricted.ledger).includes('Incidencia de prueba'), false);
   assert.equal(JSON.stringify(restricted.ledger).includes('FICTICIA'), false);
 });
+
+test('la huella conserva la lectura entre sesiones y distingue un vencimiento nuevo', () => {
+  const state = fixture();
+  const rows = notices.collect(state, settings);
+  const current = rows.find(row => row.id === '31');
+  const otherDevice = notices.collect(state, { ...settings, now: now + 50000 }).find(row => row.id === '31');
+  assert.equal(notices.receiptKey(otherDevice), notices.receiptKey(current));
+  state.projects[0].tasks[1].due = '2026-12-24';
+  const changed = notices.collect(state, settings).find(row => row.id === '31');
+  assert.notEqual(notices.receiptKey(changed), notices.receiptKey(current));
+  const covered = notices.reconcile(rows, {}, now);
+  covered.ledger[current.key].read = true;
+  assert.equal(notices.reconcile([changed], covered.ledger, now + 50).entries[0].read, false);
+  state.entries.push({id:'outside',kind:'in',projectId:'10',balance:54});
+  assert.equal(notices.collect(state, settings).some(row=>row.id === 'outside'), false);
+});

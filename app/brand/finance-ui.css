@@ -200,11 +200,11 @@
   .finance-accounting .acc-row:hover { border-color: var(--ui-line); background: var(--app-control); box-shadow: none; }
   .finance-accounting .account-row-actions { display: flex; gap: 4px; }
 
-  .finance-forecast { max-width: 64rem; }
-  .finance-forecast .entry-col { padding: 8px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--app-surface); }
-  .finance-forecast .entry.prev-row { margin: 0; border-bottom: 1px solid var(--ui-line); border-radius: 0; background: transparent !important; box-shadow: none; }
-  .finance-forecast .entry.prev-row:last-child { border-bottom: 0; }
-  .finance-forecast .entry.prev-row:hover { background: var(--app-control) !important; }
+  .finance-forecast { width:100%;max-width:none; }
+  .finance-forecast [data-finance-forecast-cashflow] { display:block;width:100%;min-width:0; }
+  .finance-forecast-fallback-table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+  .finance-forecast-fallback-table :is(th,td) {padding:8px;text-align:start;border-bottom:1px solid var(--ui-line);}
+  .finance-forecast-fallback-table :is(th,td):last-child {text-align:end;}
 
   .finance-document-editor { width: 100%; }
   .finance-document-editor > .big { margin-top: 14px; }
@@ -249,18 +249,6 @@
   .finance-accounting .account-row-status { grid-column: 1; }
   .finance-accounting .acc-row > :last-child { grid-column: 2; grid-row: 1; }
   .finance-forecast .forecast-controls label {display:block;min-width:0}
-  .finance-forecast .entry.prev-row {
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:5px 8px;align-items:center;padding:10px 6px;
-  }
-  .finance-forecast .entry.prev-row > :first-child {grid-column:1;grid-row:1;min-width:0;overflow-wrap:anywhere}
-  .finance-forecast .entry.prev-row > :nth-child(2) {grid-column:1/-1;grid-row:2;overflow-wrap:anywhere}
-  .finance-forecast .entry.prev-row > input {grid-column:1/-1;min-width:0;max-width:100%;min-height:44px}
-  .finance-forecast .entry.prev-row > .hito-st {grid-column:1;min-width:0}
-  .finance-forecast .entry.prev-row > b {grid-column:2;grid-row:1;white-space:normal!important;overflow-wrap:anywhere}
-  .finance-forecast .entry.prev-row > :last-child {grid-column:1/-1;flex-wrap:wrap}
-  .finance-forecast .entry.prev-row :is(.finance-invoice-action,.collbtn) {min-height:44px;min-width:44px}
-  .finance-forecast .forecast-navigation {flex-wrap:wrap}
-  .finance-forecast .forecast-calendar {min-width:0}
   #page-route-bar .finance-fallback-search {flex:1 1 100%;max-width:none;height:44px}
   #page-route-bar .finance-fallback-search :is(input,button),#page-route-bar .finance-fallback-new,#page-route-bar .finance-fallback-share {height:44px}
 }

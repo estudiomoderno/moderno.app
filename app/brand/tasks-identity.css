@@ -63,7 +63,7 @@
  body.navmini .sidebar .sb-toggle .sb-arrow-expand{opacity:1;transform:none}
  body.navmini .sidebar .sb-head{gap:0!important;min-height:54px;margin-bottom:20px}
  body.navmini .sb-scroll>div[style*="margin-top:auto"]>div:first-child{display:none}
- .ws-full{color:#20201e;max-width:1500px;margin:auto}
+ .ws-full{color:#20201e;width:100%;min-width:0}
  .ws-full .big{font-size:clamp(28px,3vw,40px);margin:0 0 8px;line-height:1.2}
  .ws-subtitle{font-size:16px;font-weight:400;margin:0 0 28px;color:#57564e}
  .ws-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
@@ -79,6 +79,7 @@
  body .ws-full .daily-scope:not(.ws-views) button{font-weight:500;background:transparent;color:#57564e;border-radius:16px}
  body .ws-full .daily-scope:not(.ws-views) button.on{background:#e4dfce;color:#20201e}
  .ws-full .kanban{gap:16px;align-items:start}
+ @media(min-width:701px){.ws-full .ws-mobile-board .kanban{grid-template-columns:repeat(3,minmax(14rem,1fr));overflow-x:auto}}
  .ws-full .kcol{background:transparent;border:0;padding:0;min-width:0}
  .ws-full .kcol h4{background:#fff;border-radius:18px;padding:17px 18px;margin:0 0 12px;color:#20201e;font-size:15px;min-height:54px}
  .ws-full .kdot{display:none}

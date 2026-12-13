@@ -31,7 +31,7 @@ var RoomBoards=(()=>{
   const cr=current();if(!cr||_accessRole!=='admin'||!shown)return;
   if((cr.r.boardRevisions||[]).some(x=>x.id===shown.id)){toast('Esta revisión ya está conservada');return;}
   if(fingerprint(capture(cr.p,cr.r,shown))!==fingerprint(shown)){toast('Las fichas han cambiado. Revisa la vista actual antes de conservarla');return;}
-  cr.r.boardRevisions=[...(cr.r.boardRevisions||[]),copy(shown)];closeModal();render();toast('Revisión añadida. Comprueba el estado Guardado en nube antes de cerrar.');
+  cr.r.boardRevisions=[...(cr.r.boardRevisions||[]),copy(shown)];closeModal();render();toast('Revisión añadida');
  }
  async function pdf(){if(!current()||!shown)return;const s=copy(shown),z=document.getElementById('printZone');z.innerHTML='<div class="pdf-page">'+html(s)+'</div>';try{await printAs('Board — '+s.room.name+' — '+s.date);}finally{z.style.display='none';}}
  return {capture,fingerprint,open,configure,latest,history,save,pdf};

@@ -1,9 +1,10 @@
 import { useMemo, useRef } from "react"
 import { hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core"
 import { useTree } from "@headless-tree/react"
-import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, MapIcon, PencilIcon, UploadIcon } from "lucide-react"
+import { ChevronDownIcon, EllipsisVerticalIcon, HistoryIcon, LinkIcon, MapIcon, PencilIcon, UploadIcon } from "lucide-react"
 import { InnerSidebar, InnerNavButton } from "./licensed/project-plan-sidebar"
 import { ProjectPlanAdd } from "./project-plan-integrations"
+import { RayonResources, type RayonResourcesProps } from "./project-rayon-plan"
 import { Button } from "./vendor/reui/button"
 import { Checkbox } from "./vendor/reui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./vendor/reui/collapsible"
@@ -26,6 +27,7 @@ type SidebarProps = {
   expanded: { dwg: boolean; project: boolean };
   onExpand: (section: "dwg" | "project", open: boolean) => void;
   busy: boolean;
+  rayon: Omit<RayonResourcesProps, "container"> & { onLink: () => void };
   onSelect: (key: string) => void;
   onAdd: (files: File[]) => void;
   onUpdate: (key: string, file: File) => void;
@@ -134,11 +136,12 @@ export function ProjectPlanSidebar(props: SidebarProps) {
       <ScrollArea className="min-h-0 flex-1 overscroll-contain">
         <nav className="flex flex-col gap-2.5 px-2 pt-4 pb-3" aria-label="Planos y capas">
           <div className="flex flex-col gap-1">
-            <div className="text-muted-foreground flex h-6 items-center px-2 text-xs">
-              <span>Planos</span>
-              <span className="ml-auto flex items-center">
-                <ProjectPlanAdd busy={props.busy} onAdd={props.onAdd} container={props.container} />
-              </span>
+            <div className="text-muted-foreground flex h-6 items-center px-2 text-xs">Recursos</div>
+            <div className="my-1 flex items-center gap-1">
+              <ProjectPlanAdd busy={props.busy} onAdd={props.onAdd} onRayon={props.rayon.onLink} container={props.container} />
+              <Button type="button" size="xs" variant="outline" onClick={props.rayon.onLink} className="min-w-0 flex-1 justify-start">
+                <LinkIcon data-icon="inline-start" aria-hidden="true" />Vincular plano de Rayon
+              </Button>
             </div>
             <div className="flex flex-col gap-0.5">
               {props.plans.map(plan => (
@@ -154,6 +157,7 @@ export function ProjectPlanSidebar(props: SidebarProps) {
                 </div>
               ))}
             </div>
+            <RayonResources {...props.rayon} container={props.container} />
           </div>
           {props.cadLayers.length > 0 && (
             <LayerSection title="Capas DWG" icon="stack-light" layers={props.cadLayers} onChange={props.onCadLayer}

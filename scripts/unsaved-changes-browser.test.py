@@ -59,7 +59,8 @@ try:
                     route.abort()
 
             page.route('**/*', request)
-            page.goto(origin, wait_until='networkidle')
+            page.goto(origin, wait_until='domcontentloaded', timeout=45000)
+            page.wait_for_function("!!window.ModernoProfileComponent && !document.documentElement.classList.contains('app-boot')", timeout=25000)
             page.evaluate(fixture('shopping-loading-browser.test.py', 'fixture_setup'))
             page.evaluate(fixture('document-editor-browser.test.py', 'document_setup'))
             page.evaluate("go('informes');loadDoc(0,'presupuesto')")

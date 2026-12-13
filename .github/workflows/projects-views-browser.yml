@@ -53,9 +53,12 @@ on:
       - app/plan-editor.js
       - ui/team-profile/project-studio.tsx
       - ui/team-profile/project-plan-sidebar.tsx
+      - ui/team-profile/project-rayon-plan.tsx
+      - app/rayon-plans.js
       - ui/team-profile/projects-overview.tsx
       - scripts/project-studio-browser.test.py
       - scripts/project-plans-browser.test.py
+      - scripts/project-rayon-plans-browser.test.py
       - scripts/fixtures/*.dwg
       - app/index.html
       - app/unsaved-changes.js
@@ -107,6 +110,12 @@ on:
       - scripts/expense-sheet-browser.test.py
       - scripts/project-finder-browser.test.py
       - scripts/desktop-shell-browser.test.py
+      - scripts/workspace-width-browser.test.py
+      - scripts/product-library-browser.test.py
+      - scripts/account-settings-browser.test.py
+      - app/workspace-views.js
+      - app/product-library.js
+      - app/settings-ui.js
       - app/expense-sheet.js
       - app/desktop-shell.js
       - app/brand/desktop-shell.css
@@ -209,6 +218,16 @@ jobs:
             python scripts/project-finder-browser.test.py
           fi
 
+      - name: Validar el ancho de Tareas y las pantallas de cuenta
+        if: matrix.area == 'navegacion'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/workspace-views.js app/reui-workspace.js ui/login/workspace-adapt.mjs scripts/workspace-width-browser.test.py; then
+            python scripts/workspace-width-browser.test.py
+          fi
+          if ! git diff --quiet HEAD^1 HEAD -- app/settings-ui.js ui/team-profile/account-settings.tsx scripts/account-settings-browser.test.py; then
+            python scripts/account-settings-browser.test.py
+          fi
+
       - name: Validar la edición lateral de proyectos
         if: matrix.area == 'navegacion'
         run: |
@@ -247,12 +266,26 @@ jobs:
             python scripts/plan-navigation-browser.test.py
           fi
 
+      - name: Validar referencias de planos de Rayon con enlaces ficticios
+        if: matrix.area == 'planos'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/rayon-plans.js app/project-studio.js ui/team-profile/project-rayon-plan.tsx ui/team-profile/project-plan-sidebar.tsx ui/team-profile/project-plan-integrations.tsx scripts/project-rayon-plans-browser.test.py; then
+            python scripts/project-rayon-plans-browser.test.py
+          fi
+
       - name: Validar Compras de proyecto con listas ficticias
         if: matrix.area == 'herramientas'
         run: |
           if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/product-clipper.js app/spec-master.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/project-shopping-form.tsx ui/team-profile/install-project-shopping.mjs ui/team-profile/install-project-shopping-form.mjs scripts/project-shopping-browser.test.py scripts/shopping-product-editor-browser.test.py; then
             python scripts/project-shopping-browser.test.py
             python scripts/shopping-product-editor-browser.test.py
+          fi
+
+      - name: Validar Productos y el envío a Compras con datos ficticios
+        if: matrix.area == 'herramientas'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/product-library.js app/library-brands.js ui/team-profile/product-library.tsx ui/team-profile/product-presentation.tsx scripts/product-library-browser.test.py; then
+            python scripts/product-library-browser.test.py
           fi
 
       - name: Validar Cronograma y Seguimiento de Obra con datos ficticios

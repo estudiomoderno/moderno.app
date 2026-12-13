@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "install:document-form": "node install-document-form.mjs",
+    "install:account-settings": "node --use-env-proxy install-account-settings.mjs",
     "install:project-tabs": "node install-project-tabs.mjs",
     "install:project-card": "node install-project-card.mjs",
     "install:project-diary": "node install-project-diary.mjs",

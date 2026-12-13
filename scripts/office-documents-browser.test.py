@@ -59,7 +59,7 @@ try:
                     route.abort()
 
             page.route('**/*', request)
-            page.goto(origin, wait_until='networkidle')
+            page.goto(origin, wait_until='networkidle', timeout=30000)
             page.evaluate(fixture_setup)
             page.evaluate("""() => {
               ESTUDIO_ID='fixture-estudio-documentos';
@@ -100,6 +100,14 @@ try:
             nav.get_by_role('button', name='Documentos', exact=True).click()
             expect(page).to_have_url(origin + '/es/documentos')
             host = page.locator('#office-documents')
+            def wait_for_stored_document(name, content=''):
+                page.wait_for_function(
+                    """([name, content]) => officeTestRecords('documents').then(rows =>
+                    rows.some(row => row.name === name && JSON.stringify(row.content).includes(content)))""",
+                    arg=[name, content],
+                )
+                page.wait_for_function('!ModernoOfficeDocuments.dirty()')
+                expect(host.get_by_text('Guardado en este navegador', exact=True)).to_have_count(0)
             main = host.get_by_role('button', name='Nuevo documento', exact=True)
             expect(main).to_be_enabled()
             expect(host.get_by_role('tab', name='Mis documentos')).to_have_attribute('aria-selected', 'true')
@@ -126,7 +134,7 @@ try:
             title = host.get_by_role('textbox', name='Nombre del documento')
             expect(title).to_have_value(blank_title)
             host.get_by_role('button', name='Guardar', exact=True).click()
-            expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+            wait_for_stored_document(blank_title)
             plain = page.evaluate("officeTestRecords('documents').then(rows => rows[0])")
             assert (plain['name'], plain['sourceTemplateId'], plain['folderId'], plain['projectId']) == (blank_title, 'blanco', '', '')
             host.get_by_role('button', name='Cerrar documento', exact=True).click()
@@ -229,7 +237,7 @@ try:
             title = host.get_by_role('textbox', name='Nombre del documento')
             title.fill(f'Acta ficticia {width}')
             host.get_by_role('button', name='Guardar', exact=True).click()
-            expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+            wait_for_stored_document(f'Acta ficticia {width}')
             linked = page.evaluate("title => officeTestRecords('documents').then(rows => rows.find(row => row.name === title))", f'Acta ficticia {width}')
             assert (linked['sourceTemplateId'], linked['folderId'], linked['projectId']) == ('reunion', folder_id, '9001')
             host.get_by_role('button', name='Cerrar documento', exact=True).click()
@@ -319,7 +327,7 @@ try:
                   return results;
                 }""", pdf_module)
                 assert result == [[1, True, True], [5, True, True], [20, True, True], [True, True, True, True, True]], result
-                expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+                wait_for_stored_document(f'Acta ficticia {width}')
                 title.fill('Prueba de descarte al esperar')
                 host.get_by_role('button', name='Cerrar documento', exact=True).click()
                 dialog = page.get_by_role('alertdialog', name='¿Quieres guardar los cambios?')
@@ -349,7 +357,7 @@ try:
                 expect(body).to_contain_text('Proyecto ficticio', timeout=30000)
                 expect(body.locator('table')).to_have_count(1)
                 expect(host.get_by_text('Compatibilidad de la importación DOCX', exact=True)).to_be_visible()
-                expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+                wait_for_stored_document(title.input_value())
                 body.press('Control+End')
                 host.get_by_role('button', name='Insertar', exact=True).click()
                 host.get_by_role('menuitem', name='Salto de página', exact=True).click()
@@ -360,7 +368,7 @@ try:
                 last = body.get_by_text('Contenido ficticio tras el salto.', exact=True).bounding_box()
                 assert last['x'] - first['x'] >= 700, (first, last)
                 expect(host.get_by_role('region', name='Páginas editables')).to_have_count(1)
-                expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+                wait_for_stored_document(title.input_value(), 'Contenido ficticio tras el salto.')
                 host.get_by_role('button', name='Cerrar documento', exact=True).click()
                 host.get_by_role('button', name='Nueva carpeta', exact=True).click()
                 folder = host.get_by_role('dialog', name='Nueva carpeta', exact=True)
@@ -388,7 +396,7 @@ try:
                 }""")
                 expect(host.locator('[data-page-sheet]')).to_have_count(20)
                 expect(body.get_by_text('Hoja editable ficticia 20', exact=True)).to_have_count(1)
-                expect(host.get_by_role('status').filter(has_text='Guardado en este navegador')).to_be_visible()
+                wait_for_stored_document(title.input_value(), 'Hoja editable ficticia 20')
                 host.get_by_role('button', name='Cerrar documento', exact=True).click()
                 page.evaluate("state.sessionUser={...state.sessionUser,id:'otra-identidad-ficticia'};render()")
                 expect(main).to_be_enabled()

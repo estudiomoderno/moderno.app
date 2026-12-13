@@ -27,14 +27,13 @@ function between(source, start, end) {
 }
 const frame = original('chart.tsx', '92dd72095d8308091d5878385a2228facfd3165b4d5e9820fa20f437c36e45d2');
 const toolbar = original('cashflow-toolbar.tsx', '58720e93feed57a7f5251ea6918229677d2c158a79f64b1c9b69ff1e3256b3b5');
-const stats = original('cashflow-stats.tsx', '5b3175910e01d6f03c39b887af1b9d89371f3558e23b3541bb610dc12b56bfae');
 const flows = original('flows-chart.tsx', '4e619d8c44118a26136be827ee197b6a8bfc8349c30034bae9e1b252c5124e6d');
 const parts = original('plot-parts.tsx', 'd66448ad8cc258057af3a208091144e12351c3189cf7d78d0dbcc1c006563a6f');
 const faces = original('value-faces.tsx', '2f094837cc20d737a8bae87946961c4b25772182c656cd65b00803957fee5b2f');
 const data = original('data.ts', 'd32c98ddcc3cca9218f9f4e6876a4512796432bbe81fcc87060d00da1ca3aca1');
 
 const title = between(frame, '    <Frame\n', '        <CashflowToolbar')
-  .replace('className="@container w-full max-w-5xl min-w-0"', 'className="@container mx-auto w-full max-w-5xl min-w-0"')
+  .replace('className="@container w-full max-w-5xl min-w-0"', 'className="@container w-full min-w-0"')
   .replace('<FrameTitle>Cash Flow</FrameTitle>', '<FrameTitle role="heading" aria-level={1}>Previsión de cobros</FrameTitle>')
   .replace('{windowCaption(rangeKey)}', 'Hitos pendientes de facturar por fecha prevista');
 const choice = between(toolbar, 'function ChoiceMenu', '/** An icon button')
@@ -44,7 +43,6 @@ const choice = between(toolbar, 'function ChoiceMenu', '/** An icon button')
   .replace('                {detailOf && (\n                  <span className="text-muted-foreground ms-auto ps-6 text-xs tabular-nums">\n                    {detailOf(option.value)}\n                  </span>\n                )}\n', '')
   .replace('            aria-label={`${title}: ${current.label}`}', '            aria-label={`${title}: ${current.label}`}\n            data-finance-forecast-period')
   .replace('<DropdownMenuContent align="start" className="w-auto">', '<DropdownMenuContent align="start" className="w-auto" container={container}>');
-const stat = between(stats, 'function Stat(', 'export function StatStrip');
 const chartConfig = between(data, 'export const chartConfig', '  outflow: {\n    label: "Cash Out"')
   .replace('export const chartConfig', 'const chartConfig')
   .replace('Cash In', 'Entradas previstas') + '} satisfies ChartConfig';
@@ -72,7 +70,7 @@ ${marks}`, {mode:0o600});
 await writeFile(new URL('value-faces.tsx', folder), `import { cn } from "cn"
 ${valueFaces}`, {mode:0o600});
 await writeFile(new URL('cashflow-forecast.tsx', folder), `// ReUI Pro Cashflow Trend · Base Nova · licensed Moderno.app end product.
-import { useId, type ReactNode } from "react"
+import { useId } from "react"
 import { CalendarIcon, ChevronDown } from "lucide-react"
 import { cn } from "cn"
 import { Bar, CartesianGrid, ComposedChart, ReferenceLine, XAxis, YAxis } from "recharts"
@@ -81,21 +79,20 @@ import { ButtonGroup } from "../../vendor/reui/button-group"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../vendor/reui/dropdown-menu"
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from "../../vendor/reui/frame"
 import { ChartContainer, ChartStyle, ChartTooltip, ChartTooltipContent, type ChartConfig } from "../../finance-summary/chart"
+import { ForecastMonthFilter, ForecastMonthlyTable } from "../../finance-summary/forecast-controls"
 import { CHART_CLASS, PeriodTick, PlotContext, Readout, renderBand, renderColumnDown, renderColumnUp } from "./plot-parts"
 import { CAP_BOX, CAP_TRUNCATE, LineKey } from "./value-faces"
 
 type Period = { value: string; label: string }
 type ForecastMonth = { key: string; label: string; caption: string; inflow: number; count: number }
 export type ForecastProps = {
-  period: Period; options: Period[]; months: ForecastMonth[]; total: number; undated: number;
+  period: Period; options: Period[]; months: ForecastMonth[]; total: number; undated: number; selectedMonth: string;
   locale: string; format: (value: number) => string; container?: HTMLElement;
-  onPeriodChange: (value: string) => void; onDetails: () => void;
+  onPeriodChange: (value: string) => void; onMonthChange: (value: string) => void;
 }
 ${chartConfig}
 const BOTTOM_MARGIN = { top: 12, right: 8, bottom: 0, left: 0 }
-const edges = "border-b @lg:border-e @lg:border-b-0"
-
-${choice}${stat}
+${choice}
 function ForecastReadout({ period, format }: { period: ForecastMonth; format: ForecastProps["format"] }) {
   return <Readout caption={period.caption} rows={[{key:"inflow", swatch:"inflow", label:"Entradas previstas", value:format(period.inflow)}]} />
 }
@@ -108,7 +105,7 @@ function ForecastChart({ periods, format, locale }: { periods: ForecastMonth[]; 
 ${columns}  </PlotContext.Provider>
 }
 
-export function CashflowForecast({ period, options, months, total, undated, format, locale, onPeriodChange, onDetails, container }: ForecastProps) {
+export function CashflowForecast({ period, options, months, total, undated, selectedMonth, format, locale, onPeriodChange, onMonthChange, container }: ForecastProps) {
   const chartId = "chart-" + useId().replace(/[^a-zA-Z0-9]/g, "")
   const icons = Object.fromEntries(options.map(option => [option.value, <CalendarIcon aria-hidden="true" />]))
   return (
@@ -116,15 +113,14 @@ ${title}        <div className="flex flex-wrap items-center gap-2">
           <ButtonGroup aria-label="Periodo de previsión">
             <ChoiceMenu title="Periodo de previsión" value={period.value} options={options} icons={icons} onChange={onPeriodChange} container={container} />
           </ButtonGroup>
-          <Button type="button" variant="outline" size="sm" onClick={onDetails}>Ver detalle de cobros</Button>
+          <ForecastMonthFilter value={selectedMonth} onChange={onMonthChange} container={container} />
         </div>
       </FrameHeader>
-      <FramePanel className="p-0">
-        <div className="grid @lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]">
-          <Stat focal edge={edges} label="Entradas previstas" value={<span data-finance-forecast-total>{format(total)}</span>} meta="Hitos con fecha prevista" />
-          <Stat edge={edges} label="Salidas previstas" value="Sin datos" meta="Sin previsión de pagos" />
-          <Stat edge="" label="Saldo al cierre" value="Sin datos" meta="Requiere saldo de apertura y salidas" />
-        </div>
+      <FramePanel>
+        <slot name="forecast-search" />
+      </FramePanel>
+      <FramePanel>
+        <ForecastMonthlyTable months={months} total={total} format={format} />
       </FramePanel>
       <FramePanel>
         {months.length ? <>

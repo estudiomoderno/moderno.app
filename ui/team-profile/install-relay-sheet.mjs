@@ -44,7 +44,7 @@ const end = source.slice(source.indexOf('              </form>'))
   .replace(/(<SheetFooter[^>]+>)[\s\S]*?(<\/SheetFooter>)/, `{footer !== false && $1
             {footer ?? <>
               <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={onClose}>{cancelLabel}</Button>
-              <Button type="submit" form={formId} className="w-full" disabled={busy || disabled}>{busy ? "Guardando…" : submitLabel}</Button>
+              <Button type="submit" form={formId} className="w-full" disabled={busy || disabled}>{submitLabel}</Button>
             </>}
           $2}`);
 const dir = new URL('./licensed/', import.meta.url);

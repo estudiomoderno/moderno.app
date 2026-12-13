@@ -161,7 +161,7 @@ var ModernoProjectDrive = (() => {
     attachments.forEach((raw, index) => {
       if (!raw) return;
       const file = object(raw);
-      if (file.docRef || file.docKind || ['plano','notas'].includes(file.cat) || file.subiendo) return;
+      if (file.docRef || file.docKind || ['plano','notas','rayon-link'].includes(file.cat) || file.subiendo) return;
       const group = contract(file.cat, file.name) ? 'contratos' : 'otros';
       const id = rowKey('files', file, index);
       add({ id, starred: starred.has(id), type: file.body != null ? 'text' : 'attachment',

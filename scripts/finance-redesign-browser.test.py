@@ -479,13 +479,11 @@ try:
             page.locator('[data-finance-view="prevision"]').click()
             page.wait_for_function("state.view==='prevision'")
             forecast = page.locator(".finance-forecast")
-            expect(forecast.get_by_text("Segundo pago", exact=True)).to_be_visible()
+            expect(forecast.get_by_role("table", name="Cobros previstos por mes")).to_be_visible()
             expect(forecast.locator("[data-finance-forecast-total]")).to_have_text("5.000,00 €")
-            expect(forecast.get_by_text("Saldo al cierre", exact=True)).to_be_visible()
-            expect(forecast.get_by_text("Sin datos", exact=True)).to_have_count(2)
             if mobile:
                 assert_mobile_layout(page, width)
-                assert_fits(forecast.locator(".prev-row").first.get_by_role("button", name="Emitir factura"), width)
+                assert_fits(forecast.get_by_role("table", name="Cobros previstos por mes"), width)
 
             assert page.evaluate("financeRecords()===financeBaseline")
             assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"), width
@@ -541,7 +539,7 @@ try:
             page.locator('[data-finance-view="facturas"]').click()
             expect(page.get_by_text("Todavía no has emitido ninguna factura.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="prevision"]').click()
-            expect(page.get_by_text("Sin cobros previstos pendientes", exact=True)).to_be_visible()
+            expect(page.get_by_role("table", name="Cobros previstos por mes").get_by_text("Sin hitos con fecha prevista en el periodo.", exact=True)).to_be_visible()
 
             assert not errors, errors
             assert not writes, writes

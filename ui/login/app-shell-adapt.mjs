@@ -202,7 +202,8 @@ export function ProjectSidebar({ workspace, navigation, run, onBack, mobileProps
 
 function adaptAccount(source) {
   const account = source.slice(source.indexOf('function AccountMenu()'), source.indexOf('// One run in the deployment list.'));
-  return `import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+  return `import { SettingsIcon } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -229,9 +230,11 @@ import { type RunAction, type Workspace } from "@/moderno-workspace"
       const labels = { Profile: 'Perfil', Billing: 'Facturación', Notifications: 'Notificaciones', 'Sign out': 'Cerrar sesión' };
       const [original, label] = Object.entries(labels).find(([name]) => item.includes('\n                ' + name + '\n')) ?? [];
       if (!original) throw Error('Cambió el perfil de ReUI');
-      return item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "' + label + '"); if (action) run(action.run) }}>')
+      const control = item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "' + label + '"); if (action) run(action.run) }}>')
         .replace('\n                ' + original + '\n', '\n                ' + label + '\n')
         .replace(/                <DropdownMenuShortcut>.*<\/DropdownMenuShortcut>\n/, '');
+      if (original !== 'Billing') return control;
+      return '{commands.some(command => command.label === "Facturación") && (' + control + ')}\n              <DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "Ajustes"); if (action) run(action.run) }}>\n                <SettingsIcon aria-hidden="true" />\n                Ajustes\n              </DropdownMenuItem>';
     });
 }
 

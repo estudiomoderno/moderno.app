@@ -35,6 +35,7 @@ var ModernoDesktopShell=(()=>{
  }
  function officeTrail(){
   const view=state.view, root={label:'Oficina'};
+  if(view==='agenda')return [];
   if(finance.has(view)&&allowed(view)){
    const first=financeRoute(),trail=[root,{view:first,label:'Finanzas'}];
    if(view!==first||draftEditing())trail.push({view,label:finance.get(view)});
@@ -141,7 +142,8 @@ var ModernoDesktopShell=(()=>{
    }:null,
    commands:[
     {label:'Perfil',run:()=>userModal()},
-    {label:'Facturación',run:()=>SettingsUI.open('facturacion')},
+    ...(_accessRole==='admin'?[{label:'Facturación',run:()=>SettingsUI.open('facturacion')}]:[]),
+    {label:'Ajustes',run:()=>SettingsUI.open('preferencias')},
     {label:'Notificaciones',run:()=>notifModal()},
     {label:'Cerrar sesión',run:()=>sbLogout()},
    ],

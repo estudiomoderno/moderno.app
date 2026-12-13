@@ -112,7 +112,9 @@ def check_header_actions(page,width):
  page.evaluate('notifModal()')
  expect(center.get_by_role('menu').get_by_text('Aviso ficticio',exact=True)).to_be_visible()
  center.get_by_role('menuitem',name='Marcar todas como leídas',exact=True).click()
- assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
+ expect(center.get_by_role('menu').get_by_text('No tienes notificaciones nuevas', exact=True)).to_be_visible()
+ expect(center.get_by_role('button', name='Notificaciones', exact=True)).to_be_visible()
+ assert page.evaluate('state.notifs.length===1 && !state.notifs[0].read')
  if center.get_by_role('menu').is_visible():page.keyboard.press('Escape')
  expect(center.get_by_role('menu')).to_be_hidden()
  if width<768:
@@ -373,7 +375,7 @@ try:
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
      crumb=page.locator('#desktop-header [data-slot=breadcrumb-page]')
-     if view in finance+['agenda','catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
+     if view in finance+['catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
      else:expect(crumb).to_have_count(0)
      if view in finance:
       sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
@@ -415,10 +417,11 @@ try:
     page.evaluate('ModernoPageBreadcrumbs.setEnabled(true)')
     assert page.locator('#page-route-bar').count()==1
     page.locator('aside.sidebar .nav-item[data-view="agenda"]').evaluate('(button)=>button.click()')
-    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_text('Agenda')
+    expect(page.locator('#desktop-header [data-slot=breadcrumb-page]')).to_have_count(0)
     assert page.locator('#page-route-bar').is_hidden()
     assert page.locator('#view>h1.big').count()==0
     agenda=page.locator('[data-agenda-grid]')
+    expect(agenda.get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
     expect(agenda.get_by_role('table')).to_be_visible()
     assert page.evaluate('state.agendaTab')=='Todos'
     expect(agenda.get_by_role('combobox',name='Tipo de contacto')).to_have_text('Todos')

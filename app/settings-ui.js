@@ -2,9 +2,13 @@
 window.SettingsUI=(()=>{
   'use strict';
   const E=ModernoDaily.escape, C=ModernoSettingsCore;
-  const sections=[['cuenta','Mi cuenta','Mi Cuenta.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['ordenes','Órdenes','Ordenes.svg'],['impuestos','Impuestos','tax.svg'],['idioma','Idioma y región','Idioma y region.svg'],['notificaciones','Notificaciones','Notificaciones.svg']];
-  const personal=new Set(['cuenta','idioma','notificaciones']);
-  let section='cuenta', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, previous='home', profileRequest='', profileAttempt='';
+  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
+  const personal=new Set(['cuenta','preferencias']);
+  const redesigned=new Set(['cuenta','facturacion','preferencias']);
+  const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
+  const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
+  let section='preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='';
+  let mounted=null, mountedFailure=null;
   const clone=x=>JSON.parse(JSON.stringify(x));
   const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(ModernoSettingsIcons[name]||'')+'</span>';
   const isAdmin=()=>_accessRole==='admin';
@@ -17,11 +21,20 @@ window.SettingsUI=(()=>{
     if(section==='cuenta')return {first:M.given_name??(state.sessionUser?.name||'').split(' ')[0],last:M.family_name??(state.sessionUser?.name||'').split(' ').slice(1).join(' '),email:meMail(),timezone:M.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone,avatar:M.avatar_url||state.sessionUser?.avatar||''};
     if(section==='estudio')return {name:A.name||'',...Object.fromEntries(['type','location','country','about','taxId','web','instagram','facebook','email','phone','address','address2','city','postcode','province','contactCountry','logo'].map(k=>[k,S[k]??'']))};
     if(section==='impuestos')return {...Object.fromEntries(['country','currency','taxName','vat','irpf'].map(k=>[k,A[k]??''])),paymentIban:C.bankConflict(A,state.emitter)?'':C.paymentIban(A,state.emitter),retention:!!state.irpf,margin:state.defMargin??0,fc:serie(true),ps:serie(false),...Object.fromEntries(['name','nif','addr','city','country','phone'].map(k=>['emitter_'+k,state.emitter?.[k]??'']))};
-    if(section==='notificaciones')return Object.fromEntries(['assigned','unassigned','status','due','phase','comments'].map(k=>[k,!!M.task_email_preferences?.[k]]));
+    if(section==='preferencias')return Object.fromEntries(preferences.map(([k])=>[k,!!M.task_email_preferences?.[k]]));
     return {};
   }
-  function start(){owner=sessionKey();base=values();draft=clone(base);message='';error=false;}
-  function status(text,bad=false){message=text;error=bad;const n=document.getElementById('settings-status');if(n){n.textContent=text;n.dataset.error=String(bad);}}
+  function start(){owner=sessionKey();base=values();draft=clone(base);message='';error=false;failedSave=false;}
+  function status(text,bad=false){
+    message=text;error=bad;failedSave=false;
+    const n=document.getElementById('settings-status');
+    if(n){n.textContent=text;n.dataset.error=String(bad);}
+    refreshAccount();
+  }
+  function edit(key,value){
+    if(!draft||busy||owner!==sessionKey()||!Object.hasOwn(draft,key))return;
+    draft[key]=value;
+  }
   function field(key,label,type='text',opts=''){
     const id='settings-'+key,v=draft[key]??'';
     let input=type==='textarea'?`<textarea id="${id}" data-setting="${key}">${E(v)}</textarea>`:type==='select'?`<select id="${id}" data-setting="${key}">${opts}</select>`:type==='tel'?ModernoPhone.field(v,PAIS_ISO,state.account?.country,`id="${id}" data-setting="${key}"`):`<input id="${id}" data-setting="${key}" type="${type}" ${key==='email'&&section==='cuenta'&&!isAdmin()?'readonly':''} value="${E(v)}" ${type==='number'?'min="0" max="100" step="any"':''} ${key==='first'||key==='name'?'required':''} maxlength="${key==='avatar'?300000:500}">`;
@@ -37,20 +50,62 @@ window.SettingsUI=(()=>{
     if(section==='estudio')return box('Información del estudio','Los datos de tu estudio.',photo('logo','Logo del estudio')+fields(field('name','Nombre del estudio')+field('type','Tipo de estudio')+field('location','Localización')+field('country','País','select',options(['',...PAISES],draft.country))+field('taxId','Identificación fiscal')+field('web','Página web')+field('instagram','Instagram')+field('facebook','Facebook')+field('about','Sobre el estudio','textarea')))+box('Contacto','Correo, teléfono y dirección del estudio.',fields(field('email','Correo de contacto','email')+field('phone','Teléfono','tel')+field('address','Dirección')+field('address2','Dirección adicional')+field('city','Ciudad')+field('postcode','Código postal')+field('province','Provincia')+field('contactCountry','País de contacto','select',options([...new Set(['',draft.contactCountry,...PAISES])],draft.contactCountry))))+box('Espacios de trabajo','Gestiona las marcas y áreas del estudio.','<div class="settings-workspaces">'+visibleWsOrder().map((k,i)=>`<button type="button" class="btn btn-ghost" data-workspace-edit="${i}">${E(BRAND[k]?.name||'Espacio de trabajo')}${state.brandFilter===k?' · Actual':''}</button>`).join('')+'<button type="button" class="btn btn-ghost" data-settings-action="workspace">+ Añadir espacio de trabajo</button></div>')+box('Dirección de acceso','Tu acceso actual es app.moderno.app. Las direcciones personalizadas todavía no están disponibles.','<p>La incorporación de personas se gestiona mediante invitaciones en Equipo.</p><button type="button" class="btn btn-ghost" data-settings-action="import">Importar datos</button> <button type="button" class="btn btn-ghost" data-settings-action="history">Historial de versiones</button> <button type="button" class="btn btn-ghost" data-settings-action="trash">Papelera</button> <button type="button" class="btn btn-ghost" data-settings-action="sync">Estado de guardado</button>');
     if(section==='impuestos')return box('Configuración fiscal','Impuestos y datos de facturación de tu estudio.',fields(field('country','País fiscal','select',options([...new Set([draft.country,...PAISES])],draft.country))+field('currency','Divisa','select',options([...new Set([draft.currency,...Object.keys(CURR)])],draft.currency))+field('taxName','Nombre del impuesto')+field('vat','Impuesto por defecto (%)','number')+field('irpf','Retención por defecto (%)','number'))+`<label class="settings-check"><input data-setting="retention" type="checkbox" ${draft.retention?'checked':''}> Aplicar retención</label>`)+box('Emisor de documentos','Datos para tus facturas y presupuestos.',fields(field('emitter_name','Razón social')+field('emitter_nif','NIF / CIF')+field('emitter_addr','Dirección')+field('emitter_city','Ciudad')+field('emitter_country','País','select',options([...new Set([draft.emitter_country,...PAISES])],draft.emitter_country))+field('emitter_phone','Teléfono','tel')+field('margin','Margen por defecto (%)','number')+field('fc','Serie de facturas')+field('ps','Serie de presupuestos')))+box('Pagos por transferencia','La cuenta se usará en los nuevos documentos. Los anteriores conservan sus datos.',fields(field('paymentIban','IBAN'))+(C.bankConflict(state.account,state.emitter)?`<p>Hay dos cuentas anteriores distintas. Elige cuál usar para los nuevos documentos o escribe otra arriba.</p><div class="settings-bank-choices"><button type="button" class="btn btn-ghost" data-settings-bank="account">Usar ${E(state.account.iban)}</button><button type="button" class="btn btn-ghost" data-settings-bank="emitter">Usar ${E(state.emitter.iban)}</button></div>`:''));
     if(section==='equipo')return TeamSettings.view();
-    if(section==='facturacion')return box('Suscripción de Moderno.app','La contratación de planes todavía no está disponible.','');
-    if(section==='ordenes')return box('Historial de la suscripción','Aquí aparecerán las facturas y recibos de tu suscripción a Moderno.app.','<p>El historial de pagos todavía no está disponible.</p>');
-    if(section==='idioma')return box('Idioma de la aplicación','Español es el idioma disponible actualmente.','<label for="settings-language">Idioma</label><select id="settings-language" disabled><option>Español</option></select><p>El país fiscal, la moneda y los impuestos se encuentran en Impuestos.</p>');
-    return box('Notificaciones en la aplicación','Consulta la actividad que ya recibe tu estudio.','<button type="button" class="btn btn-ghost" data-settings-action="notifications">Ver notificaciones</button>')+box('Preferencias de correo','Los avisos de tareas por correo todavía no están disponibles. Puedes dejar elegidas tus preferencias.',[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']].map(([k,t])=>`<label class="settings-check"><input data-setting="${k}" type="checkbox" ${draft[k]?'checked':''}>${E(t)}</label>`).join('')+'');
+    if(section==='facturacion')return box('Suscripción de Moderno.app','Tu estudio todavía no tiene datos de suscripción disponibles.','')+box('Facturas de la suscripción','No tienes facturas de la suscripción.','');
+    return box('Preferencias generales','Español es el idioma disponible actualmente.',`<div class="settings-theme"><button type="button" class="btn btn-ghost" onclick="SettingsUI.theme(false)">Claro</button><button type="button" class="btn btn-ghost" onclick="SettingsUI.theme(true)">Oscuro</button></div>`)+box('Notificaciones en la aplicación','Consulta la actividad que ya recibe tu estudio.','<button type="button" class="btn btn-ghost" data-settings-action="notifications">Ver notificaciones</button>')+box('Preferencias de correo','Los avisos de tareas por correo todavía no están disponibles. Puedes dejar elegidas tus preferencias.',preferences.map(([k,t])=>`<label class="settings-check"><input data-setting="${k}" type="checkbox" ${draft[k]?'checked':''}>${E(t)}</label>`).join(''));
   }
   function view(){
-    if(!allowed(section))section='cuenta';
+    if(!allowed(section))section='preferencias';
     if(owner!==sessionKey()){metadata=null;profileAttempt='';start();}else if(!draft)start();
     const title=sections.find(s=>s[0]===section)?.[1]||'Historial de versiones';
-    const save=['cuenta','estudio','impuestos','notificaciones'].includes(section);
-    return `<div class="settings-page"><header><h1>${title}</h1><p>Ajustes de Moderno.app</p></header><form id="settings-form"><fieldset class="settings-fieldset" ${busy?'disabled':''}>${content()}</fieldset>${save?`<div class="settings-actions"><span class="settings-status" id="settings-status" role="status" aria-live="polite" data-error="${error}">${E(message||'Los cambios se aplican al guardar.')}</span><button class="btn btn-dark" type="submit" ${busy||(['cuenta','notificaciones'].includes(section)&&!metadata)?'disabled':''}>${busy?'Guardando…':'Guardar cambios'}</button></div>`:''}</form></div>`;
+    const save=editable.has(section);
+    const feedback=failedSave?`<div id="settings-save-failure"><p role="alert">No se han podido guardar los cambios</p><p>${E(message)}</p><button class="btn btn-ghost" type="button" data-settings-action="retry">Reintentar</button></div>`:'';
+    const fallback=`<div class="settings-page"><header><h1>${title}</h1><p>Ajustes de Moderno.app</p></header><form id="settings-form"><fieldset class="settings-fieldset" ${busy?'disabled':''}>${content()}</fieldset>${save?`${feedback}<div class="settings-actions"><span class="settings-status" id="settings-status" role="status" aria-live="polite" data-error="${error}">${failedSave?'':E(message)}</span><button class="btn btn-dark" type="submit" ${busy||(personal.has(section)&&!metadata)?'disabled':''}>Guardar cambios</button></div>`:''}</form></div>`;
+    return redesigned.has(section)&&window.ModernoProfileComponent?.mountAccountSettings
+      ?`<div id="reui-account-settings"><template>${fallback}</template></div>`:fallback;
+  }
+  function formElement(){
+    return mounted?.host.shadowRoot?.getElementById('settings-form')||document.getElementById('settings-form');
+  }
+  function refreshAccount(){
+    const host=document.getElementById('reui-account-settings');
+    const mount=window.ModernoProfileComponent?.mountAccountSettings;
+    if(mounted?.host&&mounted.host!==host){mounted.component?.unmount();mounted=null;}
+    if(!host||!mount)return;
+    if(!mounted){
+      const entry={host,component:null};
+      const recover=()=>queueMicrotask(()=>{
+        if(mounted!==entry)return;
+        const fallback=host.querySelector('template')?.content;
+        mounted=null;entry.component?.unmount();
+        if(fallback)host.replaceWith(fallback);
+      });
+      mounted=entry;
+      try{entry.component=mount(host,recover);}catch{recover();return;}
+    }
+    const values={...draft};
+    if(values.avatar)values.avatar=window.ModernoHeaderPresence?.photo?.(values.avatar)||'';
+    mounted.component?.update({
+      page:section,values,canSave:!!metadata,canEditEmail:isAdmin(),dark:document.body.classList.contains('dark'),busy,
+      message,error,failedSave,preferences,edit,upload:file=>image(file,'avatar'),save,
+      showProfile:()=>open('cuenta'),showNotifications:()=>notifModal(),setDark:theme,
+    });
+  }
+  function refreshFailure(){
+    const slot=document.getElementById('settings-save-failure');
+    const mount=window.ModernoProfileComponent?.mountSyncFeedback;
+    if(mountedFailure?.slot&&mountedFailure.slot!==slot){mountedFailure.component?.unmount();mountedFailure=null;}
+    if(!slot||!mount||mountedFailure)return;
+    const host=document.createElement('div'),fallback=Array.from(slot.children);
+    slot.append(host);
+    const restore=()=>{host.remove();fallback.forEach(node=>{node.hidden=false;});};
+    try{
+      const component=mount(host,restore,()=>fallback.forEach(node=>{node.hidden=true;}));
+      mountedFailure={slot,component};
+      component?.update({mode:'err',detail:message,retry:()=>save(),retrying:busy});
+    }catch{restore();}
   }
   function guardExit(fn){
-    if(busy){toast('Espera a que termine el guardado.');return true;}
+    if(busy)return true;
     if(!dirty())return false;
     const owner=sessionKey(),currentSection=section;
     const valid=()=>active()&&sessionKey()===owner&&section===currentSection;
@@ -64,13 +119,20 @@ window.SettingsUI=(()=>{
     });
   }
   function discardThen(fn){if(!guardExit(fn))fn();}
-  function open(k='cuenta'){if(!allowed(k))return;discardThen(()=>{if(!active())previous=state.view;section=k;draft=null;metadata=null;profileAttempt='';go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();if(k==='equipo')TeamSettings.load();});}
+  function open(k='preferencias'){
+    if(k==='ordenes')k='facturacion';
+    if(k==='idioma'||k==='notificaciones')k='preferencias';
+    if(!allowed(k))return;
+    discardThen(()=>{if(!active())previous=state.view;section=k;draft=null;metadata=null;profileAttempt='';go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();if(k==='equipo')TeamSettings.load();});
+  }
   async function loadPersonal(){
     if(!personal.has(section)||!sb)return;
     const key=sessionKey(),sec=section,request=key+'|'+sec;
     if(profileRequest===request)return;profileRequest=request;profileAttempt=request;
     try{const {data,error}=await sb.auth.getUser();if(error)throw error;if(!data.user)throw C.problem('La sesión ha caducado.');if(key!==sessionKey()||sec!==section||!active())return;
-      metadata=data.user.user_metadata||{};if(!dirty()){state.sessionUser=sbUserToSession(data.user);start();render();}else {message='El perfil está listo. Puedes guardar tus cambios.';render();}
+      metadata=data.user.user_metadata||{};
+      if(!dirty()){state.sessionUser=sbUserToSession(data.user);start();}
+      render();
     }catch(e){if(key===sessionKey()&&sec===section)status('No hemos podido cargar tus datos. Vuelve a abrir esta sección.',true);}
     finally{if(profileRequest===request)profileRequest='';}
   }
@@ -79,11 +141,13 @@ window.SettingsUI=(()=>{
       const el=document.getElementById('settings-invitations');if(el)el.textContent=data?.length?'Invitaciones registradas: '+data.map(v=>v.email+' ('+(v.rol==='admin'?'Administrador':'Colaborador')+')').join(' · '):'No hay invitaciones registradas.';
     }catch(e){const el=document.getElementById('settings-invitations');if(el)el.textContent='No se pudieron consultar las invitaciones. Vuelve a abrir Equipo.';}
   }
-  async function save(){
-    if(busy||!draft||!['cuenta','estudio','impuestos','notificaciones'].includes(section))return;
+  async function save(form=formElement()){
+    if(busy||!draft||!editable.has(section))return;
     if(!allowed(section)||owner!==sessionKey()){status('Tu acceso o estudio ha cambiado. Abre de nuevo Ajustes.',true);return;}
-    const form=document.getElementById('settings-form');if(!form.reportValidity())return;
-    busy=true;const key=sessionKey(),sec=section;status('Guardando…');form.querySelectorAll('button,input,select,textarea').forEach(b=>b.disabled=true);
+    if(!form?.reportValidity())return;
+    busy=true;const key=sessionKey(),sec=section;
+    message='';error=false;failedSave=false;
+    form.querySelectorAll('button,input,select,textarea').forEach(b=>b.disabled=true);
     try{
       if(!sb)throw C.problem('Vuelve a entrar para guardar los cambios.');
       if(personal.has(sec)){
@@ -101,11 +165,14 @@ window.SettingsUI=(()=>{
             if(!isAdmin())throw C.problem('Pide al administrador que te ayude a cambiar el correo.');
             update.email=draft.email.trim().toLowerCase();
           }
-        }else update={data:{...md,task_email_preferences:C.patch(md.task_email_preferences||base,base,draft)}};
+        }else{
+          const current={...Object.fromEntries(preferences.map(([k])=>[k,false])),...md.task_email_preferences};
+          update={data:{...md,task_email_preferences:C.patch(current,base,draft)}};
+        }
         const result=await sb.auth.updateUser(update);if(result.error)throw result.error;
         if(key!==sessionKey())throw C.problem('La sesión cambió durante el guardado. Comprueba tu perfil al volver a entrar.');
         metadata=result.data.user.user_metadata||{};state.sessionUser=sbUserToSession(result.data.user);applySessionUI();start();
-        message=update.email?'Revisa tu correo para confirmar el cambio.':sec==='notificaciones'?'Preferencias guardadas. Los avisos por correo todavía no están disponibles.':'Perfil guardado.';
+        message=update.email?'Revisa tu correo para confirmar el cambio.':'';
       }else{
         if(!isAdmin()||!ESTUDIO_ID)throw C.problem('Solo el administrador puede guardar los ajustes del estudio.');
         // Convert only changed numeric fields, preserving empty and legacy values on unrelated saves.
@@ -136,10 +203,10 @@ window.SettingsUI=(()=>{
         await cloudFlush();
         for(let n=0;_cloudBusy&&n<100;n++)await new Promise(resolve=>setTimeout(resolve,100));
         if(key!==sessionKey()||!isAdmin()||_cloudBusy||_saveErr||_cloudHash.config!==canon(CLOUD_BLOCKS.config.get()))throw C.problem('No hemos podido confirmar el guardado. Mantén esta pestaña abierta y vuelve a intentarlo.');
-        start();message='Cambios guardados en el estudio.';
+        start();
       }
       error=false;
-    }catch(e){message=C.explain(e);error=true;}
+    }catch(e){message=C.explain(e);error=true;failedSave=true;}
     finally{busy=false;render();}
     return !error;
   }
@@ -176,14 +243,15 @@ window.SettingsUI=(()=>{
     let switcher=document.getElementById('settings-switch');
     if(!switcher){switcher=document.createElement('details');switcher.id='settings-switch';switcher.className='settings-switch';(document.getElementById('sidebarStudy')||document.querySelector('.sidebar')).append(switcher);}
     const ws=visibleWsOrder(),name=state.account?.name||'Mi estudio',logo=state.account?.studioDetails?.logo;
-    const html=`<summary aria-label="Menú del estudio"><img class="study-settings-collapsed" src="/brand/study-settings.svg" alt="" aria-hidden="true"><span class="settings-initial">${logo?`<img ${fileImageAttrs(logo)} alt="">`:E(name.slice(0,2).toUpperCase())}</span><span class="settings-switch-name">${E(name)}</span>${icon('Flechas Menu.svg')}</summary><div class="settings-popup">${ws.length>1?'<button type="button" data-workspace="all">Todos los espacios</button>':''}${ws.map((k,i)=>`<button type="button" data-workspace="${i}" aria-pressed="${state.brandFilter===k}">${E(BRAND[k]?.name||'Espacio')}</button>`).join('')}<hr><button type="button" data-settings-section="cuenta">${icon('Ajustes.svg')}Ajustes</button>${isAdmin()?`<button type="button" data-settings-section="equipo">${icon('Invitar Usuario.svg')}Invitar al equipo</button>`:''}<button type="button" data-settings-action="notifications">${icon('Notificaciones.svg')}Notificaciones</button><button type="button" data-settings-action="logout">${icon('Cerrar Sesion.svg')}Cerrar sesión</button></div>`;
+    const html=`<summary aria-label="Menú del estudio"><img class="study-settings-collapsed" src="/brand/study-settings.svg" alt="" aria-hidden="true"><span class="settings-initial">${logo?`<img ${fileImageAttrs(logo)} alt="">`:E(name.slice(0,2).toUpperCase())}</span><span class="settings-switch-name">${E(name)}</span>${icon('Flechas Menu.svg')}</summary><div class="settings-popup">${ws.length>1?'<button type="button" data-workspace="all">Todos los espacios</button>':''}${ws.map((k,i)=>`<button type="button" data-workspace="${i}" aria-pressed="${state.brandFilter===k}">${E(BRAND[k]?.name||'Espacio')}</button>`).join('')}<hr><button type="button" data-settings-section="preferencias">${icon('Ajustes.svg')}Ajustes</button>${isAdmin()?`<button type="button" data-settings-section="equipo">${icon('Invitar Usuario.svg')}Invitar al equipo</button>`:''}<button type="button" data-settings-action="notifications">${icon('Notificaciones.svg')}Notificaciones</button><button type="button" data-settings-action="logout">${icon('Cerrar Sesion.svg')}Cerrar sesión</button></div>`;
     if(switcher.dataset.html!==html){switcher.innerHTML=html;switcher.dataset.html=html;placeStudyMenu();}
     let nav=document.getElementById('settings-nav');if(!nav){nav=document.createElement('nav');nav.id='settings-nav';nav.className='settings-nav';nav.setAttribute('aria-label','Ajustes');(document.querySelector('.sb-scroll')||document.querySelector('.sidebar')).prepend(nav);}
     nav.innerHTML=`<button class="settings-back" type="button" data-settings-action="back" aria-label="Volver a la aplicación">${icon('arrow-back-up.svg')}<span class="settings-nav-label">Ajustes</span></button>`+sections.filter(s=>allowed(s[0])).map(([k,t,i])=>`<button type="button" data-settings-section="${k}" title="${t}" ${k===section?'aria-current="page"':''}>${icon(i)}<span class="settings-nav-label">${t}</span></button>`).join('');
   }
-  function theme(dark){if(document.body.classList.contains('dark')!==dark)themeToggle();try{localStorage.setItem('moderno.settings.theme',dark?'dark':'light');}catch{} }
-  document.addEventListener('input',e=>{if(e.target.dataset.setting&&e.target.isConnected!==false&&draft&&!busy){const el=e.target;draft[el.dataset.setting]=el.type==='checkbox'?el.checked:el.value;status(dirty()?'Cambios sin guardar.':'Sin cambios pendientes.');}});
-  document.addEventListener('change',e=>{if(e.target.dataset.photo)image(e.target.files[0],e.target.dataset.photo);if(e.target.dataset.setting&&e.target.isConnected!==false&&draft&&!busy){const el=e.target;draft[el.dataset.setting]=el.type==='checkbox'?el.checked:el.value;status(dirty()?'Cambios sin guardar.':'Sin cambios pendientes.');}});
+  function theme(dark){if(document.body.classList.contains('dark')!==dark)themeToggle();try{localStorage.setItem('moderno.settings.theme',dark?'dark':'light');}catch{}refreshAccount();}
+  function editField(el){if(el.dataset.setting&&el.isConnected!==false)edit(el.dataset.setting,el.type==='checkbox'?el.checked:el.value);}
+  document.addEventListener('input',e=>editField(e.target));
+  document.addEventListener('change',e=>{if(e.target.dataset.photo)image(e.target.files[0],e.target.dataset.photo);editField(e.target);});
   document.addEventListener('submit',e=>{if(e.target.id==='settings-form'){e.preventDefault();save();}});
   document.addEventListener('click',e=>{
     const bank=e.target.closest('[data-settings-bank]');if(bank&&draft&&section==='impuestos'&&!busy){draft.paymentIban=bank.dataset.settingsBank==='account'?state.account.iban:state.emitter.iban;status('Cuenta elegida. Pulsa Guardar cambios.');render();return;}
@@ -193,6 +261,7 @@ window.SettingsUI=(()=>{
     if(b.dataset.workspaceEdit!==undefined){discardThen(()=>wsEditModal(visibleWsOrder()[+b.dataset.workspaceEdit]));return;}
     const a=b.dataset.settingsAction;
     if(a==='photo')document.getElementById('settings-photo').click();
+    if(a==='retry')save();
     if(a==='reset')discardThen(()=>{start();render();});
     if(a==='back')discardThen(()=>{draft=null;go(canView(previous)&&!['admin','ajustes'].includes(previous)?previous:'home');document.body.classList.remove('sbopen');});
     if(a==='notifications')notifModal();
@@ -207,7 +276,12 @@ window.SettingsUI=(()=>{
   document.addEventListener('click',e=>{const d=document.getElementById('settings-switch');if(d&&!d.contains(e.target))d.open=false;});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const d=document.getElementById('settings-switch');if(d?.open){d.open=false;d.querySelector('summary').focus();}}});
   window.addEventListener('beforeunload',e=>{if(dirty()||busy){e.preventDefault();e.returnValue='';}});
-  const oldRender=render;render=function(){const result=oldRender.apply(this,arguments);chrome();if(active()&&personal.has(section)&&!metadata&&!_accessLoading&&profileAttempt!==sessionKey()+'|'+section)loadPersonal();return result;};
+  const oldRender=render;render=function(){
+    const result=oldRender.apply(this,arguments);
+    chrome();refreshAccount();refreshFailure();
+    if(active()&&personal.has(section)&&!metadata&&!_accessLoading&&profileAttempt!==sessionKey()+'|'+section)loadPersonal();
+    return result;
+  };
   const oldGo=go;go=function(v,arg){if(active()&&v!==state.view&&(dirty()||busy)){discardThen(()=>{draft=null;oldGo(v,arg);});return;}const out=oldGo(v,arg);if(active()&&!metadata)loadPersonal();return out;};
   const oldPrepare=prepareAppReload;prepareAppReload=async function(report){if(dirty()||busy){const message='Guarda o descarta los cambios de Ajustes antes de actualizar.';if(typeof report==='function')report(message);toast(message);return false;}return oldPrepare(report);};
   vAjustes=view;vAdmin=view;

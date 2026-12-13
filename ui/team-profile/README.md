@@ -96,3 +96,9 @@ El módulo `finance-summary/` usa Dashboard 7 en Base Nova para la cabecera y lo
 Desde la raíz del repositorio, instala las dependencias con `npm ci --prefix ui/team-profile` y `npm ci --prefix ui/team-profile/finance-summary`. Recupera la fuente del bloque con `node --use-env-proxy ui/team-profile/install-finance-dashboard.mjs` y la licencia ReUI del entorno. El código con licencia se conserva en `ui/team-profile/licensed/`. Genera los archivos públicos con `npm run build --prefix ui/team-profile/finance-summary`.
 
 El módulo consume las cifras de `vInformes()` y mantiene sus filtros y permisos. Las pruebas de navegador cubren los importes, el periodo y la navegación del resumen con datos ficticios. El despliegue puede revertirse publicando la revisión anterior.
+
+### Perfil, Facturación y Ajustes
+
+`node --use-env-proxy ui/team-profile/install-account-settings.mjs` materializa las composiciones de `@reui/profile-3`, `@reui/profile-8` y `@reui/settings-3` de Base Nova en la carpeta privada `licensed/`. El instalador comprueba las huellas SHA-256 de los archivos originales. `account-settings.tsx` usa las filas, tarjetas y controles oficiales sobre el perfil y las preferencias existentes de Moderno.app. Los guardados normales mantienen el botón sin mensajes de estado. Ante un fallo, Alert 4 permite reintentar con los cambios todavía visibles.
+
+Facturación muestra la suscripción del estudio y un estado vacío de facturas. El repositorio carece de una API de suscripciones y facturas de cliente operativa. La pantalla deja las compras, ventas y gastos del estudio en Finanzas y solo ofrece navegación hacia Perfil. Los enlaces Perfil, Facturación y Ajustes se abren desde el menú de usuario. Facturación conserva el permiso de administrador.

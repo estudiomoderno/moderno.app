@@ -157,7 +157,6 @@ window.ModernoDocumentEditor = (() => {
     if (action === 'draft') {
       draft._draftId = draftSave();
       draftTrack(draft);
-      toast('Guardado como borrador');
       return refresh();
     }
     if (action === 'due30') {

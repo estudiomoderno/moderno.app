@@ -25,7 +25,7 @@ var ModernoPlanOptions=(()=>{
   const value=c.input.value.trim();if(!value){c.input.setCustomValidity('Escribe un nombre para el plano.');c.input.reportValidity();c.input.oninput=()=>c.input.setCustomValidity('');return;}
   const name=value+c.ext;
   if(name!==c.file.name){c.file.name=name;persistSoon();}
-  const onSaved=c.onSaved;context=null;closeModal();if(onSaved)onSaved(name);else render();toast('Nombre del plano guardado');
+  const onSaved=c.onSaved;context=null;closeModal();if(onSaved)onSaved(name);else render();
  }
  function remove(){
   const c=current();if(!c)return;
