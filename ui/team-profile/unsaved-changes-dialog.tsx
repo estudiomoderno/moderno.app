@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { CardSimIcon } from 'lucide-react';
 import { Frame, FramePanel } from './vendor/reui/frame';
+import { SaveFailureAlert } from './save-failure-alert';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogTitle,
@@ -12,12 +13,13 @@ type Props = {
   discardLabel: string;
   busy: boolean;
   error: string;
+  saveFailed: boolean;
   onSave: () => void;
   onContinue: () => void;
   onDiscard: () => void;
 };
 
-export function UnsavedChangesDialog({ container, primaryLabel, discardLabel, busy, error, onSave, onContinue, onDiscard }: Props) {
+export function UnsavedChangesDialog({ container, primaryLabel, discardLabel, busy, error, saveFailed, onSave, onContinue, onDiscard }: Props) {
   const stay = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog open onOpenChange={(open, details) => {
@@ -42,8 +44,8 @@ export function UnsavedChangesDialog({ container, primaryLabel, discardLabel, bu
                 </AlertDialogDescription>
               </div>
             </div>
-            {error && <p className="text-destructive mt-3 text-sm" role="alert">{error}</p>}
-            {busy && <p className="text-muted-foreground mt-3 text-sm" role="status">Guardando…</p>}
+            {error && saveFailed && <div className="mt-3"><SaveFailureAlert detail={error} retry={onSave} retrying={busy}/></div>}
+            {error && !saveFailed && <p className="text-destructive mt-3 text-sm" role="alert">{error}</p>}
             <AlertDialogFooter className="mt-6 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-end">
               {primaryLabel&&<AlertDialogAction type="button" className="w-full sm:order-last sm:w-auto" disabled={busy} onClick={onSave}>
                 {primaryLabel}

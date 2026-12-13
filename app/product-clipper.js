@@ -124,7 +124,7 @@ const ProductClipper=(()=>{
    ctx.id=id;ctx.row=row;const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=row.estado!=='procesando';
    if(row.estado==='procesando'){processing=true;message(ctx,'Estamos leyendo el producto…');clearTimeout(ctx.poll);ctx.poll=setTimeout(()=>{if(valid(ctx))read(ctx)},2500);return;}
    if(row.estado==='error'){message(ctx,'La tienda no se pudo leer ('+(row.error_code||'error')+'). Puedes probar otra ficha o añadir el producto manualmente.',true);return;}
-   if(row.estado==='absorbido'){ctx.savedId=row.item_id;message(ctx,'El producto ya está guardado. Comprobando su destino…');if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);return;}
+   if(row.estado==='absorbido'){ctx.savedId=row.item_id;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);return;}
    show(ctx,row);if(ctx.destination?.kind!=='lista')await save(ctx);
   }catch(e){message(ctx,e.message,true);}
   finally{if(ctx.panel){ctx.busy=processing;loading(ctx,processing);}}
@@ -173,7 +173,7 @@ const ProductClipper=(()=>{
   ctx.busy=true;loading(ctx,true);const saveButton=d?.querySelector('[data-save]');if(saveButton)saveButton.disabled=true;
   try{await cloudFlush();if(!valid(ctx))return;
    const block=ctx.row.destino.kind==='biblioteca'?'compras':'proyectos';if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Espera a que se guarden los cambios pendientes del destino.');
-   message(ctx,'Guardando el producto y comprobando su destino…');
+   message(ctx,'');
    const {data,error}=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:{confirmed:true,name,category,unit,useSourcePrice,primaryImage}});if(error)throw Error(error.message);
    if(!valid(ctx))return;if(!data?.itemId||!['absorbed','already_absorbed'].includes(data.status))throw Error('No se pudo confirmar el guardado. Pulsa Consultar última captura antes de repetir.');
    ctx.savedId=data.itemId;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);

@@ -107,8 +107,8 @@ try:
    expect(options.locator('[data-slot=item-title]')).to_have_text(['Rayon Design','AutoCAD'])
    expect(options.locator('[data-slot=item-description]')).to_have_text(['Vincula tus planos de Rayon.','Vincula tus planos de AutoCAD.'])
    expect(start.get_by_text('Vinculación aún no disponible.',exact=True)).to_have_count(0)
-   for provider in ['Rayon Design','AutoCAD']:
-    expect(options.get_by_role('button',name='Vincular '+provider,exact=True)).to_be_disabled()
+   expect(options.get_by_role('button',name='Vincular plano de Rayon',exact=True)).to_be_enabled()
+   expect(options.get_by_role('button',name='Vincular AutoCAD',exact=True)).to_be_disabled()
    logo=options.get_by_role('listitem').first.locator('img')
    expect(logo).to_have_attribute('src','/brand/planos/integraciones/rayon.avif')
    assert logo.evaluate("""async image=>{

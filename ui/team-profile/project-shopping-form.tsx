@@ -207,7 +207,7 @@ function Editor({ container, onClose, title, itemName, values: initialValues, in
         {onLibrary&&<Button type="button" variant="outline" className={`${onDelete ? '' : 'col-span-2'} h-auto min-h-9 whitespace-normal`} disabled={busy} onClick={()=>void commit(true)}>Añadir a mi biblioteca</Button>}
         {onDelete&&<Button type="button" ref={restoreDelete} variant="destructive" className={`${onLibrary ? '' : 'col-span-2'} h-auto min-h-9 whitespace-normal`} disabled={busy} onClick={()=>confirmDelete(true)}>Eliminar producto</Button>}
         <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancelar</Button>
-        <Button type="submit" form={formId} disabled={busy}>{busy&&<Spinner aria-hidden="true"/>}Guardar</Button>
+        <Button type="submit" form={formId} disabled={busy}>Guardar</Button>
       </>}>
       {error&&<Alert variant="destructive"><AlertCircleIcon aria-hidden="true"/><AlertDescription>{error}</AlertDescription></Alert>}
       {note&&<p role="status" className="text-muted-foreground text-sm">{note}</p>}

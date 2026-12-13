@@ -300,7 +300,7 @@ export function MailSignature({ email, initialValue, onClose, onSave }: MailSign
 
         <footer className="flex h-[72px] shrink-0 items-center justify-end gap-2 border-t px-6">
           <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" className="mail-signature-save" disabled={saving}>{saving ? "Guardando…" : "Guardar firma"}</Button>
+          <Button type="submit" className="mail-signature-save" disabled={saving}>Guardar firma</Button>
         </footer>
       </form>
     </div>

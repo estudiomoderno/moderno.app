@@ -293,7 +293,7 @@ var ModernoProjectFinanceChat = (() => {
       });
       frame.focus();
     }, { once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=3';
+    frame.src = '/brand/project-finance-chat/frame.html?v=4';
     document.body.append(frame);
     return true;
   }
@@ -509,7 +509,7 @@ var ModernoProjectFinanceChat = (() => {
     entry.observer = new MutationObserver(() => { theme(); if (entry.section === 'conversaciones') publish(entry); });
     entry.observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     const listeners = { signal: abort.signal };
-    if (section === 'conversaciones') document.addEventListener('moderno:sync-feedback', () => publish(entry), listeners);
+    if (section === 'conversaciones') document.addEventListener('moderno:sync-state', () => publish(entry), listeners);
     window.addEventListener('resize', () => position(entry), listeners);
     window.visualViewport?.addEventListener('resize', () => position(entry), listeners);
     window.addEventListener('scroll', () => position(entry), { ...listeners, capture: true });
@@ -518,7 +518,7 @@ var ModernoProjectFinanceChat = (() => {
       attach(entry);
       publish(entry);
     }, { ...listeners, once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=3';
+    frame.src = '/brand/project-finance-chat/frame.html?v=4';
     document.body.append(frame);
     position(entry);
   }

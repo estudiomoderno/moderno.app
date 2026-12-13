@@ -93,7 +93,7 @@ var ModernoProjectManagement=(()=>{
     switch(mode){
      case 'appearance':
       if(await persistFields(project,{color:normalizedColor(values.color),folderPhotos:folderPhotoSources(values)},projectChangeStart(project),valid)){
-       closeModal();render();toast('Personalización guardada');
+       closeModal();render();
       }
       break;
      case 'archive':await archive(project,valid);break;

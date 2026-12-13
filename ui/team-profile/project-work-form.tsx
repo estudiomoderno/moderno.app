@@ -58,7 +58,7 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
       </AlertDialogDescription></AlertDialogHeader>
       {error&&<p role="alert" className="text-destructive text-sm">{error}</p>}
       <AlertDialogFooter><AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
-        <Button type="button" variant="destructive" disabled={busy} onClick={()=>void submit()}>{busy?'Guardando…':'Eliminar'}</Button>
+        <Button type="button" variant="destructive" disabled={busy} onClick={()=>void submit()}>Eliminar</Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
@@ -112,7 +112,7 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={busy}/>} onClick={onClose}>{kind==='share'||!editable?'Cerrar':'Cancelar'}</DialogClose>
         {(editable||kind==='settings')&&<Button type="submit" form="project-work-edit" disabled={busy||kind==='load-template'&&!template||kind==='share'&&!share}>
-          {kind==='share'&&<CopyIcon aria-hidden="true"/>}{busy?'Guardando…':kind==='share'?(copied?'Copiado':'Copiar enlace'):kind==='load-template'?'Cargar plantilla':'Guardar'}
+          {kind==='share'&&<CopyIcon aria-hidden="true"/>}{kind==='share'?(copied?'Copiado':'Copiar enlace'):kind==='load-template'?'Cargar plantilla':'Guardar'}
         </Button>}
       </DialogFooter>
     </DialogContent>

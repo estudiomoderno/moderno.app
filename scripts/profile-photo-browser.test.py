@@ -2,7 +2,7 @@
 from base64 import b64decode
 from pathlib import Path
 import os,socket,subprocess,time,urllib.request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 repo=Path(__file__).resolve().parents[1]
 with socket.socket() as sock:
@@ -33,7 +33,7 @@ try:
   assert page.locator('#modalBox').is_hidden()
   png=b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
   page.locator('#settings-photo').set_input_files({'name':'perfil.png','mimeType':'image/png','buffer':png})
-  page.wait_for_function("document.querySelector('#settings-status')?.textContent.includes('Imagen preparada')")
+  expect(page.locator('#settings-status')).to_contain_text('Imagen preparada')
   assert page.locator('.settings-photo').count()==1
   assert page.locator('.settings-photo').get_attribute('src').startswith('data:image/webp;base64,')
   assert page.evaluate('SettingsUI.dirty()')

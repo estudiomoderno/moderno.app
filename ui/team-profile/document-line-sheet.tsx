@@ -86,7 +86,7 @@ export function DocumentLineSheet({ editing, initial, chapters, suppliers, units
         <Trash2Icon aria-hidden="true" />Quitar
       </Button>}
       {canSaveLibrary && <Button type="button" size="sm" variant="ghost" className="ml-auto" disabled={stored || storing}
-        onClick={() => void store()}>{storing ? 'Guardando…' : 'Guardar en biblioteca'}</Button>}
+        onClick={() => void store()}>Guardar en biblioteca</Button>}
     </div>}
     <Button type="button" variant="outline" className="w-full" disabled={storing} onClick={onClose}>Cancelar</Button>
     <Button type="submit" form={formId} className="w-full" disabled={storing}>{submitLabel}</Button>
@@ -139,7 +139,6 @@ export function DocumentLineSheet({ editing, initial, chapters, suppliers, units
             container={container} onChange={value => update('provider', value)} />
         </div>
       </FieldSet>
-      {stored && <p role="status" className="text-muted-foreground text-sm">Línea guardada en la biblioteca.</p>}
     </>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
   </RelaySheet>

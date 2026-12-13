@@ -11,6 +11,9 @@
 @source "./pattern.tsx";
 @source "./notifications.tsx";
 @source "./project-settings.tsx";
+@source "./account-settings.tsx";
+@source "./licensed/account-*.ts";
+@source "./licensed/account-*.tsx";
 @source "./shopping-delete.tsx";
 @source "./mail-delete.tsx";
 @source "./mail-emoji.tsx";
@@ -40,6 +43,9 @@
 @source "./licensed/finance-invoice-tiles/*.tsx";
 @source "./finance-responsive.tsx";
 @source "./service-catalog.tsx";
+@source "./product-library.tsx";
+@source "./product-presentation.tsx";
+@source "./licensed/product-library/*.tsx";
 @source "./catalog-picker.tsx";
 @source "./document-form.tsx";
 @source "./document-line-sheet.tsx";
@@ -277,6 +283,7 @@
 .mail-project-nav-archive{margin-top:auto}
 .agenda-table-viewport>div{height:100%;min-height:0}
 .agenda-table-viewport [data-slot=scroll-area-viewport]{overscroll-behavior:contain}
+.agenda-table-viewport [data-slot=scroll-area-content]{padding-block-end:var(--agenda-bottom-clearance,env(safe-area-inset-bottom))}
 :host(.agenda-reui-host)>.style-nova,:host(.agenda-reui-host)>.style-nova>div:first-child{height:100%;min-height:0}
 
 :host(.document-editor-host){container-type:inline-size}

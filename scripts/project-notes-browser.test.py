@@ -13,6 +13,8 @@ origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 workbooks="""()=>JSON.parse(state.projects[0].note?.split('\\n').slice(1).join('\\n')||'{"books":[]}').books"""
+screenshots=os.environ.get('MODERNO_SAVE_CAPTURES')
+if screenshots:Path(screenshots).mkdir(parents=True,exist_ok=True)
 
 try:
     for _ in range(120):
@@ -82,6 +84,49 @@ try:
             expect(editor).to_be_visible(timeout=12000)
             editor.press('Control+b');editor.press_sequentially('Nota con formato');editor.press('Control+b')
             expect(editor.locator('strong')).to_have_text('Nota con formato')
+            page.wait_for_function("!ModernoProjectNotes.dirty()")
+            expect(frame.get_by_text(re.compile(r'^Guardando|^Guardado$'))).to_have_count(0)
+            if width in (1440,768):
+                page.evaluate(r"""() => {
+                    window.previousNoteSave = persistEditorCopy;
+                    window.noteSaveStarted = false;
+                    window.saveSignals = [];
+                    const notes = document.querySelector('.project-notes-frame').contentDocument;
+                    const observe = () => {
+                        if(document.getElementById('moderno-sync-feedback')||
+                            notes.body.innerText.split('\n').some(line=>/^(Guardando|Guardado$)/.test(line.trim())))
+                          saveSignals.push('indicador visible');
+                    };
+                    window.saveMonitor=new MutationObserver(observe);
+                    for(const body of [document.body, notes.body])saveMonitor.observe(body,{subtree:true,characterData:true,childList:true});
+                    observe();
+                    persistEditorCopy=async()=>{
+                        noteSaveStarted=true;
+                        await new Promise(resolve=>{window.releaseNoteSave=resolve;});
+                        return previousNoteSave();
+                    };
+                }""")
+                editor.press('End');editor.press('Enter');page.keyboard.insert_text('Edición con respuesta lenta')
+                page.wait_for_function('noteSaveStarted')
+                dock.get_by_role('tab',name='Planos',exact=True).click()
+                expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
+                expect(page.locator('#moderno-sync-feedback')).to_have_count(0)
+                page.evaluate("()=>{persistEditorCopy=previousNoteSave;releaseNoteSave()}")
+                expect(dock.get_by_role('tab',name='Planos',exact=True)).to_have_attribute('aria-selected','true')
+                dock.get_by_role('tab',name='Notas',exact=True).click()
+                expect(editor).to_contain_text('Edición con respuesta lenta')
+                assert page.evaluate('()=>{saveMonitor.disconnect();return saveSignals.length===0}')
+                page.evaluate("()=>{persistEditorCopy=async()=>{throw Error('Almacenamiento ficticio no disponible')};}")
+                editor.press('Control+End');editor.press('Enter');page.keyboard.insert_text('Cambios conservados para reintentar')
+                alert=frame.get_by_role('alert').filter(has_text='No se han podido guardar los cambios')
+                expect(alert).to_contain_text('Almacenamiento ficticio no disponible')
+                expect(editor).to_contain_text('Cambios conservados para reintentar')
+                if screenshots:page.screenshot(path=str(Path(screenshots)/f'guardado-reintentar-{width}.png'))
+                page.evaluate("()=>{persistEditorCopy=previousNoteSave;}")
+                alert.get_by_role('button',name='Reintentar',exact=True).click()
+                expect(alert).to_have_count(0)
+                page.wait_for_function("("+workbooks+")().some(b=>b.pages.some(p=>JSON.stringify(p.content).includes('Cambios conservados para reintentar')))")
+                if screenshots:page.screenshot(path=str(Path(screenshots)/f'guardado-silencioso-{width}.png'))
             frame.locator('input[aria-label="Elegir imagen de la nota"]').set_input_files({'name':'archivo-ficticio.png','mimeType':'image/png','buffer':image})
             expect(editor.get_by_role('img',name='archivo-ficticio.png')).to_be_visible()
             page.wait_for_function("("+workbooks+")().some(b=>b.pages.some(p=>JSON.stringify(p.content).includes('archivo-ficticio.png')))" )

@@ -59,6 +59,8 @@ jobs:
         run: node scripts/build-secretary-feedback-checks.mjs | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -v ON_ERROR_STOP=1
       - name: Contrato, RLS y cuotas del Secretario con datos ficticios
         run: node scripts/build-secretary-runtime-checks.mjs | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -v ON_ERROR_STOP=1
+      - name: Recibos de avisos, lectura en lote y aislamiento
+        run: node scripts/build-notification-receipts-checks.mjs | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -v ON_ERROR_STOP=1
       - name: Preparar PHP (si falta)
         run: |
           if ! command -v php >/dev/null; then

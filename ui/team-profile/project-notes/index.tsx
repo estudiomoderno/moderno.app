@@ -12,6 +12,7 @@ import {Empty,EmptyHeader,EmptyMedia,EmptyTitle} from '../vendor/reui/empty-nova
 import {Input} from '../vendor/reui/input';
 import {Textarea} from '../vendor/reui/textarea';
 import {Choice} from './notes-choice';
+import {SaveFailureAlert} from '../save-failure-alert';
 import type {CanvasPage,DocumentPage,Notebook,NotePage,NotesConnection,NotesValue,Status} from './types';
 
 const RichText=lazy(()=>import('../licensed/project-notes/rich/rich-text-editor').then(module=>({default:module.RichTextEditor})));
@@ -49,7 +50,8 @@ function Workspace({config,state,onValue,registry}:{config:NotesConnection;state
  const legacySelected=selection==='legacy';
  const legacy=state.status.legacy;
  const readOnly=state.readOnly;
- const message=(legacySelected&&error===legacy.error?'':error)||state.status.error||(legacySelected&&legacy.error)||
+ const saveError=state.status.error||(legacySelected&&legacy.error)||'';
+ const message=(legacySelected&&error===legacy.error?'':error)||
   (state.status.recovery?'Hay un borrador de otra versión del cuaderno. Descárgalo para conservar ambas versiones.':'')||
   (readOnly?'El formato guardado se conserva en solo lectura.':'');
  const capture=useCallback((callback:(()=>void)|null)=>{registry.current=callback;},[registry]);
@@ -74,7 +76,10 @@ function Workspace({config,state,onValue,registry}:{config:NotesConnection;state
   }catch(reason){setError(reason instanceof Error?reason.message:'No se pudieron guardar los cambios.');}
   finally{setSwitching(false);}
  }
- const save=()=>void config.save().catch(reason=>setError(reason.message));
+ const save=()=>{
+  setError('');
+  void config.save().catch(reason=>setError(reason.message));
+ };
  function editNotebook(book?:Notebook){
   setDialog({type:'notebook',id:book?.id,label:book?.label||'',color:book?.color||colors.Gris});
  }
@@ -173,9 +178,11 @@ function Workspace({config,state,onValue,registry}:{config:NotesConnection;state
     {!sidebar&&<div className="flex shrink-0 items-center gap-2 border-b px-2 py-1">
      <Button type="button" size="sm" variant="ghost" onClick={()=>setSidebar(true)}><PanelLeftIcon aria-hidden="true"/> Cuadernos</Button>
     </div>}
-    {message&&<div className="flex shrink-0 items-center gap-2 px-2 py-1 text-sm"><p role="alert" className="text-destructive">{message}</p>
-     {state.status.recovery&&<Button type="button" size="sm" variant="outline" onClick={()=>void import('./note-export').then(module=>module.downloadNote(new Blob([state.status.recovery!],{type:'text/plain'}),'borrador-notas.txt'))}>Descargar borrador</Button>}
-     {(state.status.error||legacySelected&&legacy.error)&&<Button type="button" size="sm" variant="outline" onClick={state.status.error?save:()=>void config.saveLegacy().catch(reason=>setError(reason.message))}>Reintentar</Button>}</div>}
+    {saveError&&<div className="shrink-0 p-2"><SaveFailureAlert detail={saveError}
+     retrying={state.status.busy||Boolean(legacySelected&&legacy.busy)}
+     retry={state.status.error?save:()=>void config.saveLegacy().catch(()=>{})}/></div>}
+    {message&&message!==saveError&&<div className="flex shrink-0 items-center gap-2 px-2 py-1 text-sm"><p role="alert" className="text-destructive">{message}</p>
+     {state.status.recovery&&<Button type="button" size="sm" variant="outline" onClick={()=>void import('./note-export').then(module=>module.downloadNote(new Blob([state.status.recovery!],{type:'text/plain'}),'borrador-notas.txt'))}>Descargar borrador</Button>}</div>}
     {legacySelected ? <section className="flex min-h-0 flex-1 flex-col gap-3 p-4">
      <h2 className="text-sm font-semibold">Notas anteriores</h2>
      <Textarea className="min-h-[10rem] flex-1 resize-none text-base leading-relaxed" aria-label="Notas internas del proyecto" value={legacy.value} readOnly={legacy.readOnly} onChange={event=>config.editLegacy(event.target.value)} placeholder="Escribe tus notas…"/>

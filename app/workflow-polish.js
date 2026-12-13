@@ -14,8 +14,8 @@ const WorkflowPolish=(()=>{
  function categoryMove(name,target){if(_accessRole!=='admin')return;const names=categoryNames(),from=names.indexOf(name);if(from<0||target<0||target>=names.length)return;names.splice(from,1);names.splice(target,0,name);state.account.libraryCategoryOrder=names;persistSoon();render();[...V.querySelectorAll('[data-category]')].find(el=>el.dataset.category===name)?.querySelector('button')?.focus({preventScroll:true});}
  function categoryStep(el,delta){const name=el.closest('[data-category]').dataset.category;categoryMove(name,categoryNames().indexOf(name)+delta);}
  function categoryKey(e){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();categoryStep(e.currentTarget,['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);}
- function categoryDrag(e){if(e.button!==0||_accessRole!=='admin')return;e.preventDefault();e.stopPropagation();const button=e.currentTarget,card=button.closest('[data-category]'),study=ESTUDIO_ID,name=card.dataset.category,rect=card.getBoundingClientRect(),ghost=card.cloneNode(true),gap=document.createElement('div');ghost.classList.add('shopping-drag-ghost');ghost.style.width=rect.width+'px';ghost.style.height=rect.height+'px';ghost.setAttribute('aria-hidden','true');ghost.querySelectorAll('button,summary').forEach(n=>n.tabIndex=-1);document.body.appendChild(ghost);gap.className='shopping-drop-gap';gap.style.height=rect.height+'px';gap.textContent='Colocar categoría aquí';button.setPointerCapture(e.pointerId);let target=null;card.classList.add('shopping-drag-source');
-  const move=ev=>{ghost.style.left=ev.clientX-rect.width/2+'px';ghost.style.top=ev.clientY-24+'px';const hit=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-category]');if(hit&&hit!==card){const box=hit.getBoundingClientRect(),after=ev.clientX>box.left+box.width/2;hit[after?'after':'before'](gap);const names=categoryNames();target=names.indexOf(hit.dataset.category)+(after?1:0);if(names.indexOf(name)<target)target--;}};
+ function categoryDrag(e){if(e.button!==0||_accessRole!=='admin')return;e.preventDefault();e.stopPropagation();const button=e.currentTarget,card=button.closest('[data-category]'),study=ESTUDIO_ID,name=card.dataset.category,root=card.getRootNode(),rect=card.getBoundingClientRect(),ghost=card.cloneNode(true),gap=document.createElement('div');ghost.classList.add('shopping-drag-ghost');ghost.style.width=rect.width+'px';ghost.style.height=rect.height+'px';ghost.setAttribute('aria-hidden','true');ghost.querySelectorAll('button,summary').forEach(n=>n.tabIndex=-1);document.body.appendChild(ghost);gap.className='shopping-drop-gap';gap.style.height=rect.height+'px';gap.textContent='Colocar categoría aquí';button.setPointerCapture(e.pointerId);let target=null;card.classList.add('shopping-drag-source');
+  const move=ev=>{ghost.style.left=ev.clientX-rect.width/2+'px';ghost.style.top=ev.clientY-24+'px';const hit=(root.elementFromPoint?.(ev.clientX,ev.clientY)||document.elementFromPoint(ev.clientX,ev.clientY))?.closest('[data-category]');if(hit&&hit!==card){const box=hit.getBoundingClientRect(),after=ev.clientX>box.left+box.width/2;hit[after?'after':'before'](gap);const names=categoryNames();target=names.indexOf(hit.dataset.category)+(after?1:0);if(names.indexOf(name)<target)target--;}};
   const stop=ev=>{ghost.remove();gap.remove();card.classList.remove('shopping-drag-source');button.removeEventListener('pointermove',move);button.removeEventListener('pointerup',stop);button.removeEventListener('pointercancel',stop);if(ev.type!=='pointercancel'&&study===ESTUDIO_ID&&target!==null)categoryMove(name,target);};button.addEventListener('pointermove',move);button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);move(e);
  }
  function removeLibrary(i){const item=state.library[i],study=ESTUDIO_ID;if(!item)return;askConfirm('¿Eliminar este producto de la biblioteca? Las copias en proyectos se conservan.','Eliminar',()=>{if(study!==ESTUDIO_ID||state.library[i]!==item)return;state.library.splice(i,1);closeModal();render();});}
@@ -24,8 +24,19 @@ const WorkflowPolish=(()=>{
  function exportPDF(){closeModal();render();exportAccountingPDF();}
  const forecast={view:'lista',month:'',period:'all',q:'',anchor:iso(new Date())};
  let forecastOwner='';function forecastState(){const key=ESTUDIO_ID+'|'+(state.sessionUser?.id||'');if(key!==forecastOwner){forecastOwner=key;Object.assign(forecast,{view:'lista',month:'',period:'all',q:'',anchor:iso(new Date())});}return forecast;}
- function forecastRows(rows){const f=forecastState(),q=f.q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return rows.filter(({p,h})=>(!f.month||(h.due||'').startsWith(f.month))&&[h.concept,p.num,p.name,p.client].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));}
- function forecastChange(key,value){const f=forecastState();change(()=>{f[key]=value;if(key==='month'&&value)f.anchor=value+'-01';if(key==='anchor'&&f.month)f.month=value.slice(0,7);});}
+ function forecastRows(rows){const f=forecastState(),q=f.q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return rows.filter(({p,h})=>(!f.month||financeChartDate(h.due).startsWith(f.month))&&[h.concept,p.num,p.name,p.client].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));}
+ function forecastChange(key,value){
+  const f=forecastState();
+  change(()=>{
+   f[key]=value;
+   if(key==='month'&&value){
+    f.anchor=value+'-01';
+    if(f.period!=='all'&&!value.startsWith(f.period+'-'))f.period='all';
+   }
+   if(key==='period'&&value!=='all'&&f.month&&!f.month.startsWith(value+'-'))f.month='';
+   if(key==='anchor'&&f.month)f.month=value.slice(0,7);
+  });
+ }
  function forecastMove(delta){const f=forecastState(),d=new Date(f.anchor+'T12:00:00');if(f.view==='mes'){d.setDate(1);d.setMonth(d.getMonth()+delta);}else d.setDate(d.getDate()+delta*(f.view==='dia'?1:7));f.anchor=iso(d);if(f.month)f.month=f.anchor.slice(0,7);change(()=>{});}
  function forecastControls(){const f=forecastState();return `<div class="forecast-controls"><label>Buscar pago previsto<input id="forecast-search" type="search" value="${esc(f.q)}" placeholder="Concepto, cliente o proyecto" oninput="WorkflowPolish.forecastSearch(this)"></label></div>`;}
  function forecastCalendar(rows){const f=forecastState(),base=new Date(f.anchor+'T12:00:00'),start=new Date(base);let count=7;

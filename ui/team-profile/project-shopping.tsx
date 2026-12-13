@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react"
+import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react"
 import {
   ArrowLeftIcon, ChevronDownIcon, EllipsisIcon, FolderIcon, Grid2X2Icon, GripVerticalIcon,
-  ImageIcon, LinkIcon, ListIcon, MessageCircleIcon, PencilIcon, PlusIcon, SearchIcon,
+  LinkIcon, ListIcon, MessageCircleIcon, PencilIcon, PlusIcon, SearchIcon,
   SlidersHorizontalIcon, LibraryIcon, ExternalLinkIcon, FileDownIcon, Settings2Icon,
 } from "lucide-react"
 import { Accordion } from "./vendor/reui/accordion"
@@ -15,10 +15,10 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./vendor/reui/
 import { Input } from "./vendor/reui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./vendor/reui/input-group"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "./vendor/reui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./vendor/reui/select"
 import { Separator } from "./vendor/reui/separator"
 import { ToggleGroup, ToggleGroupItem } from "./vendor/reui/toggle-group"
 import { GridProduct, ProductGrid, WishlistGroups, WishlistLayout, WishlistProduct, WishlistSection } from "./licensed/project-shopping/layout"
+import { ProductFilterSelect as FilterSelect, ProductImage, ProductName, ProductSupplier } from "./product-presentation"
 
 type Filters = { label: string; supplier: string; min: string; max: string; status: string }
 type Choice = { id: string; label: string }
@@ -51,51 +51,6 @@ const addActions = [
   ["library", LibraryIcon, "Añadir producto de la biblioteca"],
   ["manual", PlusIcon, "Añadir producto en blanco"],
 ] as const;
-
-function ShoppingImage({ product, loadImage, grid }: { product: Product; loadImage: Props["loadImage"]; grid: boolean }) {
-  const img = useRef<HTMLImageElement>(null);
-  const [result, setResult] = useState<"loading" | "ready" | "failed">("loading");
-  useEffect(() => {
-    const node = img.current;
-    if (!node?.parentElement || !product.image) return;
-    let active = true;
-    const load = () => {
-      observer?.disconnect();
-      void loadImage(node, product.image).then(
-        () => { if (active) setResult("ready"); },
-        () => { if (active) setResult("failed"); },
-      );
-    };
-    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) load();
-    }, { rootMargin: "300px" }) : null;
-    if (observer) observer.observe(node.parentElement);
-    else load();
-    return () => { active = false; observer?.disconnect(); };
-  }, [product.image, loadImage]);
-
-  return <>
-    {product.image && <img ref={img} alt="" draggable={false} decoding="async" hidden={result !== "ready"}
-      className={grid
-        ? "absolute inset-0 size-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover/media:scale-105 motion-reduce:transition-none"
-        : "absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/row:scale-105"}
-    />}
-    {(!product.image || result === "failed") && <span className="text-muted-foreground absolute inset-0 grid place-items-center" role="img"
-      aria-label={product.image ? "Imagen no disponible" : "Sin imagen"}><ImageIcon className="size-5" aria-hidden="true" /></span>}
-  </>;
-}
-
-function FilterSelect({ label, options, value, onValue, container }: {
-  label: string; options: Choice[]; value: string; onValue: (value: string) => void; container: HTMLElement;
-}) {
-  const items = [{ id: "", label: "Todos" }, ...options];
-  return <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">{label}
-    <Select value={value} onValueChange={next => onValue(next ?? "")}>
-      <SelectTrigger aria-label={label} className="w-full"><SelectValue>{items.find(item => item.id === value)?.label ?? "Todos"}</SelectValue></SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} container={container}>{items.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent>
-    </Select>
-  </label>;
-}
 
 function ShoppingFilters({ filters, onFilters, labels, suppliers, statuses, container }: {
   filters: Filters; onFilters: (next: Filters) => void; labels: Choice[]; suppliers: Choice[];
@@ -166,9 +121,6 @@ function ProductPresentation({ product, view, movable, props }: { product: Produ
   </Button>;
   const editButton = <Button type="button" size="icon-sm" variant={rows ? "ghost" : "secondary"}
     aria-label={`Editar ${product.name}`} onClick={edit}><PencilIcon aria-hidden="true" /></Button>;
-  const brand = product.supplier && <p className={rows
-    ? "text-muted-foreground text-xs font-medium break-words"
-    : "text-muted-foreground text-xs font-medium tracking-wide uppercase break-words"}>{product.supplier}</p>;
   const status = product.status && <Badge variant={product.status === "Aprobado" || product.status === "Instalado" ? "success-light" : "outline"}>{product.status}</Badge>;
   return <Presentation
     data-shopping-section={product.section} data-shopping-item={product.index} data-cursor-product={product.cursor || undefined}
@@ -178,9 +130,9 @@ function ProductPresentation({ product, view, movable, props }: { product: Produ
     onDrop={event => props.onDrag(event, product, "drop")}
     onDragEnd={event => props.onDrag(event, product, "end")}
     photoLabel={`Ver imagen de ${product.name}`} onPhoto={() => props.onProduct(product, "photo")}
-    image={<ShoppingImage key={product.image} product={product} grid={!rows} loadImage={props.loadImage} />}
-    brand={brand}
-    title={<button type="button" className="hover:text-primary w-fit max-w-full text-left break-words underline-offset-2 transition-colors hover:underline" onClick={edit}>{product.name}</button>}
+    image={<ProductImage key={product.image} source={product.image} grid={!rows} loadImage={props.loadImage} />}
+    brand={<ProductSupplier name={product.supplier} compact={rows} />}
+    title={<ProductName name={product.name} onOpen={edit} />}
     price={product.total}
     actions={rows ? <>{comments}{grip}{editButton}</> : <div className="absolute top-3 right-3 flex items-center gap-1">{grip}{editButton}</div>}
     content={rows ? <>

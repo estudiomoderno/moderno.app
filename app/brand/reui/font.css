@@ -91,3 +91,6 @@
 @property --tw-duration{syntax:"*";inherits:false}
 @property --tw-ease{syntax:"*";inherits:false}
 @property --tw-content{syntax:"*";inherits:false;initial-value:""}
+@property --tw-pan-x{syntax:"*";inherits:false}
+@property --tw-pan-y{syntax:"*";inherits:false}
+@property --tw-pinch-zoom{syntax:"*";inherits:false}

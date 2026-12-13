@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { SaveFailureAlert } from '../../save-failure-alert';
 import { useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import {
   ArrowDownToLineIcon, ArrowLeftIcon, EyeIcon, FileTextIcon, ImageIcon, ListTreeIcon, PrinterIcon,
@@ -10,7 +11,7 @@ import { Button } from '../../vendor/reui/button';
 import { Checkbox } from '../../vendor/reui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../vendor/reui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../vendor/reui/dropdown-menu';
-import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel } from '../../vendor/reui/frame';
+import { Frame, FrameFooter, FrameHeader, FramePanel } from '../../vendor/reui/frame';
 import { Input } from '../../vendor/reui/input';
 import { TooltipProvider } from '../../vendor/reui/tooltip';
 import { Choice } from '../selection';
@@ -75,9 +76,9 @@ type Props = {
 export function OfficeEditor({ initial, context, container, newFromTemplate, onClose, onSave }: Props) {
   const [record, setRecord] = useState(initial);
   const importWarnings = initial.original?.warnings ?? [];
-  const [status, setStatus] = useState(initial.revision ? 'Guardado en este navegador' : 'Borrador nuevo');
   const [error, setError] = useState('');
-  const [conflict, setConflict] = useState(false);
+  const [saveError, setSaveError] = useState<{ detail: string; conflict: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [tracking, setTracking] = useState(false);
@@ -129,7 +130,6 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   function change(patch: Partial<OfficeDocument>) {
     latest.current = { ...latest.current, ...patch };
     setRecord(latest.current);
-    setStatus(dirty() ? 'Cambios pendientes' : 'Guardado en este navegador');
     if (timer.current) clearTimeout(timer.current);
     if (dirty()) scheduleAutosave();
   }
@@ -143,25 +143,25 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
     const current = latest.current;
     if (!checkpoint && !dirty() && (!manual || current.revision > 0)) return true;
     const store = documentStore(context.owner, context.valid);
-    setStatus('Guardando…');
+    setSaving(true);
     setError('');
     const task = store.save(current, manual).then(next => {
       if (!alive.current || !context.valid()) return false;
       latest.current = latest.current === current ? next : { ...latest.current, revision: next.revision, checkpoint: next.checkpoint, updated: next.updated };
       saved.current = signature(next);
       setRecord(latest.current);
-      setStatus(dirty() ? 'Cambios pendientes' : 'Guardado en este navegador');
-      setConflict(false);
+      setSaveError(null);
       callbacks.current.onSave(next);
       return true;
     }).catch(err => {
       if (alive.current) {
-        setStatus('Error de guardado');
-        setConflict(err instanceof DocumentConflict);
-        setError(err.message || 'El borrador sigue en el editor. Reintenta el guardado.');
+        setSaveError({ detail: err.message || 'El borrador sigue en el editor.', conflict: err instanceof DocumentConflict });
       }
       throw err;
-    }).finally(() => { if (pending.current === task) pending.current = null; });
+    }).finally(() => {
+      if (pending.current === task) pending.current = null;
+      if (alive.current) setSaving(false);
+    });
     pending.current = task;
     return task;
   }
@@ -186,10 +186,7 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
   useEffect(() => {
     alive.current = true;
     context.register({ dirty: () => dirty() || !!pending.current, leave });
-    if (newFromTemplate) {
-      setStatus('Cambios pendientes');
-      scheduleAutosave();
-    }
+    if (newFromTemplate) scheduleAutosave();
     return () => {
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
@@ -278,10 +275,9 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
               onClick={() => { if (!leave(() => {})) onClose(); }}><ArrowLeftIcon /></Button>
             <div className="flex min-w-36 flex-1 flex-col gap-1">
               <Input aria-label="Nombre del documento" maxLength={180} value={record.name} onChange={event => change({ name: event.target.value })} />
-              <FrameDescription role="status" className="text-xs">{status}</FrameDescription>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <Button size="sm" onClick={() => guarded(async () => { await persist(true); })}><SaveIcon /> Guardar</Button>
+              <Button size="sm" disabled={saving} onClick={() => void persist(true).catch(() => {})}><SaveIcon /> Guardar</Button>
               <Button size="sm" variant="outline" onClick={() => preview()}><EyeIcon /> Vista previa</Button>
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button size="sm" variant="outline"><ArrowDownToLineIcon /> Archivo</Button>} />
@@ -298,9 +294,11 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
           </FrameHeader>
           <FramePanel className="flex min-w-0 flex-col p-0!">
             {record.legal && <div className="border-b px-4 py-2"><Badge variant="outline">{legalNotice}</Badge></div>}
-            {error && <div role="alert" className="text-destructive flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm">
-              <span>{error}</span>{conflict && <Button size="sm" variant="outline" onClick={saveCopy}>Guardar como copia</Button>}
-            </div>}
+            {saveError && <div className="border-b px-4 py-2"><SaveFailureAlert detail={saveError.detail} retrying={saving}
+              retry={() => void persist(true).catch(() => {})}>
+              {saveError.conflict && <Button size="sm" variant="outline" disabled={saving} onClick={saveCopy}>Guardar como copia</Button>}
+            </SaveFailureAlert></div>}
+            {error && error !== saveError?.detail && <div role="alert" className="text-destructive border-b px-4 py-2 text-sm">{error}</div>}
             {!!importWarnings.length && <details className="border-b px-4 py-2 text-xs">
               <summary>Compatibilidad de la importación DOCX</summary>
               <ul className="mt-1 list-disc ps-4">{importWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>

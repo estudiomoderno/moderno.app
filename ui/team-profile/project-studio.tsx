@@ -1,5 +1,6 @@
 import { ProjectPlanSidebar } from "./project-plan-sidebar";
 import { ProjectPlansStart } from "./project-plan-integrations";
+import { RayonPlanSheet, RayonPlanUnlink } from './project-rayon-plan';
 import { ProjectToolsDock } from "./project-tools-dock";
 import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
@@ -15,6 +16,7 @@ import { ProjectDiary } from './project-diary';
 import { ProjectDiaryEditor } from './project-diary-editor';
 import { ProjectFiles } from './project-files';
 import { Textarea } from './vendor/reui/textarea';
+import { SaveFailureAlert } from './save-failure-alert';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
 import { ArrowLeftIcon, ArrowRightIcon, MapIcon, MaximizeIcon, MinusIcon, PlusIcon } from 'lucide-react';
 
@@ -55,7 +57,9 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='project-tools')return <ProjectToolsDock {...p}/>;
  if(p.kind==='error')return <div className="flex flex-col items-center justify-center gap-4 p-6 text-foreground"><p role="alert" className="text-sm">{p.message}</p><Button type="button" size="sm" variant="outline" onClick={p.onRetry}>Reintentar</Button></div>;
  if(p.kind==='plan-sidebar')return <ProjectPlanSidebar {...p}/>;
- if(p.kind==='plans-empty')return <ProjectPlansStart onUpload={p.onUpload}/>;
+ if(p.kind==='plans-empty')return <ProjectPlansStart onUpload={p.onUpload} onRayon={p.onRayon} showIntegrations={p.showIntegrations}/>;
+ if(p.kind==='plan-rayon-editor')return <RayonPlanSheet {...p}/>;
+ if(p.kind==='plan-rayon-unlink')return <RayonPlanUnlink {...p}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">
    <CardHeader><CardTitle>Planos del proyecto</CardTitle><CardDescription>PDF, imágenes y planos CAD compatibles.</CardDescription></CardHeader>
@@ -65,6 +69,14 @@ export function ProjectStudioControls(p:any){
    </Empty></CardContent>
   </Card>
  </div>;
- if(p.kind==='notes')return <section className="studio-notes flex flex-col gap-4 text-foreground" aria-label="Notas del proyecto"><div className="flex items-center justify-between gap-3"><div className="flex flex-col gap-1"><h2 className="text-sm font-semibold">Notas</h2><p className="text-xs text-muted-foreground">Notas internas del proyecto. No se comparten con el cliente.</p></div><Button type="button" size="sm" disabled={p.busy||!p.dirty||p.readOnly} onClick={p.onSave}>{p.busy?'Guardando…':'Guardar notas'}</Button></div><Textarea aria-label="Notas internas del proyecto" value={p.value} onChange={event=>p.onChange(event.target.value)} readOnly={p.busy||p.readOnly} placeholder="Escribe tus notas…" className="min-h-96 text-base leading-relaxed"/><p role={p.error?'alert':'status'} className="text-sm text-muted-foreground">{p.readOnly?'Se conserva el contenido original. Este formato todavía no se puede editar aquí.':p.error||p.status||(p.dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p></section>;
+ if(p.kind==='notes')return <section className="studio-notes flex flex-col gap-4 text-foreground" aria-label="Notas del proyecto">
+  <div className="flex items-center justify-between gap-3">
+   <div className="flex flex-col gap-1"><h2 className="text-sm font-semibold">Notas</h2><p className="text-xs text-muted-foreground">Notas internas del proyecto. No se comparten con el cliente.</p></div>
+   <Button type="button" size="sm" disabled={p.busy||!p.dirty||p.readOnly} onClick={p.onSave}>Guardar notas</Button>
+  </div>
+  {p.error&&<SaveFailureAlert detail={p.error} retry={p.onSave} retrying={p.busy}/>}
+  <Textarea aria-label="Notas internas del proyecto" value={p.value} onChange={event=>p.onChange(event.target.value)} readOnly={p.busy||p.readOnly} placeholder="Escribe tus notas…" className="min-h-96 text-base leading-relaxed"/>
+  {p.readOnly&&<p className="text-sm text-muted-foreground">Se conserva el contenido original. Este formato todavía no se puede editar aquí.</p>}
+ </section>;
  return null;
 }

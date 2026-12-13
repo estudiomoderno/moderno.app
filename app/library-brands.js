@@ -1,18 +1,20 @@
 /* Published masters are read from an authorized RPC, never from other studies. */
 const ModernoBrands=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let owner='',rows=[],checked=0,pending=false,selected=false,query='',active=null;
+ let owner='',rows=[],checked=0,pending=false,failed=false,selected=false,query='',active=null;
  const key=()=>ESTUDIO_ID+'|'+(state.sessionUser?.id||'')+'|'+_accessRole;
  function refresh(){
-  const next=key();if(owner!==next){owner=next;rows=[];checked=0;selected=false;query='';active=null;pending=false;}
-  if(!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)||pending||Date.now()-checked<60000)return;
-  pending=true;checked=Date.now();const study=ESTUDIO_ID;
+  const next=key();if(owner!==next){owner=next;rows=[];checked=0;selected=false;query='';active=null;pending=false;failed=false;}
+  if(!sb||!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)||pending||Date.now()-checked<60000)return;
+  pending=true;failed=false;checked=Date.now();const study=ESTUDIO_ID;
   sb.rpc('biblioteca_marcas_leer',{p_estudio:study}).then(({data,error})=>{
    if(owner!==next||key()!==next)return;
-   const hadRows=rows.length;rows=!error&&Array.isArray(data)?data.filter(ModernoLibraryOrigin.published):[];
-
-   if(state.view==='biblioteca'&&(rows.length||hadRows))render();
-  }).catch(()=>{}).finally(()=>{if(owner===next)pending=false;});
+   failed=Boolean(error);rows=!error&&Array.isArray(data)?data.filter(ModernoLibraryOrigin.published):[];
+  }).catch(()=>{if(owner===next&&key()===next){failed=true;rows=[];}}).finally(()=>{
+   if(owner!==next||key()!==next)return;
+   pending=false;
+   if(state.view==='biblioteca'&&selected)render();
+  });
  }
  function tabs(){refresh();return `<div class="pill-tabs" style="margin:14px 0"><button class="${selected?'':'on'}" onclick="ModernoBrands.choose(false)">Mi estudio</button><button class="${selected?'on':''}" onclick="ModernoBrands.choose(true)">Marcas</button></div>`;}
  function choose(value){const direction=value?1:-1;if(selected!==!!value){query='';delete state.libQ;}selected=!!value;if(typeof WorkflowPolish!=='undefined')WorkflowPolish.change(()=>{},direction);else render();}
@@ -23,7 +25,10 @@ const ModernoBrands=(()=>{
   return `<h1 class="big">Tu biblioteca de productos</h1>${tabs()}<input id="brand-library-search" type="search" placeholder="Buscar producto o marca…" value="${esc(query)}" oninput="ModernoBrands.search(this)" style="width:100%;margin-bottom:16px"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">${visible.map(r=>`<article class="widget"><small>${esc(r.brandName)}</small><h3>${esc(r.product.name)}</h3><p>${esc(r.product.sku||'')}</p>${r.rights.saveToStudy?`<button class="btn btn-dark" onclick="ModernoBrands.open(${rows.indexOf(r)})">Guardar en Mi estudio</button>`:''}</article>`).join('')}</div>${visible.length?'':'<p>No hay productos con esa búsqueda.</p>'}`;
  }
  function open(index){
-  const r=rows[index];if(!r||!r.rights.saveToStudy)return;
+  openRecord(rows[index]);
+ }
+ function openRecord(r){
+  if(owner!==key()||!r||!rows.includes(r)||!r.rights.saveToStudy)return;
   active={record:r,id:crypto.randomUUID(),owner:key(),busy:false};
   modal(`<h3>Guardar en Mi estudio</h3><p>${esc(r.product.name)}</p><label>Precio de venta (€), opcional<input id="brand-copy-price" type="number" min="0" step="0.01"></label><label>Proveedor<input id="brand-copy-supplier"></label><label>Notas privadas<textarea id="brand-copy-notes"></textarea></label><p id="brand-copy-message" role="status">Se guardará una copia independiente. Los cambios de la marca no modificarán tus documentos.</p><div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal()">Cerrar</button><button id="brand-copy-save" class="btn btn-dark" onclick="ModernoBrands.save()">Guardar copia</button></div>`);
  }
@@ -42,12 +47,17 @@ const ModernoBrands=(()=>{
    if(ctx.owner!==key()||active!==ctx||!button.isConnected)return;
    if(!['saved','already_saved'].includes(data?.status))throw Error('No se ha confirmado la copia.');
    const remote=await cloudReadBlock('compras');if(ctx.owner!==key()||active!==ctx||!button.isConnected)return;
-   if(remote.error||!remote.data?.contenido?.some(p=>p.id===ctx.id))throw Error('Copia guardada; vuelve a pulsar Guardar copia para comprobar su recepción.');
+   if(remote.error||!remote.data?.contenido?.some(p=>p.id===ctx.id))throw Error('No se pudo confirmar la copia. Vuelve a intentarlo.');
    cloudApplyRemote('compras',remote.data.contenido,remote.data.updated_at);
-   if(!state.library.some(p=>p.id===ctx.id))throw Error('Copia guardada en nube. Guarda tus cambios locales y vuelve a comprobarla.');
-   persistNow();selected=false;state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};closeModal();render();toast('Copia guardada en Mi estudio.');
+   if(!state.library.some(p=>p.id===ctx.id))throw Error('La copia todavía no está disponible en este navegador. Vuelve a comprobarla.');
+   persistNow();selected=false;state.libQ='';state.libF={cat:'',sup:'',min:'',max:''};closeModal();render();
   }catch(e){if(message.isConnected)message.textContent=e.message;}
   finally{ctx.busy=false;if(button.isConnected)button.disabled=false;}
  }
- return {reset(){selected=false;query='';},resetSearch(){query='';},tabs,view,choose,open,save,search(el){query=el.value;renderKeep(el);}};
+ return {
+  reset(){selected=false;query='';},resetSearch(){query='';},
+  snapshot(){refresh();return {selected,rows,pending,failed};},
+  retry(){checked=0;refresh();},
+  tabs,view,choose,open,openRecord,save,search(el){query=el.value;renderKeep(el);},
+ };
 })();

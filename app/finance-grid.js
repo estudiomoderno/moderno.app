@@ -7,8 +7,8 @@
  let forecast=null;
  let summary=null;
  let focusSummaryPeriod=false;
- let focusForecastPeriod=false;
- const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2086');
+ let forecastFocus='';
+ const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2087');
 
  function clear(){
   if(!mounted)return;
@@ -120,7 +120,7 @@
   if(forecast?.host===host)return;
   forecast?.component?.unmount();
   forecast=null;
-  if(!host||!canView('prevision')){focusForecastPeriod=false;return;}
+  if(!host||!canView('prevision')){forecastFocus='';return;}
   const entry={host,component:null};
   forecast=entry;
   const current=()=>forecast===entry&&host.isConnected&&state.view==='prevision'&&canView('prevision');
@@ -136,17 +136,16 @@
   loadDashboard().then(module=>{
    if(!current())return;
    const data=JSON.parse(host.dataset.financeForecastCashflow);
-   const refocus=focusForecastPeriod;
-   focusForecastPeriod=false;
+   const refocus=forecastFocus;
+   forecastFocus='';
    entry.component=module.mountForecast(host,{...data,format:fmt,locale:APP_LOCALE(),onPeriodChange:value=>{
     if(!current()||value===data.period.value||!data.options.some(option=>option.value===value))return;
-    focusForecastPeriod=true;
+    forecastFocus='period';
     WorkflowPolish.forecastChange('period',value);
-   },onDetails:()=>{
-    if(!current())return;
-    const heading=document.getElementById('finance-forecast-details');
-    heading?.focus({preventScroll:true});
-    heading?.scrollIntoView({block:'start'});
+   },onMonthChange:value=>{
+    if(!current()||value===data.selectedMonth||value&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;
+    forecastFocus='month';
+    WorkflowPolish.forecastChange('month',value);
    }},recover,refocus);
   }).catch(recover);
  }

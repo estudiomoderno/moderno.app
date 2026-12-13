@@ -8,7 +8,7 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/finance-summary/style.css?v=2086';
+  sheet.href = '/brand/finance-summary/style.css?v=2087';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');
@@ -47,9 +47,9 @@ export function mount(host: HTMLElement, props: Omit<ChartProps, 'animate'>, onE
   return { unmount() { motion.removeEventListener('change', paint); unmount(); } };
 }
 
-export function mountForecast(host: HTMLElement, props: ForecastProps, onError: () => void, refocus: boolean) {
+export function mountForecast(host: HTMLElement, props: ForecastProps, onError: () => void, refocus: "" | "period" | "month") {
   const { root, frame, unmount } = surface(host, onError, refocus ? frame => {
-    requestAnimationFrame(() => frame.querySelector<HTMLElement>('[data-finance-forecast-period]')?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => frame.querySelector<HTMLElement>(`[data-finance-forecast-${refocus}]`)?.focus({ preventScroll: true }));
   } : undefined);
   const portal = document.createElement('div');
   frame.append(portal);

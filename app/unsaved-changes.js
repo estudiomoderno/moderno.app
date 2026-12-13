@@ -40,13 +40,13 @@ window.ModernoUnsavedChanges = (() => {
     host.style.cssText = 'position:relative;z-index:10001';
     const trigger = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
     document.body.append(host);
-    const entry = { host, trigger, valid, onContinue, busy: false, error: '' };
+    const entry = { host, trigger, valid, onContinue, busy: false, error: '', saveFailed: false };
     current = entry;
 
     function update() {
       if (current !== entry) return;
       entry.component.update({
-        primaryLabel, discardLabel, busy: entry.busy, error: entry.error,
+        primaryLabel, discardLabel, busy: entry.busy, error: entry.error, saveFailed: entry.saveFailed,
         onContinue: () => stay(entry),
         onSave: () => act(save),
         onDiscard: () => act(discard),
@@ -64,6 +64,7 @@ window.ModernoUnsavedChanges = (() => {
       } catch (error) {
         if (current !== entry || !valid()) { close(entry, false); return; }
         entry.busy = false;
+        entry.saveFailed = action === save;
         entry.error = error?.message || 'No se pudieron guardar los cambios. Vuelve a intentarlo.';
         update();
         return;

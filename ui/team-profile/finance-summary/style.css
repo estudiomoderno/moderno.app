@@ -5,7 +5,7 @@
 @source "./";
 @source "../licensed/finance-dashboard";
 @source "../licensed/finance-forecast";
-@source "../vendor/reui/{button,button-group,card,dropdown-menu,frame,item,popover}.tsx";
+@source "../vendor/reui/{button,button-group,calendar,card,date-selector,dropdown-menu,frame,input,item,popover,scroll-area,table,tabs}.tsx";
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant style-nova (&:where(.style-nova *));

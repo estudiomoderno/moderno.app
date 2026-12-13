@@ -300,7 +300,7 @@ const ModernoProjectNotes=(()=>{
    });
    theme();status(entry);void restoreDraft(entry);
   },{once:true,signal:entry.signal.signal});
-  frame.src='/brand/project-notes/frame.html?v=2';document.body.append(frame);observe(entry);
+  frame.src='/brand/project-notes/frame.html?v=3';document.body.append(frame);observe(entry);
  }
  function observe(entry){
   entry.observer.disconnect();entry.observer.observe(entry.anchor);

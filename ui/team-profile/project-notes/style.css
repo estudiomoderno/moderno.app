@@ -3,6 +3,7 @@
 @import "../vendor/reui/theme.css";
 @import "../vendor/reui/style-nova.css" layer(base);
 @source "./*.tsx";
+@source "../save-failure-alert.tsx";
 @source "../licensed/project-notes/**/*.tsx";
 @source "../licensed/project-notes/**/*.ts";
 @source "../vendor/reui/**/*.tsx";

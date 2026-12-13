@@ -53,13 +53,6 @@ window.ModernoProjectShopping=(()=>{
   }]:[]);
   return {sections,remaining:Math.max(0,items.length-limit),matches:items.length};
  }
- function loadImage(img,source){
-  const template=document.createElement('template');
-  template.innerHTML='<img '+fileImageAttrs(source)+'>';
-  const attributes=template.content.firstElementChild;
-  for(const name of ['src','data-private-file'])if(attributes.hasAttribute(name))img.setAttribute(name,attributes.getAttribute(name));
-  return fileLoadImage(img);
- }
  function mount(panel,project,context,mountControls){
   const {r:room}=getRoom();
   if(!room)return;
@@ -117,7 +110,7 @@ window.ModernoProjectShopping=(()=>{
     if(action==='edit')itemModal(product.section,product.index);
     else if(action==='photo')imgZoom(product.section,product.index);
    }},
-   loadImage,
+   loadImage:fileLoadProductImage,
    onState:patch=>{
     if(!valid())return;
     if(patch.closed)viewState.closed=patch.closed;
@@ -205,7 +198,7 @@ window.ModernoProjectShopping=(()=>{
  function openProduct(si,ii){
   const item=currentItem(si,ii);if(!item)return;
   const panel=present('product',{
-   title:item.name||'Producto',images:productImages(item),url:externalUrl(item.url),loadImage,
+   title:item.name||'Producto',images:productImages(item),url:externalUrl(item.url),loadImage:fileLoadProductImage,
    fields:[['Proveedor',item.supplier],['Referencia',item.sku],['Dimensiones',translateProperties(item.dims)],['Material',item.material],['Color',item.color],
     ['Precio',hasAmount(item.price)?fmt(item.price):''],['Cantidad',hasAmount(item.qty)?String(item.qty)+' '+unitLabel(item.unit||'ud'):''],
     ['Importe total',hasAmount(item.price)&&hasAmount(item.qty)?fmt(item.price*item.qty):'']].filter(([,value])=>value!=null&&value!==''),
@@ -253,7 +246,7 @@ window.ModernoProjectShopping=(()=>{
   const showCost=_accessRole!=='colaborador'&&myAccessLevel()!=='colab';
   if(!showCost){values.cost='';values.margin='';}
   source.panel=present('editor',{
-   title:item?'Editar producto':'Añadir producto',itemName:item?.name||'',values,loadImage,
+   title:item?'Editar producto':'Añadir producto',itemName:item?.name||'',values,loadImage:fileLoadProductImage,
    initial:{image:item?.img||'',files:[...(item?.files||[])],libId:item?.libId??null},
    status:item?.status||'',suggestion:suggestion?.text||'',showCost,labelLocked:_accessRole==='colaborador',
    units:[...new Set(['ud','m2','m','m3','l','kg','h',values.unit])].map(unit=>({value:unit,label:({ud:'Unidades',m2:'m²',m:'Metros lineales',m3:'m³',l:'Litros',kg:'Kilogramos',h:'Horas'})[unit]||unit})),

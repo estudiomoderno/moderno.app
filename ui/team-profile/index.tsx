@@ -18,6 +18,7 @@ import {FinanceGridPattern} from './finance-grid';
 import {InvoiceOverview,ProjectFinanceGrid} from './finance-insights';
 import {AgendaGrid} from './agenda-grid';
 import {ServiceCatalog} from './service-catalog';
+import {ProductLibrary} from './product-library';
 import {CatalogPicker} from './catalog-picker';
 import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
@@ -28,6 +29,7 @@ import {PartsExportSheet} from './parts-export-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 import {ProjectsOverview,ProjectSearchResults} from './projects-overview';
+import {AccountSettings} from './account-settings';
 
 import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
@@ -45,6 +47,7 @@ export function mountProjectFinanceGrid(host:HTMLElement,onError?:()=>void){retu
 export function mountFinanceOverview(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,InvoiceOverview,onError,onReady);}
 export function mountAgenda(host:HTMLElement,onError?:()=>void){return mountComponent(host,AgendaGrid,onError);}
 export function mountServiceCatalog(host:HTMLElement,onError?:()=>void){return mountComponent(host,ServiceCatalog,onError);}
+export function mountProductLibrary(host:HTMLElement,onError?:()=>void){host.style.display='block';host.style.width='100%';return mountComponent(host,ProductLibrary,onError);}
 export function mountCatalogPicker(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,CatalogPicker,onError,onReady);}
 export function mountShoppingDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ShoppingDelete,onError,onReady);}
 export function mountMailDelete(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailDelete,onError,onReady);}
@@ -72,3 +75,5 @@ export function mountProjectStudio(host:HTMLElement,onError?:()=>void,onReady?:(
 export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectsOverview,onError);}
 
 export function mountProjectSearchResults(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectSearchResults,onError);}
+
+export function mountAccountSettings(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,AccountSettings,onError);}
