@@ -112,7 +112,9 @@ def check_header_actions(page,width):
  page.evaluate('notifModal()')
  expect(center.get_by_role('menu').get_by_text('Aviso ficticio',exact=True)).to_be_visible()
  center.get_by_role('menuitem',name='Marcar todas como leídas',exact=True).click()
- assert page.evaluate('state.notifs.length===1 && state.notifs[0].read')
+ expect(center.get_by_role('menu').get_by_text('No tienes notificaciones nuevas', exact=True)).to_be_visible()
+ expect(center.get_by_role('button', name='Notificaciones', exact=True)).to_be_visible()
+ assert page.evaluate('state.notifs.length===1 && !state.notifs[0].read')
  if center.get_by_role('menu').is_visible():page.keyboard.press('Escape')
  expect(center.get_by_role('menu')).to_be_hidden()
  if width<768:

@@ -1268,7 +1268,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
 <link rel="stylesheet" href="/plan-editor.css?v=202.23">
-<script src="/document-builder.js?v=3604"></script>
+<script src="/document-builder.js?v=3605"></script>
 <script src="/library-origin.js?v=3570"></script>
 <script src="/library-brands.js?v=2087"></script>
 <script src="/project-quotes.js?v=365137"></script>
@@ -4650,7 +4650,7 @@ function vAjustes(){
         const raw = localStorage.getItem(LS_KEY);
         const kb = raw ? Math.round(raw.length/1024) : 0;
         return raw
-          ? `Guardado autom\u00e1tico <b>activo</b> en este navegador \u00b7 ~${kb} KB${_lastSave?" \u00b7 \u00faltima vez "+_lastSave.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):""}.${_saveErr?" <span style=\"color:var(--red-ink);font-weight:700\">\u26a0 El \u00faltimo guardado fall\u00f3 (\u00bfdemasiadas im\u00e1genes?).</span>":""} Consulta el estado de guardado para comprobar la nube y descargar copias pendientes.`
+          ? `La copia de este navegador ocupa ~${kb} KB. Abre Sincronización para consultar la conexión y recuperar copias pendientes.`
           : "Los cambios se conservan en este navegador entre sesiones. Exporta copias con frecuencia.";
       })()}</p>
       <div class="entry-col">
@@ -9152,7 +9152,7 @@ function saveAsTemplateDo(pid){
   (c.obraF||[]).forEach(f=>(f.items||[]).forEach(x=>{ x.done=false; x.status=0; delete x.file; }));
   c.createdBy=meName(); c.createdAt=new Date().toISOString();
   state.projects.push(c); try{ cloudDirty(); }catch(e){}
-  toast("Guardado como plantilla de proyecto — la encontrarás en Plantillas y docs");
+  toast("Plantilla de proyecto creada en Plantillas y docs");
 }
 function tplDelete(id){ const i=state.projects.findIndex(x=>x.tpl&&x.id===id); if(i<0) return; state.projects.splice(i,1); try{ cloudDirty(); }catch(e){} render(); toast("Plantilla eliminada"); }
 function tplUse(id){return ModernoNewProject.openTemplate(id); }
@@ -11137,7 +11137,7 @@ function subeAdjunto(f, obj){
     })
     .catch(()=>{
       const rd=new FileReader();
-      rd.onload=()=>{ if((rd.result||"").length<400000){ obj.data=rd.result; delete obj.subiendo; persistSoon(); render(); toast("Guardada en este dispositivo (sin nube)"); } else { delete obj.subiendo; toast("No se pudo subir y es demasiado grande para guardarla local — reint\u00e9ntalo con conexi\u00f3n"); render(); } };
+      rd.onload=()=>{ if((rd.result||"").length<400000){ obj.data=rd.result; delete obj.subiendo; persistSoon(); render(); } else { delete obj.subiendo; toast("No se pudo subir y es demasiado grande para guardarla local — reint\u00e9ntalo con conexi\u00f3n"); render(); } };
       rd.readAsDataURL(f);
     });
 }

@@ -539,7 +539,7 @@ try:
             page.locator('[data-finance-view="facturas"]').click()
             expect(page.get_by_text("Todavía no has emitido ninguna factura.", exact=True)).to_be_visible()
             page.locator('[data-finance-view="prevision"]').click()
-            expect(page.get_by_text("Sin cobros previstos pendientes", exact=True)).to_be_visible()
+            expect(page.get_by_role("table", name="Cobros previstos por mes").get_by_text("Sin hitos con fecha prevista en el periodo.", exact=True)).to_be_visible()
 
             assert not errors, errors
             assert not writes, writes
