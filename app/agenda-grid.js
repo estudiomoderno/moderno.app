@@ -7,6 +7,21 @@ window.ModernoAgenda=(()=>{
   const normalize=value=>text(value).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const active=()=>state.view==='agenda'&&!_accessLoading&&canView('agenda');
 
+  function whatsappNumber(contact){
+    const phone=text(contact.phone).trim();
+    if(/[\r\n\u2028\u2029]|\(\s*0\s*\)/u.test(phone))return '';
+    const compact=phone.replace(/[().\p{Zs}\t-]/gu,'');
+    let number;
+    if(compact.startsWith('+'))number=compact.slice(1);
+    else if(compact.startsWith('00'))number=compact.slice(2);
+    else if(['espana','spain','es','esp'].includes(normalize(contact.country))){
+      number=/^[5-9]\d{8}$/.test(compact)?'34'+compact:compact;
+      if(!/^34[5-9]\d{8}$/.test(number))return '';
+    }else return '';
+    if(number.startsWith('34')&&!/^34[5-9]\d{8}$/.test(number))return '';
+    return /^[1-9]\d{6,14}$/.test(number)?number:'';
+  }
+
   function contactFor(key){
     const contact=contacts.get(key);
     return active()&&contact&&state.clients.includes(contact)&&byBrand([contact]).length?contact:null;
@@ -74,6 +89,11 @@ window.ModernoAgenda=(()=>{
     if(!contact)return;
     if(kind==='edit'){clientModal(state.clients.indexOf(contact));return;}
     if(kind==='delete'){delClient(state.clients.indexOf(contact));return;}
+    if(kind==='whatsapp'){
+      const number=whatsappNumber(contact);
+      if(number)window.open('https://wa.me/'+number,'_blank','noopener,noreferrer');
+      return;
+    }
     if(kind==='project'&&relatedProjects(contact).some(item=>item.id===projectId)){
       const project=state.projects.find(item=>text(item.id)===projectId);
       if(project)projectOpen(project.id);
@@ -96,7 +116,8 @@ window.ModernoAgenda=(()=>{
       contacts.set(id,contact);
       const pinKey=JSON.stringify([row.num,row.brand,normalize(row.name)]);
       return {id,pinKey,avatar:contactPhoto(row),num:text(row.num),name:text(row.name)||'Sin nombre',fiscal:text(row.fiscal),trade:text(row.trade),
-        type:text(row.type),phone:text(row.phone),email:text(row.email),nif:text(row.nif),city:text(row.city),country:text(row.country),workspace:workspace(row)};
+        type:text(row.type),phone:text(row.phone),canWhatsApp:Boolean(whatsappNumber(row)),email:text(row.email),nif:text(row.nif),
+        city:text(row.city),country:text(row.country),workspace:workspace(row)};
     });
     mounted?.component.update({rows,total,category:tab,categories:tabs,search:text(state.agQ),multiWorkspace:wsOrder.length>1,
       initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExport:exportContacts});

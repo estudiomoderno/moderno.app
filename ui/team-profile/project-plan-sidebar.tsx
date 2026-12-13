@@ -121,7 +121,7 @@ function PlanActions({ plan, busy, onUpdate, onEdit, onSelect, container }: Pick
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <input ref={updateInput} type="file" accept=".pdf,.dwg" aria-label={"Actualizar " + plan.name} hidden onChange={event => {
+      <input ref={updateInput} type="file" accept=".pdf,.dwg,.dxf" aria-label={"Actualizar " + plan.name} hidden onChange={event => {
         const file = event.currentTarget.files?.[0]
         event.currentTarget.value = ""
         if (file) onUpdate(plan.key, file)

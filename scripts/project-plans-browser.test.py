@@ -1,4 +1,4 @@
-"""PDF and DWG presentation, native/project layers and revisions with fictional files."""
+"""PDF, DWG and DXF presentation, native/project layers and revisions with fictional files."""
 from pathlib import Path
 import ast,base64,os,shutil,socket,subprocess,time,urllib.request
 from playwright.sync_api import sync_playwright,expect
@@ -17,11 +17,42 @@ def open_plan_uploader(page,sidebar):
  expect(dialog.get_by_text('Vinculación aún no disponible.',exact=True)).to_have_count(0)
  expect(dialog.get_by_role('button',name='Vincular plano de Rayon',exact=True)).to_be_enabled()
  expect(dialog.get_by_role('button',name='Vincular AutoCAD',exact=True)).to_be_disabled()
- expect(dialog.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
+ expect(dialog.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg,.dxf')
  with page.expect_file_chooser() as picker:
   dialog.get_by_role('button',name='Subir archivos',exact=True).click()
  assert picker.value.is_multiple()
  return picker.value
+
+def check_dxf_upload_and_revision(page,sidebar):
+ dxf=b'0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nMuros\n10\n0\n20\n0\n11\n200\n21\n100\n0\nENDSEC\n0\nEOF\n'
+ name='Plano local DXF.dxf'
+ open_plan_uploader(page,sidebar).set_files({'name':name,'mimeType':'application/x-autocad','buffer':dxf})
+ sidebar.get_by_role('button',name=name,exact=True).click()
+ display=page.locator('.studio-plan-display')
+ expect(display.locator('h2')).to_have_text(name)
+ expect(display.locator('.plan-editor.is-readonly')).to_be_visible()
+ page.wait_for_function("""()=>{
+  const canvas=document.querySelector('.studio-plan-display .plan-paper canvas');
+  if(!canvas||canvas.width<640)return false;
+  const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+  return pixels.some((channel,index)=>index%4===0&&channel<100&&pixels[index+3]===255);
+ }""")
+ original=page.evaluate("state.projects[0].files.find(file=>file.name==='Plano local DXF.dxf').data")
+ sidebar.get_by_role('button',name='Opciones de '+name).click()
+ with page.expect_file_chooser() as revision:
+  sidebar.get_by_role('menuitem',name='Actualizar plano',exact=True).click()
+ revision.value.set_files({'name':'Revisión local DXF.dxf','mimeType':'application/dxf','buffer':dxf.replace(b'200',b'300')})
+ expect(display.locator('h2')).to_have_text('Revisión local DXF.dxf')
+ records=page.evaluate("state.projects[0].files.filter(file=>file.name.endsWith('DXF.dxf'))")
+ assert len(records)==2 and records[0]['data']==original and records[0]['planGroupId']==records[1]['planGroupId']
+ assert records[1]['planVersion']==2 and records[1]['data']!=original and records[1]['cli'] is False
+ sidebar.get_by_role('button',name='Opciones de Revisión local DXF.dxf').click()
+ sidebar.get_by_role('menuitem',name='Versiones anteriores').press('ArrowRight')
+ sidebar.get_by_role('menuitem',name='1 · '+name).click()
+ expect(display.locator('h2')).to_have_text(name)
+ open_plan_uploader(page,sidebar).set_files({'name':'DXF binario.dxf','mimeType':'application/x-autocad','buffer':b'AutoCAD Binary DXF\r\n\x1a\x00'})
+ sidebar.get_by_role('button',name='DXF binario.dxf',exact=True).click()
+ expect(display.get_by_role('alert')).to_contain_text('Este DXF es binario. Expórtalo como DXF ASCII para verlo aquí.')
 
 def check_wheel_zoom(page,nav):
  for _ in range(4):
@@ -493,12 +524,30 @@ try:
    expect(sidebar.get_by_role('checkbox',name='Muros ficticios')).to_be_checked()
    page.evaluate("""()=>{const p=state.projects[0],file=p.files[0];file.planAnnotations={revision:'annotation-fixture',record:{
     schema:1,pages:2,reference:{studyId:ESTUDIO_ID,projectId:String(p.id),fileId:file.id,revisionId:'original'},
-    annotations:[{id:'site-note',page:2,type:'note',layer:'obra',color:'#101010',width:1,points:[{x:.4,y:.4}],text:'Observación ficticia'}]}};
+    annotations:[
+      {id:'site-note',page:2,type:'note',layer:'obra',color:'#101010',width:1,points:[{x:.4,y:.4}],text:'Observación ficticia'},
+      {id:'product-fixture',page:2,type:'tag',layer:'productos',color:'#f000a0',width:7,points:[{x:.6,y:.65}],text:'Lámpara de prueba',
+       product:{id:'fixture-lamp',name:'Lámpara de prueba',room:'Salón',reference:'L-1'}}]}};
    }""")
    sidebar.get_by_role('button',name='Plano de prueba.pdf',exact=True).click()
    expect(nav).to_contain_text('2 de 2')
    note=page.locator('.plan-comment-marker[data-comment-id="site-note"]')
    expect(note).to_be_visible()
+   if width==1440:
+    tag_painted="""()=>{
+     const canvas=document.querySelector('.studio-plan-display .plan-paper canvas+canvas');
+     if(!canvas||canvas.width<10)return false;
+     const x=Math.round(canvas.width*.6),y=Math.round(canvas.height*.65);
+     const rgba=canvas.getContext('2d').getImageData(x-4,y-4,9,9).data;
+     return rgba.some((n,i)=>i%4===0&&n>170&&rgba[i+1]<65&&rgba[i+2]>100&&rgba[i+3]>100);
+    }"""
+    page.wait_for_function(tag_painted)
+    sidebar_zoom.get_by_role('button',name='Acercar',exact=True).click()
+    page.wait_for_function(tag_painted)
+    sidebar.get_by_role('checkbox',name='Productos',exact=True).click()
+    page.wait_for_function('()=>!('+tag_painted+')()')
+    sidebar.get_by_role('checkbox',name='Productos',exact=True).click()
+    page.wait_for_function(tag_painted)
    sidebar.get_by_role('checkbox',name='Obra',exact=True).click()
    expect(note).to_have_count(0)
    sidebar.get_by_role('checkbox',name='Obra',exact=True).click()
@@ -510,6 +559,7 @@ try:
    revision_picker.value.set_files({'name':'Revisión de plano.dwg','mimeType':'application/vnd.dwg','buffer':dwg})
    expect(page.locator('.studio-plan-display h2')).to_have_text('Revisión de plano.dwg')
    expect(note).to_have_count(0)
+   if width==1440:page.wait_for_function('()=>!('+tag_painted+')()')
    assert page.evaluate('JSON.stringify(state.projects[0].files[0].planAnnotations)')==before
    assert not page.evaluate('state.projects[0].files.at(-1).planAnnotations')
    page.wait_for_function("""()=>JSON.parse(localStorage.getItem(LS_KEY)||'{}').state?.projects[0]?.files.some(f=>f.name==='Revisión de plano.dwg'&&f.cli===false)""")
@@ -518,6 +568,7 @@ try:
    sidebar.get_by_role('menuitem',name='1 · Plano de prueba.pdf').click()
    expect(note).to_be_visible()
    if width==1440:
+    page.wait_for_function(tag_painted)
     previous_files=page.evaluate('JSON.stringify(state.projects[0].files)')
     page.evaluate("""()=>{window.fixtureSave=persistEditorCopy;persistEditorCopy=async()=>{throw Error('Error ficticio de persistencia del plano');};}""")
     sidebar.get_by_role('button',name='Opciones de Revisión de plano.dwg').click()
@@ -592,6 +643,7 @@ try:
     expect(vector).to_be_visible()
     assert page.evaluate('fixturePlanRenewals')==[False,True]
     page.evaluate('fileResolveForView=fixturePlanResolver')
+    check_dxf_upload_and_revision(page,sidebar)
     sidebar.get_by_role('button',name='Revisión de plano.dwg',exact=True).click()
     expect(vector).to_be_visible()
    page.evaluate("document.body.classList.add('dark')")

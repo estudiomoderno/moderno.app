@@ -303,7 +303,10 @@ try:
    assert page.locator('aside.sidebar [data-view=conversaciones]').is_hidden()
    for view in routes:
     page.evaluate('(view)=>go(view)',view)
-    assert page.evaluate('state.view')==view
+    if view=='integraciones':
+     assert page.evaluate("state.view==='ajustes'&&SettingsUI.currentSection()==='integraciones'")
+     expect(page).to_have_url(origin+'/es/ajustes/integraciones')
+    else:assert page.evaluate('state.view')==view,view
     if view in ['workspace','calendario']:
      expect(page.locator('#moderno-workspace-view[data-live]')).to_be_visible()
     if view=='agenda':expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
@@ -397,16 +400,10 @@ try:
      page.screenshot(path=str(Path(sys.argv[1])/f'neutral-{view}-{width}.png'),full_page=True)
    if width>=1100:
     page.evaluate("go('integraciones')")
-    cards=page.locator('.connection-card--mail')
-    expect(cards).to_have_count(2)
-    expect(cards.locator('h3')).to_have_text(['Gmail','iCloud Mail'])
-    cards.nth(0).get_by_role('button',name='Conectar',exact=True).click()
-    expect(page.locator('#mail-setup-title')).to_have_text('Conectar Gmail')
-    page.get_by_role('button',name='Volver',exact=True).click()
-    cards=page.locator('.connection-card--mail')
-    cards.nth(1).get_by_role('button',name='Conectar',exact=True).click()
-    expect(page.locator('#mail-setup-title')).to_have_text('Conectar iCloud Mail')
-    page.get_by_role('button',name='Volver',exact=True).click()
+    integrations=page.locator('[data-integrations-center]')
+    expect(integrations.get_by_role('heading',name='Integraciones',exact=True)).to_be_visible()
+    expect(integrations.locator('[data-integration]')).to_have_count(18)
+    expect(integrations.locator('[data-integration=gmail]').get_by_text('Gmail',exact=True)).to_be_visible()
    check_finances(page,width)
    if width>=1100:
     page.evaluate("go('contabilidad')")
@@ -520,7 +517,10 @@ try:
      elif view in finance+['automatizaciones','plugins','integraciones']:page.evaluate('(view)=>go(view)',view)
      else:reveal_route(page,view).click()
     else:page.evaluate('(view)=>document.querySelector(`aside.sidebar .nav-item[data-view="${view}"]`).click()',view)
-    assert page.evaluate('state.view')==view
+    if view=='integraciones':
+     assert page.evaluate("state.view==='ajustes'&&SettingsUI.currentSection()==='integraciones'")
+     expect(page).to_have_url(origin+'/es/ajustes/integraciones')
+    else:assert page.evaluate('state.view')==view,view
    page.evaluate("go('proyecto',9001)")
    tools=page.get_by_role('tablist',name='Herramientas del proyecto',exact=True)
    expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)

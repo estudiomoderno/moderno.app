@@ -22,7 +22,7 @@ files.push('brand/tasks-identity.css','brand/app-identity.css');
 files.push('secretario-corner.js','reui-secretario-corner.js','brand/reui-secretario-corner.css');
 files.push('secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css');
 files.push('notification-center.js','brand/notification-center.css');
-files.push('settings-ui.js','settings-ui.css','team-settings.js','billing-ui.js');
+files.push('settings-ui.js','settings-ui.css','team-settings.js','billing-ui.js','integrations-ui.js','calendar-subscriptions.js');
 for(const state of ['espera','pensando','trabajando','terminado','aviso']){
   files.push('brand/secretario/lavanda/'+state+'.webp','brand/secretario/lavanda/'+state+'.png');
 }
@@ -62,7 +62,7 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
     ...['frame.html','index.js','style.css'].map(name=>projectTools+name)];
   const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
   entries.push(['index.html','/es/oficina'],['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos'],['index.html','/es/presupuestos']);
-  for(const section of ['preferencias','cuenta','estudio','equipo','facturacion','impuestos'])entries.push(['index.html','/es/ajustes/'+section]);
+  for(const section of ['preferencias','cuenta','integraciones','estudio','equipo','facturacion','impuestos'])entries.push(['index.html','/es/ajustes/'+section]);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;
     const expected=await readResource(name);

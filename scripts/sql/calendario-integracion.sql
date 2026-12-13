@@ -1,13 +1,25 @@
 -- Se añade al ensayo de colaborador antes de su SELECT final y ROLLBACK.
-create temp table token_prueba_calendario(token text);
-grant insert,select on token_prueba_calendario to authenticated,service_role;
+create temp table token_prueba_calendario(token text,previo text);
+grant insert,select,update on token_prueba_calendario to authenticated;
+grant select on token_prueba_calendario to service_role;
 grant insert,select on resultado_prueba to service_role;
 set local role authenticated;
-insert into token_prueba_calendario values(public.calendario_token(false));
+insert into resultado_prueba select 'calendario_estado_no_crea_token',not public.app_calendario_suscripcion('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5');
+insert into token_prueba_calendario(token) values(public.calendario_token(false));
 insert into resultado_prueba select 'calendario_token_emitido',length(token)=48 from token_prueba_calendario;
+insert into resultado_prueba select 'calendario_estado_emitido',public.app_calendario_suscripcion('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5');
+update token_prueba_calendario set previo=token,token=public.calendario_token('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5',true);
 insert into resultado_prueba select 'calendario_rpc_privado',not has_function_privilege('authenticated','public.app_calendario_consultar(text)','EXECUTE') and not has_function_privilege('anon','public.app_calendario_consultar(text)','EXECUTE');
 set local role service_role;
 insert into resultado_prueba select 'calendario_colaborador_permitido',public.app_calendario_consultar(token)#>>'{proyectos,0,tasks,0,title}'='Después' from token_prueba_calendario;
+insert into resultado_prueba select 'calendario_rotacion_revoca_enlace_previo',token<>previo and public.app_calendario_consultar(previo) is null from token_prueba_calendario;
+set local role authenticated;
+insert into resultado_prueba select 'calendario_revocacion_explicita',public.app_calendario_revocar('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5');
+insert into resultado_prueba select 'calendario_revocacion_idempotente',not public.app_calendario_revocar('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5') and not public.app_calendario_suscripcion('af1bd5ff-e836-483e-a45f-2c1a71eb1ff5');
+set local role service_role;
+insert into resultado_prueba select 'calendario_enlace_revocado_invalido',public.app_calendario_consultar(token) is null from token_prueba_calendario;
+set local role authenticated;
+update token_prueba_calendario set token=public.calendario_token(false);
 reset role;
 update public.datos_estudio set contenido=jsonb_set(contenido,'{users}','[{"email":"ui-portales-af1bd5ff-e836-483e-a45f-2c1a71eb1ff5@example.invalid","role":"Gestoría (solo lectura)"}]') where estudio_id='af1bd5ff-e836-483e-a45f-2c1a71eb1ff5' and bloque='config';
 set local role authenticated;

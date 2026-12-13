@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Subscribe, type Column, type ColumnDef, type PaginationState, type RowPinningState, type RowSelectionState, type SortingState, useTable } from "@tanstack/react-table"
-import { ArrowUpRightIcon, DownloadIcon, EllipsisIcon, EyeIcon, FileTextIcon, FolderIcon, PencilIcon, PinIcon, PlusIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react"
+import { ArrowUpRightIcon, DownloadIcon, EllipsisIcon, EyeIcon, FileTextIcon, FolderIcon, MessageCircleIcon, PencilIcon, PinIcon, PlusIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react"
 import { Button } from "./vendor/reui/button"
 import { Checkbox } from "./vendor/reui/checkbox"
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from "./vendor/reui/data-grid/data-grid"
@@ -20,7 +20,7 @@ import { AgendaSelectionBar, AgendaToolbar, ContactAvatar, ContactType, ContactV
 
 type RelatedProject = { id: string; name: string; num: string; role: string }
 type ContactDetails = { fields: { label: string; value: string }[]; folder: string; projects: RelatedProject[] }
-type AgendaAction = "create" | "edit" | "delete" | "project" | "import"
+type AgendaAction = "create" | "edit" | "delete" | "project" | "import" | "whatsapp"
 
 const countLabel = (count: number) => `${count} ${count === 1 ? "contacto" : "contactos"}`
 const PHONE="(max-width: 639px)"
@@ -184,7 +184,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
         cell:({row})=>{
           const item=row.original
           return <div className="flex justify-center" onClick={event=>event.stopPropagation()}>
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-sm" data-agenda-actions={item.id} aria-label={"Acciones de "+item.name} />}>
                 <EllipsisIcon aria-hidden="true" />
               </DropdownMenuTrigger>
@@ -193,6 +193,9 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
                   <EyeIcon aria-hidden="true" />Ver ficha
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={()=>onAction("edit",item.id)}><PencilIcon aria-hidden="true" />Editar</DropdownMenuItem>
+                {item.canWhatsApp && <DropdownMenuItem onClick={()=>onAction("whatsapp",item.id)}>
+                  <MessageCircleIcon aria-hidden="true" />Abrir conversación en WhatsApp
+                </DropdownMenuItem>}
                 <DropdownMenuItem onClick={()=>row.pin(row.getIsPinned()?false:"top")}>
                   <PinIcon aria-hidden="true" />{row.getIsPinned()?"Desfijar contacto":"Fijar contacto"}
                 </DropdownMenuItem>
@@ -329,7 +332,10 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
             </FramePanel>
           </Frame>
         </div>}
-        <SheetFooter className="flex-row justify-end border-t">
+        <SheetFooter className="flex-row flex-wrap justify-end border-t">
+          {row?.canWhatsApp && <Button type="button" variant="outline" onClick={() => onAction("whatsapp",row.id)}>
+            <MessageCircleIcon aria-hidden="true" />Abrir conversación en WhatsApp
+          </Button>}
           <Button type="button" onClick={() => leaveSheet(() => onAction("edit",selected.id))} disabled={!details}><PencilIcon aria-hidden="true" />Editar contacto</Button>
         </SheetFooter>
       </SheetContent>}
