@@ -69,6 +69,16 @@ Configuración predeterminada existente de sandbox: `bpc_1UF9gDDMoeLRgGbPcmqsLAl
 - **No se detectaron tablas de suscripción/pagos Stripe** en `public` ni `billing`. Revisar migraciones y RLS antes de crear tablas nuevas; no deducir permisos de `rol` sin leer las políticas existentes.
 - **Tarea GitHub #339**: https://github.com/estudiomoderno/moderno.app/issues/339 — integración y tests en Moderno Prueba con Codex, sin cambios de producción.
 
+## Branding de factura y Checkout (fase 3, 13-12-2026)
+
+- **Configuración aplicada y verificada por lectura** con Stripe API en el **sandbox** `acct_1UDKmfDMoeLRgGbP`, `livemode=false`: `primary_color=#20201e`, `secondary_color=#181818`, `checkout_background_color=#f6f4eb`, `checkout_button_color=#181818`, `checkout_font_family=Inter`, `checkout_border_style=default`, contraste `#1d1d1b`, fuente blanca para botón. `checkout_use_brand_colors=false` para fondo crema con botón oscuro.
+- Colores verificados contra la identidad UI real en `app/brand/app-identity.css`. Se sustituyeron los colores iniciales genéricos azul/gris de Stripe.
+- Archivos oficiales hallados en repo principal: `app/brand/modernoapp-grafito.svg` (logotipo horizontal vectorizado `moderno.app`, `#323338`) y `app/brand/icono-m-grafito.svg` (isotipo vectorizado). Alternativa `app/brand/favicon.svg`.
+- **Logotipo todavía no aplicado.** Al intentar asignar la URL pública GitHub al conector `UpdateBrandSettings`, Stripe devolvió `No such file: 'provided file'`. Confirmado luego por lectura: `logo=null`, `icon=""`. El conector disponible no ofrece operación de subida de imágenes de marca; requiere cargar un archivo válido mediante UI autorizada o la API de Files con credenciales de sandbox dentro de una herramienta apropiada. **No afirmar que logo ya esté puesto; no reintentar URLs arbitrarias.**
+- **Pendiente** (no deducir/poner información falsa): razón social exacta emisora, NIF, domicilio fiscal, condiciones legales, numeración/serie y pie de factura; revisión con gestoría. No configurar falsos datos ni editar el perfil de la cuenta live.
+- **Pendiente verificar** configuración de envío automático por email, PDF de factura y remitente. El conector no permite modificar la configuración general de plantillas de correo/Invoice Rendering en esta sesión. El portal dedicado de pruebas sí permite consultar facturas existentes.
+- La configuración de marca de Stripe puede afectar a Checkout, enlaces de pago, recibos y correos del mismo **sandbox**; se aplicó únicamente al entorno de pruebas.
+
 ## Siguientes tareas para Moderno Prueba
 
 1. Crear tablas, relaciones y RLS de suscripciones/derechos/capacidad por estudio en **Supabase Prueba**; auditoría de permisos e idempotencia.
