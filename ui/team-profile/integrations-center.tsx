@@ -1,33 +1,25 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { BoxIcon, CalendarDaysIcon, CircuitBoardIcon, EllipsisVerticalIcon, FolderIcon, MailIcon, MessageCircleIcon, PlugZapIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
+import { SearchIcon, XIcon } from 'lucide-react';
+import { cn } from 'cn';
 import { layouts } from './licensed/integrations-layouts';
 import { RelaySheet, RelaySheetRow } from './licensed/relay-sheet';
 import { categories, filterIntegrations, integrations, type Integration } from './integrations-catalog';
 import { Alert, AlertDescription } from './vendor/reui/alert';
 import { Badge } from './vendor/reui/badge';
 import { Button, buttonVariants } from './vendor/reui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './vendor/reui/dropdown-menu';
 import { Field } from './vendor/reui/field';
-import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame';
+import { Frame, FrameFooter, FramePanel } from './vendor/reui/frame';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './vendor/reui/input-group';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from './vendor/reui/item';
+import { Item, ItemMedia } from './vendor/reui/item';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './vendor/reui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './vendor/reui/tabs';
 
-const icons = {
-  archivos: FolderIcon, correo: MailIcon, calendarios: CalendarDaysIcon, comunicacion: MessageCircleIcon,
-  planos: BoxIcon, ia: SparklesIcon, automatizaciones: CircuitBoardIcon, captura: BoxIcon,
-};
-
-const catalogStatus: Record<string, string> = {
-  rayon: '', 'apple-calendar': '', openai: 'Servicio de Moderno',
-  whatsapp: 'Business planificada', clipper: 'Extensión planificada', autodesk: 'Conexión planificada',
-};
+const monochromeLogos = new Set(['apple-calendar', 'anthropic', 'openai', 'webhooks']);
 
 type Connection = { id: string; provider: 'gmail' | 'apple-calendar'; account: string; status: 'connected' | 'review' | 'issued'; };
 type Action = 'projects' | 'contacts' | 'products' | 'calendar' | 'calendarExport' | 'appleOpen' | 'appleRotate' | 'appleRevoke' | 'mail' | 'gmailConnect' | 'mailDisconnect';
 type Feedback = { url: string; webcal: string };
-type Controls = { tab: 'catalog' | 'connections'; query: string; category: string };
+type Controls = { query: string; category: string };
 type Props = {
   container: HTMLElement;
   controls: Controls;
@@ -42,7 +34,6 @@ type Props = {
   onRetry: () => void;
 };
 
-type Selection = { item: Integration; connection?: Connection };
 type Primary = { label: string; confirmation: string; action: Action };
 
 function primary(item: Integration, { canOpen, appleAvailable }: Props, connection?: Connection): Primary | null {
@@ -69,24 +60,17 @@ const liveDetails: Record<string, string> = {
   openai: 'Las funciones de OpenAI están disponibles desde el Secretario cuando el estudio tiene acceso. Moderno gestiona el servicio y aplica los permisos del módulo desde el que se consulta.',
 };
 
-function Logo({ item, type }: { item: Integration; type?: string }) {
-  const Icon = type ? icons[type as keyof typeof icons] : item.id === 'gmail' ? MailIcon : CalendarDaysIcon;
-  return item.logo
-    ? <img src={item.logo} className="size-6 object-contain" alt="" />
-    : <Icon aria-hidden="true" className="size-5" />;
+function Logo({ item }: { item: Integration }) {
+  return <img src={item.logo} width={24} height={24} className={cn('size-6 object-contain', monochromeLogos.has(item.id) && 'dark:invert')} alt="" />;
 }
 
-function ConnectionBadge({ status }: { status: Connection['status'] }) {
-  return <Badge variant="outline">
-    <span className={'size-1.5 rounded-full ' + (status === 'review' ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
-    {{ connected: 'Conectada', review: 'Requiere reconexión', issued: 'Enlace emitido' }[status]}
-  </Badge>;
-}
-
-function Details({ selection, props, close, trigger }: {
-  selection: Selection; props: Props; close: () => void; trigger: HTMLElement | null;
+function Details({ item, props, close, trigger }: {
+  item: Integration; props: Props; close: () => void; trigger: HTMLElement | null;
 }) {
-  const { item, connection } = selection;
+  const accounts = props.connections.filter(connection => connection.provider === item.id);
+  const preferred = accounts.find(connection => connection.status === 'connected') ?? accounts[0];
+  const [accountId, setAccountId] = useState(preferred?.id);
+  const connection = accountId ? accounts.find(account => account.id === accountId) : preferred;
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const acting = useRef(false);
@@ -123,17 +107,32 @@ function Details({ selection, props, close, trigger }: {
 
   return <RelaySheet container={props.container} formId={formId} title={item.name} description={item.description}
     fullScreenMobile busy={busy} onClose={close} finalFocus={() => trigger?.isConnected ? trigger : undefined}
-    onSubmit={() => { const selectedAction = confirm ?? action?.action; if (selectedAction) void run(selectedAction); }}
+    onSubmit={() => { const selectedAction = confirm ? connection && confirm : action?.action; if (selectedAction) void run(selectedAction); }}
     footer={<>
       <Button type="button" className="w-full" variant="outline" disabled={busy} onClick={confirm ? () => { setConfirm(undefined); setNotice(''); } : close}>{confirm ? 'Cancelar' : 'Cerrar'}</Button>
-      {confirm ? <Button type="submit" form={formId} disabled={busy} variant={confirm === 'appleRotate' ? 'default' : 'destructive'}>
+      {confirm ? <Button type="submit" form={formId} disabled={busy || !connection} variant={confirm === 'appleRotate' ? 'default' : 'destructive'}>
         {confirm === 'mailDisconnect' ? 'Desconectar' : confirm === 'appleRotate' ? 'Renovar enlace' : 'Revocar enlace'}
       </Button> : !link && action ? <Button type="submit" form={formId} disabled={busy}>{action.confirmation}</Button> : null}
     </>}>
     <dl className="space-y-3 text-sm">
       <div><dt className="font-medium">Dónde se utiliza</dt><dd className="text-muted-foreground">{item.module}</dd></div>
       <div><dt className="font-medium">Ámbito</dt><dd className="text-muted-foreground">{item.scope}</dd></div>
-      {connection && <div><dt className="font-medium">Cuenta o servicio</dt><dd className="text-muted-foreground break-all">{connection.account}</dd></div>}
+      {connection && accounts.length === 1 && <div><dt className="font-medium">Cuenta o servicio</dt><dd className="text-muted-foreground break-all">{connection.account}</dd></div>}
+      {connection && accounts.length > 1 && <div>
+        <dt className="font-medium" id={formId + '-account-label'}>Cuenta o servicio</dt>
+        <dd className="mt-1">
+          <Select value={connection.id} disabled={busy || Boolean(confirm)} onValueChange={id => {
+            if (typeof id === 'string') { setAccountId(id); setNotice(''); }
+          }}>
+            <SelectTrigger aria-labelledby={formId + '-account-label'} className="max-w-full">
+              <SelectValue>{connection.account}</SelectValue>
+            </SelectTrigger>
+            <SelectContent container={props.container} alignItemWithTrigger={false}>
+              {accounts.map(account => <SelectItem key={account.id} value={account.id}>{account.account}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </dd>
+      </div>}
     </dl>
     <p className="text-muted-foreground text-sm">{detail}</p>
     {action?.action === 'calendarExport' && <Button type="button" size="sm" variant="outline" disabled={busy}
@@ -161,122 +160,88 @@ function Details({ selection, props, close, trigger }: {
 
 export function IntegrationsCenter(props: Props) {
   const { controls, onChange, connections } = props;
-  const [selection, setSelection] = useState<Selection>();
+  const [selection, setSelection] = useState<Integration>();
   const trigger = useRef<HTMLElement | null>(null);
-  const open = (item: Integration, button: HTMLElement | null, connection?: Connection) => { trigger.current = button; setSelection({ item, connection }); };
-  const categoryChoices = [{ id: 'all', label: 'Todos los tipos' }, ...categories];
-  const groups = filterIntegrations(controls.query, controls.category);
+  const search = useRef<HTMLInputElement>(null);
+  const categoryChoices = [
+    { id: 'all', label: 'Todas', count: integrations.length },
+    ...categories.map(({ id, label, entries }) => ({ id, label, count: entries.length })),
+  ];
+  const cards = filterIntegrations(controls.query, controls.category).flatMap(category =>
+    category.entries.map(item => ({ item, typeLabel: category.label })));
   const g = layouts.gallery;
-  const list = layouts.list;
-  const row = layouts.row;
 
-  return <section className={g.root + ' mx-auto text-start'} aria-labelledby="integrations-heading" data-integrations-center>
-    <header className={g.header}>
+  return <section className={cn(g.root, 'mx-auto max-w-6xl min-w-0 text-start')} aria-labelledby="integrations-heading" data-integrations-center>
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div className={g.heading}>
         <h1 className={g.title} id="integrations-heading">Integraciones</h1>
         <p className={g.subtitle}>Vincula herramientas externas y administra los accesos que has autorizado.</p>
       </div>
+      <Field className={cn(layouts.input.wrapper, 'w-full min-w-0')}>
+        <InputGroup>
+          <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput ref={search} aria-label="Buscar integraciones" placeholder="Buscar por nombre o función" value={controls.query}
+            onChange={event => onChange({ ...controls, query: event.currentTarget.value })} />
+          {controls.query && <InputGroupAddon align="inline-end"><InputGroupButton type="button" size="icon-xs" aria-label="Limpiar búsqueda"
+            onClick={() => { onChange({ ...controls, query: '' }); search.current?.focus(); }}>
+            <XIcon aria-hidden="true" />
+          </InputGroupButton></InputGroupAddon>}
+        </InputGroup>
+      </Field>
     </header>
-    <Tabs value={controls.tab} onValueChange={tab => {
-      if (tab === 'catalog' || tab === 'connections') onChange({ tab, query: '', category: 'all' });
-    }}>
-      <TabsList aria-label="Integraciones">
-        <TabsTrigger value="catalog">Catálogo</TabsTrigger>
-        <TabsTrigger value="connections">Mis conexiones</TabsTrigger>
-      </TabsList>
-      <TabsContent value="catalog" className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Field className={layouts.input.wrapper + ' min-w-0 flex-1'}>
-            <InputGroup>
-              <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-              <InputGroupInput aria-label="Buscar integraciones" placeholder="Buscar por nombre o función" value={controls.query}
-                onChange={event => onChange({ ...controls, query: event.currentTarget.value })} />
-              {controls.query && <InputGroupAddon align="inline-end"><InputGroupButton type="button" size="icon-xs" aria-label="Limpiar búsqueda"
-                onClick={event => { onChange({ ...controls, query: '' }); event.currentTarget.closest('[data-slot=input-group]')?.querySelector('input')?.focus(); }}>
-                <XIcon aria-hidden="true" />
-              </InputGroupButton></InputGroupAddon>}
-            </InputGroup>
-          </Field>
-          <Select value={controls.category} onValueChange={category => { if (typeof category === 'string') onChange({ ...controls, category }); }}>
-            <SelectTrigger aria-label="Tipo de integración"><SelectValue>{categoryChoices.find(category => category.id === controls.category)?.label}</SelectValue></SelectTrigger>
-            <SelectContent container={props.container} alignItemWithTrigger={false}>
-              {categoryChoices.map(category => <SelectItem key={category.id} value={category.id}>{category.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        {groups.length === 0 && <p className={g.subtitle} role="status">No se han encontrado integraciones.</p>}
-        {groups.map(category => <section key={category.id} className="space-y-2" aria-labelledby={'integration-group-' + category.id}>
-          <h2 className="text-sm font-semibold" id={'integration-group-' + category.id}>{category.label}</h2>
-          <div className={g.grid}>
-            {category.entries.map(item => {
-              const connection = connections.find(connection => connection.provider === item.id);
-              const action = primary(item, props, connection);
-              const status = props.production && item.id === 'gmail' ? '' : catalogStatus[item.id] ?? 'Planificada';
-              return <Frame key={item.id} className="flex flex-col" data-integration={item.id}>
-                <FramePanel className={g.panel + ' flex-1'}>
-                  <div className={g.top}><Item className={g.media}><ItemMedia variant="icon" className={g.logo}><Logo item={item} type={category.id} /></ItemMedia></Item></div>
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-semibold">{item.name}</h3>
-                    <p className={g.description}>{item.description}</p>
+    <Tabs value={controls.category} onValueChange={category => {
+      if (typeof category === 'string') onChange({ ...controls, category });
+    }} className="min-w-0 gap-4">
+      <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain pb-2" data-integration-filters>
+        <TabsList aria-label="Tipo de integración" className="h-auto! min-w-max justify-start gap-1.5 bg-transparent p-1">
+          {categoryChoices.map(category => <TabsTrigger key={category.id} value={category.id}
+            data-integration-filter={category.id} aria-label={category.label}
+            aria-description={`${category.count} ${category.count === 1 ? 'integración' : 'integraciones'}`}
+            className={cn(layouts.tabs.trigger, 'group/filter h-8 flex-none gap-1.5 rounded-full border-border bg-background px-2 text-xs text-foreground data-active:border-primary! data-active:bg-primary! data-active:text-primary-foreground! data-active:shadow-none!')}>
+            {category.label}
+            <Badge variant="outline" size="sm" className="rounded-full px-1 group-data-active/filter:border-current/25 group-data-active/filter:bg-transparent group-data-active/filter:text-current">
+              {category.count}
+            </Badge>
+          </TabsTrigger>)}
+        </TabsList>
+      </div>
+      <TabsContent value={controls.category} className="min-w-0 space-y-4">
+        {props.mailError && <Alert variant="destructive" role="alert">
+          <AlertDescription>{props.mailError} <Button size="xs" type="button" variant="outline" disabled={props.loading} onClick={props.onRetry}>Reintentar</Button></AlertDescription>
+        </Alert>}
+        {!cards.length && <p className={g.subtitle} role="status">No se han encontrado integraciones.</p>}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-5" data-integrations-grid>
+          {cards.map(({ item, typeLabel }) => {
+            const linked = connections.filter(connection => connection.provider === item.id);
+            const connected = linked.find(connection => connection.status === 'connected');
+            const action = primary(item, props, connected ?? linked[0]);
+            const canConnect = action?.action === 'gmailConnect' || (action?.action === 'appleOpen' && !linked.length);
+            const label = connected ? 'Configurar' : canConnect ? 'Conectar' : 'Ver detalles';
+            return <Frame key={item.id} variant="ghost" className="min-w-0 bg-transparent p-0" data-integration={item.id}>
+              <FramePanel className="flex min-w-0 flex-col gap-3 rounded-xl p-4 shadow-none">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Item className={cn(g.media, 'border-0 shadow-none')}>
+                    <ItemMedia variant="icon" className={g.logo}><Logo item={item} /></ItemMedia>
+                  </Item>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold">{item.name}</h2>
+                    <p className="text-muted-foreground text-xs">{typeLabel}</p>
                   </div>
-                </FramePanel>
-                <FrameFooter className={g.footer + ' flex-wrap gap-2'}>
-                  {connection ? <ConnectionBadge status={connection.status} />
-                    : status && <Badge variant="outline">{status}</Badge>}
-                  <Button type="button" size="sm" variant={connection ? 'outline' : action ? 'default' : 'ghost'}
-                    aria-label={(connection ? 'Configurar' : action?.label ?? 'Ver requisitos') + ' · ' + item.name}
-                    onClick={event => open(item, event.currentTarget, connection)}>
-                    {action && <PlugZapIcon aria-hidden="true" />}{connection ? 'Configurar' : action?.label ?? 'Ver requisitos'}
+                </div>
+                <p className={g.description}>{item.description}</p>
+                <FrameFooter className={cn(g.footer, 'mt-auto min-w-0 flex-wrap gap-2 p-0')}>
+                  <Button type="button" size="sm" variant={canConnect && !connected ? 'default' : 'outline'}
+                    aria-label={label + ' · ' + item.name} onClick={event => { trigger.current = event.currentTarget; setSelection(item); }}>
+                    {label}
                   </Button>
+                  {connected && <Badge variant={layouts.connected} className="bg-(--success)" data-integration-connected>Conectada</Badge>}
                 </FrameFooter>
-              </Frame>;
-            })}
-          </div>
-        </section>)}
-      </TabsContent>
-      <TabsContent value="connections">
-        <Frame className={list.root}>
-          <FrameHeader className={list.header + ' flex-wrap gap-2'}>
-            <div className={list.heading}>
-              <FrameTitle>Mis conexiones</FrameTitle>
-              <FrameDescription>Gestiona las cuentas y servicios que has autorizado.</FrameDescription>
-            </div>
-            <Button type="button" className={list.action} onClick={() => onChange({ tab: 'catalog', query: '', category: 'all' })}>
-              <span className={list.actionLabel}>Ver catálogo</span><PlusIcon className={list.actionIcon} aria-hidden="true" />
-            </Button>
-          </FrameHeader>
-          <FramePanel className={layouts.group.root}>
-            {props.loading && <p role="status" className={layouts.group.description}>Consultando conexiones…</p>}
-            {props.mailError && <Alert variant="destructive" role="alert">
-              <AlertDescription>{props.mailError} <Button size="xs" type="button" variant="outline" disabled={props.loading} onClick={props.onRetry}>Reintentar</Button></AlertDescription>
-            </Alert>}
-            {!props.loading && !props.mailError && !connections.length && <p className={layouts.group.description}>Todavía no tienes conexiones autorizadas en este espacio.</p>}
-            {connections.map(connection => {
-              const item = integrations.find(entry => entry.id === connection.provider);
-              if (!item) return null;
-              return <Item size="sm" key={connection.id} className={row.root + ' min-w-0 flex-wrap'}>
-                <ItemMedia className={row.media}><Item className={row.icon}><Logo item={item} /></Item></ItemMedia>
-                <ItemContent className="min-w-0">
-                  <ItemTitle>{item.name}</ItemTitle>
-                  <ItemDescription className="break-all">{connection.account} · Personal</ItemDescription>
-                </ItemContent>
-                <ItemActions className={row.actions}>
-                  <ConnectionBadge status={connection.status} />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon-xs" aria-label={'Acciones de ' + item.name} />}>
-                      <EllipsisVerticalIcon aria-hidden="true" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-44" container={props.container}>
-                      <DropdownMenuGroup><DropdownMenuItem onClick={() => open(item, null, connection)}>Configurar</DropdownMenuItem></DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </ItemActions>
-              </Item>;
-            })}
-          </FramePanel>
-        </Frame>
+              </FramePanel>
+            </Frame>;
+          })}
+        </div>
       </TabsContent>
     </Tabs>
-    {selection && <Details selection={selection} props={props} close={() => setSelection(undefined)} trigger={trigger.current} />}
+    {selection && <Details key={selection.id} item={selection} props={props} close={() => setSelection(undefined)} trigger={trigger.current} />}
   </section>;
 }

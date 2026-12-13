@@ -1,5 +1,5 @@
 window.IntegrationsUI = (() => {
-  const defaults = () => ({tab: 'catalog', query: '', category: 'all'});
+  const defaults = () => ({query: '', category: 'all'});
   const identity = () => {
     const user = state.sessionUser;
     return user && ESTUDIO_ID && !_accessLoading ? [ESTUDIO_ID, user.id || user.mail, _accessRole].join('|') : '';
@@ -162,6 +162,10 @@ window.IntegrationsUI = (() => {
     if (actor && loadedFor !== actor) void load();
     else show();
   }
+
+  window.addEventListener?.('focus', () => {
+    if (entry?.host.isConnected && loadedFor && loadedFor === identity()) void load();
+  });
 
   return {render, mount, leave};
 })();
