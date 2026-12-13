@@ -1,0 +1,63 @@
+# Stripe Sandbox — catálogo Moderno.app, 13-12-2026
+
+**Solo pruebas.** Esta ficha contiene identificadores no secretos de Stripe, creados y verificados con `livemode=false` en la cuenta de prueba de Moderno.app. Está guardada en una **rama de GitHub que no debe fusionarse con main sin revisión**. No usar estos Price IDs en Checkout de producción.
+
+**Fuente comercial:** [PLANES-COMERCIALES-2026-12-13.md](PLANES-COMERCIALES-2026-12-13.md). **Contrato técnico:** [STRIPE-PLAN-CONFIGURACION-2026-12-13.md](STRIPE-PLAN-CONFIGURACION-2026-12-13.md).
+
+## Entorno
+
+- Stripe sandbox/test context: `acct_1UDKmfDMoeLRgGbP`; **livemode: false**.
+- Cuenta real separada: `acct_1UDKmXDh440mlJpT`; **no se ha alterado**.
+- Catálogo de prueba: versión `2026-12-13`.
+- Currency: `eur`. Todos los Prices nuevos tienen `tax_behavior=exclusive` (IVA al margen del precio base).
+- Cada plan se contrata por estudio, cantidad=1; plazas de usuario se determinan en los **entitlements del backend**, no en la quantity de Stripe.
+- Los dos productos antiguos de prueba **Moderno.app Pro (22 €, IVA incluido)** y **Moderno.app Team (38 € por asiento, IVA incluido)** no se han modificado. No mapearlos a los nuevos planes.
+
+## Catálogo creado, verificado por lectura
+
+| Tipo | Slug comercial | Stripe Product ID | Precio mensual Stripe Price ID | Base €/mes | Precio anual Stripe Price ID | Base €/año |
+|---|---|---|---|---:|---|---:|
+| Plan | `profesional` | `prod_VnmXgsLlQsUS6w` | `price_1UmAyWDMoeLRgGbPDGUG0qwo` | 19 | `price_1UmAyXDMoeLRgGbPLy23TVrz` | 192 |
+| Plan | `estudio` | `prod_VnmX4oKcuSB1AF` | `price_1UmAyZDMoeLRgGbPjcdYF32g` | 59 | `price_1UmAybDMoeLRgGbPPPxS8lnx` | 588 |
+| Plan | `agencia` | `prod_VnmXDeRAwBaonc` | `price_1UmAydDMoeLRgGbPLyjyYzDk` | 149 | `price_1UmAyeDMoeLRgGbPqwGoWGb6` | 1488 |
+| Complemento | `marca_blanca` | `prod_VnmX9mTTAN5sZn` | `price_1UmAygDMoeLRgGbPc71uxD6V` | 19 | No aprobado | — |
+| Complemento | `almacenamiento_50gb` | `prod_VnmXIyWtwbB4Xi` | `price_1UmAyiDMoeLRgGbPFEK9IBGM` | 9 | No aprobado | — |
+| Complemento | `almacenamiento_200gb` | `prod_VnmXFrpsminUBy` | `price_1UmAyjDMoeLRgGbPJ0M6KgnN` | 29 | No aprobado | — |
+
+Todos los precios se verificaron con `livemode=false`, `active=true`, divisa EUR e intervalos `month` o `year`. Se asignó a cada producto su tarifa **mensual como `default_price`**. Los nuevos Price IDs llevan `lookup_key=moderno_<slug>_<month|year>_v20261213`, para poder resolverlos en un entorno de pruebas de forma legible.
+
+**No se crearon:** facturación real, suscripciones, clientes, Checkout Sessions, Payment Links ni facturas reales. Tampoco se creó precio de IA Extra porque las unidades exactas/créditos siguen sin definirse; Enterprise es a medida; Free/Education no necesitan un producto de Stripe.
+
+## Fiscalidad de prueba y validación
+
+- Stripe Tax Settings en sandbox: `status=active`; comportamiento por defecto `exclusive`.
+- Hay **una inscripción activa para España en el sandbox**; no se ha creado ni editado.
+- Código fiscal replicado de los productos SaaS anteriores del sandbox y consultado en el catálogo oficial: `txcd_10103001`, *Software as a service (SaaS) — business use*. Se ha aplicado como clasificación **provisional** a los seis productos nuevos de prueba. **Revisar con asesoría** el código exacto, especialmente almacenamiento y complementos, y la tributación por jurisdicción antes de habilitar modo live.
+- Verificación de Stripe Tax por simulación efímera, cliente de prueba de Madrid (España), Profesional base 19,00 €, sin impuestos incluidos: 
+  - `taxcalc_1UmAyxDMoeLRgGbPIBZDr32L`, `livemode=false`.
+  - `taxability_reason = standard_rated`.
+  - IVA 21 %: 3,99 €. Total calculado: 22,99 €.
+  - Este resultado no demuestra por sí solo el cumplimiento tributario de todas las ventas nacionales o internacionales. Los cobros reales requieren revisión de jurisdicciones e identificación fiscal de la empresa.
+- Guía oficial para el código fiscal: https://docs.stripe.com/tax/tax-codes .
+
+## Portal de facturación — estado observado
+
+Configuración predeterminada existente de sandbox: `bpc_1UF9gDDMoeLRgGbPcmqsLAl0`:
+- `invoice_history.enabled = true`.
+- `payment_method_update.enabled = true`.
+- `customer_update.enabled = true`.
+- `subscription_cancel.enabled = true` y `mode=at_period_end`.
+- `subscription_update.enabled = false` (por ahora correcto: **faltan entitlements, prorrateos y reglas de actualización en Moderno Prueba**).
+- **No modificada** en esta operación.
+- **No se ha verificado el envío automático de facturas por email** ni la configuración de identidad fiscal, logo, numeración, términos y condiciones; no confundir la emisión automática de facturas en Billing con los correos automáticos de Stripe.
+
+## Siguientes tareas para Moderno Prueba
+
+1. Crear tablas, relaciones y RLS de suscripciones/derechos/capacidad por estudio en **Supabase Prueba**; auditoría de permisos e idempotencia.
+2. Integrar Stripe SDK servidor, claves de sandbox almacenadas solo como secretos y `price IDs` con mapping backend; Checkout y portal cliente.
+3. Verificar webhooks firmados y reintentos, cancelación, prorrateos, eventos duplicados/desordenados y cancelación al cierre del periodo.
+4. Implementar prueba de 14 días sin tarjeta gestionada por Moderno antes del Checkout (si el usuario contrata, solo empezar cobro tras aceptación explícita).
+5. Revisar Tax, perfil de empresa, facturación PDF, correos automáticos y registros fiscales con la entidad vendedora confirmada; pruebas de factura B2B nacional e intracomunitaria.
+6. No fusionar a `main`, no tocar cuentas reales ni activar suscripciones hasta revisión y autorización específica.
+
+**Advertencia:** Stripe emite facturas de las cuotas que Moderno.app cobra a sus usuarios. No sustituye a la facturación de proyectos emitida por los estudios de interiorismo dentro de Moderno.app.
