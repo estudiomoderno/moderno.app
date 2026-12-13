@@ -291,6 +291,11 @@ try:
             assert max(geometry['widths']) - min(geometry['widths']) <= 1, geometry
             assert all(max(row) - min(row) <= 1 for row in geometry['rowHeights']), geometry
             assert geometry['inside'] and geometry['pageWidth'] <= geometry['viewport'], geometry
+            if width >= 1440:
+                assert center.locator('[data-integration-filters]').evaluate('''async row => {
+                    await document.fonts.ready;
+                    return row.scrollWidth <= row.clientWidth + 1;
+                }''')
             capture(page, 'catalogo-integraciones', width)
             if CAPTURES and width >= 1100:
                 complete_height = int(grid.evaluate('element => element.getBoundingClientRect().bottom')) + 24

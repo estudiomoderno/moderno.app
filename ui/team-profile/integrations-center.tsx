@@ -193,11 +193,11 @@ export function IntegrationsCenter(props: Props) {
       if (typeof category === 'string') onChange({ ...controls, category });
     }} className="min-w-0 gap-4">
       <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain pb-2" data-integration-filters>
-        <TabsList aria-label="Tipo de integración" className="h-auto! min-w-max justify-start gap-1.5 bg-transparent p-1">
+        <TabsList aria-label="Tipo de integración" className="h-auto! min-w-max justify-start gap-1.5 bg-transparent p-1 xl:gap-1 xl:px-0.5">
           {categoryChoices.map(category => <TabsTrigger key={category.id} value={category.id}
             data-integration-filter={category.id} aria-label={category.label}
             aria-description={`${category.count} ${category.count === 1 ? 'integración' : 'integraciones'}`}
-            className={cn(layouts.tabs.trigger, 'group/filter h-8 flex-none gap-1.5 rounded-full border-border bg-background px-2 text-xs text-foreground data-active:border-primary! data-active:bg-primary! data-active:text-primary-foreground! data-active:shadow-none!')}>
+            className={cn(layouts.tabs.trigger, 'group/filter h-8 flex-none gap-1.5 rounded-full border-border bg-background px-2 text-xs text-foreground data-active:border-primary! data-active:bg-primary! data-active:text-primary-foreground! data-active:shadow-none! xl:gap-1 xl:px-[5px]')}>
             {category.label}
             <Badge variant="outline" size="sm" className="rounded-full px-1 group-data-active/filter:border-current/25 group-data-active/filter:bg-transparent group-data-active/filter:text-current">
               {category.count}
