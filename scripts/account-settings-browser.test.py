@@ -195,7 +195,7 @@ try:
             menu(page, 'Facturación')
             billing = page.locator('[data-account-view=facturacion]')
             expect(billing.get_by_role('heading', name='Facturación', exact=True)).to_be_visible()
-            expect(billing.get_by_text('No tienes facturas de la suscripción.')).to_be_visible()
+            expect(billing.get_by_text('Los datos del plan de tu estudio todavía no están disponibles.')).to_be_visible()
             expect(billing.get_by_role('button', name=re.compile('Contratar|Pagar|Descargar'))).to_have_count(0)
             capture(page, 'facturacion-cuenta', width)
             billing.get_by_role('button', name='Volver al perfil').click()

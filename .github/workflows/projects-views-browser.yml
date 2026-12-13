@@ -227,6 +227,9 @@ jobs:
           if ! git diff --quiet HEAD^1 HEAD -- app/settings-ui.js ui/team-profile/account-settings.tsx scripts/account-settings-browser.test.py; then
             python scripts/account-settings-browser.test.py
           fi
+          if ! git diff --quiet HEAD^1 HEAD -- app/billing-ui.js ui/team-profile/account-billing.tsx scripts/billing-browser.test.py; then
+            python scripts/billing-browser.test.py
+          fi
 
       - name: Validar la edición lateral de proyectos
         if: matrix.area == 'navegacion'

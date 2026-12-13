@@ -20,7 +20,8 @@ for (const signature of ['app_altas_directas_contexto(text,text,text)', 'app_alt
   assert.equal(access,'false,false,true');
 }
 const handler=createPasswordRegistration({url:auth,publicKey:jwt('anon'),serviceKey:jwt('service_role'),appOrigin:origin},async (url,init)=>{
-  if(url.pathname.startsWith('/rest/')){
+  assert.equal(url.origin,auth,'Direct sign-up may only access the isolated Supabase service');
+  if(url.pathname.startsWith('/rest/v1/rpc/app_altas_directas_')){
     const args=JSON.parse(init.body);
     if(url.pathname.endsWith('app_altas_directas_dispositivo')){
       pg("select public.app_altas_directas_dispositivo(:'user',:'device');",{user:args.p_usuario,device:args.p_dispositivo});
@@ -29,6 +30,7 @@ const handler=createPasswordRegistration({url:auth,publicKey:jwt('anon'),service
     const {p_email,p_accion,p_dispositivo}=args;
     return Response.json(JSON.parse(pg("select public.app_altas_directas_contexto(:'email',:'action',:'device');",{email:p_email,action:p_accion,device:p_dispositivo})));
   }
+  assert.ok(url.pathname.startsWith('/auth/v1/'),'Unexpected endpoint: '+url.pathname);
   return fetch(new URL(url.pathname.slice('/auth/v1'.length)+url.search,auth),init);
 });
 async function call(action,fields,bearer,requestOrigin=origin){

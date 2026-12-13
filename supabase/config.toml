@@ -26,3 +26,14 @@ verify_jwt = false
 # verifies the real mailbox session with Auth.getUser inside the handler.
 [functions.alta-directa]
 verify_jwt = false
+
+# Billing Sandbox checks Supabase Auth and administrator membership in the
+# user-facing handlers. Stripe calls the webhook with its separate signature.
+[functions.billing-checkout]
+verify_jwt = false
+
+[functions.billing-portal]
+verify_jwt = false
+
+[functions.billing-webhook]
+verify_jwt = false

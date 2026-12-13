@@ -1,12 +1,36 @@
 """ReUI auth-1 in the existing app: responsive UI and auth contracts; no screenshots or real requests."""
 from pathlib import Path
 import os,socket,subprocess,time,urllib.request,shutil
+import re
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://login-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+payment_requests=[]
+payment_route=re.compile(r'(^|[/_-])(stripe|billing|checkout|facturacion|subscriptions?)([/_.-]|$)',re.IGNORECASE)
+
+def open_access_page(browser, **options):
+ page=browser.new_page(**options)
+
+ def track_payment_request(request):
+  url=urlsplit(request.url)
+  host=url.hostname or ''
+  is_payment_host=host=='stripe.com' or host.endswith('.stripe.com')
+  is_payment_call=request.resource_type in {'document','fetch','xhr'} and payment_route.search(url.path)
+  if is_payment_host or is_payment_call:
+   payment_requests.append((request.method,host,url.path))
+
+ def track_payment_call(name):
+  if payment_route.search(name):
+   payment_requests.append(('supabase','fixture',name))
+
+ page.on('request',track_payment_request)
+ page.expose_function('recordFixturePayment',track_payment_call)
+ return page
+
 auth_fixture="""
     window.authCalls=[];window.dbCalls=[];window.authError='Invalid credentials';
     window.fixtureUser={id:'login-user',email:'persona@example.invalid',email_confirmed_at:'2026-11-28T00:00:00Z',user_metadata:{name:'Persona ficticia'},app_metadata:{provider:'email'}};
@@ -94,7 +118,10 @@ auth_fixture="""
         }
       };
       throw Error('Unexpected table '+table);
-    },rpc:async(name,args)=>{
+    },functions:{invoke:async name=>{
+      await window.recordFixturePayment(name);
+      return {error:{message:'Unexpected function '+name}};
+    }},rpc:async(name,args)=>{
       dbCalls.push({name,args});
       if(name==='unirse_al_estudio'){
         if(fixtureMembership)return {data:{...fixtureMembership,nombre:fixtureStudyName,nuevo:false}};
@@ -109,6 +136,7 @@ auth_fixture="""
       if(name==='app_equipo_invitar')return {data:null};
       if(name==='app_leer_bloques')return {data:fixtureRows};
       if(name==='app_guardar_lote'||name==='app_guardar_lote_delta')return {data:[]};
+      await window.recordFixturePayment(name);
       throw Error('Unexpected RPC '+name);
     },channel:()=>({on(){return this},subscribe(){return this}}),removeChannel:async()=>{}};}};
    """
@@ -146,7 +174,7 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
   for width,height in [(1440,1000),(1024,768),(900,500),(768,1024),(390,844),(320,568)]:
-   page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',color_scheme='light');errors=[];writes=[]
+   page=open_access_page(browser,viewport={'width':width,'height':height},locale='es-ES',color_scheme='light');errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script(auth_fixture)
    def route(r):
@@ -234,7 +262,7 @@ try:
    page.close()
   for width in [1440,390]:
    for invitation in ['valid','invalid']:
-    page=browser.new_page(viewport={'width':width,'height':900},locale='es-ES')
+    page=open_access_page(browser,viewport={'width':width,'height':900},locale='es-ES')
     page.add_init_script(auth_fixture)
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
     study='33333333-3333-4333-8333-333333333333' if invitation=='valid' else 'invalid'
@@ -260,7 +288,7 @@ try:
     print(width,invitation,'PASS: invitation presentation preserves validation, account mode and OAuth hint; no real requests',flush=True)
     page.close()
   for width in [1440,768,320]:
-   page=browser.new_page(viewport={'width':width,'height':920},locale='es-ES',color_scheme='dark' if width==320 else 'light',reduced_motion='reduce')
+   page=open_access_page(browser,viewport={'width':width,'height':920},locale='es-ES',color_scheme='dark' if width==320 else 'light',reduced_motion='reduce')
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script(auth_fixture)
    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
@@ -365,7 +393,7 @@ try:
    print(width,'PASS: final confirmation creates one account and study without email or invitations',flush=True)
    page.close()
   for account in ['new','existing','cancelled']:
-   page=browser.new_page(viewport={'width':1100,'height':900},locale='es-ES',reduced_motion='reduce')
+   page=open_access_page(browser,viewport={'width':1100,'height':900},locale='es-ES',reduced_motion='reduce')
    page.add_init_script(auth_fixture)
    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
    page.goto(origin,wait_until='networkidle')
@@ -394,7 +422,7 @@ try:
    print(account,'PASS: Google starts only at final click and its return preserves the intended enrollment',flush=True)
    page.close()
   for scenario in ['existing','pending-direct','wrong-password']:
-   page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
+   page=open_access_page(browser,viewport={'width':768,'height':900},locale='es-ES')
    setup="window.fixtureSignupConflict=true;window.fixtureRows=[];"
    if scenario=='existing':
     setup+="window.authError=null;fixtureMembership={estudio_id:'login-study',rol:'colaborador'};"
@@ -435,7 +463,7 @@ try:
    assert observed==expected,observed
    print(scenario,'PASS: registration conflict reuses the existing identity only with a valid password',flush=True)
    page.close()
-  page=browser.new_page(viewport={'width':768,'height':900},locale='es-ES')
+  page=open_access_page(browser,viewport={'width':768,'height':900},locale='es-ES')
   page.add_init_script("sessionStorage.setItem('fixture-resume','true');\n"+auth_fixture)
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ['GET','HEAD'] else r.abort())
   page.goto(origin+'/?recuperar=registro',wait_until='networkidle')
@@ -445,7 +473,7 @@ try:
   print('PASS: direct recovery callback opens password reset without opening a study for the email proof session',flush=True)
   page.close()
   for role, signed_in in [('admin',True),('admin',False),('colaborador',True)]:
-   page=browser.new_page(viewport={'width':1440,'height':900},locale='es-ES')
+   page=open_access_page(browser,viewport={'width':1440,'height':900},locale='es-ES')
    errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script(auth_fixture+f"""
@@ -478,5 +506,7 @@ try:
    assert not errors,errors;assert not writes,writes
    print(role,signed_in,'PASS: direct Documents route after access verification; no real authentication or data writes',flush=True)
    page.close()
+  assert not payment_requests,payment_requests
+  print('PASS: signup, sign-in, invitations and recovery make no Stripe or billing requests',flush=True)
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

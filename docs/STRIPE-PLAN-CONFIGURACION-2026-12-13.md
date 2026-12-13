@@ -1,7 +1,7 @@
 # Stripe Billing — plan de configuración de Moderno.app
 
 **Fecha:** 2026-12-13  
-**Estado:** Arquitectura y catálogo preparados documentalmente; **NO creado en Stripe**, **NO activado en producción**, **NO probado de extremo a extremo**.  
+**Estado inicial de preparación:** Arquitectura y catálogo preparados documentalmente. La sección de integración registra el estado posterior de la rama Sandbox.
 **Cuenta conectada al momento de la inspección:** Moderno.app, acceso a través de Stripe Connector **solo en modo live**. No usar este acceso para escribir productos, precios, suscripciones, clientes, emails o configuración fiscal.  
 **Bloqueo actual:** Vincular un Stripe Sandbox/test independiente al conector; después inspeccionar sandbox y crear allí el catálogo.
 
@@ -52,6 +52,16 @@ Consultar [PLANES-COMERCIALES-2026-12-13.md](PLANES-COMERCIALES-2026-12-13.md). 
 - Consultar [SUSCRIPCIONES-CONTRATO-PREPARACION.md](SUSCRIPCIONES-CONTRATO-PREPARACION.md), [PLAN-PRODUCTO.md](PLAN-PRODUCTO.md) y [BLOQUEO-PRELANZAMIENTO-ESCALA.md](BLOQUEO-PRELANZAMIENTO-ESCALA.md).
 - Aunque una prueba pase, los bloqueos técnicos previos a comercialización siguen vigentes.
 
-## Próxima acción operativa
+## Integración de la rama de prueba
 
-Habilitar la conexión a Stripe Sandbox/test en el conector. Volver a consultar cuentas disponibles; **no asumir que la cuenta live puede operar en modo test**. Cuando aparezca contexto livemode=false, comprobar si ya existen los productos en ese sandbox (evitar duplicados) y crear exactamente el catálogo aprobado. Después implementar con Codex en rama de trabajo y probar contra Moderno Prueba.
+Checkout y Portal verifican la sesión Supabase y la administración del estudio. Los precios se resuelven en el servidor a partir de los seis Prices de planes aprobados. Checkout comprueba la cuenta Sandbox, EUR, el importe, la recurrencia, el IVA exclusivo y una inscripción activa de Stripe Tax para España. Free y la prueba Estudio consultan sus derechos en Moderno y prescinden de llamadas a Stripe mientras carezcan de un Customer. La URL de retorno indica qué recorrido ha terminado. Los derechos dependen del webhook y de la factura pagada. [GitHub #339](https://github.com/estudiomoderno/moderno.app/issues/339) · [Catálogo Sandbox aprobado](https://github.com/estudiomoderno/moderno.app/blob/chore/stripe-sandbox-catalog-2026-12-13/docs/stripe-sandbox-catalog-2026-12-13.md)
+
+Los secretos y valores de despliegue pertenecen exclusivamente a Moderno Prueba:
+
+- `STRIPE_SANDBOX_SECRET_KEY` para la clave restringida del Sandbox y `STRIPE_SANDBOX_WEBHOOK_SECRET` para las firmas del destino de webhook de este proyecto.
+- `BILLING_SANDBOX_APP_ORIGIN` y `BILLING_SANDBOX_RETURN_URL` para el origen HTTPS y el enlace directo a Facturación del entorno de prueba. Configurar el retorno con `section=facturacion` cuando se utilice `/es/ajustes`. Las solicitudes del navegador solo se admiten desde ese origen.
+- `BILLING_SANDBOX_ENABLE_NEXT_CYCLE_CHANGES=true` habilita expresamente la política de cambio al próximo vencimiento. El valor predeterminado mantiene la operación deshabilitada.
+
+La configuración dedicada de Portal permanece con actualización de planes deshabilitada y cancelación al cierre del periodo. Si se habilita el cambio desde Moderno, el administrador puede pedir un único plan y periodo nuevo para el próximo vencimiento de una suscripción activa y pagada. Stripe conserva el producto, importe y derechos actuales durante la fase vigente. La operación programa el siguiente periodo con `proration_behavior=none` y tiene su propio registro persistente. El plan nuevo se aplica únicamente al confirmar el pago de ese periodo. Los cambios incompatibles, cancelaciones pendientes y programaciones ajenas requieren revisión. Una programación confirmada mantiene la exclusividad hasta que Stripe la libere.
+
+Las pruebas locales cubren Checkout y Portal simulados, cambio al vencimiento, aislamiento entre estudios, persistencia de intentos y conservación del plan pagado. Sigue pendiente ejecutar el ciclo real de extremo a extremo con tarjeta ficticia, renovación, factura y portal en el Sandbox. La fiscalidad y las condiciones comerciales de producción requieren validación independiente.
