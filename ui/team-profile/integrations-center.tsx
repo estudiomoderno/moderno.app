@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { BoxIcon, CalendarDaysIcon, CircuitBoardIcon, EllipsisVerticalIcon, FolderIcon, MailIcon, MessageCircleIcon, PlugZapIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
 import { layouts } from './licensed/integrations-layouts';
 import { RelaySheet, RelaySheetRow } from './licensed/relay-sheet';
@@ -17,6 +17,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './vendor/reui/tabs';
 const icons = {
   archivos: FolderIcon, correo: MailIcon, calendarios: CalendarDaysIcon, comunicacion: MessageCircleIcon,
   planos: BoxIcon, ia: SparklesIcon, automatizaciones: CircuitBoardIcon, captura: BoxIcon,
+};
+
+const catalogStatus: Record<string, string> = {
+  rayon: '', 'apple-calendar': '', openai: 'Servicio de Moderno',
+  whatsapp: 'Business planificada', clipper: 'Extensión planificada', autodesk: 'Conexión planificada',
 };
 
 type Connection = { id: string; provider: 'gmail' | 'apple-calendar'; account: string; status: 'connected' | 'review' | 'issued'; };
@@ -74,6 +79,12 @@ function Details({ selection, props, close, trigger }: {
   const [copyState, setCopyState] = useState(false);
   const [link, setLink] = useState<Feedback>();
   const [confirm, setConfirm] = useState<'appleRevoke' | 'appleRotate' | 'mailDisconnect'>();
+  useLayoutEffect(() => {
+    const root = props.container.getRootNode();
+    if (!(root instanceof ShadowRoot)) return;
+    root.host.setAttribute('data-integration-sheet-open', '');
+    return () => root.host.removeAttribute('data-integration-sheet-open');
+  }, [props.container]);
   const action = primary(item, props);
   const confirmText = confirm === 'mailDisconnect'
     ? 'Moderno dejará de leer y enviar correo con esta cuenta y retirará la credencial guardada. Tus mensajes y archivos permanecerán en Gmail.'
@@ -182,6 +193,7 @@ export function IntegrationsCenter(props: Props) {
             {category.entries.map(item => {
               const action = primary(item, props);
               const connection = connections.find(connection => connection.provider === item.id);
+              const status = catalogStatus[item.id] ?? 'Planificada';
               return <Frame key={item.id} className="flex flex-col" data-integration={item.id}>
                 <FramePanel className={g.panel + ' flex-1'}>
                   <div className={g.top}><Item className={g.media}><ItemMedia variant="icon" className={g.logo}><Logo item={item} type={category.id} /></ItemMedia></Item></div>
@@ -192,8 +204,7 @@ export function IntegrationsCenter(props: Props) {
                 </FramePanel>
                 <FrameFooter className={g.footer + ' flex-wrap gap-2'}>
                   {connection ? <ConnectionBadge status={connection.status} />
-                    : item.id === 'whatsapp' ? <Badge variant="outline">Business planificada</Badge>
-                    : !['rayon', 'apple-calendar'].includes(item.id) ? <Badge variant="outline">Planificada</Badge> : null}
+                    : status && <Badge variant="outline">{status}</Badge>}
                   <Button type="button" size="sm" variant={connection ? 'outline' : action ? 'default' : 'ghost'}
                     aria-label={(connection ? 'Configurar' : action?.label ?? 'Ver requisitos') + ' · ' + item.name}
                     onClick={event => open(item, event.currentTarget, connection)}>

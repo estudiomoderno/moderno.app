@@ -260,6 +260,7 @@ try:
             apple_sheet = center.get_by_role('dialog', name='Apple Calendar')
             apple_sheet.get_by_role('button', name='Mostrar enlace').click()
             expect(apple_sheet.get_by_role('link', name='Abrir en Apple Calendar')).to_have_attribute('href', re.compile(r'^webcals://'))
+            expect(page.locator('#moderno-secretario-corner')).to_be_hidden()
             capture(page, 'panel-apple-calendar', width)
             apple_sheet.get_by_role('button', name='Cerrar', exact=True).last.click()
             center.get_by_role('tab', name='Mis conexiones').click()
