@@ -58,7 +58,10 @@ test('mail UI replaces the preparatory placeholder and reuses one connection mod
  const ui=readFileSync(new URL('../app/mail-connections.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../app/brand/mail-ui.css',import.meta.url),'utf8');
  const settings=readFileSync(new URL('../ui/team-profile/mail-settings.tsx',import.meta.url),'utf8');
- assert.match(html,/mail-connections\.js/);assert.match(html,/ModernoMail\.renderMail\(\)/);assert.match(html,/ModernoMail\.integrationCards\(\)/);
+ const integrations=readFileSync(new URL('../app/integrations-ui.js',import.meta.url),'utf8');
+ assert.match(html,/mail-connections\.js/);assert.match(html,/ModernoMail\.renderMail\(\)/);assert.match(html,/IntegrationsUI\?\.render/);
+ assert.match(integrations,/if \(!isAdmin\(\)\) return \[\];\s*const .* = await sb\.rpc\('mail_connection_status'/);
+ assert.doesNotMatch(integrations,/gmail_begin|mailFunctionUrl|action:\s*['"]inbox/);
  assert.doesNotMatch(html,/La conexión se activará en el siguiente paso|Configuración preparatoria/);
  assert.match(ui,/action:'gmail_begin'/);assert.match(ui,/action:'connect_password'/);assert.match(ui,/Los tokens y contraseñas se cifran en el servidor/);
 assert.match(ui,/Recibidos/);assert.match(ui,/action:'inbox'/);assert.match(ui,/folder=state\.activeFolder/);assert.doesNotMatch(ui,/Añadir otra cuenta/);assert.match(html,/mail-ui\.css\?v=\d+/);assert.match(html,/mail-connections\.js\?v=\d+/);assert.match(html,/MODERNO_VER="v\d+\.\d+\.\d+"/);

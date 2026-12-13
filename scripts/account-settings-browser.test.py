@@ -25,6 +25,7 @@ FIXTURE = """() => {
           || { given_name:'Elena',family_name:'Valle',full_name:'Elena Valle',timezone:'Europe/Madrid' },
     });
     window.accountFixture={fails:false,saves:0,pending:false,hold:false,release:null};
+    window.integrationsFixture={appleIssued:false,mailConnected:true,mailDeleteFails:true};
     state.sessionUser=sbUserToSession(readUser());
     state.onboarded=true;state.myRole='admin';_accessRole='admin';_accessLoading=false;
     state.account.name='Estudio ficticio';
@@ -56,6 +57,16 @@ FIXTURE = """() => {
         invitaciones:[{email:'invitada@example.invalid',rol:'colaborador',role_id:'role-demo'}],
       }};
       if(name==='app_avisos_leidos')return {data:[]};
+      if(name==='mail_connection_status'&&args.p_estudio===ESTUDIO_ID&&_accessRole==='admin')return {data:integrationsFixture.mailConnected?[{
+        provider:'gmail',id:'ficticio-gmail',email:'buzon-ficticio@example.invalid',status:'connected',lastCheckedAt:'2026-12-13T10:00:00Z',
+      }]:[]};
+      if(name==='mail_connection_delete'&&args.p_estudio===ESTUDIO_ID&&args.p_connection==='ficticio-gmail'&&_accessRole==='admin'){
+        if(integrationsFixture.mailDeleteFails)return {error:{code:'timeout'}};
+        integrationsFixture.mailConnected=false;return {data:true};
+      }
+      if(name==='app_calendario_suscripcion'&&args?.p_estudio===ESTUDIO_ID)return {data:integrationsFixture.appleIssued};
+      if(name==='calendario_token'&&args?.p_estudio===ESTUDIO_ID){integrationsFixture.appleIssued=true;return {data:'a'.repeat(48)};}
+      if(name==='app_calendario_revocar'&&args?.p_estudio===ESTUDIO_ID){integrationsFixture.appleIssued=false;return {data:true};}
       return {error:{code:'PGRST202'}};
     };
     Object.assign(sb.auth,{
@@ -111,7 +122,7 @@ def alignment(section):
         const outer = main.getBoundingClientRect();
         const title = element.querySelector('h1');
         const heading = title.getBoundingClientRect();
-        const description = element.querySelector('header>p').getBoundingClientRect();
+        const description = element.querySelector('header p').getBoundingClientRect();
         const panel = element.querySelector('[data-slot=card],[data-slot=frame]')?.getBoundingClientRect();
         const style = getComputedStyle(title);
         return { x: heading.x, y: heading.y, margins: [box.left - outer.left, outer.left + main.clientWidth - box.right],
@@ -155,6 +166,11 @@ try:
                 request = route.request
                 if request.url == 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2':
                     route.fulfill(content_type='application/javascript', body=AUTH_SDK)
+                elif request.url == 'https://chsilowzrtumbcofspwv.supabase.co/functions/v1/calendario-ics' and request.method == 'HEAD':
+                    route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
+                elif request.url == 'https://chsilowzrtumbcofspwv.supabase.co/functions/v1/calendario-ics?t=' + ('a' * 48) and request.method == 'GET':
+                    route.fulfill(content_type='text/calendar; charset=utf-8', headers={'access-control-allow-origin': '*'},
+                                  body='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n')
                 elif request.method not in ('GET', 'HEAD'):
                     writes.append(request.method)
                     route.abort()
@@ -200,6 +216,72 @@ try:
             capture(page, 'facturacion-cuenta', width)
             billing.get_by_role('button', name='Volver al perfil').click()
             expect(profile.get_by_role('textbox', name='Nombre', exact=True)).to_have_value('Elena de prueba')
+
+            avatar = page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]')
+            avatar.click()
+            commands = page.locator('#moderno-shell-popups').get_by_role('menuitem')
+            expect(commands.nth(0)).to_have_text('Perfil')
+            expect(commands.nth(1)).to_have_text('Integraciones')
+            capture(page, 'menu-integraciones', width)
+            commands.nth(1).click()
+            expect(page).to_have_url(origin + '/es/ajustes/integraciones')
+            center = page.locator('#reui-integrations[data-reui-ready]')
+            expect(center.get_by_role('heading', name='Integraciones', exact=True, level=1)).to_be_visible()
+            integration_link = page.locator('#moderno-reui-shell [data-desktop-view="settings:integraciones"]')
+            expect(integration_link).to_have_attribute('aria-current', 'page')
+            assert integration_link.evaluate("""element => element.closest('li').previousElementSibling.querySelector('button').dataset.desktopView === 'settings:cuenta'""")
+            search = center.get_by_role('textbox', name='Buscar integraciones')
+            expect(center.locator('[data-integration]')).to_have_count(18)
+            measure = alignment(center.locator('[data-integrations-center]'))
+            assert abs(measure['margins'][0] - measure['margins'][1]) < 3, measure
+            assert 'Moderno ReUI Inter' in measure['font'], measure
+            capture(page, 'catalogo-integraciones', width)
+            search.fill('Google')
+            expect(center.locator('[data-integration] h3')).to_have_text(['Google Drive', 'Gmail', 'Google Calendar'])
+            center.get_by_role('combobox', name='Tipo de integración').click()
+            center.get_by_role('option', name='Correo electrónico').click()
+            expect(center.locator('[data-integration] h3')).to_have_text(['Gmail'])
+            center.get_by_role('tab', name='Mis conexiones').click()
+            expect(center.get_by_text('buzon-ficticio@example.invalid · Personal')).to_be_visible()
+            expect(center.get_by_text('Conectada', exact=True)).to_be_visible()
+            center.get_by_role('button', name='Acciones de Gmail').click()
+            center.get_by_role('menuitem', name='Configurar').click()
+            sheet = center.get_by_role('dialog', name='Gmail')
+            sheet.get_by_role('button', name='Desconectar cuenta').click()
+            expect(sheet.get_by_text('Tus mensajes y archivos permanecerán en Gmail.', exact=False)).to_be_visible()
+            sheet.get_by_role('button', name='Desconectar', exact=True).click()
+            expect(sheet.get_by_role('alert').get_by_text('No se ha podido desconectar esta cuenta.', exact=False)).to_be_visible()
+            page.evaluate('integrationsFixture.mailDeleteFails=false')
+            sheet.get_by_role('button', name='Desconectar', exact=True).click()
+            expect(center.get_by_text('Todavía no tienes conexiones autorizadas', exact=False)).to_be_visible()
+            center.get_by_role('tab', name='Catálogo').click()
+            expect(search).to_have_value('')
+            center.get_by_role('button', name='Suscribirse · Apple Calendar').click()
+            apple_sheet = center.get_by_role('dialog', name='Apple Calendar')
+            apple_sheet.get_by_role('button', name='Mostrar enlace').click()
+            expect(apple_sheet.get_by_role('link', name='Abrir en Apple Calendar')).to_have_attribute('href', re.compile(r'^webcals://'))
+            expect(page.locator('#moderno-secretario-corner')).to_be_hidden()
+            capture(page, 'panel-apple-calendar', width)
+            apple_sheet.get_by_role('button', name='Cerrar', exact=True).last.click()
+            center.get_by_role('tab', name='Mis conexiones').click()
+            expect(center.get_by_text('Enlace emitido', exact=True)).to_be_visible()
+            center.get_by_role('button', name='Acciones de Apple Calendar').click()
+            center.get_by_role('menuitem', name='Configurar').click()
+            apple_sheet.get_by_role('button', name='Revocar enlace').click()
+            apple_sheet.get_by_role('button', name='Revocar enlace', exact=True).last.click()
+            expect(center.get_by_text('Todavía no tienes conexiones autorizadas', exact=False)).to_be_visible()
+            center.get_by_role('tab', name='Catálogo').click()
+            search.fill('Rayon')
+            center.get_by_role('button', name='Vincular enlace · Rayon Design').click()
+            rayon_sheet = center.get_by_role('dialog', name='Rayon Design')
+            expect(rayon_sheet.get_by_role('button', name='Abrir Proyectos')).to_be_visible()
+            capture(page, 'panel-rayon', width)
+            rayon_sheet.get_by_role('button', name='Cerrar', exact=True).last.click()
+            page.go_back()
+            expect(profile.get_by_role('textbox', name='Nombre', exact=True)).to_have_value('Elena de prueba')
+            menu(page, 'Integraciones')
+            expect(search).to_have_value('')
+            expect(center.locator('[data-integration]')).to_have_count(18)
 
             menu(page, 'Ajustes')
             settings = page.locator('[data-account-view=ajustes]')
@@ -263,6 +345,10 @@ try:
             prefs = open_settings(page, origin, 'preferencias', 'Preferencias')
             prefs.get_by_role('button', name='Oscuro').click()
             expect(page.locator('body')).to_have_class(re.compile(r'\bdark\b'))
+            menu(page, 'Integraciones')
+            expect(center).to_have_class(re.compile(r'\bdark\b'))
+            expect(center.locator('[data-integration]')).to_have_count(18)
+            capture(page, 'catalogo-integraciones-oscuro', width)
             for key, title in PAGES:
                 dark_section = open_settings(page, origin, key, title)
                 expect(page.locator('#reui-account-settings')).to_have_class(re.compile(r'\bdark\b'))
@@ -289,8 +375,12 @@ try:
             expect(page.locator('[data-settings-page=preferencias]')).to_be_visible()
             page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]').click()
             expect(page.get_by_role('menuitem', name='Facturación', exact=True)).to_have_count(0)
+            page.get_by_role('menuitem', name='Integraciones', exact=True).click()
+            center.get_by_role('tab', name='Mis conexiones').click()
+            expect(center.get_by_text('buzon-ficticio@example.invalid', exact=False)).to_have_count(0)
+            expect(center.get_by_text('Todavía no tienes conexiones autorizadas', exact=False)).to_be_visible()
             assert not writes and not errors, (writes, errors)
-            print(f'{width} PASS: seis pestañas centradas, guardado silencioso, rutas directas, recarga y permisos', flush=True)
+            print(f'{width} PASS: Ajustes, navegación, catálogo, Gmail y Apple Calendar con datos ficticios', flush=True)
             page.close()
         browser.close()
 finally:

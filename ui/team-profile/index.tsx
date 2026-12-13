@@ -1,4 +1,5 @@
 import {mountComponent} from './component-host';
+import {IntegrationsCenter} from './integrations-center';
 export {mountComponent} from './component-host';
 import {Pattern} from './pattern';
 import {ActionToasts, Notifications, SyncFeedback} from './notifications';
@@ -77,3 +78,5 @@ export function mountProjectsOverview(host:HTMLElement,onError?:()=>void){host.s
 export function mountProjectSearchResults(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,ProjectSearchResults,onError);}
 
 export function mountAccountSettings(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,SettingsWorkspace,onError);}
+
+export function mountIntegrations(host:HTMLElement,onError?:()=>void){host.style.display='block';return mountComponent(host,IntegrationsCenter,onError);}

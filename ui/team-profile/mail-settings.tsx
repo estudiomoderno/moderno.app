@@ -21,9 +21,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./vendor/reui/dropdown-menu"
-import { LogOutIcon, PencilLineIcon } from "lucide-react"
+import { LogOutIcon, MailPlusIcon, PencilLineIcon } from "lucide-react"
 
-export function MailSettings({ email, onEditSignature, onDisconnect, container }: any) {
+type Props = {
+  email: string
+  onEditSignature: () => void
+  onDisconnect: () => void | Promise<void>
+  accountActions?: { label: string; open: () => void }[]
+  container?: HTMLElement
+}
+
+export function MailSettings({ email, onEditSignature, onDisconnect, accountActions = [], container }: Props) {
   const [disconnectOpen, setDisconnectOpen] = useState(false)
   const cancel = useRef<HTMLButtonElement>(null)
 
@@ -43,6 +51,17 @@ export function MailSettings({ email, onEditSignature, onDisconnect, container }
                 Diseñar/Editar firma
               </DropdownMenuItem>
             </DropdownMenuGroup>
+            {accountActions.length > 0 && <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                {accountActions.map(action => (
+                  <DropdownMenuItem key={action.label} onClick={action.open}>
+                    <MailPlusIcon aria-hidden="true" />
+                    {action.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </>}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => setDisconnectOpen(true)}>
               <LogOutIcon aria-hidden="true" />

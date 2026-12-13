@@ -128,16 +128,16 @@ try:
      && centered(row.querySelector('[data-slot=item-content]')) && centered(row.querySelector('button'));
    }"""), f'El logotipo de Rayon se comprime o se desalinea a {width} px'
    expect(empty.locator('[data-slot=empty-title]')).to_have_text('No hay planos activos.')
-   expect(empty.locator('[data-slot=empty-description]')).to_have_text(['Sube aquí los planos del proyecto.','PDF, DWG'])
+   expect(empty.locator('[data-slot=empty-description]')).to_have_text(['Sube aquí los planos del proyecto.','PDF, DWG, DXF'])
    expect(empty.locator('.lucide-cloud-upload')).to_have_count(1)
    upload=empty.get_by_role('button',name='Subir archivos',exact=True)
    assert upload.evaluate("e=>e.classList.contains('cn-button-variant-outline')&&e.classList.contains('cn-button-size-sm')")
    with page.expect_file_chooser() as picker:
     upload.press('Enter')
    assert picker.value.is_multiple()
-   expect(empty.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg')
+   expect(empty.locator('input[type=file]')).to_have_attribute('accept','.pdf,.dwg,.dxf')
    picker.value.set_files({'name':'archivo.txt','mimeType':'text/plain','buffer':b'Formato ajeno'})
-   expect(page.locator('#moderno-action-toasts').get_by_text('Selecciona un archivo PDF o DWG.',exact=True)).to_be_visible()
+   expect(page.locator('#moderno-action-toasts').get_by_text('Selecciona un archivo PDF, DWG o DXF.',exact=True)).to_be_visible()
    assert page.evaluate('state.projects[0].files.length')==0
    for dark in [False,True]:
     page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)

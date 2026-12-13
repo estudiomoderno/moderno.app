@@ -202,7 +202,7 @@ export function ProjectSidebar({ workspace, navigation, run, onBack, mobileProps
 
 function adaptAccount(source) {
   const account = source.slice(source.indexOf('function AccountMenu()'), source.indexOf('// One run in the deployment list.'));
-  return `import { SettingsIcon } from "lucide-react"
+  return `import { PlugIcon, SettingsIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -233,6 +233,13 @@ import { type RunAction, type Workspace } from "@/moderno-workspace"
       const control = item.replace('<DropdownMenuItem>', '<DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "' + label + '"); if (action) run(action.run) }}>')
         .replace('\n                ' + original + '\n', '\n                ' + label + '\n')
         .replace(/                <DropdownMenuShortcut>.*<\/DropdownMenuShortcut>\n/, '');
+      if (original === 'Profile') return control + `
+              {commands.filter(command => command.label === "Integraciones").map(command => (
+                <DropdownMenuItem key={command.label} aria-current={command.current ? "page" : undefined} onClick={() => run(command.run)}>
+                  <PlugIcon aria-hidden="true" />
+                  {command.label}
+                </DropdownMenuItem>
+              ))}`;
       if (original !== 'Billing') return control;
       return '{commands.some(command => command.label === "Facturación") && (' + control + ')}\n              <DropdownMenuItem onClick={() => { const action = commands.find(command => command.label === "Ajustes"); if (action) run(action.run) }}>\n                <SettingsIcon aria-hidden="true" />\n                Ajustes\n              </DropdownMenuItem>';
     });

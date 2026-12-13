@@ -1005,7 +1005,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 </style>
 <link rel="stylesheet" href="/appearance-b.css?v=345">
 <link rel="stylesheet" href="/brand/identity.css?v=351">
-<link rel="stylesheet" href="/settings-ui.css?v=2089">
+<link rel="stylesheet" href="/settings-ui.css?v=2091">
 <link rel="stylesheet" href="/brand/tasks-identity.css?v=2087">
 <link rel="stylesheet" href="/shopping-cards.css?v=365119">
 <link rel="stylesheet" href="/studio-login.css?v=2015">
@@ -1245,7 +1245,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
-<script src="/router.js?v=2089"></script>
+<script src="/router.js?v=2091"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
 <script src="/office-documents.js?v=2089"></script>
 <script src="/specifications.js?v=36587"></script>
@@ -1262,7 +1262,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/plan-editor.js?v=2044"></script>
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
-<script src="/project-documents.js?v=2087"></script>
+<script src="/project-documents.js?v=2091"></script>
 <script src="/plan-options.js?v=2087"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
@@ -1291,7 +1291,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
 <script src="/product-clipper.js?v=2087"></script>
-<script src="/mail-connections.js?v=2087"></script>
+<script src="/mail-connections.js?v=2093"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
 //
@@ -4483,6 +4483,7 @@ function resolveOfficeView(view){
   return (canView('oficina')&&ModernoRouter.officeLinks(canView)[0]?.view)||'home';
 }
 function go(view, arg){
+  if(view==='integraciones'&&window.SettingsUI)return SettingsUI.open('integraciones');
   view=resolveOfficeView(view);
  if((view!==state.view||arg!=null&&arg!==state.currentProject)&&globalThis.ModernoProjectStudio?.navigate(()=>go(view,arg)))return;
   if(globalThis.ModernoUnsavedChanges?.active())return;
@@ -7140,12 +7141,11 @@ function vAutomatizaciones(){return `<section class="connections-page automation
 function vOfficeSoon(title){return `<section class="connections-page"><h1>${title}</h1><article class="connection-card"><span class="chip">Próximamente</span><p>Esta sección todavía no está disponible.</p></article></section>`;}
 function vMailSetup(){return ModernoMail.renderMail();}
 function vIntegraciones(onlyPlugins=false){
- const mailSetup=!onlyPlugins&&ModernoMail.setupFor('integrations');if(mailSetup)return mailSetup;
+ if(!onlyPlugins)return window.IntegrationsUI?.render?.()||`<section class="settings-page"><header><h1>Integraciones</h1><p>El catálogo de integraciones no está disponible en este momento.</p></header></section>`;
  const E=ModernoDaily.escape;
  const plugins=[['Chrome Product Clipper','Captura de productos desde el navegador.'],['SketchUp','Modelos y componentes vinculados al proyecto.'],['Revit','Elementos y espacios del modelo.'],['Rayon Design','Enlaces y exportaciones del proyecto. Conexión nativa pendiente de verificar.']];
- const integrations=[['Google Calendar','Citas y fechas del proyecto.'],['Apple Calendar','Suscripción y exportación de calendario.'],['Google Drive','Archivos y carpetas del proyecto.'],['Dropbox','Archivos y carpetas del proyecto.'],['OneDrive','Archivos y carpetas del proyecto.'],['ChatGPT','Asistencia sobre información autorizada.'],['Claude','Asistencia sobre información autorizada.'],['Zoom','Reuniones vinculadas al proyecto.'],['Notion','Resumen y tareas del proyecto.'],['WhatsApp','Compartir enlaces y documentos.']];
- const cards=rows=>rows.map(([name,desc])=>`<article class="connection-card"><h3>${E(name)}</h3><p>${E(desc)}</p>${name==='Google Calendar'&&_gcal.on?`<span class="chip">Conectado</span><button class="btn btn-ghost" onclick="gcalMenu()">Gestionar conexión</button>`:'<span class="chip">Próximamente</span>'}</article>`).join('');
- return `<section class="connections-page"><h1>${onlyPlugins?'Plugins':'Integraciones'}</h1><p>Conecta tus herramientas con Moderno. Las conexiones activas muestran su estado real.</p><div class="connections-grid">${onlyPlugins?cards(plugins):ModernoMail.integrationCards()+cards(integrations)}</div></section>`;
+ const cards=plugins.map(([name,desc])=>`<article class="connection-card"><h3>${E(name)}</h3><p>${E(desc)}</p><span class="chip">Próximamente</span></article>`).join('');
+ return `<section class="connections-page"><h1>Plugins</h1><p>Conecta tus herramientas con Moderno. Las conexiones activas muestran su estado real.</p><div class="connections-grid">${cards}</div></section>`;
 }
 function vAdmin(){
   const A = state.account, sec = state.adminSec==="conex"?"perfil":(state.adminSec||"perfil");
@@ -11574,7 +11574,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.90";
+const MODERNO_VER="v2.0.91";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13875,7 +13875,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/settings-icons.js?v=353"></script>
 <script src="/team-settings.js?v=2089"></script>
 <script src="/billing-ui.js?v=2090"></script>
-<script src="/settings-ui.js?v=2090"></script>
+<script src="/calendar-subscriptions.js?v=2091"></script>
+<script src="/integrations-ui.js?v=2093"></script>
+<script src="/settings-ui.js?v=2091"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13904,14 +13906,14 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-presence.js?v=365100"></script>
 <link rel="stylesheet" href="/project-cursors.css?v=365100">
 <script src="/project-cursors.js?v=2066"></script>
-<script src="/reui-app-shell.js?v=2087"></script>
-<script src="/desktop-shell.js?v=2087"></script>
+<script src="/reui-app-shell.js?v=2091"></script>
+<script src="/desktop-shell.js?v=2091"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=365148">
 <script src="/project-workspace.js?v=2046"></script>
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2090"></script>
+<script src="/profile-component.js?v=2093"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -13920,7 +13922,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/document-pdf.js?v=2027"></script>
 <script src="/document-line-editor.js?v=2084"></script>
 <script src="/document-editor.js?v=2087"></script>
-<script src="/agenda-grid.js?v=2025"></script>
+<script src="/agenda-grid.js?v=2091"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
@@ -13954,7 +13956,7 @@ shoppingRoomAddEnhance();
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2087"></script>
-<script src="/project-studio.js?v=2089"></script>
+<script src="/project-studio.js?v=2091"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2087"></script>
 </body>

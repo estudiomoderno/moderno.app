@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readdir} from 'node:fs/promises';
 import {verifyDirectSignupEndpoint,verifyPublication} from './verify-app-publication.mjs';
 
-const settingsAssets=['settings-ui.js','settings-ui.css','team-settings.js','billing-ui.js'];
-const settingsEntries=['preferencias','cuenta','estudio','equipo','facturacion','impuestos'].map(section=>'/es/ajustes/'+section);
+const settingsAssets=['settings-ui.js','settings-ui.css','team-settings.js','billing-ui.js','integrations-ui.js','calendar-subscriptions.js'];
+const settingsEntries=['preferencias','cuenta','integraciones','estudio','equipo','facturacion','impuestos'].map(section=>'/es/ajustes/'+section);
 const favicon='brand/favicon-moderno-app.ico';
 const expectedAssets=[
  ...settingsAssets,favicon,

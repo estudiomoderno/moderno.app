@@ -31,6 +31,7 @@ const icons = {
   'settings:back': ArrowLeftIcon,
   'settings:preferencias': SettingsIcon,
   'settings:cuenta': UserRoundIcon,
+  'settings:integraciones': PlugIcon,
   'settings:estudio': Building2Icon,
   'settings:equipo': UsersRoundIcon,
   'settings:facturacion': ReceiptIcon,
@@ -73,7 +74,7 @@ export type Workspace = {
   officeTrail?: OfficeCrumb[];
   navigateCrumb: (view: string) => void;
   account: { name: string; initials: string; avatar: string; study: string; studyInitials: string; email: string };
-  commands: { label: string; run: () => void }[];
+  commands: { label: string; current?: boolean; run: () => void }[];
   listProjects: (Route & { href: string }) | null;
   navigate: (view: string) => void;
   openProject: (id: string) => void;
