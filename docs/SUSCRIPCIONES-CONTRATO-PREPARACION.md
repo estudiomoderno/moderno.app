@@ -36,7 +36,7 @@ Para validar extremo a extremo: clave de API **test** disponible mediante secret
 
 ## Menú de usuario y acceso a Team
 
-El desplegable de cuenta presenta Perfil, Preferencias, Estudio, Ajustes, Plan, Team e Integraciones según los permisos de la sesión. Ajustes abre la configuración fiscal. Plan conserva la ruta `/es/ajustes/facturacion` para los enlaces y retornos de suscripción.
+El desplegable de cuenta y el menú lateral de Ajustes comparten el orden Perfil, Preferencias, Estudio, Ajustes, Plan, Team e Integraciones según los permisos de la sesión. Ajustes abre la configuración fiscal. Plan conserva la ruta `/es/ajustes/facturacion` para los enlaces y retornos de suscripción.
 
 Team presenta la invitación a consultar planes con el bloque Base Nova `@reui/empty-state-14` cuando el servidor confirma que el plan del estudio no incluye colaboración. El botón abre el comparador de Plan. Consultar Team usa el resumen del estudio sin solicitar datos a Stripe. Los permisos de miembros e invitaciones se verifican en el servidor igual que en el resto de Equipo. [Empty State 14](https://reui.io/blocks/application/empty-state/empty-state-14)
 

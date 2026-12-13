@@ -64,12 +64,10 @@ var ModernoDesktopShell=(()=>{
    resources.find(([view])=>view===state.view)?.[1]||original(state.view)?.textContent.trim()||'Proyectos';
  }
  function accountCommands(){
-  const sections=[['cuenta','Perfil'],['preferencias','Preferencias'],['estudio','Estudio'],
-   ['impuestos','Ajustes'],['facturacion','Plan'],['equipo','Team'],['integraciones','Integraciones']];
-  const current=settingsActive()&&window.SettingsUI?.currentSection?.();
+  const settings=window.SettingsUI;
+  const current=settingsActive()&&settings?.currentSection?.();
   return [
-   ...sections.filter(([id])=>_accessRole==='admin'||['cuenta','preferencias','integraciones'].includes(id))
-    .map(([id,label])=>({id,label,current:current===id,run:()=>SettingsUI.open(id)})),
+   ...(settings?.navigation?.()??[]).map(({id,label})=>({id,label,current:current===id,run:()=>settings.open(id)})),
    {id:'notifications',label:'Notificaciones',run:()=>notifModal()},
    {id:'logout',label:'Cerrar sesión',run:()=>sbLogout()},
   ];

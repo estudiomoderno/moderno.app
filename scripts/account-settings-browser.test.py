@@ -92,6 +92,7 @@ FIXTURE = """() => {
 
 PAGES = [('preferencias', 'Preferencias'), ('cuenta', 'Mi cuenta'), ('estudio', 'Estudio'),
          ('equipo', 'Equipo'), ('facturacion', 'Plan'), ('impuestos', 'Impuestos')]
+ACCOUNT_LABELS = ['Perfil', 'Preferencias', 'Estudio', 'Ajustes', 'Plan', 'Team', 'Integraciones']
 
 
 def menu(page, name):
@@ -108,8 +109,7 @@ def capture(page, name, width):
 
 
 def open_settings(page, origin, key, title):
-    sidebar = page.locator('#moderno-reui-shell [data-slot=sidebar]')
-    link = sidebar.get_by_role('button', name=title, exact=True)
+    link = page.locator(f'[data-desktop-view="settings:{key}"]')
     if not link.is_visible():
         page.get_by_role('button', name='Abrir menú', exact=True).click()
     link.click()
@@ -118,6 +118,10 @@ def open_settings(page, origin, key, title):
     section = host.locator(f'[data-settings-page={key}]')
     expect(section.get_by_role('heading', name=title, exact=True, level=1)).to_be_visible()
     return section
+
+
+def settings_links(page):
+    return page.locator('[data-desktop-view^="settings:"]:not([data-desktop-view="settings:back"])')
 
 
 def alignment(section):
@@ -225,8 +229,7 @@ try:
             avatar = page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]')
             avatar.click()
             commands = page.locator('#moderno-shell-popups').get_by_role('menuitem')
-            expect(commands).to_have_text(['Perfil', 'Preferencias', 'Estudio', 'Ajustes', 'Plan', 'Team',
-                                           'Integraciones', 'Notificaciones', 'Cerrar sesión'])
+            expect(commands).to_have_text(ACCOUNT_LABELS + ['Notificaciones', 'Cerrar sesión'])
             capture(page, 'menu-usuario', width)
             commands.filter(has_text=re.compile(r'^Ajustes$')).click()
             expect(page).to_have_url(origin + '/es/ajustes/impuestos')
@@ -242,7 +245,8 @@ try:
             expect(center.get_by_role('heading', name='Integraciones', exact=True, level=1)).to_be_visible()
             integration_link = page.locator('#moderno-reui-shell [data-desktop-view="settings:integraciones"]')
             expect(integration_link).to_have_attribute('aria-current', 'page')
-            assert integration_link.evaluate("""element => element.closest('li').previousElementSibling.querySelector('button').dataset.desktopView === 'settings:cuenta'""")
+            expect(settings_links(page)).to_have_text(ACCOUNT_LABELS)
+            capture(page, 'menu-lateral-ajustes', width)
             search = center.get_by_role('textbox', name='Buscar integraciones')
             grid = center.locator('[data-integrations-grid]')
             expect(grid).to_have_count(1)
@@ -482,6 +486,7 @@ try:
                 capture(page, 'impuestos-menu-contraido', width)
             page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
             expect(page.locator('[data-settings-page=preferencias]')).to_be_visible()
+            expect(settings_links(page)).to_have_text(['Perfil', 'Preferencias', 'Integraciones'])
             page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]').click()
             expect(page.get_by_role('menuitem', name='Plan', exact=True)).to_have_count(0)
             expect(page.get_by_role('menuitem', name='Team', exact=True)).to_have_count(0)
