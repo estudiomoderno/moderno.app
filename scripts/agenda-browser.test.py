@@ -195,14 +195,22 @@ try:
             if width < 640:
                 scroller = frame.locator("[data-slot=scroll-area-viewport]")
                 scroller.evaluate("element=>element.scrollLeft=element.scrollWidth")
-            grid.get_by_role("button",name="Acciones de Ángela Estudio",exact=True).click()
-            expect(page.get_by_role("menuitem",name="Ver ficha")).to_be_visible()
+            whatsapp_trigger = grid.get_by_role("button",name="Acciones de Ángela Estudio",exact=True)
+            whatsapp_trigger.click()
+            contact_menu = page.get_by_role("menu")
+            expect(contact_menu).to_be_visible()
             assert page.evaluate("agendaWhatsAppCalls.length") == 0
-            page.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True).press("Enter")
+            contact_menu.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True).press("Enter")
             assert page.evaluate("agendaWhatsAppCalls") == [["https://wa.me/34600000000","_blank","noopener,noreferrer"]]
-            grid.get_by_role("button",name="Acciones de Contratista ficticio",exact=True).click()
-            expect(page.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True)).to_have_count(0)
-            page.keyboard.press("Escape")
+            expect(contact_menu).to_be_hidden()
+            expect(whatsapp_trigger).to_be_focused()
+            contractor_trigger = grid.get_by_role("button",name="Acciones de Contratista ficticio",exact=True)
+            contractor_trigger.click()
+            expect(contact_menu).to_be_visible()
+            expect(contact_menu.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True)).to_have_count(0)
+            contact_menu.get_by_role("menuitem",name="Ver ficha",exact=True).press("Escape")
+            expect(contact_menu).to_be_hidden()
+            expect(contractor_trigger).to_be_focused()
             if width < 640:
                 scroller.evaluate("element=>element.scrollLeft=0")
             angela = grid.get_by_role("row").filter(has_text="Ángela Estudio")

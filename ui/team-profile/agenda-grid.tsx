@@ -184,7 +184,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
         cell:({row})=>{
           const item=row.original
           return <div className="flex justify-center" onClick={event=>event.stopPropagation()}>
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-sm" data-agenda-actions={item.id} aria-label={"Acciones de "+item.name} />}>
                 <EllipsisIcon aria-hidden="true" />
               </DropdownMenuTrigger>

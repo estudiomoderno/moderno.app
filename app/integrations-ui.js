@@ -16,9 +16,10 @@ window.IntegrationsUI = (() => {
 
   function show() {
     if (!entry?.host.isConnected || !entry.component) return;
+    const hasStudy = Boolean(loadedFor);
     entry.component.update({
       controls, connections: list, appleAvailable, mailError, loading: Boolean(pending),
-      canOpen: { projects: canView('proyectos'), contacts: canView('agenda'), calendar: canView('calendario') },
+      canOpen: { projects: hasStudy && canView('proyectos'), contacts: hasStudy && canView('agenda'), calendar: hasStudy && canView('calendario') },
       onChange: next => { controls = next; queueMicrotask(show); }, onAction: act, onRetry: () => void load(),
     });
   }
@@ -127,8 +128,8 @@ window.IntegrationsUI = (() => {
   function mount() {
     const host = document.getElementById('reui-integrations');
     const mountComponent = window.ModernoProfileComponent?.mountIntegrations;
-    const actor = identity();
-    if (!host || !mountComponent || !actor) { leave(); return; }
+    const actor = sb ? identity() : '';
+    if (!host || !mountComponent || !state.sessionUser) { leave(); return; }
     if (loadedFor && loadedFor !== actor) { reset(); release(); }
     if (entry?.host !== host) {
       release();
@@ -144,7 +145,7 @@ window.IntegrationsUI = (() => {
       target.innerHTML = '';
       entry = {host: target, component: mountComponent(target, fallback)};
     }
-    if (loadedFor !== actor) void load();
+    if (actor && loadedFor !== actor) void load();
     else show();
   }
 
