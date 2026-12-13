@@ -11575,12 +11575,13 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.88";
+const MODERNO_VER="v2.0.89";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
    La anon public key está diseñada para ir en el cliente (protegida por RLS). */
 const SUPABASE_URL = "https://auth.moderno.app";
+window.MODERNO_BILLING_CONFIG=Object.freeze({enabled:false});
 const SUPABASE_ANON_KEY = "sb_publishable_MfUr7rezJhqiX1ujS295aA_aDF-YbLu";
 window.MODERNO_SECRETARY_CONFIG=Object.freeze({enabled:true,endpoint:"https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/secretario",feedbackEnabled:false,financeEnabled:false,financeNavigation:true});
 const MAIL_FUNCTION_URL = "https://cgqtylvaapwbuwqvpjtb.supabase.co/functions/v1/mail-connect";
@@ -13874,7 +13875,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
 <script src="/team-settings.js?v=2089"></script>
-<script src="/settings-ui.js?v=2089"></script>
+<script src="/billing-ui.js?v=2090"></script>
+<script src="/settings-ui.js?v=2090"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13910,7 +13912,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2089"></script>
+<script src="/profile-component.js?v=2090"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>

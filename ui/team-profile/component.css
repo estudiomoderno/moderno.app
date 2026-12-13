@@ -12,6 +12,7 @@
 @source "./notifications.tsx";
 @source "./project-settings.tsx";
 @source "./account-settings.tsx";
+@source "./account-billing.tsx";
 @source "./account-notification-preferences.tsx";
 @source "./settings-workspace.tsx";
 @source "./settings-study-team.tsx";

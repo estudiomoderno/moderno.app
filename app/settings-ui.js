@@ -15,6 +15,14 @@ window.SettingsUI=(()=>{
   const active=()=>['ajustes','admin'].includes(state.view);
   const dirty=()=>!!draft&&!C.equal(draft,base,section);
   const sessionKey=()=>String(ESTUDIO_ID||'')+'|'+meMail();
+  const billing=window.MODERNO_BILLING_CONFIG?.enabled===true&&window.ModernoBilling?.isSandbox(SUPABASE_URL)
+    ?window.ModernoBilling.create({
+      rpc:(name,args)=>sb.rpc(name,args),
+      invoke:(name,body)=>sb.functions.invoke(name,{body}),
+      navigate:url=>location.assign(url),
+      search:()=>location.search,
+      render:()=>refreshAccount(),
+    }):null;
   function values(){
     const A=state.account||{},S=A.studioDetails||{},M=metadata||{};
     if(section==='cuenta')return {first:M.given_name??(state.sessionUser?.name||'').split(' ')[0],last:M.family_name??(state.sessionUser?.name||'').split(' ').slice(1).join(' '),email:meMail(),timezone:M.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone,avatar:M.avatar_url||state.sessionUser?.avatar||''};
@@ -68,6 +76,8 @@ window.SettingsUI=(()=>{
   function refreshAccount(){
     const host=document.getElementById('reui-account-settings');
     const mount=window.ModernoProfileComponent?.mountAccountSettings;
+    const showBilling=!!billing&&!!sb&&!!ESTUDIO_ID&&!_accessLoading&&active()&&section==='facturacion'&&isAdmin();
+    if(!showBilling)billing?.leave();
     if(mounted?.host&&mounted.host!==host){mounted.component?.unmount();mounted=null;}
     if(!host||!mount)return;
     if(!mounted){
@@ -88,6 +98,10 @@ window.SettingsUI=(()=>{
     if(personal.has(section)||section==='facturacion')Object.assign(props,{
       canEditEmail:isAdmin(),dark:document.body.classList.contains('dark'),preferences,
       upload:file=>image(file,'avatar'),showProfile:()=>open('cuenta'),showNotifications:()=>notifModal(),setDark:theme,
+    });
+    if(showBilling)Object.assign(props,{
+      billing:billing.view(ESTUDIO_ID,sessionKey()),canManageBilling:true,
+      reloadBilling:()=>billing.reload(),billingAction:action=>billing.act(action,ESTUDIO_ID,sessionKey()),
     });
     if(section==='estudio'||section==='impuestos')Object.assign(props,{
       countries:PAISES,countryCodes:PAIS_ISO,phoneCountry:state.account?.country,

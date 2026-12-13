@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readdir} from 'node:fs/promises';
 import {verifyDirectSignupEndpoint,verifyPublication} from './verify-app-publication.mjs';
 
-const settingsAssets=['settings-ui.js','settings-ui.css','team-settings.js'];
+const settingsAssets=['settings-ui.js','settings-ui.css','team-settings.js','billing-ui.js'];
 const settingsEntries=['preferencias','cuenta','estudio','equipo','facturacion','impuestos'].map(section=>'/es/ajustes/'+section);
 const expectedAssets=[
  ...settingsAssets,
