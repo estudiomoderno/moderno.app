@@ -38,7 +38,7 @@ function PlanIntegrationOptions({ onRayon }: { onRayon?: () => void }) {
               <Button variant="outline" size="sm" disabled={provider.name !== "Rayon Design" || !onRayon}
                 onClick={provider.name === "Rayon Design" ? onRayon : undefined}
                 aria-label={provider.name === "Rayon Design" ? "Vincular plano de Rayon" : "Vincular " + provider.name}>
-                {provider.name === "Rayon Design" ? "Vincular plano de Rayon" : "Vincular"}
+                Vincular
               </Button>
             </ItemActions>
           </Item>

@@ -107,7 +107,9 @@ try:
    expect(options.locator('[data-slot=item-title]')).to_have_text(['Rayon Design','AutoCAD'])
    expect(options.locator('[data-slot=item-description]')).to_have_text(['Vincula tus planos de Rayon.','Vincula tus planos de AutoCAD.'])
    expect(start.get_by_text('Vinculación aún no disponible.',exact=True)).to_have_count(0)
-   expect(options.get_by_role('button',name='Vincular plano de Rayon',exact=True)).to_be_enabled()
+   rayon=options.get_by_role('button',name='Vincular plano de Rayon',exact=True)
+   expect(rayon).to_be_enabled()
+   expect(rayon).to_have_text('Vincular')
    expect(options.get_by_role('button',name='Vincular AutoCAD',exact=True)).to_be_disabled()
    logo=options.get_by_role('listitem').first.locator('img')
    expect(logo).to_have_attribute('src','/brand/planos/integraciones/rayon.avif')
@@ -124,7 +126,7 @@ try:
      && getComputedStyle(image).objectFit==='contain' && Math.abs(box.height-innerHeight)<.5
      && box.width>=36 && centered(image)
      && centered(row.querySelector('[data-slot=item-content]')) && centered(row.querySelector('button'));
-   }""")
+   }"""), f'El logotipo de Rayon se comprime o se desalinea a {width} px'
    expect(empty.locator('[data-slot=empty-title]')).to_have_text('No hay planos activos.')
    expect(empty.locator('[data-slot=empty-description]')).to_have_text(['Sube aquí los planos del proyecto.','PDF, DWG'])
    expect(empty.locator('.lucide-cloud-upload')).to_have_count(1)
