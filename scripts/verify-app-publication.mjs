@@ -61,7 +61,9 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
     .filter(name=>name.endsWith('.js')).sort().map(name=>projectTools+'chunks/'+name);
   const projectToolAssets=['project-finance.js','project-finance-chat.js','sync-merge.js',
     ...['frame.html','index.js','style.css'].map(name=>projectTools+name)];
-  const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks].map(name=>[name,name==='index.html'?'/':'/'+name]);
+  const providerLogos=(await readdir(new URL('../app/brand/integraciones/',import.meta.url)))
+    .filter(name=>name.endsWith('.svg')).sort().map(name=>'brand/integraciones/'+name);
+  const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks,...providerLogos].map(name=>[name,name==='index.html'?'/':'/'+name]);
   entries.push(['index.html','/es/oficina'],['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos'],['index.html','/es/presupuestos']);
   for(const section of ['preferencias','cuenta','integraciones','estudio','equipo','facturacion','impuestos'])entries.push(['index.html','/es/ajustes/'+section]);
   for(const [name,publicPath] of entries){

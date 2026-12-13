@@ -2,7 +2,7 @@
 
 El centro se abre desde **Perfil → Integraciones**. La ruta canónica es `/es/ajustes/integraciones`. El alias `/es/integraciones` abre el mismo centro. El inventario contiene 18 entradas agrupadas por tipo. [Inventario de Drive](https://drive.google.com/drive/folders/1thpCbOwS3oWwWFti2QU6x33jAo2u6CEn)
 
-**Mis conexiones** consulta las autorizaciones de la sesión y del estudio activo. Gmail se muestra únicamente a su titular con permiso de administrador. «Conectada» requiere que el servicio de Mail haya registrado una comprobación. Apple Calendar indica «Enlace emitido», porque la aplicación de Apple gestiona la suscripción. Los recursos de proyecto como un enlace de Rayon se administran desde su proyecto.
+Las tarjetas consultan las autorizaciones de la sesión y del estudio activo. La cuenta de Gmail se muestra únicamente a su titular con permiso de administrador. La etiqueta verde «Conectada» requiere un estado activo y una comprobación registrada por Mail. El panel de la tarjeta permite elegir la cuenta cuando hay varias. La suscripción de solo lectura de Apple Calendar se gestiona desde su ficha. Los enlaces de Rayon se administran desde cada proyecto.
 
 ## Estado por integración
 
@@ -29,12 +29,17 @@ El centro se abre desde **Perfil → Integraciones**. La ruta canónica es `/es/
 
 ## Interfaz Base Nova
 
-- `@reui/settings-13` aporta el patrón original de tarjetas. Se agrupó por tipo y las acciones corresponden a la modalidad disponible.
-- `@reui/settings-4` aporta los paneles y filas de conexiones. Se conectan con las autorizaciones devueltas por el servidor.
+- `@reui/settings-13` aporta el patrón de tarjetas, adaptado a una cuadrícula continua de hasta cuatro columnas con un borde por tarjeta.
+- `@reui/c-tabs-7` aporta las pestañas con contadores. El filtro por tipo empieza en «Todas» y se puede desplazar horizontalmente en tablet y móvil.
+- `@reui/c-badge-4` aporta la etiqueta verde para conexiones activas y verificadas.
 - `@reui/sheet-8` reutiliza el panel instalado para explicar el ámbito, abrir el módulo y gestionar una conexión.
-- `@reui/c-input-group-4` aporta el buscador. Busca por nombre y función. Se reinicia al salir o cambiar de pestaña.
+- `@reui/c-input-group-4` aporta el buscador. Busca por nombre y función dentro del tipo seleccionado, conserva la consulta al cambiar de tipo y se reinicia al salir.
 
-El instalador `ui/team-profile/install-integrations.mjs` consulta el registro Base Nova, valida las huellas SHA-256 y guarda las fuentes licenciadas fuera del control de versiones. El compilado versionado utiliza las primitivas ya instaladas. [Integrations Gallery](https://reui.io/blocks/application/settings/settings-13) · [App Connections](https://reui.io/blocks/application/settings/settings-4) · [Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [Input Group 4](https://reui.io/components/input-group/c-input-group-4)
+El instalador `ui/team-profile/install-integrations.mjs` consulta el registro Base Nova, valida las huellas SHA-256 y guarda las fuentes licenciadas fuera del control de versiones. El compilado versionado utiliza las primitivas ya instaladas. [Integrations Gallery](https://reui.io/blocks/application/settings/settings-13) · [Tabs 7](https://reui.io/components/tabs/c-tabs-7) · [Badge 4](https://reui.io/components/badge/c-badge-4) · [Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [Input Group 4](https://reui.io/components/input-group/c-input-group-4)
+
+Los logotipos se sirven desde la aplicación. Google Drive usa su marca de 2020 a partir de una copia de AEM Design cotejada con otra copia pública. Dropbox y OneDrive proceden de ejemplos del proveedor. [Google Drive](https://github.com/aem-design/aem.design/tree/82df4b44edec82c79673864817ee25e09f03dc9d/services/nginx/content/logos) · [Dropbox](https://github.com/dropbox/agent-filesystem-samples/blob/4657c7e5a7d56bb29f1a032d0f2abd19546359f8/foldersync/src/renderer/assets/dropbox-glyph.svg) · [OneDrive](https://github.com/microsoft/agent-academy/blob/848e4c6e6ee4b58db37260e7f384735a0556a3b7/docs/public/product-icons/onedrive.svg)
+
+Google Calendar, Zoom, WhatsApp, OpenAI, Anthropic y Chrome proceden de Logos (CC0). AutoCAD, SketchUp, Revit, Make y Zapier proceden de Simple Icons 14.0.0 (CC0). El símbolo de Apple procede de SVGL (MIT, Copyright 2022 Pablo Hdez). Las marcas corresponden a sus respectivos titulares. [Logos](https://github.com/gilbarbara/logos/tree/875d71c/logos) · [Simple Icons](https://github.com/simple-icons/simple-icons/tree/14.0.0) · [SVGL](https://github.com/pheralb/svgl/tree/69f2cee)
 
 ## Entorno y pruebas
 
