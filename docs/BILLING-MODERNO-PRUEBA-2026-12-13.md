@@ -10,6 +10,7 @@ Facturación utiliza Profile 8 de ReUI Pro en Base Nova. La interfaz consulta el
 
 ## Verificación y límites
 
+- Moderno Prueba tiene aplicadas las migraciones `20261213120522` y `20261213120557`. Checkout, Portal y Webhook están desplegados allí. La falta de la configuración segura del sandbox mantiene cerradas las operaciones de Stripe.
 - PostgreSQL en Moderno Prueba verificó Free, prueba, vencimiento, plazas, separación entre estudios, propietario verificado, auditoría, piloto, deduplicación, pago simulado y cambio programado. Los registros ficticios se crearon dentro de transacciones revertidas.
 - Las pruebas de navegador y del proveedor Auth local cubren el registro sin llamadas de facturación y el retorno de Google con una sesión simulada. Moderno Prueba alojado aún carece de `alta-directa` y de sus dependencias de invitaciones y registro protegido. La prueba externa con Google y correo requiere preparar ese entorno.
 - El catálogo, los precios y la inscripción fiscal de España fueron comprobados por lectura en el Stripe Sandbox aprobado. Los ensayos locales usan respuestas conocidas de Stripe y su SDK para firmar y verificar webhooks. El ciclo que carga una tarjeta de prueba, recibe el webhook real y visualiza la factura y la cancelación en Stripe sigue pendiente.
