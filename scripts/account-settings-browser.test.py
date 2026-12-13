@@ -91,7 +91,7 @@ FIXTURE = """() => {
 }"""
 
 PAGES = [('preferencias', 'Preferencias'), ('cuenta', 'Mi cuenta'), ('estudio', 'Estudio'),
-         ('equipo', 'Equipo'), ('facturacion', 'Facturación'), ('impuestos', 'Impuestos')]
+         ('equipo', 'Equipo'), ('facturacion', 'Plan'), ('impuestos', 'Impuestos')]
 
 
 def menu(page, name):
@@ -213,9 +213,9 @@ try:
             assert page.evaluate('accountFixture.saves') == 2
             expect(profile.get_by_text('Perfil guardado', exact=True)).to_have_count(0)
 
-            menu(page, 'Facturación')
+            menu(page, 'Plan')
             billing = page.locator('[data-account-view=facturacion]')
-            expect(billing.get_by_role('heading', name='Facturación', exact=True)).to_be_visible()
+            expect(billing.get_by_role('heading', name='Plan', exact=True, level=1)).to_be_visible()
             expect(billing.get_by_text('Los datos del plan de tu estudio todavía no están disponibles.')).to_be_visible()
             expect(billing.get_by_role('button', name=re.compile('Contratar|Pagar|Descargar'))).to_have_count(0)
             capture(page, 'facturacion-cuenta', width)
@@ -225,10 +225,18 @@ try:
             avatar = page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]')
             avatar.click()
             commands = page.locator('#moderno-shell-popups').get_by_role('menuitem')
-            expect(commands.nth(0)).to_have_text('Perfil')
-            expect(commands.nth(1)).to_have_text('Integraciones')
-            capture(page, 'menu-integraciones', width)
-            commands.nth(1).click()
+            expect(commands).to_have_text(['Perfil', 'Preferencias', 'Estudio', 'Ajustes', 'Plan', 'Team',
+                                           'Integraciones', 'Notificaciones', 'Cerrar sesión'])
+            capture(page, 'menu-usuario', width)
+            commands.filter(has_text=re.compile(r'^Ajustes$')).click()
+            expect(page).to_have_url(origin + '/es/ajustes/impuestos')
+            menu(page, 'Team')
+            expect(page).to_have_url(origin + '/es/ajustes/equipo')
+            expect(page.locator('[data-team-upgrade]')).to_have_count(0)
+            menu(page, 'Estudio')
+            expect(page).to_have_url(origin + '/es/ajustes/estudio')
+            menu(page, 'Perfil')
+            menu(page, 'Integraciones')
             expect(page).to_have_url(origin + '/es/ajustes/integraciones')
             center = page.locator('#reui-integrations[data-reui-ready]')
             expect(center.get_by_role('heading', name='Integraciones', exact=True, level=1)).to_be_visible()
@@ -384,7 +392,7 @@ try:
             expect(search).to_have_value('')
             expect(center.locator('[data-integration]')).to_have_count(18)
 
-            menu(page, 'Ajustes')
+            menu(page, 'Preferencias')
             settings = page.locator('[data-account-view=ajustes]')
             expect(settings.get_by_role('heading', name='Preferencias', exact=True)).to_be_visible()
             setting = settings.get_by_role('switch', name='Me asignan una tarea')
@@ -399,7 +407,7 @@ try:
             page.reload(wait_until='domcontentloaded', timeout=45000)
             page.wait_for_function("!!window.ModernoProfileComponent?.mountAccountSettings && !document.documentElement.classList.contains('app-boot')")
             page.evaluate(FIXTURE)
-            menu(page, 'Ajustes')
+            menu(page, 'Preferencias')
             expect(settings.get_by_role('switch', name='Me asignan una tarea')).to_be_checked()
             expect(settings.get_by_role('button', name='Oscuro')).to_have_attribute('aria-pressed', 'true')
 
@@ -475,7 +483,8 @@ try:
             page.evaluate("_accessRole='colaborador';state.myRole='colaborador';render()")
             expect(page.locator('[data-settings-page=preferencias]')).to_be_visible()
             page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]').click()
-            expect(page.get_by_role('menuitem', name='Facturación', exact=True)).to_have_count(0)
+            expect(page.get_by_role('menuitem', name='Plan', exact=True)).to_have_count(0)
+            expect(page.get_by_role('menuitem', name='Team', exact=True)).to_have_count(0)
             page.get_by_role('menuitem', name='Integraciones', exact=True).click()
             expect(gmail).to_be_visible()
             expect(connection_badges).to_have_count(0)
@@ -485,6 +494,52 @@ try:
             assert not writes and not errors, (writes, errors)
             print(f'{width} PASS: Ajustes, navegación, catálogo, Gmail y Apple Calendar con datos ficticios', flush=True)
             page.close()
+
+            sandbox = browser.new_page(viewport={'width': width, 'height': height}, locale='es-ES', reduced_motion='reduce')
+            sandbox.on('pageerror', lambda error: errors.append(str(error)))
+            sandbox.route('**/*', isolate)
+            sandbox.route('**/settings-ui.js?*', lambda route: route.fulfill(
+                content_type='application/javascript',
+                body='window.MODERNO_BILLING_CONFIG={enabled:true};\n' + (ROOT / 'app/settings-ui.js').read_text()))
+            sandbox.goto(origin, wait_until='domcontentloaded', timeout=45000)
+            sandbox.wait_for_function("!!window.ModernoProfileComponent?.mountAccountSettings && !document.documentElement.classList.contains('app-boot')")
+            sandbox.evaluate(FIXTURE)
+            sandbox.evaluate('''() => {
+                const original = sb.rpc;
+                window.teamPlanFixture = {reads:0, edge:[], state:'free', plan:'free', collaboration:false};
+                sb.rpc = (name, args) => {
+                    if (name !== 'app_billing_overview') return original(name, args);
+                    const fixture = teamPlanFixture;
+                    fixture.reads++;
+                    if (args.p_estudio !== ESTUDIO_ID || _accessRole !== 'admin') throw new Error('Acceso incorrecto');
+                    return Promise.resolve({data:{state:fixture.state,plan:fixture.plan,checkout_available:true,
+                        entitlements:{collaboration:fixture.collaboration}}});
+                };
+                sb.functions = {invoke:(name, {body}) => {
+                    teamPlanFixture.edge.push([name, body.action]);
+                    return Promise.resolve({data:{checkout_available:body.action === 'details'}});
+                }};
+            }''')
+            menu(sandbox, 'Team')
+            upgrade = sandbox.locator('[data-team-upgrade]')
+            expect(upgrade.get_by_role('heading', name='Trabajo en equipo')).to_be_visible()
+            assert sandbox.evaluate('teamPlanFixture.edge') == []
+            capture(sandbox, 'team-ampliar', width)
+            upgrade.get_by_role('button', name='Ver planes', exact=True).click()
+            expect(sandbox).to_have_url(origin + '/es/ajustes/facturacion')
+            plans = sandbox.get_by_role('dialog', name='Planes de Moderno.app')
+            expect(plans.get_by_role('button', name='Elegir Estudio')).to_be_visible()
+            assert sandbox.evaluate('teamPlanFixture.edge') == [['billing-portal', 'details']]
+            sandbox.keyboard.press('Escape')
+            sandbox.evaluate("Object.assign(teamPlanFixture,{state:'paid',plan:'estudio',collaboration:true})")
+            menu(sandbox, 'Team')
+            sandbox.wait_for_function('teamPlanFixture.reads === 3')
+            expect(upgrade).to_have_count(0)
+            expect(sandbox.get_by_text('Mateo Prueba', exact=True)).to_be_visible()
+            assert sandbox.evaluate('teamPlanFixture.edge') == [['billing-portal', 'details']]
+            assert not writes and not errors, (writes, errors)
+            print(f'{width} PASS: menú de usuario y ampliación de Team en Sandbox ficticio', flush=True)
+            sandbox.close()
         browser.close()
 finally:
     server.terminate()

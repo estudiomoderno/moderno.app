@@ -2,12 +2,13 @@
 window.SettingsUI=(()=>{
   'use strict';
   const E=ModernoDaily.escape, C=ModernoSettingsCore;
-  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['integraciones','Integraciones','integraciones.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
+  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['integraciones','Integraciones','integraciones.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Plan','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
   const personal=new Set(['cuenta','preferencias']);
   const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
   const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
   let section=window.ModernoRouter?.parse(location)?.settingsSection||'preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='', teamAttempt='';
   let mounted=null, mountedFailure=null;
+  let openPlans=false;
   const clone=x=>JSON.parse(JSON.stringify(x));
   const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(name==='integraciones.svg'?'<img src="/brand/sidebar-icons/integraciones.svg" alt="" width="22" height="22">':ModernoSettingsIcons[name]||'')+'</span>';
   const isAdmin=()=>_accessRole==='admin';
@@ -77,8 +78,10 @@ window.SettingsUI=(()=>{
   function refreshAccount(){
     const host=document.getElementById('reui-account-settings');
     const mount=window.ModernoProfileComponent?.mountAccountSettings;
-    const showBilling=!!billing&&!!sb&&!!ESTUDIO_ID&&!_accessLoading&&active()&&section==='facturacion'&&isAdmin();
-    if(!showBilling)billing?.leave();
+    const showPlan=!!billing&&!!sb&&!!ESTUDIO_ID&&!_accessLoading&&active()&&isAdmin();
+    const showBilling=showPlan&&section==='facturacion';
+    const showTeamPlan=showPlan&&section==='equipo';
+    if(!showBilling&&!showTeamPlan)billing?.leave();
     if(mounted?.host&&mounted.host!==host){mounted.component?.unmount();mounted=null;}
     if(active()&&section==='integraciones'&&state.sessionUser)window.IntegrationsUI?.mount?.();
     else window.IntegrationsUI?.leave?.();
@@ -103,7 +106,7 @@ window.SettingsUI=(()=>{
       upload:file=>image(file,'avatar'),showProfile:()=>open('cuenta'),showNotifications:()=>notifModal(),setDark:theme,
     });
     if(showBilling)Object.assign(props,{
-      billing:billing.view(ESTUDIO_ID,sessionKey()),canManageBilling:true,
+      billing:billing.view(ESTUDIO_ID,sessionKey()),canManageBilling:true,openPlans,
       reloadBilling:()=>billing.reload(),billingAction:action=>billing.act(action,ESTUDIO_ID,sessionKey()),
     });
     if(section==='estudio'||section==='impuestos')Object.assign(props,{
@@ -117,7 +120,11 @@ window.SettingsUI=(()=>{
       workspaces:visibleWsOrder().map(id=>({id,name:BRAND[id]?.name||'Espacio de trabajo',current:state.brandFilter===id})),
       studioAction,
     });
-    if(section==='equipo')Object.assign(props,{team:TeamSettings.snapshot(),teamActions:TeamSettings.actions});
+    if(section==='equipo')Object.assign(props,{
+      team:TeamSettings.snapshot(),teamActions:TeamSettings.actions,
+      showTeamPlans:showTeamPlan&&ModernoBilling.canOfferTeamUpgrade(billing.view(ESTUDIO_ID,sessionKey(),{overviewOnly:true}))
+        ?()=>open('facturacion',{plans:true}):undefined,
+    });
     mounted.component?.update(props);
   }
   function studioAction(action,workspace){
@@ -163,14 +170,14 @@ window.SettingsUI=(()=>{
   function discardThen(fn){if(!guardExit(fn))fn();}
   function selectSection(key){
     if(section===key)return;
-    section=key;draft=null;metadata=null;profileAttempt='';teamAttempt='';
+    section=key;draft=null;metadata=null;profileAttempt='';teamAttempt='';openPlans=false;
   }
   function setRouteSection(key){selectSection(key||'preferencias');}
-  function open(k='preferencias'){
+  function open(k='preferencias',{plans=false}={}){
     if(k==='ordenes')k='facturacion';
     if(k==='idioma'||k==='notificaciones')k='preferencias';
     if(!allowed(k))return;
-    discardThen(()=>{if(!active())previous=state.view;selectSection(k);go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();});
+    discardThen(()=>{if(!active())previous=state.view;selectSection(k);openPlans=k==='facturacion'&&plans;go('ajustes');document.body.classList.remove('sbopen');document.getElementById('settings-switch').open=false;loadPersonal();});
   }
   async function loadPersonal(){
     if(!personal.has(section)||!sb)return;
@@ -325,6 +332,7 @@ window.SettingsUI=(()=>{
   window.addEventListener('beforeunload',e=>{if(dirty()||busy){e.preventDefault();e.returnValue='';}});
   const oldRender=render;render=function(){
     const result=oldRender.apply(this,arguments);
+    if(!active())openPlans=false;
     chrome();refreshAccount();refreshFailure();
     if(active()&&personal.has(section)&&!metadata&&!_accessLoading&&profileAttempt!==sessionKey()+'|'+section)loadPersonal();
     if(!active()||section!=='equipo')teamAttempt='';

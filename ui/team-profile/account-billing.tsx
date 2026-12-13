@@ -40,7 +40,7 @@ export type BillingOverview = {
   plan?: Plan | null;
   trial?: { available: boolean; started_at?: string | null; ends_at: string | null; days_remaining?: number };
   subscription?: Subscription | null;
-  entitlements?: { seats?: number | null; storage_gb?: number | null };
+  entitlements?: { seats?: number | null; storage_gb?: number | null; collaboration?: boolean };
   checkout_available?: boolean;
   portal_available?: boolean;
   change_available?: boolean;
@@ -59,6 +59,7 @@ type Panel = 'plans' | ConfirmableAction;
 
 type Props = {
   billing?: BillingOverview;
+  openPlans?: boolean;
   canManageBilling?: boolean;
   reloadBilling?: () => void;
   billingAction?: (action: BillingAction) => Promise<void | BillingActionResult>;
@@ -276,9 +277,9 @@ function confirmation(action: ConfirmableAction) {
   };
 }
 
-export function AccountBilling({ billing, canManageBilling, reloadBilling, billingAction, showProfile, container }: Props) {
+export function AccountBilling({ billing, openPlans, canManageBilling, reloadBilling, billingAction, showProfile, container }: Props) {
   const { billing: layout } = layouts;
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(openPlans ? 'plans' : null);
   const [interval, setInterval] = useState<Interval>('month');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -350,7 +351,7 @@ export function AccountBilling({ billing, canManageBilling, reloadBilling, billi
           <Button type="button" size="sm" variant="outline" className="ml-2" onClick={reloadBilling}>Reintentar</Button>}</AlertDescription></Alert>
       ) : billing?.loading ? <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Spinner aria-hidden="true" /> Cargando facturación</p> : (
         <>
-          <SettingsSection title="Plan">
+          <SettingsSection title="Tu suscripción">
             <PlanSummary billing={billing ?? {}} />
             {billing?.review_required && regularPlan && <Alert role="status"><InfoIcon aria-hidden="true" /><AlertDescription>El estado de la suscripción está en revisión.</AlertDescription></Alert>}
             {regularPlan && canManageBilling && <div className="flex flex-wrap items-center gap-2">

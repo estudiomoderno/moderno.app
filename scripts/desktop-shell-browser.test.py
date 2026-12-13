@@ -185,6 +185,17 @@ try:
     assert sheet.get_attribute('data-side')=='left'
     assert sheet.get_attribute('data-mobile')=='true'
     assert 0<sheet.bounding_box()['width']<=min(width,384)+1
+    if width==390:
+     profile=sheet.get_by_role('button',name='Perfil')
+     profile.click()
+     account_menu=page.locator('#moderno-shell-popups').get_by_role('menu')
+     expect(account_menu.get_by_role('menuitem',name='Integraciones')).to_be_visible()
+     bounds=account_menu.bounding_box()
+     assert bounds['x']>=0 and bounds['x']+bounds['width']<=width
+     assert bounds['y']+bounds['height']<=profile.bounding_box()['y']
+     page.keyboard.press('Escape')
+     expect(account_menu).to_be_hidden()
+     expect(sheet).to_be_visible()
     calendar=sheet.get_by_role('button',name='Calendario',exact=True)
     calendar.click()
     expect(breadcrumb).to_have_count(0)

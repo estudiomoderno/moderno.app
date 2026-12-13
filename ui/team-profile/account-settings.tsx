@@ -30,6 +30,7 @@ type Props = {
   preferences: [string, string][];
   container?: HTMLElement;
   billing?: BillingOverview;
+  openPlans?: boolean;
   canManageBilling?: boolean;
   reloadBilling?: () => void;
   billingAction?: (action: BillingAction) => Promise<void | BillingActionResult>;

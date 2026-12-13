@@ -34,6 +34,14 @@ Cerebro está recogiendo modelo por estudio/usuario/mixto, planes/precios y prue
 
 Para validar extremo a extremo: clave de API **test** disponible mediante secretos del servidor, secreto de webhook test, precios test aprobados y portal test configurado. No pegar secretos en documentos, mensajes o Git. Ensayos: admin/no-admin, aislamiento, invitación, retorno cancelado, pago pendiente/fallido, doble clic, reintento, eventos duplicados/desordenados y conservación del piloto.
 
+## Menú de usuario y acceso a Team
+
+El desplegable de cuenta presenta Perfil, Preferencias, Estudio, Ajustes, Plan, Team e Integraciones según los permisos de la sesión. Ajustes abre la configuración fiscal. Plan conserva la ruta `/es/ajustes/facturacion` para los enlaces y retornos de suscripción.
+
+Team presenta la invitación a consultar planes con el bloque Base Nova `@reui/empty-state-14` cuando el servidor confirma que el plan del estudio no incluye colaboración. El botón abre el comparador de Plan. Consultar Team usa el resumen del estudio sin solicitar datos a Stripe. Los permisos de miembros e invitaciones se verifican en el servidor igual que en el resto de Equipo. [Empty State 14](https://reui.io/blocks/application/empty-state/empty-state-14)
+
+La lectura del plan y las acciones comerciales están habilitadas únicamente en el Sandbox configurado. Ante un estado no confirmado o mientras se resuelve una incidencia de facturación, se mantiene la gestión habitual de Equipo. El primer plan multiusuario del catálogo es Estudio.
+
 ## Referencias oficiales consultadas
 
 - [Crear Checkout Session](https://docs.stripe.com/api/checkout/sessions/create): sesión de suscripción con precio configurado y recogida de dirección.
