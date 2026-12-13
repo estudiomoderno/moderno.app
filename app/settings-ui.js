@@ -2,7 +2,15 @@
 window.SettingsUI=(()=>{
   'use strict';
   const E=ModernoDaily.escape, C=ModernoSettingsCore;
-  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['integraciones','Integraciones','integraciones.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Plan','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
+  const sections=[
+    ['cuenta','Perfil','Mi Cuenta.svg','Mi cuenta'],
+    ['preferencias','Preferencias','Ajustes.svg'],
+    ['estudio','Estudio','Logo estudio ajustes.svg'],
+    ['impuestos','Ajustes','tax.svg','Impuestos'],
+    ['facturacion','Plan','Facturación.svg'],
+    ['equipo','Team','Invitar Usuario.svg','Equipo'],
+    ['integraciones','Integraciones','integraciones.svg'],
+  ];
   const personal=new Set(['cuenta','preferencias']);
   const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
   const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
@@ -13,6 +21,7 @@ window.SettingsUI=(()=>{
   const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(name==='integraciones.svg'?'<img src="/brand/sidebar-icons/integraciones.svg" alt="" width="22" height="22">':ModernoSettingsIcons[name]||'')+'</span>';
   const isAdmin=()=>_accessRole==='admin';
   const allowed=k=>personal.has(k)||k==='integraciones'||isAdmin();
+  const navigation=()=>sections.filter(([id])=>allowed(id)).map(([id,label,iconName])=>({id,label,iconName}));
   const active=()=>['ajustes','admin'].includes(state.view);
   const dirty=()=>!!draft&&!C.equal(draft,base,section);
   const sessionKey=()=>String(ESTUDIO_ID||'')+'|'+meMail();
@@ -65,7 +74,8 @@ window.SettingsUI=(()=>{
     if(!allowed(section))section='preferencias';
     if(section==='integraciones')return vIntegraciones();
     if(owner!==sessionKey()){metadata=null;profileAttempt='';start();}else if(!draft)start();
-    const title=sections.find(s=>s[0]===section)?.[1]||'Historial de versiones';
+    const [,label,,heading]=sections.find(([id])=>id===section)??[];
+    const title=heading??label??'Historial de versiones';
     const save=editable.has(section);
     const feedback=failedSave?`<div id="settings-save-failure"><p role="alert">No se han podido guardar los cambios</p><p>${E(message)}</p><button class="btn btn-ghost" type="button" data-settings-action="retry">Reintentar</button></div>`:'';
     const fallback=`<div class="settings-page"><header><h1>${title}</h1><p>Ajustes de Moderno.app</p></header><form id="settings-form"><fieldset class="settings-fieldset" ${busy?'disabled':''}>${content()}</fieldset>${save?`${feedback}<div class="settings-actions"><span class="settings-status" id="settings-status" role="status" aria-live="polite" data-error="${error}">${failedSave?'':E(message)}</span><button class="btn btn-dark" type="submit" ${busy||(personal.has(section)&&!metadata)?'disabled':''}>Guardar cambios</button></div>`:''}</form></div>`;
@@ -300,7 +310,7 @@ window.SettingsUI=(()=>{
     const html=`<summary aria-label="Menú del estudio"><img class="study-settings-collapsed" src="/brand/study-settings.svg" alt="" aria-hidden="true"><span class="settings-initial">${logo?`<img ${fileImageAttrs(logo)} alt="">`:E(name.slice(0,2).toUpperCase())}</span><span class="settings-switch-name">${E(name)}</span>${icon('Flechas Menu.svg')}</summary><div class="settings-popup">${ws.length>1?'<button type="button" data-workspace="all">Todos los espacios</button>':''}${ws.map((k,i)=>`<button type="button" data-workspace="${i}" aria-pressed="${state.brandFilter===k}">${E(BRAND[k]?.name||'Espacio')}</button>`).join('')}<hr><button type="button" data-settings-section="preferencias">${icon('Ajustes.svg')}Ajustes</button>${isAdmin()?`<button type="button" data-settings-section="equipo">${icon('Invitar Usuario.svg')}Invitar al equipo</button>`:''}<button type="button" data-settings-action="notifications">${icon('Notificaciones.svg')}Notificaciones</button><button type="button" data-settings-action="logout">${icon('Cerrar Sesion.svg')}Cerrar sesión</button></div>`;
     if(switcher.dataset.html!==html){switcher.innerHTML=html;switcher.dataset.html=html;placeStudyMenu();}
     let nav=document.getElementById('settings-nav');if(!nav){nav=document.createElement('nav');nav.id='settings-nav';nav.className='settings-nav';nav.setAttribute('aria-label','Ajustes');(document.querySelector('.sb-scroll')||document.querySelector('.sidebar')).prepend(nav);}
-    nav.innerHTML=`<button class="settings-back" type="button" data-settings-action="back" aria-label="Volver a la aplicación">${icon('arrow-back-up.svg')}<span class="settings-nav-label">Ajustes</span></button>`+sections.filter(s=>allowed(s[0])).map(([k,t,i])=>`<button type="button" data-settings-section="${k}" title="${t}" ${k===section?'aria-current="page"':''}>${icon(i)}<span class="settings-nav-label">${t}</span></button>`).join('');
+    nav.innerHTML=`<button class="settings-back" type="button" data-settings-action="back" aria-label="Volver a la aplicación">${icon('arrow-back-up.svg')}<span class="settings-nav-label">Ajustes</span></button>`+navigation().map(({id,label,iconName})=>`<button type="button" data-settings-section="${id}" title="${label}" ${id===section?'aria-current="page"':''}>${icon(iconName)}<span class="settings-nav-label">${label}</span></button>`).join('');
   }
   function theme(dark){if(document.body.classList.contains('dark')!==dark)themeToggle();try{localStorage.setItem('moderno.settings.theme',dark?'dark':'light');}catch{}refreshAccount();}
   function editField(el){if(el.dataset.setting&&el.isConnected!==false)edit(el.dataset.setting,el.type==='checkbox'?el.checked:el.value);}
@@ -346,5 +356,5 @@ window.SettingsUI=(()=>{
   vAjustes=view;vAdmin=view;
   try{const t=localStorage.getItem('moderno.settings.theme');if(t)theme(t==='dark');}catch{}
   chrome();if(active()){render();loadPersonal();}
-  return {open,view,save,theme,dirty,guardExit,setRouteSection,currentSection:()=>section};
+  return {open,view,save,theme,dirty,guardExit,setRouteSection,navigation,currentSection:()=>section};
 })();
