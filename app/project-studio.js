@@ -33,6 +33,8 @@ window.ModernoProjectStudio=(()=>{
   if(ctx){ctx.planPanel=null;ctx.taskPlacement=null;ctx.taskFocus=null;}
  }
  function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
+ const allowedPlanFile=file=>/\.(pdf|dwg|dxf)$/i.test(file.name);
+ const planFormatMessage='Selecciona un archivo PDF, DWG o DXF.';
  const layerLabels={obra:'Obra',productos:'Productos',tareas:'Tareas'};
  function planGroups(rows){
   const groups=new Map();
@@ -238,7 +240,7 @@ window.ModernoProjectStudio=(()=>{
  async function updateRevision(p,ctx,key,file){
   const target=plans(p).find(row=>row.key===key);
   if(!target||ctx.uploading)return;
-  if(!/\.(pdf|dwg)$/i.test(file.name)){toast('Selecciona un archivo PDF o DWG.');return;}
+  if(!allowedPlanFile(file)){toast(planFormatMessage);return;}
   if(file.size>50*1024*1024){toast('Límite de archivo: 50 MB.');return;}
   const own=identity(),fileOwner=fileViewIdentity(),selected=ctx.selected;
   const allowed=()=>identity()===own&&fileViewIdentity()===fileOwner&&eligible()&&byBrand(state.projects||[]).includes(p)&&
@@ -746,8 +748,8 @@ window.ModernoProjectStudio=(()=>{
  }
  function uploadPlans(p,canvas,files){
   if(!canvas.isConnected||current?.p!==p||inProject()!==p||section()!=='planos'||!files.length)return;
-  const plans=files.filter(file=>/\.(pdf|dwg)$/i.test(file.name));
-  if(!plans.length){toast('Selecciona un archivo PDF o DWG.');return;}
+  const plans=files.filter(allowedPlanFile);
+  if(!plans.length){toast(planFormatMessage);return;}
   return addFiles(p.id,plans,'planos');
  }
  function toolContentBottom(bottom,span){

@@ -16,14 +16,23 @@ const esToIso = (s: unknown) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exe
 const fold = (line: string) => { const out: string[] = []; let s = line; while (s.length > 73) { out.push(s.slice(0, 73)); s = " " + s.slice(73); } out.push(s); return out.join("\r\n"); };
 
 type Ev = { uid: string; title: string; start: string; end?: string; desc?: string };
+const privateHeaders = {
+  "Cache-Control": "private, no-store",
+  "Access-Control-Allow-Origin": "*",
+  "Referrer-Policy": "no-referrer",
+};
 
 Deno.serve(async (req) => {
   const t = new URL(req.url).searchParams.get("t") ?? "";
-  if (!/^[a-f0-9]{48}$/.test(t)) return new Response("Enlace no válido", { status: 404 });
+  if (!['GET', 'HEAD'].includes(req.method)) return new Response(null, {
+    status: 405, headers: {...privateHeaders, Allow: 'GET, HEAD'},
+  });
+  if (req.method === 'HEAD' && !t) return new Response(null, {status: 204, headers: privateHeaders});
+  if (!/^[a-f0-9]{48}$/.test(t)) return new Response("Enlace no válido", { status: 404, headers: privateHeaders });
 
   const { data, error } = await sb.rpc("app_calendario_consultar", { p_token: t });
-  if (error) return new Response("Calendario no disponible", { status: 503 });
-  if (!data) return new Response("Enlace no válido o sin acceso", { status: 404 });
+  if (error) return new Response("Calendario no disponible", { status: 503, headers: privateHeaders });
+  if (!data) return new Response("Enlace no válido o sin acceso", { status: 404, headers: privateHeaders });
   const proyectos: any[] = Array.isArray(data.proyectos) ? data.proyectos : [];
   const agenda: any = data.agenda ?? {};
 
@@ -67,12 +76,11 @@ Deno.serve(async (req) => {
   }
   lines.push("END:VCALENDAR");
   const body = lines.map(fold).join("\r\n") + "\r\n";
-  return new Response(body, {
+  return new Response(req.method === 'HEAD' ? null : body, {
     headers: {
+      ...privateHeaders,
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": 'inline; filename="moderno-app.ics"',
-      "Cache-Control": "private, no-store",
-      "Access-Control-Allow-Origin": "*",
     },
   });
 });

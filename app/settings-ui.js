@@ -2,16 +2,16 @@
 window.SettingsUI=(()=>{
   'use strict';
   const E=ModernoDaily.escape, C=ModernoSettingsCore;
-  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
+  const sections=[['preferencias','Preferencias','Ajustes.svg'],['cuenta','Mi cuenta','Mi Cuenta.svg'],['integraciones','Integraciones','integraciones.svg'],['estudio','Estudio','Logo estudio ajustes.svg'],['equipo','Equipo','Invitar Usuario.svg'],['facturacion','Facturación','Facturación.svg'],['impuestos','Impuestos','tax.svg']];
   const personal=new Set(['cuenta','preferencias']);
   const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
   const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
   let section=window.ModernoRouter?.parse(location)?.settingsSection||'preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='', teamAttempt='';
   let mounted=null, mountedFailure=null;
   const clone=x=>JSON.parse(JSON.stringify(x));
-  const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(ModernoSettingsIcons[name]||'')+'</span>';
+  const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(name==='integraciones.svg'?'<img src="/brand/sidebar-icons/integraciones.svg" alt="" width="22" height="22">':ModernoSettingsIcons[name]||'')+'</span>';
   const isAdmin=()=>_accessRole==='admin';
-  const allowed=k=>personal.has(k)||isAdmin();
+  const allowed=k=>personal.has(k)||k==='integraciones'||isAdmin();
   const active=()=>['ajustes','admin'].includes(state.view);
   const dirty=()=>!!draft&&!C.equal(draft,base,section);
   const sessionKey=()=>String(ESTUDIO_ID||'')+'|'+meMail();
@@ -62,6 +62,7 @@ window.SettingsUI=(()=>{
   }
   function view(){
     if(!allowed(section))section='preferencias';
+    if(section==='integraciones')return vIntegraciones();
     if(owner!==sessionKey()){metadata=null;profileAttempt='';start();}else if(!draft)start();
     const title=sections.find(s=>s[0]===section)?.[1]||'Historial de versiones';
     const save=editable.has(section);
@@ -79,6 +80,8 @@ window.SettingsUI=(()=>{
     const showBilling=!!billing&&!!sb&&!!ESTUDIO_ID&&!_accessLoading&&active()&&section==='facturacion'&&isAdmin();
     if(!showBilling)billing?.leave();
     if(mounted?.host&&mounted.host!==host){mounted.component?.unmount();mounted=null;}
+    if(active()&&section==='integraciones'&&state.sessionUser)window.IntegrationsUI?.mount?.();
+    else window.IntegrationsUI?.leave?.();
     if(!host||!mount)return;
     if(!mounted){
       const entry={host,component:null};

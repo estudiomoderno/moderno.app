@@ -187,12 +187,23 @@ try:
             select_category("Todos")
             expect(grid.get_by_text("Equipo ficticio",exact=True)).to_be_visible()
             expect(grid.get_by_text("Contratista ficticio",exact=True)).to_be_visible()
+            page.evaluate("""()=>{
+                window.agendaOpenBackup=window.open;
+                window.agendaWhatsAppCalls=[];
+                window.open=(...args)=>{window.agendaWhatsAppCalls.push(args);return null;};
+            }""")
             if width < 640:
                 scroller = frame.locator("[data-slot=scroll-area-viewport]")
                 scroller.evaluate("element=>element.scrollLeft=element.scrollWidth")
-                grid.get_by_role("button",name="Acciones de Ángela Estudio",exact=True).click()
-                expect(page.get_by_role("menuitem",name="Ver ficha")).to_be_visible()
-                page.keyboard.press("Escape")
+            grid.get_by_role("button",name="Acciones de Ángela Estudio",exact=True).click()
+            expect(page.get_by_role("menuitem",name="Ver ficha")).to_be_visible()
+            assert page.evaluate("agendaWhatsAppCalls.length") == 0
+            page.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True).press("Enter")
+            assert page.evaluate("agendaWhatsAppCalls") == [["https://wa.me/34600000000","_blank","noopener,noreferrer"]]
+            grid.get_by_role("button",name="Acciones de Contratista ficticio",exact=True).click()
+            expect(page.get_by_role("menuitem",name="Abrir conversación en WhatsApp",exact=True)).to_have_count(0)
+            page.keyboard.press("Escape")
+            if width < 640:
                 scroller.evaluate("element=>element.scrollLeft=0")
             angela = grid.get_by_role("row").filter(has_text="Ángela Estudio")
             supplier_row = grid.get_by_role("row").filter(has_text="Nórdica Materiales")
@@ -257,6 +268,10 @@ try:
             detail = page.get_by_role("dialog",name="Ángela Estudio",exact=True)
             expect(detail.get_by_text("estudio@example.invalid",exact=True)).to_be_visible()
             expect(detail.get_by_text("B00000000",exact=True)).to_be_visible()
+            detail.get_by_role("button",name="Abrir conversación en WhatsApp",exact=True).click()
+            assert page.evaluate("agendaWhatsAppCalls.at(-1)") == ["https://wa.me/34600000000","_blank","noopener,noreferrer"]
+            assert page.evaluate("fixtureAgendaRecords()===fixtureAgendaBaseline")
+            page.evaluate("window.open=window.agendaOpenBackup")
             detail.get_by_role("button",name="Editar contacto",exact=True).click()
             form = page.locator(".agenda-contact-editor")
             expect(form.locator("#clName")).to_have_value("Ángela Estudio")
