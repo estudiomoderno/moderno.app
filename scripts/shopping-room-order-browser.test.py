@@ -48,8 +48,11 @@ try:
    before=page.evaluate('names()');drag_to_next(True);assert page.evaluate('names()')==before
    drag_to_next();assert page.evaluate('names()')==['Dormitorio ficticio','Pavimentos ficticios','Salón ficticio','Otras compras ficticias','Cocina ficticia']
    assert page.evaluate("state.view==='proyecto'&&state.projTab==='listas'")
-   grid.locator('.shopping-room-grip').nth(1).focus();page.keyboard.press('ArrowUp')
+   moved=grid.get_by_role('button',name='Mover Salón ficticio',exact=True)
+   expect(moved).to_be_focused()
+   page.keyboard.press('ArrowUp')
    assert page.evaluate('names()')==before
+   expect(moved).to_be_focused()
    # Touch uses the same pointer capture path and never opens the room.
    if width==390:
     a=grid.locator('.shopping-room-grip').first;a.scroll_into_view_if_needed();ab=a.bounding_box();bb=grid.locator('.dl-card').nth(1).bounding_box()

@@ -134,8 +134,14 @@ function shoppingRoomsMoveCommit(ctx,target,after){
  group.splice(from,1);group.splice(at,0,ctx.room);
  let i=0;rooms.forEach((r,index)=>{if((r.kind||'estancia')===ctx.kind)rooms[index]=group[i++];});
  render();
- const root=document.querySelector('.shopping-list-index-host')?.shadowRoot||document;
- root.querySelector(`[data-shopping-room-index="${rooms.indexOf(ctx.room)}"] .shopping-room-grip`)?.focus({preventScroll:true});
+ const host=document.querySelector('.shopping-list-index-host'),index=rooms.indexOf(ctx.room);
+ const restoreFocus=()=>requestAnimationFrame(()=>{
+  if(state.view!=='proyecto'||state.currentProject!==ctx.p.id||projectTabKey(state.projTab)!=='listas'||shoppingProductIdentity()!==ctx.owner)return;
+  const root=host?.isConnected?host.shadowRoot:document;
+  root?.querySelector(`[data-shopping-room-index="${index}"] .shopping-room-grip`)?.focus({preventScroll:true});
+ });
+ if(host&&host.dataset.reuiReady!=='true')host.addEventListener('moderno:shopping-list-index-ready',restoreFocus,{once:true});
+ else restoreFocus();
  return true;
 }
 function shoppingRoomsMoveKey(event,index){

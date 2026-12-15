@@ -89,7 +89,7 @@ export function ShoppingListIndex({groups,canMove,collaboration,onOpen,onCreate,
      <Button type="button" variant="ghost" aria-label={`Abrir ${room.name}`} className="group/open absolute inset-0 z-10 size-full rounded-md hover:bg-transparent!" onClick={()=>onOpen(room.index)}>
       <span className="pointer-events-none absolute top-1/3 left-1/2 inline-flex -translate-x-1/2 translate-y-2 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-primary-foreground opacity-0 transition-[opacity,transform] duration-300 ease-out group-focus-visible/open:translate-y-0 group-focus-visible/open:opacity-100 group-hover/tile:translate-y-0 group-hover/tile:opacity-100 motion-reduce:transition-none">Abrir lista<ArrowRightIcon className="size-4" aria-hidden="true"/></span>
      </Button>
-     {canMove&&<Button type="button" variant="outline" size="icon-sm" className="shopping-room-grip absolute top-2 right-2 z-20 touch-none cursor-grab active:cursor-grabbing" aria-label={`Mover ${room.name}`} title="Arrastra para ordenar; también puedes usar las flechas del teclado" onPointerDown={event=>onMove(event,room.index)} onKeyDown={event=>onMove(event,room.index)}><GripIcon aria-hidden="true"/></Button>}
+     {canMove&&<Button type="button" variant="outline" size="icon-sm" className="shopping-room-grip absolute top-2 right-2 z-20 touch-none cursor-grab transition-colors active:cursor-grabbing" aria-label={`Mover ${room.name}`} title="Arrastra para ordenar; también puedes usar las flechas del teclado" onPointerDown={event=>onMove(event,room.index)} onKeyDown={event=>onMove(event,room.index)}><GripIcon aria-hidden="true"/></Button>}
     </>}/>)}
    </ShoppingCategoryGrid>
   </section>)}

@@ -267,11 +267,19 @@ window.ModernoProjectStudio=(()=>{
    c=factory(host,()=>{
     if(props.kind==='project-shopping'){ModernoProjectShopping.fallback(host);return;}
     if(props.kind==='work-gantt'){props.onError();return;}
-    if(['diary','finance-summary','project-shopping-index'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(['diary','finance-summary','project-shopping-index'].includes(props.kind)){
+     props.native.hidden=false;host.remove();
+     if(props.kind==='project-shopping-index')host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
+     return;
+    }
     if(props.kind==='task-board'){for(const child of props.native)child.hidden=false;host.remove();return;}
     if(props.kind==='plan-sidebar'){delete host.dataset.reuiReady;queueMicrotask(()=>placePlanZoom(host));}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
+   },()=>{
+    if(props.kind==='plan-sidebar')placePlanZoom(host);
+    if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;
+    if(props.kind==='project-shopping-index'&&host.isConnected)host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
+   });
    components.set(host,c);
   }
   c.update(props);return c;
