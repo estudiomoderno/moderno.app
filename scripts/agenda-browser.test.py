@@ -314,7 +314,9 @@ try:
                 expect(grid.get_by_role("button",name="Contacto ficticio nuevo",exact=True)).to_be_visible()
                 grid.get_by_role("button",name="Acciones de Contacto ficticio nuevo",exact=True).click()
                 page.get_by_role("menuitem",name="Eliminar contacto",exact=True).click()
-                page.get_by_role("button",name="Eliminar contacto",exact=True).click()
+                confirmation = page.get_by_role("alertdialog", name="Confirmar", exact=True)
+                expect(confirmation).to_contain_text("Contacto ficticio nuevo")
+                confirmation.get_by_role("button",name="Eliminar contacto",exact=True).click()
                 expect(grid.get_by_text("Contacto ficticio nuevo",exact=True)).to_have_count(0)
 
                 with page.expect_download() as download:
