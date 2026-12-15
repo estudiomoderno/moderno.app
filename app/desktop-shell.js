@@ -66,8 +66,10 @@ var ModernoDesktopShell=(()=>{
  function accountCommands(){
   const settings=window.SettingsUI;
   const current=settingsActive()&&settings?.currentSection?.();
+  const profileSections=new Set(['cuenta','preferencias','integraciones']);
   return [
-   ...(settings?.navigation?.()??[]).map(({id,label})=>({id,label,current:current===id,run:()=>settings.open(id)})),
+   ...(settings?.navigation?.()??[]).filter(({id})=>profileSections.has(id))
+    .map(({id,label})=>({id,label,current:current===id,run:()=>settings.open(id)})),
    {id:'notifications',label:'Notificaciones',run:()=>notifModal()},
    {id:'logout',label:'Cerrar sesión',run:()=>sbLogout()},
   ];
