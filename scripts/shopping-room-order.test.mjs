@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import vm f
 const code=readFileSync(new URL('../app/project-ui.js',import.meta.url),'utf8');
 function fixture(){
  const rooms=[{id:1,name:'A',sections:[{items:[{id:'same',files:['keep']}]}]},{id:8,kind:'pav',name:'Pavimento'},{id:2,name:'B',sections:[{items:[{id:'same'}]}]},{id:9,kind:'otra',name:'Otra'},{id:3,name:'C'}],p={id:100,rooms,pres:[{pages:[{els:[{rid:2,rsi:0,rii:0}]}]}]},base=structuredClone(p);let allowed=true,modal=false,renders=0;
- const c={state:{view:'proyecto',currentProject:100,projTab:'listas',projects:[p],sessionUser:{id:'fictional'}},ESTUDIO_ID:'fictional',_accessRole:'admin',_accessLoading:false,myAccessLevel:()=>allowed?'owner':'colab',canView:()=>allowed,projectTabKey:v=>v,render:()=>renders++,document:{querySelector:()=>modal?{}:null,addEventListener(){}}};vm.createContext(c);vm.runInContext(code,c);
+ const c={state:{view:'proyecto',currentProject:100,projTab:'listas',projects:[p],sessionUser:{id:'fictional'}},ESTUDIO_ID:'fictional',_accessRole:'admin',_accessLoading:false,myAccessLevel:()=>allowed?'owner':'colab',canView:()=>allowed,projectTabKey:v=>v,render:()=>renders++,requestAnimationFrame:callback=>callback(),document:{querySelector:()=>modal?{}:null,addEventListener(){}}};vm.createContext(c);vm.runInContext(code,c);
  return {c,p,rooms,base,allowed:v=>allowed=v,modal:v=>modal=v,renders:()=>renders};
 }
 test('room order changes only the slots of its group and preserves exact objects, items and references',()=>{

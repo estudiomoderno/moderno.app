@@ -56,7 +56,6 @@ window.ModernoProjectShopping=(()=>{
  function mount(panel,project,context,mountControls){
   const {r:room}=getRoom();
   if(!room)return;
-  context.shoppingRoom=room.id;
   const host=document.createElement('div');
   host.className='studio-project-shopping';panel.classList.add('studio-panel-shopping');panel.append(host);
   const owner=shoppingProductIdentity();
@@ -77,6 +76,7 @@ window.ModernoProjectShopping=(()=>{
   const validProduct=product=>validSection(product.section)&&room.sections[product.section].items[product.index]===items.get(product.section+':'+product.index);
   const nativeActions={
    overview:()=>projTab('listas'),create:shoppingRoomCreateList,settings:()=>roomMenu(project.id,room.id),
+   capture:()=>ProductClipper.open('lista',Math.max(0,room.sections.findIndex(section=>shoppingRoomLabel(section)==='')),{showEditor:false}),
    export:exportRoomModal,refresh:()=>ProductClipper.refreshPrices(),margin:marginModal,section:newSection,
   };
   function openSectionAction(index,action){

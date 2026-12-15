@@ -17,12 +17,13 @@ export function ProjectToolsDock({ section, tools }: ProjectTools) {
 
   function button(tool: ProjectTool) {
     const Icon = projectToolIcons[tool.key];
+    const reopen = tool.key === selected && (tool.key === 'planos' || tool.key === 'listas');
     return (
       <Tabs.Tab key={tool.key} value={tool.key} id={'project-tab-' + tool.key}
         className="workbench-tool"
         aria-label={tool.label} aria-controls="project-tab-panel" aria-expanded={tool.expanded}
         aria-description={tool.unread ? tool.unread + ' sin leer' : undefined}
-        onClick={tool.key === 'planos' && selected === 'planos' ? tool.open : undefined}>
+        onClick={reopen ? tool.open : undefined}>
         <Icon aria-hidden="true" size={19} strokeWidth={1.65} />
         {!!tool.unread && <span className="workbench-unread" aria-hidden="true" />}
         <span className="workbench-tooltip" aria-hidden="true">{tool.label}</span>

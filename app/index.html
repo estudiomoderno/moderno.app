@@ -1252,7 +1252,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
 <script src="/project-insights.js?v=36512"></script>
-<script src="/project-ui.js?v=2083"></script>
+<script src="/project-ui.js?v=2100"></script>
 <script src="/places.js?v=365135"></script>
 <script src="/home-map.js?v=365135"></script>
 <script src="/new-project.js?v=365134"></script>
@@ -1290,7 +1290,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
-<script src="/product-clipper.js?v=2087"></script>
+<script src="/product-clipper.js?v=2100"></script>
 <script src="/mail-connections.js?v=2093"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
@@ -6002,35 +6002,7 @@ function vProject(){
         <button class="addtask" onclick="taskModal(${p.id},-1,'${key}')">${ico("mas")} Nueva tarea</button>
       </div>`).join("")}
   </div>`}
-  ${tb!=="listas"?"":`
-  <div class="dl shopping-list-overview">
-  <div class="shopping-list-header"><h2 class="sec" style="margin:0">Listas de compra </h2>${shoppingListActions(p.id)}</div>
-  ${[["estancia","Estancias","Nueva estancia"],["pav","Pavimentos y Revestimientos","Nueva lista de pavimentos"],["otra","Otras listas","Nueva lista"]].map(([kind,label,addLabel])=>{
-    const groupRooms = (p.rooms||[]).filter(r=>(r.kind||"estancia")===kind);
-    if(kind!=="estancia" && !groupRooms.length) return "";
-    return `
-  ${kind==="estancia"?"":`<div class="dl-ghead">
-    <b>${label}</b><span class="line"></span>
-    <button class="dl-btn pri" onclick="newRoom(${p.id},'${kind}')">＋ ${addLabel}</button>
-  </div>`}
-  <div class="dl-grid">
-    ${groupRooms.map(r=>{ const tot=roomTotal(r), n=r.sections.reduce((s,x)=>s+x.items.length,0);
-      const imgs=r.sections.flatMap(x=>x.items).filter(it=>it.img).map(it=>it.img).slice(0,5);
-      const tiles=[0,1,2].map(k=>`<div class="t s">${imgs[k]?shoppingImageHtml(imgs[k]):""}</div>`).join("")+[3,4].map(k=>`<div class="t w">${imgs[k]?shoppingImageHtml(imgs[k]):""}</div>`).join("");
-      return `
-      <div class="dl-card" data-shopping-room-index="${p.rooms.indexOf(r)}" onclick="openRoom(${p.id},${r.id})" title="${n} producto${n===1?"":"s"} · ${r.sections.length} sección${r.sections.length===1?"":"es"} · ${fmt(tot)}${r.visible===false?" · oculta al cliente":""}">
-        <div class="dl-mosaic">${tiles}${shoppingRoomsMoveAllowed()?`<button type="button" class="shopping-grip shopping-room-grip" aria-label="Mover ${E(r.name)}" title="Arrastra para ordenar; también puedes usar las flechas del teclado" onclick="event.stopPropagation()" onpointerdown="shoppingRoomsMoveStart(event,${p.rooms.indexOf(r)})" onkeydown="shoppingRoomsMoveKey(event,${p.rooms.indexOf(r)})">⠿</button>`:''}</div>
-        <div class="dl-cfoot"><b class="dl-name">${rico(r.icon)} ${r.name}</b></div>
-      </div>`}).join("")}
-    ${kind==="estancia"?`<button type="button" class="dl-add room-create-card" aria-label="Nueva estancia" onclick="newRoom(${p.id},'estancia')"><img class="room-create-illustration" src="/brand/illustrations/nueva-estancia.webp?v=36563" width="640" height="427" alt="" aria-hidden="true" draggable="false" decoding="async" onerror="this.hidden=true"><span class="room-create-caption"><span class="room-create-plus" aria-hidden="true">+</span><span>Nueva estancia</span></span></button>`:`<div class="dl-add" onclick="newRoom(${p.id},'${kind}')">＋ ${addLabel}</div>`}
-  </div>`}).join("")}
-  ${(p.rooms||[]).length?`<div class="dl-budget" style="margin-top:24px">
-    <div><span class="dl-lab">Presupuesto del Proyecto</span><div style="font-size:11px;color:var(--dl-soft);margin-top:3px">${(p.rooms||[]).reduce((s,r)=>s+r.sections.reduce((a,x)=>a+x.items.length,0),0)} productos</div></div>
-    <button type="button" class="shopping-quote" title="Crea un presupuesto con las fichas del proyecto, agrupadas por estancia" onclick="listToQuote(${p.id})"><span class="shopping-quote-paper" aria-hidden="true">${ico("presupuestos")}</span><span>Generar presupuesto</span><span class="shopping-quote-arrow" aria-hidden="true">→</span></button>
-    <b class="dl-num">${fmt((p.rooms||[]).reduce((s,r)=>s+roomTotal(r),0))}</b>
-  </div>`:""}
-  </div>
-  `}
+  ${tb==='listas'?shoppingListOverview(p):''}
   
 ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ ensureObra(p);
     const tot = p.obraF.reduce((s,f)=>s+f.items.length,0);
@@ -9001,10 +8973,10 @@ function despiece(si,ii){
 }
 
 let nrIcon = "";
-function newRoom(pid,kind){
+function newRoom(pid,kind,title){
   nrIcon = kind==="pav" ? "wall" : kind==="otra" ? "bulb" : "sofa";
   const labels={estancia:"Nueva estancia",pav:"Nueva lista de pavimentos y revestimientos",otra:"Nueva lista"};
-  modal(`<h3>${labels[kind]||"Nueva lista"}</h3>
+  modal(`<h3>${title||labels[kind]||"Nueva lista"}</h3>
   <label>Nombre</label><input id="nrName" placeholder="${kind==='otra'?'Ej: Eléctrico, Molduras, Carpintería…':kind==='pav'?'Ej: Pavimentos planta 1':'Ej: Salón — Comedor, Baño 01…'}">
   <label>Icono</label>
   <div id="nrIcons">${riconPicker(nrIcon,"pickNrIcon('KEY')")}</div>
@@ -11152,7 +11124,7 @@ async function fileSignMember(path,ttl=60,{client=sb,fetcher=fetch}={}){
   if(typeof url!=='string'||!url){const failure=new Error('Respuesta de archivo no válida');failure.status=502;throw failure;}
   if(owner!==fileViewIdentity()){const failure=new Error('La sesión ha cambiado');failure.status=401;throw failure;}return url;
 }
-async function fileResolveForView(fo,{refresh=false}={}){
+async function fileResolveForView(fo,{refresh=false,quiet=false}={}){
   const source=fileSrc(fo); if(!source)return null;
   try{
     const origins=[new URL(SUPABASE_URL).origin,'https://auth.moderno.app','https://cgqtylvaapwbuwqvpjtb.supabase.co'];
@@ -11162,7 +11134,7 @@ async function fileResolveForView(fo,{refresh=false}={}){
     });
     _fileRequestCache=ModernoFiles.createRequestCache(resolve);}
     return await _fileRequestCache.get(source,{study:ESTUDIO_ID,user:state.sessionUser?.id,role:typeof _accessRole==='undefined'?null:_accessRole,attempt:typeof _accessAttempt==='undefined'?0:_accessAttempt,portalToken:state.portalAnon,portalType:_wantObra?'obra':'cliente'},refresh);
-  }catch(e){toast('No se pudo abrir el archivo. Comprueba tu acceso y vuelve a intentarlo.');return false;}
+  }catch(e){if(!quiet)toast('No se pudo abrir el archivo. Comprueba tu acceso y vuelve a intentarlo.');return false;}
 }
 function fileImageAttrs(source){
   const escape=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -11187,13 +11159,13 @@ function documentBrandFallback(img){
 }
 function fileViewIdentity(){return [ESTUDIO_ID,state.portalAnon,state.sessionUser&&state.sessionUser.id,typeof _accessRole==='undefined'?'':_accessRole,typeof _accessAttempt==='undefined'?'':_accessAttempt].join('|');}
 const _imageLoads=new WeakMap();
-function fileLoadImage(img,refresh=false){
+function fileLoadImage(img,refresh=false,{quiet=false}={}){
   if(!refresh&&_imageLoads.has(img))return _imageLoads.get(img);
   const owner=fileViewIdentity();
   const promise=(async()=>{
     window.ModernoShoppingFeedback?.imageState(img,'loading');
     if(img.dataset.privateFile){
-      const src=await fileResolveForView({data:img.dataset.privateFile},{refresh});
+      const src=await fileResolveForView({data:img.dataset.privateFile},{refresh,quiet});
       if(!src||!img.isConnected||owner!==fileViewIdentity())throw Error('Imagen no disponible');
       img.src=src;
     }
@@ -11204,17 +11176,25 @@ function fileLoadImage(img,refresh=false){
   })();
   _imageLoads.set(img,promise);return promise;
 }
-function fileLoadProductImage(img,source){
+function fileLoadProductImage(img,source,options){
   const template=document.createElement('template');
   template.innerHTML='<img '+fileImageAttrs(source)+'>';
   const attributes=template.content.firstElementChild;
   img.removeAttribute('src');img.removeAttribute('data-private-file');
   for(const name of ['src','data-private-file'])if(attributes.hasAttribute(name))img.setAttribute(name,attributes.getAttribute(name));
-  return fileLoadImage(img);
+  return fileLoadImage(img,false,options);
 }
 document.addEventListener('DOMContentLoaded',()=>{
   const observed=new WeakSet();
-  const start=img=>{if(!_imageLoads.has(img))fileLoadImage(img).catch(()=>{if(img.hasAttribute('data-client-brand')){ClientPortalSite.brandFallback(img);return;}if(img.hasAttribute('data-document-brand')){documentBrandFallback(img);return;}img.alt='Imagen no disponible';img.classList.add('image-failed');window.ModernoShoppingFeedback?.imageState(img,'failed');});};
+  const start=img=>{
+    if(_imageLoads.has(img))return;
+    const quiet=Boolean(img.closest('.shopping-index-native'));
+    fileLoadImage(img,false,{quiet}).catch(()=>{
+      if(img.hasAttribute('data-client-brand')){ClientPortalSite.brandFallback(img);return;}
+      if(img.hasAttribute('data-document-brand')){documentBrandFallback(img);return;}
+      img.alt='Imagen no disponible';img.classList.add('image-failed');window.ModernoShoppingFeedback?.imageState(img,'failed');
+    });
+  };
   const lazy=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){lazy.unobserve(entry.target);start(entry.target);}},{rootMargin:'300px'}):null;
   const scan=()=>document.querySelectorAll('img[data-private-file],img[data-document-brand],.shopping-product-photo img,.shopping-image-frame img,.project-card-cover img').forEach(img=>{
     if(_imageLoads.has(img)||observed.has(img))return;
@@ -11574,7 +11554,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.97";
+const MODERNO_VER="v2.0.98";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13886,7 +13866,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/document-builder.css?v=3605">
 <link rel="stylesheet" href="/brand/menu-finish.css?v=202">
 <link rel="stylesheet" href="/brand/project-compact.css?v=3657">
-<link rel="stylesheet" href="/brand/project-ui.css?v=365154">
+<link rel="stylesheet" href="/brand/project-ui.css?v=365155">
 <style>
 /* Compact page tops; mobile navigation retains its reserved space. */
 @media screen and (min-width:701px){
@@ -13913,7 +13893,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2099"></script>
+<script src="/profile-component.js?v=2100"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
@@ -13950,13 +13930,13 @@ shoppingRoomAddEnhance();
 <script src="/secretario-corner.js?v=2038"></script>
 <link rel="stylesheet" href="/brand/project-studio.css?v=2099">
 <script src="/project-task-detail.js?v=2083"></script>
-<script src="/project-shopping.js?v=2087"></script>
+<script src="/project-shopping.js?v=2100"></script>
 <script src="/project-notes.js?v=2087"></script>
 <script src="/project-drive.js?v=2087"></script>
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2087"></script>
-<script src="/project-studio.js?v=2091"></script>
+<script src="/project-studio.js?v=2100"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2087"></script>
 </body>
