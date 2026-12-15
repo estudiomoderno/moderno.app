@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ArchiveIcon, FilePlus2Icon, FolderOpenIcon, FolderPlusIcon, LayoutGridIcon, ListIcon, SearchIcon, UploadIcon } from 'lucide-react';
 import { Button } from '../vendor/reui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../vendor/reui/dialog';
+import { RelaySheet } from '../licensed/relay-sheet';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../vendor/reui/empty';
 import { IconStack } from '../vendor/reui/icon-stack';
 import { Field, FieldError, FieldLabel } from '../vendor/reui/field';
 import { Frame, FrameHeader, FramePanel, FrameTitle } from '../vendor/reui/frame';
 import { Input } from '../vendor/reui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '../vendor/reui/input-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../vendor/reui/tabs';
 import { FileCardGrid, type LibraryEntry } from './files/file-card-grid';
 import { FolderBand } from './files/folder-band';
@@ -264,12 +265,12 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
           {loading && <p role="status" className="p-4 text-sm">Cargando documentos…</p>}
           <TabsContent value={tab} className="flex w-full min-w-0 flex-col gap-3 px-4 py-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Filtros y vista">
-              <div className="office-library-search relative">
-                <SearchIcon className="text-muted-foreground pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2" aria-hidden="true" />
-                <Input type="search" aria-label={isTemplates ? 'Buscar plantillas' : 'Buscar documentos'}
-                  placeholder={isTemplates ? 'Buscar plantillas…' : 'Nombre, cliente o proyecto…'} className="h-8 ps-8"
+              <InputGroup className="office-library-search h-8">
+                <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
+                <InputGroupInput type="search" aria-label={isTemplates ? 'Buscar plantillas' : 'Buscar documentos'}
+                  placeholder={isTemplates ? 'Buscar plantillas…' : 'Nombre, cliente o proyecto…'}
                   value={query} onChange={event => setQuery(event.target.value)} />
-              </div>
+              </InputGroup>
               <Choice label="Tipo de documento" value={kind} options={[{ value: '', label: 'Todos los tipos' }, ...types.map(label => ({ value: label, label }))]}
                 container={container} onChange={setKind} />
               {!isTemplates && !project && context.projects.length > 0 && <Choice label="Filtrar por proyecto" value=""
@@ -307,15 +308,13 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
           </TabsContent>
         </Tabs>
       </FramePanel>
-      <Dialog open={!!dialog} onOpenChange={open => { if (!open && !busy) setDialog(null); }}>
-        {dialog && <DialogContent ref={setDialogElement} container={container} className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-auto">
-          <DialogHeader>
-            <DialogTitle>{dialog.kind === 'folder' ? 'Nueva carpeta' : dialog.kind === 'rename' ? 'Renombrar' : dialog.kind === 'move' ? 'Mover a carpeta' : dialog.kind === 'new' && dialog.asTemplate ? 'Nueva plantilla' : 'Nuevo documento'}</DialogTitle>
-            <DialogDescription>{dialog.kind === 'new'
-              ? model?.legal || custom?.legal ? legalNotice : 'Puedes asociar el documento a un proyecto.'
-              : 'Los cambios se guardan en este navegador.'}</DialogDescription>
-          </DialogHeader>
-          <form noValidate className="flex min-w-0 flex-col gap-3" onSubmit={event => { event.preventDefault(); perform(submit); }}>
+      {dialog && <RelaySheet container={container} formId={formId} busy={busy} fullScreenMobile
+          title={dialog.kind === 'folder' ? 'Nueva carpeta' : dialog.kind === 'rename' ? 'Renombrar' : dialog.kind === 'move' ? 'Mover a carpeta' : dialog.asTemplate ? 'Nueva plantilla' : 'Nuevo documento'}
+          description={dialog.kind === 'new'
+            ? model?.legal || custom?.legal ? legalNotice : 'Puedes asociar el documento a un proyecto.'
+            : 'Los cambios se guardan en este navegador.'}
+          submitLabel={dialog.kind === 'new' ? 'Abrir editor' : 'Guardar'}
+          onClose={() => setDialog(null)} onSubmit={() => { void perform(submit); }}>
             {selectedTemplateId !== undefined && <Field>
               <FieldLabel htmlFor={formId + '-type'}>Tipo de documento</FieldLabel>
               <Choice id={formId + '-type'} label="Tipo de documento" value={selectedTemplateId} options={templateOptions}
@@ -331,7 +330,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
                 setName(event.target.value);
                 setNameEdited(true);
                 setNameError(false);
-              }} maxLength={180} required={dialog.kind === 'new'} aria-invalid={nameError || undefined}
+              }} maxLength={180} aria-required={dialog.kind === 'new' || undefined} aria-invalid={nameError || undefined}
                 aria-describedby={nameError ? formId + '-name-error' : undefined} />
               {nameError && <FieldError id={formId + '-name-error'}>Escribe el nombre del documento.</FieldError>}
             </Field>}
@@ -342,8 +341,10 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
                 onChange={setFolderId} container={container} />
             </Field>}
             {selectedTemplateId !== undefined && <>
-              <ProjectChoice projects={context.activeProjects} value={projectId} onChange={setProjectId}
-                container={dialogElement ?? container} />
+              <div ref={setDialogElement}>
+                <ProjectChoice projects={context.activeProjects} value={projectId} onChange={setProjectId}
+                  container={dialogElement ?? container} />
+              </div>
               <Field>
                 <FieldLabel htmlFor={formId + '-contact'}>Cliente o contacto</FieldLabel>
                 <Choice id={formId + '-contact'} label="Cliente o contacto" value={contactId}
@@ -352,11 +353,7 @@ export function DocumentLibrary({ context, container }: { context: Context; cont
               </Field>
             </>}
             {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
-            <DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Cancelar</Button>
-              <Button type="submit" disabled={busy}>{dialog.kind === 'new' ? 'Abrir editor' : 'Guardar'}</Button></DialogFooter>
-          </form>
-        </DialogContent>}
-      </Dialog>
+      </RelaySheet>}
     </Frame>
   );
 }

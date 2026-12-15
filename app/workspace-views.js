@@ -12,7 +12,7 @@ var ModernoWorkspaceViews=(()=>{
  const weekdays=[0,6], fridaySaturday=[5,6];
  const screens=new Map();
  const teamAvatars=new Map();
- let owner='', assets, failed=false, popups=null;
+ let owner='', assets, failed=false, popups=null, taskProject=null;
  const identity=()=>JSON.stringify([typeof ESTUDIO_ID==='undefined'?'':ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const active=view=>!_accessLoading&&state.view===view&&
   ['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&
@@ -74,6 +74,42 @@ var ModernoWorkspaceViews=(()=>{
    return resolved.get(key);
   };
  }
+ function closeTaskProject(entry=taskProject){
+  if(!entry||taskProject!==entry)return;
+  taskProject=null;
+  entry.component?.unmount();
+  entry.host.remove();
+ }
+ function pickTaskProject(column, projects, scope){
+  if(taskProject)return;
+  const mount=window.ModernoProfileComponent?.mountTaskProjectSheet;
+  if(!mount){wsNewTask(column,projects);return;}
+  const entry={host:document.createElement('div'),component:null};
+  taskProject=entry;
+  entry.host.className='workspace-task-project-host';
+  entry.host.dataset.reuiModalOpen='';
+  document.body.append(entry.host);
+  const valid=()=>taskProject===entry&&active('workspace')&&identity()===scope;
+  const recover=()=>queueMicrotask(()=>{
+   if(!valid())return;
+   closeTaskProject(entry);
+   wsNewTask(column,scopedProjects());
+  });
+  try{
+   entry.component=mount(entry.host,recover);
+   entry.component.update({
+    projects:projects.map(({id,num,name})=>({value:String(id),label:[num,name].filter(Boolean).join(' · ')})),
+    onClose:()=>closeTaskProject(entry),
+    onContinue:id=>{
+     if(!valid())return;
+     const project=scopedProjects().find(item=>String(item.id)===id);
+     if(!project)return;
+     closeTaskProject(entry);
+     taskModal(project.id,-1,column);
+    },
+   });
+  }catch(error){recover(error);}
+ }
  function board(scope){
   const columns=new Set(KCOLS.map(([name])=>name)), map=new Map(), tasks=[];
   const photoFor=assigneePhotos();
@@ -103,7 +139,7 @@ var ModernoWorkspaceViews=(()=>{
    onNew:guarded('workspace',scope,column=>{
     const projects=scopedProjects();
     if(!columns.has(column))return;
-    if(projects.length)wsNewTask(column,projects);
+    if(projects.length)pickTaskProject(column,projects,scope);
     else toast('Crea un proyecto para añadir tareas.');
    }),
    onMove:guarded('workspace',scope,(id,column)=>{
@@ -227,8 +263,8 @@ var ModernoWorkspaceViews=(()=>{
  }
  function load(){
   assets??=Promise.all([
-   ['link','href','/brand/reui-workspace.css?v=2087'],
-   ['script','src','/reui-workspace.js?v=2087'],
+   ['link','href','/brand/reui-workspace.css?v=2101'],
+   ['script','src','/reui-workspace.js?v=2101'],
   ].map(([tag,attr,url])=>new Promise((resolve,reject)=>{
    const element=document.createElement(tag);
    if(tag==='link')element.rel='stylesheet';
@@ -258,6 +294,7 @@ var ModernoWorkspaceViews=(()=>{
  function refresh(){
   try{
    const scope=identity(), view=state.view, slot=document.querySelector(selector);
+   if(taskProject&&(scope!==owner||!active('workspace')))closeTaskProject();
    if(scope!==owner){
     for(const key of screens.keys())clear(key);
     teamAvatars.clear();

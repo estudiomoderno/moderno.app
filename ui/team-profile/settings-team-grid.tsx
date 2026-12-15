@@ -3,6 +3,7 @@ import { useTable, type ColumnDef, type PaginationState, type SortingState } fro
 import { CircleAlertIcon, FilterIcon, MailXIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SearchIcon, ShieldCheckIcon, Trash2Icon, UserPlusIcon, UserRoundXIcon, XIcon } from 'lucide-react'
 import { accountTeamLayouts } from './licensed/account-team-layouts'
 import { SettingRow } from './licensed/account-team-setting-row'
+import { RelaySheet, RelaySheetRow } from './licensed/relay-sheet'
 import { Alert, AlertDescription } from './vendor/reui/alert'
 import { Avatar, AvatarFallback } from './vendor/reui/avatar'
 import { Badge } from './vendor/reui/badge'
@@ -13,9 +14,8 @@ import { DataGridColumnHeader } from './vendor/reui/data-grid/data-grid-column-h
 import { DataGridPagination } from './vendor/reui/data-grid/data-grid-pagination'
 import { DataGridScrollArea } from './vendor/reui/data-grid/data-grid-scroll-area'
 import { DataGridTable } from './vendor/reui/data-grid/data-grid-table'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './vendor/reui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './vendor/reui/dropdown-menu'
-import { Field, FieldGroup, FieldLabel } from './vendor/reui/field'
+import { FieldGroup } from './vendor/reui/field'
 import { Frame, FrameDescription, FrameFooter, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame'
 import { Input } from './vendor/reui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from './vendor/reui/input-group'
@@ -24,27 +24,31 @@ import { Popover, PopoverContent, PopoverTrigger } from './vendor/reui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './vendor/reui/select'
 import { Separator } from './vendor/reui/separator'
 
-type Member = { id: string; name: string; email: string; role: string; protected: boolean }
+type Member = { id: string; name: string; email: string; role: string; roleId: string; protected: boolean }
 type Invitation = { id: string; email: string; role: string }
-type Role = { id: string; name: string; description: string }
+type Role = { id: string; name: string; description: string; profile: string; revision: number }
+type Profile = { id: string; name: string; description: string }
+type TeamForm = { mode: 'invite' } | { mode: 'role'; role?: Role } | { mode: 'assignment'; member: Member }
 
 export type TeamSnapshot = {
   loaded: boolean
   loading: boolean
   busy: boolean
   error: string
+  scope: string
   members: Member[]
   invitations: Invitation[]
   roles: Role[]
+  profiles: Profile[]
   defaultRole: string
 }
 
 export type TeamActions = {
   reload: () => void
   invite: (email: string, role: string) => boolean | Promise<boolean>
-  editRole: (id: string | null) => void
+  saveRole: (id: string | null, revision: number | null, name: string, profile: string) => boolean | Promise<boolean>
   removeRole: (id: string) => void
-  assign: (id: string) => void
+  saveAssignment: (memberId: string, roleId: string) => boolean | Promise<boolean>
   remove: (id: string) => void
   cancelInvite: (id: string) => void
 }
@@ -74,8 +78,8 @@ function TeamPerson({ row }: { row: TeamRow }) {
   </div>
 }
 
-function TeamRowActions({ row, actions, busy, container }: {
-  row: TeamRow; actions: TeamActions; busy: boolean; container?: HTMLElement
+function TeamRowActions({ row, actions, busy, container, assign }: {
+  row: TeamRow; actions: TeamActions; busy: boolean; container?: HTMLElement; assign: (member: Member) => void
 }) {
   if (row.protected) return null
   return <DropdownMenu>
@@ -85,7 +89,7 @@ function TeamRowActions({ row, actions, busy, container }: {
       {row.status === 'Invitación pendiente' ?
         <DropdownMenuItem variant="destructive" onClick={() => actions.cancelInvite(row.id)}><MailXIcon aria-hidden="true" /> Cancelar invitación</DropdownMenuItem> :
         <>
-          <DropdownMenuItem onClick={() => actions.assign(row.id)}><ShieldCheckIcon aria-hidden="true" /> Cambiar rol</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => assign(row)}><ShieldCheckIcon aria-hidden="true" /> Cambiar rol</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => actions.remove(row.id)}><UserRoundXIcon aria-hidden="true" /> Retirar acceso</DropdownMenuItem>
         </>}
@@ -93,74 +97,72 @@ function TeamRowActions({ row, actions, busy, container }: {
   </DropdownMenu>
 }
 
-function InviteTeam({ team, actions, container }: { team: TeamSnapshot; actions: TeamActions; container?: HTMLElement }) {
-  const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState(team.defaultRole)
+function TeamEditor({ editor, team, actions, container, close }: {
+  editor: TeamForm; team: TeamSnapshot; actions: TeamActions; container?: HTMLElement; close: () => void
+}) {
+  const { mode } = editor
+  const role = editor.mode === 'role' ? editor.role : undefined
+  const member = editor.mode === 'assignment' ? editor.member : undefined
+  const [text, setText] = useState(role?.name ?? '')
+  const [selection, setSelection] = useState(() => {
+    if (mode === 'role') return role?.profile ?? team.profiles[0]?.id ?? ''
+    if (mode === 'invite') return team.defaultRole
+    return member?.roleId || team.roles[0]?.id || ''
+  })
   const [submitted, setSubmitted] = useState(false)
-  const roles = [...team.roles, { id: 'admin', name: 'Administrador' }]
+  const options = mode === 'role' ? team.profiles.map(profile => ({ id: profile.id, name: profile.name + ' — ' + profile.description })) :
+    mode === 'invite' ? [...team.roles, { id: 'admin', name: 'Administrador' }] : team.roles
+  const title = mode === 'invite' ? 'Invitar al equipo' : mode === 'assignment' ? 'Cambiar rol' : role ? 'Editar rol' : 'Crear rol'
+  const description = mode === 'invite' ? 'El correo se envía al pulsar Invitar.' :
+    member ? member.name + ' · ' + member.email : 'Los cambios de permisos se aplican a todas las personas que tengan este rol.'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
-    if (await actions.invite(email, role)) setOpen(false)
+    const saved = mode === 'invite' ? await actions.invite(text, selection) :
+      member ? await actions.saveAssignment(member.id, selection) :
+        await actions.saveRole(role?.id ?? null, role?.revision ?? null, text, selection)
+    if (saved) close()
   }
-  return <Dialog open={open} onOpenChange={next => {
-    if (!next && team.busy) return
-    if (next) { setEmail(''); setRole(team.defaultRole); setSubmitted(false) }
-    setOpen(next)
-  }}>
-    <DialogTrigger render={<Button type="button" disabled={!team.loaded || team.busy} />}>
-      <UserPlusIcon aria-hidden="true" /> Invitar al equipo
-    </DialogTrigger>
-    <DialogContent container={container} showCloseButton={!team.busy}>
-      <DialogHeader>
-        <DialogTitle>Invitar al equipo</DialogTitle>
-        <DialogDescription>El correo se envía al pulsar Invitar.</DialogDescription>
-      </DialogHeader>
-      <form className="space-y-4" onSubmit={submit}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="team-email">Correo electrónico</FieldLabel>
-            <Input id="team-email" type="email" autoComplete="off" required disabled={team.busy}
-              value={email} onChange={event => setEmail(event.currentTarget.value)} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="team-role">Rol</FieldLabel>
-            <Select value={role} items={roles.map(item => ({ value: item.id, label: item.name }))}
-              disabled={team.busy} onValueChange={next => { if (next) setRole(next) }}>
-              <SelectTrigger id="team-role" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent container={container}>
-                {roles.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Field>
-        </FieldGroup>
-        {submitted && team.error && <Alert variant="destructive" role="alert">
-          <CircleAlertIcon aria-hidden="true" /><AlertDescription>{team.error}</AlertDescription>
-        </Alert>}
-        <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" disabled={team.busy} />}>Cancelar</DialogClose>
-          <Button type="submit" disabled={team.busy}>Invitar</Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-  </Dialog>
+  return <RelaySheet title={title} description={description} formId="team-settings-editor"
+    container={container} onClose={close} onSubmit={submit} busy={team.busy}
+    disabled={(mode !== 'assignment' && !text.trim()) || !options.some(option => option.id === selection)}
+    submitLabel={mode === 'invite' ? 'Invitar' : 'Guardar cambios'} fullScreenMobile>
+    <FieldGroup>
+      {mode !== 'assignment' && <RelaySheetRow title={mode === 'invite' ? 'Correo electrónico' : 'Nombre del rol'} htmlFor="team-editor-text">
+        <Input id="team-editor-text" type={mode === 'invite' ? 'email' : 'text'} autoComplete="off"
+          maxLength={mode === 'role' ? 80 : undefined} required disabled={team.busy}
+          value={text} onChange={event => setText(event.currentTarget.value)} />
+      </RelaySheetRow>}
+      <RelaySheetRow title={mode === 'role' ? 'Permisos' : 'Rol'} htmlFor="team-editor-selection">
+        <Select value={selection} items={options.map(item => ({value: item.id, label: item.name}))}
+          disabled={team.busy} onValueChange={next => { if (next) setSelection(next) }}>
+          <SelectTrigger id="team-editor-selection" className="w-full min-w-0 [&_[data-slot=select-value]]:truncate"><SelectValue /></SelectTrigger>
+          <SelectContent container={container}>
+            {options.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </RelaySheetRow>
+      {submitted && team.error && <Alert variant="destructive" role="alert">
+        <CircleAlertIcon aria-hidden="true" /><AlertDescription>{team.error}</AlertDescription>
+      </Alert>}
+    </FieldGroup>
+  </RelaySheet>
 }
 
-function TeamRoles({ roles, busy, actions }: { roles: Role[]; busy: boolean; actions: TeamActions }) {
+function TeamRoles({ roles, busy, actions, edit }: { roles: Role[]; busy: boolean; actions: TeamActions; edit: (role?: Role) => void }) {
   return <Frame spacing="sm">
     <FrameHeader className={layout.header}>
       <div className={layout.headerText}>
         <FrameTitle role="heading" aria-level={2}>Roles y permisos</FrameTitle>
         <FrameDescription>Crea roles con los perfiles de acceso disponibles.</FrameDescription>
       </div>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => actions.editRole(null)}><PlusIcon aria-hidden="true" /> Crear rol</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => edit()}><PlusIcon aria-hidden="true" /> Crear rol</Button>
     </FrameHeader>
     <FramePanel className={workspace.panel}>
       <FieldGroup className={workspace.fields}>
         {roles.map((role, index) => <SettingRow key={role.id} title={role.name} description={role.description} last={index === roles.length - 1}>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.editRole(role.id)} aria-label={'Editar rol ' + role.name}>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => edit(role)} aria-label={'Editar rol ' + role.name}>
               <PencilIcon aria-hidden="true" /> Editar
             </Button>
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => actions.removeRole(role.id)} aria-label={'Eliminar rol ' + role.name}>
@@ -179,9 +181,12 @@ export function SettingsTeamGrid({ team, actions, container }: { team: TeamSnaps
   const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }])
   const [search, setSearch] = useState('')
   const [selectedStatuses, setStatuses] = useState<Status[]>([])
+  const [editor, setEditor] = useState<(TeamForm & { scope: string }) | null>(null)
+  const editing = editor && editor.scope === team.scope ? editor : null
+  const openEditor = (form: TeamForm) => setEditor({ ...form, scope: team.scope })
   const rows = useMemo<TeamRow[]>(() => [
     ...team.members.map(member => ({ ...member, status: 'Activo' as const })),
-    ...team.invitations.map(invite => ({ ...invite, name: invite.email, protected: false, status: 'Invitación pendiente' as const })),
+    ...team.invitations.map(invite => ({ ...invite, name: invite.email, roleId: '', protected: false, status: 'Invitación pendiente' as const })),
   ], [team.members, team.invitations])
   const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es')
   const query = normalize(search.trim())
@@ -202,8 +207,9 @@ export function SettingsTeamGrid({ team, actions, container }: { team: TeamSnaps
       header: ({ column }) => <DataGridColumnHeader column={column} />, meta: { headerTitle: 'Estado' },
       cell: ({ row }) => <TeamStatus status={row.original.status} /> },
     { id: 'actions', size: 50, enableSorting: false,
-      cell: ({ row }) => <TeamRowActions row={row.original} actions={actions} busy={team.busy} container={container} /> },
-  ], [actions, team.busy, container])
+      cell: ({ row }) => <TeamRowActions row={row.original} actions={actions} busy={team.busy} container={container}
+        assign={member => setEditor({mode: 'assignment', member, scope: team.scope})} /> },
+  ], [actions, team.busy, team.scope, container])
   const pageCount = Math.ceil(filtered.length / pagination.pageSize)
   const table = useTable({ features: dataGridFeatures, columns, data: filtered, pageCount,
     getRowId: row => row.status + ':' + row.id,
@@ -211,7 +217,7 @@ export function SettingsTeamGrid({ team, actions, container }: { team: TeamSnaps
     onPaginationChange: setPagination, onSortingChange: setSorting })
 
   return <div className={workspace.wrapper} data-account-view="equipo">
-    {team.error && <Alert variant="destructive" role="alert">
+    {team.error && !editing && <Alert variant="destructive" role="alert">
       <CircleAlertIcon aria-hidden="true" /><AlertDescription>{team.error}</AlertDescription>
       <Button type="button" variant="outline" size="sm" disabled={team.busy || team.loading} onClick={actions.reload}>Volver a cargar</Button>
     </Alert>}
@@ -229,7 +235,9 @@ export function SettingsTeamGrid({ team, actions, container }: { team: TeamSnaps
             <FrameTitle id="team-heading" className={layout.title} role="heading" aria-level={2}>Personas</FrameTitle>
             <FrameDescription className={layout.description}>Gestiona quién tiene acceso al estudio.</FrameDescription>
           </div>
-          <InviteTeam team={team} actions={actions} container={container} />
+          <Button type="button" disabled={!team.loaded || team.busy} onClick={() => openEditor({mode: 'invite'})}>
+            <UserPlusIcon aria-hidden="true" /> Invitar al equipo
+          </Button>
         </FrameHeader>
         <FramePanel className={layout.panel}>
           <div className={layout.toolbarWrapper}>
@@ -268,6 +276,7 @@ export function SettingsTeamGrid({ team, actions, container }: { team: TeamSnaps
         <FrameFooter><DataGridPagination /></FrameFooter>
       </Frame>
     </DataGrid>
-    {team.loaded && <TeamRoles roles={team.roles} busy={team.busy} actions={actions} />}
+    {team.loaded && <TeamRoles roles={team.roles} busy={team.busy} actions={actions} edit={role => openEditor({mode: 'role', role})} />}
+    {editing && <TeamEditor editor={editing} team={team} actions={actions} container={container} close={() => setEditor(null)} />}
   </div>
 }

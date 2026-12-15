@@ -1,12 +1,14 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { CircleAlertIcon, FileIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react'
+import { CircleAlertIcon, DownloadIcon, FileIcon, MaximizeIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react'
 import { RelaySheet } from './licensed/relay-sheet'
+import { productDialog2Body } from './licensed/project-shopping-form/layout'
 import { Alert, AlertDescription } from './vendor/reui/alert'
 import { Attachment, AttachmentAction, AttachmentActions, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from './vendor/reui/attachment'
 import { Autocomplete, AutocompleteContent, AutocompleteEmpty, AutocompleteInput, AutocompleteItem, AutocompleteList } from './vendor/reui/autocomplete'
 import { Button } from './vendor/reui/button'
 import { BudgetDateSelector } from './vendor/reui/c-date-selector-2'
 import { Checkbox } from './vendor/reui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './vendor/reui/dialog'
 import { Field, FieldDescription, FieldLabel } from './vendor/reui/field'
 import { Input } from './vendor/reui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './vendor/reui/select'
@@ -18,6 +20,7 @@ type Reading = { fields: Partial<ExpenseFields>; message: string }
 type Breakdown = { base: number; vatAmount: number; retentionAmount: number; total: number } | null
 type Props = {
   container: HTMLElement; visible: boolean; initial: ExpenseFields; suppliers: string[]; brands: Option[]; projects: Option[];
+  title: string; existingAttachment: { name: string; size?: number } | null;
   retentionLabel: string; currency: string; canCreateSupplier: boolean; besideSecretary: boolean;
   validateFile: (file: File) => string | undefined; finalFocus: HTMLElement | null;
   format: (value: number) => string; breakdown: (fields: ExpenseFields) => Breakdown;
@@ -25,11 +28,43 @@ type Props = {
   onNewSupplier: (select: (supplier: string) => void) => void;
   onSave: (fields: ExpenseFields, file: File | null) => Promise<void>;
 }
+type ImagePreview = {
+  imagePreview: true; container: HTMLElement; title: string; name: string; source: string; summary: string; finalFocus: HTMLElement | null;
+  onClose: () => void; onExpand: () => void; onDownload: () => void; onRemove: () => void;
+}
 
 const recurrence = [{ value: 'none', label: 'No' }, { value: 'mensual', label: 'Mensual' }, { value: 'anual', label: 'Anual' }]
 const statuses = [{ value: 'pend', label: 'Pendiente' }, { value: 'cobr', label: 'Pagado' }]
 
-export function ExpenseSheet({ visible, initial, suppliers, brands, projects, currency, retentionLabel, container,
+export function ExpenseSheet(props: Props | ImagePreview) {
+  return 'imagePreview' in props ? <ExpenseImageDialog {...props} /> : <ExpenseEditor {...props} />
+}
+
+function ExpenseImageDialog({ container, title, name, source, summary, finalFocus, onClose, onExpand, onDownload, onRemove }: ImagePreview) {
+  const [unavailable, setUnavailable] = useState(false)
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent container={container} finalFocus={() => finalFocus}
+      className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-xl">
+      <DialogHeader>
+        <DialogTitle className="break-words pr-8 leading-normal">{title}</DialogTitle>
+        <DialogDescription>{summary}</DialogDescription>
+      </DialogHeader>
+      <div className={`${productDialog2Body} min-h-0 space-y-3`}>
+        <p className="text-muted-foreground break-words">{name}</p>
+        {unavailable ? <Alert variant="destructive"><CircleAlertIcon aria-hidden="true" /><AlertDescription>No se pudo cargar la imagen.</AlertDescription></Alert>
+          : <img src={source} alt={name} onError={() => setUnavailable(true)} className="mx-auto block max-h-[48dvh] w-full rounded-md object-contain" />}
+      </div>
+      <DialogFooter className="flex-wrap">
+        <Button type="button" variant="outline" onClick={onExpand}><MaximizeIcon aria-hidden="true" /> Pantalla completa</Button>
+        <Button type="button" variant="outline" onClick={onDownload}><DownloadIcon aria-hidden="true" /> Descargar</Button>
+        <Button type="button" variant="destructive" onClick={onRemove}>Quitar archivo</Button>
+        <Button type="button" onClick={onClose}>Cerrar</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+}
+
+function ExpenseEditor({ visible, initial, title, existingAttachment, suppliers, brands, projects, currency, retentionLabel, container,
   validateFile, finalFocus, canCreateSupplier, besideSecretary, readFile, format, breakdown, onClose, onNewSupplier, onSave }: Props) {
   const formId = useId()
   const [values, setValues] = useState(initial)
@@ -104,7 +139,7 @@ export function ExpenseSheet({ visible, initial, suppliers, brands, projects, cu
   }
   if (!visible) return null
   const totals = breakdown(values)
-  return <RelaySheet title="Nuevo gasto" formId={formId} container={container} fullScreenMobile finalFocus={() => finalFocus}
+  return <RelaySheet title={title} formId={formId} container={container} fullScreenMobile finalFocus={() => finalFocus}
     className={besideSecretary ? "lg:right-[calc(var(--secretary-width)+2.5rem)]" : undefined}
     busy={busy} disabled={reading} submitLabel="Guardar gasto" onClose={onClose} onSubmit={submit}>
     {(error || errors.length > 0) && <Alert variant="destructive"><CircleAlertIcon aria-hidden="true" />
@@ -118,10 +153,16 @@ export function ExpenseSheet({ visible, initial, suppliers, brands, projects, cu
         onDrop={disabled ? event => event.preventDefault() : upload.handleDrop}>
         <input {...upload.getInputProps()} className="sr-only" tabIndex={-1} aria-label="Factura o justificante" disabled={disabled} />
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={upload.openFileDialog}>
-          <PaperclipIcon aria-hidden="true" />{files.length ? 'Cambiar archivo' : 'Seleccionar archivo'}
+          <PaperclipIcon aria-hidden="true" />{files.length || existingAttachment ? 'Cambiar archivo' : 'Seleccionar archivo'}
         </Button>
         <span className="text-muted-foreground text-xs">PDF o imagen. También puedes arrastrar el archivo.</span>
       </div>
+      {!files.length && existingAttachment && <Attachment size="sm" state="done">
+        <AttachmentMedia variant="icon"><FileIcon aria-hidden="true" /></AttachmentMedia>
+        <AttachmentContent><AttachmentTitle>{existingAttachment.name}</AttachmentTitle>
+          {typeof existingAttachment.size === 'number' && <AttachmentDescription>{formatBytes(existingAttachment.size)}</AttachmentDescription>}
+        </AttachmentContent>
+      </Attachment>}
       {files.map(item => <Attachment key={item.id} size="sm" state={reading ? 'processing' : 'done'}>
         <AttachmentMedia variant={item.preview ? 'image' : 'icon'}>{item.preview ? <img src={item.preview} alt="" /> : <FileIcon />}</AttachmentMedia>
         <AttachmentContent><AttachmentTitle>{item.file.name}</AttachmentTitle><AttachmentDescription>{formatBytes(item.file.size)}</AttachmentDescription></AttachmentContent>

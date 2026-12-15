@@ -11,7 +11,7 @@ import {Input} from "./vendor/reui/input"
 import {InputGroup,InputGroupAddon,InputGroupInput} from "./vendor/reui/input-group"
 import {Textarea} from "./vendor/reui/textarea"
 import {Frame,FrameDescription,FrameFooter,FrameHeader,FramePanel,FrameTitle} from "./vendor/reui/frame"
-import {Sheet,SheetClose,SheetContent,SheetDescription,SheetFooter,SheetHeader,SheetTitle} from "./vendor/reui/sheet"
+import { RelaySheet } from "./licensed/relay-sheet"
 import {DataGrid,DataGridContainer,dataGridFeatures,type DataGridFeatures} from "./vendor/reui/data-grid/data-grid"
 import {DataGridScrollArea} from "./vendor/reui/data-grid/data-grid-scroll-area"
 import {DataGridTable,DataGridTableRowExpand,DataGridTableRowSelect} from "./vendor/reui/data-grid/data-grid-table"
@@ -83,6 +83,7 @@ function CatalogDetails({item,format,cleanNotes}:{item:Item;format:(price:number
 function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
   editor:Editor|null;rows:Item[];container:HTMLElement;cleanNotes:Props["cleanNotes"];onClose:()=>void;onSave:Props["onSave"]
 }) {
+  if(!editor)return null
   const item=editor?.item
   const editingId=editor?.duplicate?null:item?.id??null
   const suggestions=[...new Set(rows.map(row=>row.cat).filter(Boolean))]
@@ -98,14 +99,9 @@ function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
     }
     if(onSave(editingId,changes,item))onClose()
   }
-  return <Sheet open={editor!==null} onOpenChange={open=>{if(!open)onClose()}}>
-    <SheetContent side="right" container={container} showCloseButton={false} className="catalog-edit-sheet">
-      <SheetHeader>
-        <SheetTitle>{editor?.duplicate?"Duplicar partida":item?"Editar partida":"Nueva partida"}</SheetTitle>
-        <SheetDescription>Los cambios se aplican al guardar la partida.</SheetDescription>
-      </SheetHeader>
-      {editor&&<form key={String(item?.id??"new")} onSubmit={save} className="flex min-h-0 flex-1 flex-col">
-        <div className="grid gap-3 overflow-y-auto p-4">
+  return <RelaySheet key={String(item?.id??"new")} container={container} formId="service-catalog-editor" title={editor.duplicate?"Duplicar partida":item?"Editar partida":"Nueva partida"}
+    description="Los cambios se aplican al guardar la partida." onClose={onClose} onSubmit={save} submitLabel="Guardar partida" fullScreenMobile>
+        <div className="grid gap-3 px-5 pt-4 sm:px-6">
           <label className="grid gap-1 text-sm">Código<Input name="code" required={editingId==null} defaultValue={editor.duplicate?"":item?.code} /></label>
           <label className="grid gap-1 text-sm">Nombre de la partida<Input name="name" required defaultValue={item?.name} /></label>
           <label className="grid gap-1 text-sm">Capítulo<Input name="cat" required list="catalog-chapter-options" defaultValue={item?.cat} /></label>
@@ -121,13 +117,7 @@ function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
           <label className="grid gap-1 text-sm">Descripción breve<Textarea name="desc" defaultValue={item?.desc} /></label>
           <label className="grid gap-1 text-sm">Notas y observaciones<Textarea name="notes" defaultValue={cleanNotes(item?.notes)??""} /></label>
         </div>
-        <SheetFooter className="flex-row justify-end">
-          <SheetClose render={<Button type="button" variant="outline" />}>Cancelar</SheetClose>
-          <Button type="submit">Guardar partida</Button>
-        </SheetFooter>
-      </form>}
-    </SheetContent>
-  </Sheet>
+  </RelaySheet>
 }
 
 export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchive,container}:Props) {

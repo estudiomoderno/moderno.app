@@ -4,8 +4,9 @@ import { useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import {
   ArrowDownToLineIcon, ArrowLeftIcon, EyeIcon, FileTextIcon, ImageIcon, ListTreeIcon, PrinterIcon,
   PencilLineIcon,
-  SaveIcon, Settings2Icon, Share2Icon, TableIcon,
+  SaveIcon, Settings2Icon, Share2Icon, TableIcon, Trash2Icon,
 } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from '../../vendor/reui/alert-dialog';
 import { Badge } from '../../vendor/reui/badge';
 import { Button } from '../../vendor/reui/button';
 import { Checkbox } from '../../vendor/reui/checkbox';
@@ -419,15 +420,19 @@ export function OfficeEditor({ initial, context, container, newFromTemplate, onC
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <Dialog open={deleteTable} onOpenChange={setDeleteTable}>
-          <DialogContent container={container}>
-            <DialogHeader><DialogTitle>¿Eliminar la tabla?</DialogTitle><DialogDescription>Se eliminarán todas sus filas y columnas del documento.</DialogDescription></DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDeleteTable(false)}>Cancelar</Button>
-              <Button onClick={() => { setDeleteTable(false); editor?.chain().focus().deleteTable().run(); }}>Eliminar tabla</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <AlertDialog open={deleteTable} onOpenChange={setDeleteTable}>
+          <AlertDialogContent size="sm" container={container} finalFocus={false}>
+            <AlertDialogHeader>
+              <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive"><Trash2Icon aria-hidden="true" /></AlertDialogMedia>
+              <AlertDialogTitle>¿Eliminar la tabla?</AlertDialogTitle>
+              <AlertDialogDescription>Se eliminarán todas sus filas y columnas del documento.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel variant="ghost">Cancelar</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => { setDeleteTable(false); editor?.chain().focus().deleteTable().run(); }}>Eliminar tabla</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </TooltipProvider>
     </EditorPortals.Provider>
   );

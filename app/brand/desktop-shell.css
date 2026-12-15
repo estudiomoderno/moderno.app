@@ -28,6 +28,11 @@
   left:var(--shell-content-center,50%);
   max-width:calc(var(--shell-content-width,100vw) - 24px)
  }
+ [data-shared-surface] {display:block;min-width:0}
+ .reui-confirm-host {position:relative;z-index:10000;display:block;width:0;height:0}
+ #overlay.reui-confirm-overlay {background:transparent;backdrop-filter:none}
+ #modalBox.reui-confirm-fallback {visibility:hidden;pointer-events:none}
+ body:has([data-reui-modal-open],#overlay.open,dialog[open]) #moderno-secretario-corner {display:none}
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  .reui-workspace-ui {font-family:"Geist Variable",sans-serif}
  .reui-workspace-ui :is(input,textarea)[data-slot]:focus:not([aria-invalid="true"]) {outline:none;box-shadow:none}

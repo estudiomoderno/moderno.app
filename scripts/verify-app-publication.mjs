@@ -16,6 +16,7 @@ files.push('catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css','pr
 files.push('router.js','retire-project-trial.js','office-documents.js','brand/office-documents/index.js','brand/office-documents/style.css');
 files.push('brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt','reui-app-shell.js','brand/reui-app-shell.css');
 files.push('workspace-views.js','reui-workspace.js','brand/reui-workspace.css');
+files.push('reui-shared-surfaces.js','brand/controlled-surfaces.css');
 files.push('studio-password.js','studio-onboarding.js','reui-onboarding.js','brand/reui-onboarding.css',
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'));
 files.push('brand/tasks-identity.css','brand/app-identity.css');

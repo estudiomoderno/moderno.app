@@ -167,3 +167,10 @@ body.project-studio-active #project-tab-panel.studio-panel-drive{margin:0;paddin
 
 body.project-studio-active #project-tab-panel.studio-panel-finance-chat{margin:0;padding:0!important}
 .project-finance-chat-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
+[data-presentation-target]{display:block;min-width:0}
+.presentation-workspace{display:grid;grid-template-columns:66px minmax(0,1fr);gap:12px;align-items:start}
+.presentation-workspace[data-presentation-comments]{grid-template-columns:66px minmax(0,1fr) minmax(190px,250px)}
+@media(max-width:1024px){
+ .presentation-workspace[data-presentation-comments]{grid-template-columns:66px minmax(0,1fr)}
+ .presentation-workspace .presentation-comments{grid-column:1/-1}
+}

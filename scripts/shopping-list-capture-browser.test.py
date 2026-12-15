@@ -153,7 +153,7 @@ def expect_visible_image(cover):
 
 def check_list_capture(page, origin, device, release_image):
     touch = device == "ipad"
-    page.wait_for_function("!!window.ModernoProjectStudio && !!window.ModernoProfileComponent")
+    page.wait_for_function("!!window.ModernoProjectStudio && !!window.ModernoProjectShopping && !!window.ModernoProfileComponent", timeout=45000)
     page.evaluate(PROJECT_FIXTURE)
     page.evaluate(FILE_FIXTURE)
     page.evaluate("""() => {
@@ -197,11 +197,26 @@ def check_list_capture(page, origin, device, release_image):
     activate(detail.get_by_role("button", name="Volver a listas", exact=True), touch)
     expect(index.locator(".dl-card")).to_have_count(4)
 
-    activate(index.get_by_role("button", name="Nueva lista", exact=True), touch)
-    creator = page.locator("#modalBox")
+    new_list_button = index.get_by_role("button", name="Nueva lista", exact=True)
+    creator = page.get_by_role("dialog", name="Nueva lista", exact=True)
+    assistant = page.locator("#moderno-secretario-corner")
+    expect(assistant).to_be_visible()
+    if not touch:
+        new_list_button.press("Enter")
+        expect(creator).to_be_visible()
+        creator.get_by_role("button", name="Cancelar", exact=True).click()
+        expect(creator).not_to_be_visible()
+        expect(new_list_button).to_be_focused()
+        expect(index.locator(".dl-card")).to_have_count(4)
+    activate(new_list_button, touch)
+    expect(creator).to_have_attribute("data-side", "right")
+    expect(assistant).to_be_hidden()
+    screenshot(page, "nueva-lista-lateral", device)
     creator.locator("#nrName").fill("Iluminación")
+    activate(creator.get_by_role("button", name="Icono bulb", exact=True), touch)
     activate(creator.get_by_role("button", name="Crear", exact=True), touch)
     expect(detail.get_by_role("button", name="Cambiar lista: Iluminación", exact=True)).to_be_visible()
+    expect(assistant).to_be_visible()
     assert page.evaluate("!fixtureCloud()[0].rooms.some(room => room.name === 'Iluminación')")
 
     capture = page.get_by_role("dialog", name="Añadir producto desde URL", exact=True)
@@ -235,7 +250,7 @@ def check_list_capture(page, origin, device, release_image):
     expect(detail.get_by_text("Lámpara revisada ficticia", exact=True)).to_be_visible()
     assert page.evaluate("""() => {
       const room = fixtureCloud()[0].rooms.filter(r => r.name === 'Iluminación');
-      return room.length === 1 && room[0].sections[0].items.length === 1 && fixtureCaptureWrites.length === 3 &&
+      return room.length === 1 && room[0].icon === 'bulb' && room[0].sections[0].items.length === 1 && fixtureCaptureWrites.length === 3 &&
         new Set(fixtureCaptureWrites.map(write => write.args.p_id)).size === 1;
     }""")
 
@@ -245,8 +260,8 @@ def check_list_capture(page, origin, device, release_image):
     expect_visible_image(cover_state(new_list, "ready"))
     assert page.evaluate("""() => JSON.parse(localStorage.getItem(LS_KEY)).state.projects[0].rooms
       .find(room => room.name === 'Iluminación').sections[0].items.length === 1""")
-    page.reload(wait_until="load")
-    page.wait_for_function("!!window.ModernoProjectStudio && !!window.ModernoProfileComponent")
+    page.reload(wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_function("!!window.ModernoProjectStudio && !!window.ModernoProjectShopping && !!window.ModernoProfileComponent")
     page.evaluate(FILE_FIXTURE)
     page.evaluate("""() => {
       if (!state.projects.some(p => p.id === 9001 && p.rooms.some(r => r.name === 'Iluminación'))) {
@@ -263,14 +278,20 @@ def check_list_capture(page, origin, device, release_image):
     expect(page.locator("#moderno-action-toasts").get_by_text("No se pudo abrir el archivo.", exact=False)).not_to_be_visible(timeout=10000)
     screenshot(page, "indice-recargado", device)
 
+    page.evaluate("delete state.projects[0].rooms.find(room => room.name === 'Dormitorio ficticio').sections[0].id")
     page.evaluate(CLIPPER_FIXTURE, {"source": CLIPPER_SOURCE, "origin": origin})
-    page.evaluate("fixtureFailure = null")
+    page.evaluate("fixtureFailure = null; fixtureLegacyCapture = true")
     activate(bed.get_by_role("button", name="Abrir Dormitorio ficticio", exact=True), touch)
     activate(detail.get_by_role("button", name="Capturar producto", exact=True), touch)
     expect(capture).to_be_visible()
     link.fill("https://tienda.example.invalid/aplique")
     activate(capture.get_by_role("button", name="Obtener datos", exact=True), touch)
     expect(product).to_have_value("Aplique de muestra")
+    assert page.evaluate("""() => {
+      const request = fixtureCaptureRequests.find(request => request.action === 'capture');
+      const room = fixtureCloud()[0].rooms.find(room => room.name === 'Dormitorio ficticio');
+      return Boolean(room.sections[0].id) && request.destination.sectionId === String(room.sections[0].id);
+    }""")
     activate(add, touch)
     expect(capture).not_to_be_visible()
     expect(page.locator('[data-shopping-panel="editor"]')).to_have_count(0)
@@ -282,7 +303,7 @@ def check_list_capture(page, origin, device, release_image):
     expect_visible_image(cover_state(bed, "ready"))
     expect(page.get_by_role("tab", name="PR-9001 Proyecto ficticio", exact=True)).to_have_attribute("aria-selected", "true")
 
-    page.evaluate("fixtureLegacyCapture = true")
+    page.evaluate("fixtureListFlushes = 0")
     activate(index.get_by_role("button", name="Nueva lista", exact=True), touch)
     creator.locator("#nrName").fill("Cortinas")
     activate(creator.get_by_role("button", name="Crear", exact=True), touch)
@@ -370,7 +391,7 @@ def run():
                         request.abort()
 
                 page.route("**/*", route)
-                page.goto(origin, wait_until="load")
+                page.goto(origin, wait_until="domcontentloaded", timeout=45000)
                 try:
                     check_list_capture(page, origin, device, release_image)
                 except AssertionError:

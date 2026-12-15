@@ -3,7 +3,7 @@ Install the guarded fixture with build-collaborator-checks.mjs --persist-fixture
 """
 from pathlib import Path
 import ast,json,os,socket,subprocess,time,urllib.request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect,sync_playwright
 repo=Path(__file__).resolve().parents[1];container='moderno-collab-fixture'
 e='00000000-0000-0000-0000-000000000001';user='00000000-0000-0000-0000-000000000012'
 def literal(v):return "'"+json.dumps(v,ensure_ascii=False).replace("'","''")+"'::jsonb"
@@ -44,7 +44,9 @@ try:
     if not r.request.url.startswith(origin+'/'):r.abort();return
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.route('**/*',route);page.goto(origin,wait_until='domcontentloaded',timeout=45000)
+   page.wait_for_function('!!window.ModernoProjectWorkspace && !!window.ModernoProjectShopping && !!window.ModernoProfileComponent?.mountShoppingForm')
+   page.evaluate(setup)
    raw=page.evaluate("()=>{const p=state.projects[0];p.rooms[0].sections[0].items[0].id='original';p.rooms[0].sections[0].items[0].cost=7;p.rooms[0].sections[0].items[0].margin=25;return [p]}")
    if os.environ.get('COLLABORATOR_LARGE_FIXTURE')=='1':
     first=raw[0]['rooms'][0]['sections'][0]['items'][0]
@@ -62,15 +64,18 @@ try:
     source=section(start,end);name=start.split('function ')[1].split('(')[0]
     page.evaluate("p=>{window[p.name]=new Function('sb','return '+p.source)(fakeClient)}",{'name':name,'source':source})
    page.evaluate('itemModal(0,0)')
-   assert not page.get_by_label('Coste profesional (€)',exact=True).is_visible()
-   assert page.get_by_label('Coste profesional (€)',exact=True).is_disabled()
+   expect(page.get_by_label('Coste profesional (€)',exact=True)).to_have_count(0)
    page.locator('#itName').fill('Editado por compañera ficticia');page.locator('#itPrice').fill('29');page.locator('#itQty').fill('3');page.get_by_role('button',name='Guardar',exact=True).click()
    page.evaluate('async()=>{await cloudFlush();clearTimeout(_cloudT);clearTimeout(_saveT)}')
    assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
    # Legacy v3.65.99 pending form payload succeeds through the same existing RPC.
    page.evaluate("getRoom().r.sections[0].items[0].cost=null;getRoom().r.sections[0].items[0].margin=null;getRoom().r.sections[0].items[0].note='Pendiente antiguo recuperado'")
    page.evaluate('async()=>{await cloudFlush()}');assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
-   page.evaluate("newRoom(9001,'pav')");page.locator('#nrName').fill('Lista nueva de colaboradora');page.get_by_role('button',name='Crear',exact=True).click()
+   page.evaluate("newRoom(9001,'pav')")
+   creator=page.get_by_role('dialog',name='Nueva lista de pavimentos y revestimientos')
+   expect(creator).to_have_attribute('data-side','right',timeout=15000)
+   creator.get_by_label('Nombre',exact=True).fill('Lista nueva de colaboradora')
+   creator.get_by_role('button',name='Crear',exact=True).click()
    page.evaluate('itemModal(0,-1)');page.locator('#itName').fill('Producto nuevo colaboradora');page.locator('#itPrice').fill('42');page.get_by_role('button',name='Guardar',exact=True).click()
    page.evaluate('async()=>{await cloudFlush();clearTimeout(_cloudT);clearTimeout(_saveT)}');assert page.evaluate('!syncHasChanges()'),page.evaluate('_syncDetail')
    stored=sql(f"select contenido from public.datos_estudio where estudio_id='{e}' and bloque='proyectos'")
@@ -79,8 +84,10 @@ try:
    assert new['kind']=='pav' and new['icon']=='wall' and new['sections'][0]['items'][0]['name']=='Producto nuevo colaboradora'
    fresh=rpc('app_leer_bloques',{'p_estudio':e,'p_bloques':['proyectos']})['data'][0]['contenido']
    assert 'cost' not in fresh[0]['rooms'][0]['sections'][0]['items'][0]
-   page.reload(wait_until='networkidle');page.evaluate(setup);page.evaluate("p=>{state.projects=p;state.view='proyecto';state.projTab='listas';render()}",fresh)
-   assert page.get_by_text('Lista nueva de colaboradora',exact=True).is_visible()
+   page.reload(wait_until='domcontentloaded',timeout=45000)
+   page.wait_for_function('!!window.ModernoProjectStudio && !!window.ModernoProfileComponent?.mountProjectStudio')
+   page.evaluate(setup);page.evaluate("p=>{state.projects=p;state.view='proyecto';state.projTab='listas';render()}",fresh)
+   expect(page.locator('[data-shopping-list-index]').get_by_role('heading',name='Lista nueva de colaboradora',exact=True)).to_be_visible()
    assert not errors,errors
    assert not writes,writes
    print(width,'PASS: real collaborator RPC, product edit, legacy pending payload, new list/product, reload durability, private cost/margin preserved and unreadable',flush=True)

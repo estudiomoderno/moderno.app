@@ -18,6 +18,10 @@ import { Spinner } from './vendor/reui/spinner'
 import { Textarea } from './vendor/reui/textarea'
 
 interface PanelProps { container: HTMLElement; onClose: () => void }
+interface RoomFormProps extends PanelProps {
+  kind: 'room-form'; title: string; placeholder: string; name: string; icon: string;
+  icons: {key:string;svg:string}[]; onSave: (values: {name:string;icon:string}) => void
+}
 type LoadImage = (element: HTMLImageElement, source: string) => void | Promise<unknown>
 interface ProductDetails extends PanelProps { kind: 'product'; title: string; url: string; fields: [string, string][]; images: string[]; loadImage: LoadImage; onEdit: () => void }
 interface CaptureImage { storagePath: string; previewUrl: string }
@@ -28,8 +32,20 @@ interface CaptureResult {
 }
 interface CaptureRevision { name: string; category: string; unit: string; useSourcePrice: boolean; primaryImage: string | null }
 interface CaptureProps extends PanelProps {
-  kind: 'capture'; url: string; roomName: string; hasPrevious: boolean; message?: string; error?: boolean; busy?: boolean;
+  kind: 'capture'; url: string; roomName: string; library?: boolean; hasPrevious: boolean; message?: string; error?: boolean; busy?: boolean;
   result?: CaptureResult; loadImage: LoadImage; onCapture: (url: string) => void; onRead: () => void; onAdd: (revision: CaptureRevision) => void
+}
+type LibraryValues = Record<'name'|'url'|'supplier'|'sku'|'category'|'price'|'cost'|'qty'|'unit'|'margin',string>
+interface LibraryEditorProps extends PanelProps {
+  kind:'library-editor'; title:string; initial:LibraryValues; image:string; initialPhoto:File|null;
+  categories:string[]; suppliers:string[]; units:{value:string;label:string}[];
+  loadImage:LoadImage; money:(value:number)=>string; adjustAmount:(values:LibraryValues,field?:'price'|'cost')=>LibraryValues;
+  onSave:(values:LibraryValues,photo:File|null)=>Promise<void>; onCapture?:(values:LibraryValues,photo:File|null)=>void;
+  onCategoryAdd:(name:string)=>boolean; onUse?:()=>void; onDelete?:()=>void
+}
+interface LibraryDestinationProps extends PanelProps {
+  kind:'library-destination'; title:string; projects:{id:string;name:string;rooms:{id:string;name:string}[]}[];
+  onSave:(project:string,room:string)=>void;
 }
 interface Attachment { name: string; data?: string; type?: string }
 interface Assets { image: string; files: (Attachment | string)[]; libId: number | string | null }
@@ -121,7 +137,24 @@ function CapturedProduct({ result, busy, container, loadImage }: Pick<CapturePro
       <p className="text-muted-foreground text-xs">El precio de origen conserva su moneda e impuestos. Puedes confirmar el importe en la ficha.</p>}
   </div>
 }
-function CaptureDialog({ container, onClose, url, roomName, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
+function RoomForm({container,onClose,title,placeholder,name:initialName,icon:initialIcon,icons,onSave}:RoomFormProps) {
+  const [name,setName]=useState(initialName),[icon,setIcon]=useState(initialIcon)
+  return <RelaySheet {...{container,onClose,title}} fullScreenMobile formId="shopping-room-create" submitLabel="Crear" onSubmit={()=>onSave({name,icon})}>
+    <FieldGroup className="space-y-4 px-5 pt-4 sm:px-6">
+      <Field><FieldLabel htmlFor="nrName">Nombre</FieldLabel><Input id="nrName" value={name} onChange={event=>setName(event.target.value)} placeholder={placeholder} autoComplete="off"/></Field>
+      <FieldSet className="gap-2"><FieldLegend>Icono</FieldLegend>
+        <div className="grid grid-cols-5 gap-2 sm:grid-cols-7">
+          {icons.map(item=><Button type="button" size="icon" key={item.key} variant={icon===item.key?'secondary':'outline'} aria-pressed={icon===item.key}
+            aria-label={`Icono ${item.key}`} title={item.key} className="w-full min-w-0" onClick={()=>setIcon(item.key)}>
+            <span aria-hidden="true" className="inline-flex [&_svg]:size-4" dangerouslySetInnerHTML={{__html:item.svg}}/>
+          </Button>)}
+        </div>
+      </FieldSet>
+    </FieldGroup>
+  </RelaySheet>
+}
+
+function CaptureDialog({ container, onClose, url, roomName, library, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
   const [value,setValue]=useState(url)
   function confirm(event:FormEvent<HTMLFormElement>){
     if(!result)return
@@ -129,8 +162,8 @@ function CaptureDialog({ container, onClose, url, roomName, hasPrevious, message
     onAdd({name:String(revision.get('name')??''),category:String(revision.get('category')??''),unit:String(revision.get('unit')??''),
       useSourcePrice:revision.get('useSourcePrice')==='true',primaryImage:String(revision.get('primaryImage')??'')||null})
   }
-  return <RelaySheet {...{container,onClose,busy}} fullScreenMobile title="Añadir producto desde URL" description={`Lista de destino: ${roomName}`}
-    formId="shopping-captured-product" onSubmit={confirm} disabled={!result} submitLabel="Añadir a la lista">
+  return <RelaySheet {...{container,onClose,busy}} fullScreenMobile title="Añadir producto desde URL" description={library?'Destino: Biblioteca':`Lista de destino: ${roomName}`}
+    formId="shopping-captured-product" onSubmit={confirm} disabled={!result} submitLabel={library?'Añadir a la biblioteca':'Añadir a la lista'}>
       <div className="space-y-4 px-5 pt-4 sm:px-6">
         <div>
           <Field><FieldLabel htmlFor="clip-url">Enlace del producto</FieldLabel>
@@ -148,6 +181,105 @@ function CaptureDialog({ container, onClose, url, roomName, hasPrevious, message
           <p role="status" className="text-muted-foreground text-sm">{message}</p>)}
         {result && <CapturedProduct key={result.id} {...{result,busy,container,loadImage}}/>}
       </div>
+  </RelaySheet>
+}
+
+function LibraryEditor({container,onClose,title,initial,image,initialPhoto,categories:initialCategories,suppliers,units,loadImage,money,adjustAmount,onSave,onCapture,onUse,onDelete,onCategoryAdd}:LibraryEditorProps){
+  const [values,setValues]=useState(initial),[photo,setPhoto]=useState<File|null>(initialPhoto),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const [photoPreview,setPhotoPreview]=useState('')
+  const [categories,setCategories]=useState(initialCategories),[addingCategory,setAddingCategory]=useState(false),[categoryName,setCategoryName]=useState('')
+  const upload=useRef<HTMLInputElement>(null),lastAmount=useRef<'price'|'cost'|undefined>(undefined),locked=useRef(false)
+  useEffect(()=>{
+    const preview=photo?URL.createObjectURL(photo):''
+    setPhotoPreview(preview)
+    if(preview)return ()=>URL.revokeObjectURL(preview)
+  },[photo])
+  function change(key:keyof LibraryValues,value:string){
+    if(key==='price'||key==='cost')lastAmount.current=key
+    setValues(previous=>{
+      const next={...previous,[key]:value}
+      return key==='cost'||key==='price'||key==='margin'?adjustAmount(next,lastAmount.current):next
+    })
+  }
+  const field=(key:keyof LibraryValues,id:string,label:string,attrs:React.ComponentProps<typeof Input>={})=><Field>
+    <FieldLabel htmlFor={id}>{label}</FieldLabel><Input {...attrs} id={id} value={values[key]} disabled={busy} onChange={event=>change(key,event.target.value)}/>
+  </Field>
+  async function save(){
+    if(locked.current)return
+    locked.current=true;setBusy(true);setError('')
+    try{await onSave(values,photo)}catch(cause){setError(cause instanceof Error?cause.message:'No se pudo guardar el producto.')}
+    finally{locked.current=false;setBusy(false)}
+  }
+  function addCategory(){
+    const name=categoryName.trim()
+    if(!name||!onCategoryAdd(name))return
+    setCategories(previous=>[...new Set([...previous,name])]);change('category',name);setAddingCategory(false);setCategoryName('')
+  }
+  const formId='shopping-library-editor',numeric={type:'number',step:'any',min:0}
+  const price=Number(values.price),cost=Number(values.cost),qty=Number(values.qty)
+  const total=price*qty,gain=(price-cost)*qty
+  return <RelaySheet {...{container,onClose,title,formId,busy}} fullScreenMobile onSubmit={()=>void save()} submitLabel="Guardar"
+    footer={<>
+      {onUse&&<Button type="button" variant="outline" disabled={busy} onClick={onUse}>Usar en proyecto</Button>}
+      {onDelete&&<Button type="button" variant="destructive" disabled={busy} onClick={onDelete}>Eliminar</Button>}
+      <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button><Button type="submit" form={formId} disabled={busy}>Guardar</Button>
+    </>}>
+    <FieldGroup className="space-y-4 px-5 pt-4 sm:px-6">
+      {error&&<Alert variant="destructive"><AlertCircleIcon aria-hidden="true"/><AlertDescription>{error}</AlertDescription></Alert>}
+      {field('url','lbUrl','URL de la tienda',{inputMode:'url',placeholder:'https://…'})}
+      {onCapture&&<Button type="button" variant="outline" size="sm" className="self-start" disabled={busy} onClick={()=>onCapture(values,photo)}><LinkIcon aria-hidden="true"/>Importar producto</Button>}
+      <Field><FieldLabel htmlFor="lbCat">Categoría</FieldLabel><div className="flex gap-2">
+        <Choice id="lbCat" value={values.category} options={categories.map(value=>({value,label:value}))} container={container} disabled={busy} onChange={value=>change('category',value)}/>
+        <Button type="button" variant="outline" size="icon" aria-label="Nueva categoría" aria-expanded={addingCategory} onClick={()=>setAddingCategory(value=>!value)} disabled={busy}><PlusIcon aria-hidden="true"/></Button>
+      </div></Field>
+      {addingCategory&&<Field><FieldLabel htmlFor="lbNewCatInp">Nombre de la nueva categoría</FieldLabel><div className="flex gap-2">
+        <Input id="lbNewCatInp" value={categoryName} onChange={event=>setCategoryName(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();addCategory()}}}/>
+        <Button type="button" onClick={addCategory} disabled={!categoryName.trim()||busy}>Crear</Button>
+      </div></Field>}
+      <Field><FieldLabel htmlFor="lbImgFile">Foto</FieldLabel>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" className="size-16 overflow-hidden p-0" aria-label="Cambiar foto" disabled={busy} onClick={()=>upload.current?.click()}>
+            {photoPreview?<img src={photoPreview} alt="" className="size-full object-contain"/>:
+              image?<StoredImage key={image} source={image} alt="" loadImage={loadImage} className="size-full object-contain"/>:<ImageIcon aria-hidden="true"/>}
+          </Button>
+          {photo&&<span className="text-muted-foreground text-sm">{photo.name}</span>}
+          <input ref={upload} id="lbImgFile" type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={event=>setPhoto(event.target.files?.[0]??null)}/>
+          <Button type="button" variant="outline" disabled={busy} onClick={()=>upload.current?.click()}><ImageIcon aria-hidden="true"/>Subir imagen</Button>
+        </div>
+      </Field>
+      {field('name','lbN','Nombre')}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field('supplier','lbS','Proveedor',{list:'shopping-library-suppliers',placeholder:'De tu agenda o libre'})}
+        <datalist id="shopping-library-suppliers">{suppliers.map(supplier=><option key={supplier} value={supplier}/>)}</datalist>
+        {field('sku','lbK','SKU')}
+        {field('price','lbP','Precio cliente (€)',{...numeric,required:true})}
+        {field('cost','lbC','Coste profesional (€)',numeric)}
+        {field('qty','lbQty','Unidades',{...numeric,required:true})}
+        <Field><FieldLabel htmlFor="lbU">Unidad</FieldLabel><Choice id="lbU" value={values.unit} options={units} container={container} disabled={busy} onChange={value=>change('unit',value)}/></Field>
+      </div>
+      {price>0&&qty>0?<p className="text-sm tabular-nums">
+        {qty} {units.find(unit=>unit.value===values.unit)?.label??values.unit} × {money(price)} = <strong>{money(total)}</strong>
+        {cost>0&&cost<price&&<> · Margen: <strong>{money(gain)}</strong> ({Math.round((price-cost)/price*100)}%)</>}
+      </p>:<p className="text-muted-foreground text-sm">Pon unidades y precio para ver el total</p>}
+      {field('margin','lbMgInp','Margen comercial (%)',{type:'number',step:'any',placeholder:'Libre'})}
+      <div className="flex flex-wrap gap-1.5">
+        {['','0','5','10','15','20'].map(margin=><Button type="button" size="sm" key={margin} variant={values.margin===margin?'secondary':'outline'} aria-pressed={values.margin===margin} onClick={()=>change('margin',margin)} disabled={busy}>{margin?`${margin}%`:'Libre'}</Button>)}
+        {values.margin===''&&price>0&&cost>0&&<p className="text-muted-foreground self-center text-sm">Margen resultante: {Math.round((price/cost-1)*1000)/10}% ({money(price-cost)})</p>}
+      </div>
+    </FieldGroup>
+  </RelaySheet>
+}
+
+function LibraryDestination({container,onClose,title,projects,onSave}:LibraryDestinationProps){
+  const [project,setProject]=useState(projects[0]?.id||''),[room,setRoom]=useState(projects[0]?.rooms[0]?.id||'')
+  const rooms=projects.find(item=>item.id===project)?.rooms||[]
+  return <RelaySheet {...{container,onClose,title}} fullScreenMobile formId="shopping-library-destination" submitLabel="Añadir a la lista" disabled={!room} onSubmit={()=>onSave(project,room)}>
+    <FieldGroup className="space-y-4 px-5 pt-4 sm:px-6">
+      <Field><FieldLabel htmlFor="luP">Proyecto</FieldLabel><Choice id="luP" container={container} value={project}
+        options={projects.map(item=>({value:item.id,label:item.name}))} onChange={value=>{setProject(value);setRoom(projects.find(item=>item.id===value)?.rooms[0]?.id||'')}}/></Field>
+      <Field><FieldLabel htmlFor="luR">Lista</FieldLabel><Choice id="luR" container={container} value={room}
+        options={rooms.map(item=>({value:item.id,label:item.name}))} onChange={setRoom}/></Field>
+    </FieldGroup>
   </RelaySheet>
 }
 
@@ -296,7 +428,10 @@ function Editor({ container, onClose, title, itemName, values: initialValues, in
   </>
 }
 
-export function ProjectShoppingForm(props: ProductDetails|CaptureProps|EditorProps) {
+export function ProjectShoppingForm(props: ProductDetails|CaptureProps|EditorProps|RoomFormProps|LibraryEditorProps|LibraryDestinationProps) {
+  if(props.kind==='room-form')return <RoomForm {...props}/>
+  if(props.kind==='library-editor')return <LibraryEditor {...props}/>
+  if(props.kind==='library-destination')return <LibraryDestination {...props}/>
   if(props.kind==='product')return <ProductViewer {...props}/>
   if(props.kind==='capture')return <CaptureDialog {...props}/>
   return <Editor {...props}/>

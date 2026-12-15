@@ -1,8 +1,10 @@
 """ReUI auth-1 in the existing app: responsive UI and auth contracts; no screenshots or real requests."""
 from pathlib import Path
-import os,socket,subprocess,time,urllib.request,shutil
+import os,socket,subprocess,sys,time,urllib.request,shutil
 from playwright.sync_api import sync_playwright,expect
-repo=Path(__file__).resolve().parents[1]
+baseline=os.environ.get('MODERNO_LOGIN_BASE')
+captures=os.environ.get('MODERNO_LOGIN_CAPTURES')
+repo=Path(baseline) if baseline else Path(__file__).resolve().parents[1]
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://login-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -63,7 +65,7 @@ auth_fixture="""
      getSession:async()=>({data:{session:fixtureSession},error:null}),
      onAuthStateChange:cb=>{window.fixtureAuthEvent=cb;return {data:{subscription:{unsubscribe(){}}}};},
      getUser:async()=>({data:{user:fixtureUser}}),
-     signInWithPassword:async args=>{authCalls.push({kind:'password',args});await new Promise(r=>setTimeout(r,150));if(!authError)signIn();return authError?{error:{message:authError,code:window.authErrorCode}}:{data:{user:fixtureUser,session:fixtureSession},error:null};},
+     signInWithPassword:async args=>{authCalls.push({kind:'password',args});if(window.holdFixtureLogin){await new Promise(resolve=>window.releaseFixtureLogin=resolve);}if(!authError)signIn();return authError?{error:{message:authError,code:window.authErrorCode}}:{data:{user:fixtureUser,session:fixtureSession},error:null};},
      signUp:async args=>{authCalls.push({kind:'signup',args});return {data:{session:null},error:null};},
      setSession:async tokens=>{if(tokens.access_token!=='fictitious-signup')throw Error('Unexpected access token');signIn();return {data:{user:fixtureUser,session:fixtureSession},error:null};},
      verifyOtp:async args=>{
@@ -145,6 +147,49 @@ try:
  else:raise AssertionError('Official isolated server unavailable')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+  if captures:
+   target=Path(captures)
+   target.mkdir(parents=True,exist_ok=True)
+   for width,height,dark in [(1440,960,False),(820,1180,True),(390,844,True)]:
+    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',color_scheme='dark' if dark else 'light')
+    page.add_init_script(auth_fixture)
+    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') and r.request.method in ('GET','HEAD') else r.abort())
+    page.goto(origin,wait_until='domcontentloaded',timeout=45000)
+    expect(page.locator('#loginScreen')).to_be_visible(timeout=30000)
+    page.evaluate('(dark) => document.body.classList.toggle("dark",dark)',dark)
+    page.get_by_label('Correo electrónico',exact=True).fill('persona@example.invalid')
+    page.get_by_role('button',name='¿La has olvidado?',exact=True).click()
+    request=page.locator('#rstMail')
+    expect(request).to_have_value('persona@example.invalid')
+    expect(request).to_be_visible()
+    prefix='antes' if baseline else 'despues'
+    if not baseline:
+     expect(page.get_by_role('dialog',name='Recuperar contraseña')).to_have_attribute('data-slot','sheet-content')
+    page.screenshot(path=str(target/f'{prefix}-solicitar-recuperacion-{width}.png'),animations='disabled')
+    page.get_by_role('button',name='Enviar enlace',exact=True).click()
+    page.wait_for_function("authCalls.filter(call=>call.kind==='reset').length===1")
+    expect(request).to_be_hidden()
+    page.evaluate("fixtureAuthEvent('PASSWORD_RECOVERY',null)")
+    expect(page.locator('#np1')).to_be_visible()
+    if not baseline:
+     reset=page.get_by_role('dialog',name='Elige tu nueva contraseña')
+     expect(reset).to_have_attribute('data-slot','sheet-content')
+    page.screenshot(path=str(target/f'{prefix}-nueva-contrasena-{width}.png'),animations='disabled')
+    if not baseline:
+     page.locator('#np1').fill('Ficticia-456')
+     page.locator('#np2').fill('Ficticia-789')
+     page.get_by_role('button',name='Guardar contraseña',exact=True).click()
+     expect(reset.get_by_role('alert')).to_contain_text('Las contraseñas no coinciden')
+     assert page.evaluate("authCalls.every(call=>call.kind!=='update')")
+    page.locator('#np1').fill('Ficticia-456')
+    page.locator('#np2').fill('Ficticia-456')
+    page.get_by_role('button',name='Guardar contraseña',exact=True).click()
+    page.wait_for_function("authCalls.filter(call=>call.kind==='update'&&call.args.password==='Ficticia-456').length===1")
+    expect(page.locator('#np1')).to_be_hidden()
+    print(width,'PASS: solicitud de recuperación y actualización de contraseña con Auth ficticio',flush=True)
+    page.close()
+   browser.close()
+   sys.exit(0)
   for width,height in [(1440,1000),(1024,768),(900,500),(768,1024),(390,844),(320,568)]:
    page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES',color_scheme='light');errors=[];writes=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
@@ -154,7 +199,7 @@ try:
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle')
-   screen=page.locator('#loginScreen');expect(screen).to_be_visible()
+   screen=page.locator('#loginScreen');expect(screen).to_be_visible(timeout=30000)
    page.wait_for_function("!document.getElementById('appLoading')||getComputedStyle(document.getElementById('appLoading')).display==='none'",timeout=15000)
    expect(page.get_by_role('region',name='Inicio de sesión',exact=True)).to_be_visible()
    expect(page.locator('.studio-login-scene-logo,.studio-login-story,.studio-login-heading')).to_have_count(0)
@@ -199,9 +244,11 @@ try:
    expect(page.locator('#lgPass')).to_have_value('Fictional-password-123')
    page.get_by_role('button',name='Ocultar contraseña',exact=True).click()
    expect(page.locator('#lgPass')).to_have_attribute('type','password')
+   page.evaluate('window.holdFixtureLogin=true')
    page.locator('#lgPass').press('Enter')
    page.wait_for_function("authCalls.filter(x=>x.kind==='password').length===1")
    expect(page.locator('#lg-mail')).to_be_disabled()
+   page.evaluate('window.holdFixtureLogin=false;window.releaseFixtureLogin()')
    expect(page.locator('#toast')).to_contain_text('Correo o contraseña incorrectos')
    expect(page.locator('#lg-mail')).to_be_enabled();expect(screen).to_be_visible()
    page.get_by_role('button',name='¿La has olvidado?',exact=True).click()

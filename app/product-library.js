@@ -45,7 +45,7 @@ window.ModernoProducts=(()=>{
   const visible=products.slice(0,entry.limit);
   const visibleByKey=new Map(visible.map(item=>[item.key,item]));
   function chooseItem(key,action){
-   if(!permitted(entry)||document.querySelector('#overlay.open,dialog[open]'))return;
+   if(!permitted(entry)||document.querySelector('#overlay.open,dialog[open],[data-shopping-panel]'))return;
    const item=visibleByKey.get(key);
    if(!item||ModernoBrands.snapshot().selected===isStudy)return;
    if(isStudy){
@@ -82,6 +82,7 @@ window.ModernoProducts=(()=>{
    onMore:()=>{if(permitted(entry)){entry.limit+=chunk;update(entry);}},
    onRetry:()=>{if(permitted(entry)){ModernoBrands.retry();update(entry);}},
    onAdd:()=>{if(permitted(entry))libEdit(-1);},
+   onCapture:()=>{if(permitted(entry))ProductClipper.open('biblioteca');},
    onCategoryAdd:name=>{if(!permitted(entry)||_accessRole!=='admin'||!addLibCat(name))return false;persistSoon();update(entry);return true;},
    onCategoryRename:name=>{if(permitted(entry)&&_accessRole==='admin'&&categories.includes(name))catRenameModal(name);},
    onCategoryImage:(name,file)=>{if(permitted(entry)&&_accessRole==='admin'&&categories.includes(name))setLibraryCategoryImage(name,file);},

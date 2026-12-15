@@ -11,8 +11,10 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-ROOT = Path(__file__).resolve().parents[1]
+BASELINE = os.environ.get('MODERNO_ACCOUNT_BASE')
+ROOT = Path(BASELINE) if BASELINE else Path(__file__).resolve().parents[1]
 CAPTURES = os.environ.get('MODERNO_ACCOUNT_CAPTURES')
+TEAM_ONLY = BASELINE or os.environ.get('MODERNO_ACCOUNT_TEAM_ONLY')
 AUTH_SDK = """window.supabase={createClient:()=>({auth:{
     getSession:async()=>({data:{session:null}}),
     onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
@@ -50,13 +52,38 @@ FIXTURE = """() => {
       if(plans.some(plan=>plan.b==='config'))localStorage.setItem(configKey,JSON.stringify(remote.config.contenido));
       return {data:saved};
     };
-    sb.rpc=async (name,args)=>{
-      if(name==='app_equipo'&&args.p_estudio===ESTUDIO_ID)return {data:{
+    window.teamFixture={writes:[],sent:[],duplicate:false, data:{
         miembros:[{id:'owner-demo',nombre:'Elena Valle',email:'estudio@example.invalid',perfil:'admin'},
           {id:'member-demo',nombre:'Mateo Prueba',email:'mateo@example.invalid',perfil:'colaborador',role_id:'role-demo'}],
         roles:[{id:'role-demo',nombre:'Colaborador',perfil:'colaborador',revision:1}],
         invitaciones:[{email:'invitada@example.invalid',rol:'colaborador',role_id:'role-demo'}],
-      }};
+    }};
+    mailFnSend=async ({email},study)=>{if(study!==ESTUDIO_ID)throw Error('Estudio incorrecto');teamFixture.sent.push(email);};
+    sb.rpc=async (name,args)=>{
+      if(name==='app_equipo'&&args.p_estudio===ESTUDIO_ID&&_accessRole==='admin')return {data:structuredClone(teamFixture.data)};
+      if(['app_rol_guardar','app_equipo_asignar','app_equipo_invitar'].includes(name)){
+        if(args.p_estudio!==ESTUDIO_ID||_accessRole!=='admin')return {error:{code:'42501'}};
+        const fixture=teamFixture;
+        fixture.writes.push({name,args});
+        if(name==='app_rol_guardar'){
+          if(fixture.duplicate)return {error:{code:'23505'}};
+          if(!args.p_id){
+            fixture.data.roles.push({id:'role-created',nombre:args.p_nombre,perfil:args.p_perfil,revision:1});
+          }else{
+            const role=fixture.data.roles.find(item=>item.id===args.p_id);
+            if(!role||role.revision!==args.p_revision)return {error:{code:'PT409'}};
+            Object.assign(role,{nombre:args.p_nombre,perfil:args.p_perfil,revision:role.revision+1});
+          }
+        }else if(name==='app_equipo_asignar'){
+          const member=fixture.data.miembros.find(item=>item.id===args.p_usuario);
+          const role=fixture.data.roles.find(item=>item.id===args.p_role_id);
+          if(!member||member.perfil==='admin'||!role)return {error:{code:'42501'}};
+          Object.assign(member,{role_id:role.id,perfil:role.perfil});
+        }else{
+          fixture.data.invitaciones.push({email:args.p_email,rol:args.p_admin?'admin':'colaborador',role_id:args.p_role_id});
+        }
+        return {data:true};
+      }
       if(name==='app_avisos_leidos')return {data:[]};
       if(name==='mail_connection_status'&&args.p_estudio===ESTUDIO_ID&&_accessRole==='admin')return {data:[
         ...(integrationsFixture.mailConnected?[{provider:'gmail',id:'ficticio-gmail',
@@ -141,6 +168,58 @@ def alignment(section):
     }''')
 
 
+def exercise_team(page, origin, width):
+    team = open_settings(page, origin, 'equipo', 'Equipo')
+    team.get_by_role('button', name='Crear rol', exact=True).click()
+    if BASELINE:
+        expect(page.locator('#team-role-name')).to_be_visible()
+        capture(page, 'antes-equipo-crear-rol', width)
+        page.locator('#modalBox').get_by_role('button', name='Cancelar', exact=True).click()
+    else:
+        role_sheet = page.get_by_role('dialog', name='Crear rol', exact=True)
+        expect(role_sheet).to_have_attribute('data-slot', 'sheet-content')
+        capture(page, 'despues-equipo-crear-rol', width)
+        role_sheet.get_by_role('textbox', name='Nombre del rol').fill('Revisión ficticia')
+        role_sheet.get_by_label('Permisos', exact=True).click()
+        page.get_by_role('option', name=re.compile(r'^Gestoría')).click()
+        page.evaluate('teamFixture.duplicate=true')
+        role_sheet.get_by_role('button', name='Guardar cambios').click()
+        expect(role_sheet.get_by_role('alert')).to_contain_text('Ya existe un rol con ese nombre')
+        expect(role_sheet.get_by_role('textbox', name='Nombre del rol')).to_have_value('Revisión ficticia')
+        page.evaluate('teamFixture.duplicate=false')
+        role_sheet.get_by_role('button', name='Guardar cambios').click()
+        expect(role_sheet).to_have_count(0)
+        team.get_by_role('button', name='Editar rol Revisión ficticia').click()
+        role_sheet = page.get_by_role('dialog', name='Editar rol', exact=True)
+        role_sheet.get_by_role('textbox', name='Nombre del rol').fill('Revisión actualizada')
+        role_sheet.get_by_role('button', name='Guardar cambios').click()
+        expect(role_sheet).to_have_count(0)
+        team.get_by_role('button', name='Acciones de Mateo Prueba').click()
+        page.get_by_role('menuitem', name='Cambiar rol', exact=True).click()
+        assignment = page.get_by_role('dialog', name='Cambiar rol', exact=True)
+        expect(assignment).to_have_attribute('data-slot', 'sheet-content')
+        assignment.get_by_label('Rol', exact=True).click()
+        page.get_by_role('option', name='Revisión actualizada', exact=True).click()
+        capture(page, 'despues-equipo-cambiar-rol', width)
+        assignment.get_by_role('button', name='Guardar cambios').click()
+        expect(assignment).to_have_count(0)
+        expect(team.get_by_role('row', name=re.compile('Mateo Prueba'))).to_contain_text('Revisión actualizada')
+        assert page.evaluate('teamFixture.writes.map(write=>[write.name,write.args.p_id??null,write.args.p_revision??null])') == [
+            ['app_rol_guardar', None, None], ['app_rol_guardar', None, None], ['app_rol_guardar', 'role-created', 1],
+            ['app_equipo_asignar', None, None]]
+        assert page.evaluate('teamFixture.writes.at(-1).args.p_usuario') == 'member-demo'
+        team.get_by_role('button', name='Invitar al equipo', exact=True).click()
+        invite = page.get_by_role('dialog', name='Invitar al equipo', exact=True)
+        expect(invite).to_have_attribute('data-slot', 'sheet-content')
+        invite.get_by_role('textbox', name='Correo electrónico').fill('nueva-persona@example.invalid')
+        capture(page, 'despues-equipo-invitar', width)
+        invite.get_by_role('button', name='Invitar', exact=True).click()
+        expect(invite).to_have_count(0)
+        assert page.evaluate('teamFixture.sent') == ['nueva-persona@example.invalid']
+        assert page.evaluate('teamFixture.writes.at(-1).args.p_admin') is False
+        expect(team.get_by_role('button', name='Acciones de Elena Valle')).to_have_count(0)
+
+
 with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
@@ -193,6 +272,14 @@ try:
             page.goto(origin, wait_until='domcontentloaded', timeout=45000)
             page.wait_for_function("!!window.ModernoProfileComponent?.mountAccountSettings && !document.documentElement.classList.contains('app-boot')")
             page.evaluate(FIXTURE)
+            if TEAM_ONLY:
+                menu(page, 'Perfil')
+                exercise_team(page, origin, width)
+                assert not writes and not errors, (writes, errors)
+                print(f'{width} PASS: equipo ficticio', flush=True)
+                page.close()
+                continue
+
             menu(page, 'Perfil')
             profile = page.locator('[data-account-view=perfil]')
             expect(profile.get_by_role('heading', name='Mi cuenta', exact=True)).to_be_visible()
@@ -434,6 +521,8 @@ try:
             for measure in measurements[1:]:
                 assert abs(measure['x'] - measurements[0]['x']) < 1 and abs(measure['y'] - measurements[0]['y']) < 1, measurements
                 assert all(measure[key] == measurements[0][key] for key in ('font', 'size', 'weight', 'line')), measurements
+
+            exercise_team(page, origin, width)
 
             study = open_settings(page, origin, 'estudio', 'Estudio')
             study.get_by_role('textbox', name='Nombre del estudio', exact=True).fill('Estudio ficticio actualizado')

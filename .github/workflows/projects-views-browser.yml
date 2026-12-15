@@ -138,6 +138,12 @@ on:
       - app/notification-center.js
       - app/brand/notification-center.css
       - ui/team-profile/install-relay-sheet.mjs
+      - scripts/controlled-surfaces-browser.test.py
+      - scripts/mail-connection-browser.test.py
+      - scripts/project-presentations-browser.test.py
+      - scripts/reui-shared-surfaces-browser.test.py
+      - app/reui-shared-surfaces.js
+      - ui/team-profile/shared-surfaces.tsx
       - scripts/browser_failure_capture.py
       - scripts/dev-server.mjs
       - .github/workflows/projects-views-browser.yml
@@ -168,6 +174,8 @@ jobs:
             name: Herramientas de proyecto en Chromium
           - area: oficina
             name: Oficina con datos ficticios en Chromium
+          - area: superficies
+            name: Paneles y acciones compartidas con datos ficticios en Chromium
     steps:
       - name: Obtener codigo sin credenciales persistentes
         uses: actions/checkout@v4
@@ -394,6 +402,14 @@ jobs:
           if ! git diff --quiet HEAD^1 HEAD -- app/agenda-grid.js app/brand/agenda-ui.css 'ui/team-profile/agenda-grid*.tsx' scripts/agenda-browser.test.py; then
             python scripts/agenda-browser.test.py
           fi
+
+      - name: Validar paneles, menús y confirmaciones
+        if: matrix.area == 'superficies'
+        run: |
+          python scripts/reui-shared-surfaces-browser.test.py
+          python scripts/project-presentations-browser.test.py
+          python scripts/mail-connection-browser.test.py
+          python scripts/controlled-surfaces-browser.test.py
 
       - name: Guardar diagnóstico visual solicitado
         if: ${{ failure() && inputs.diagnostico_visual && steps.browser_checks.outcome == 'failure' }}

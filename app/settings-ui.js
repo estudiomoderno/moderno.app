@@ -15,7 +15,7 @@ window.SettingsUI=(()=>{
   const editable=new Set(['cuenta','estudio','impuestos','preferencias']);
   const preferences=[['assigned','Me asignan una tarea'],['unassigned','Dejan de asignarme una tarea'],['status','Cambia el estado de una tarea'],['due','Se acerca el vencimiento'],['phase','Cambia una fase'],['comments','Hay comentarios nuevos']];
   let section=window.ModernoRouter?.parse(location)?.settingsSection||'preferencias', draft=null, base=null, owner='', busy=false, metadata=null, message='', error=false, failedSave=false, previous='home', profileRequest='', profileAttempt='', teamAttempt='';
-  let mounted=null, mountedFailure=null;
+  let mounted=null, mountedFailure=null, mountedHistory=null;
   let openPlans=false;
   const clone=x=>JSON.parse(JSON.stringify(x));
   const icon=name=>'<span class="settings-icon" aria-hidden="true">'+(name==='integraciones.svg'?'<img src="/brand/sidebar-icons/integraciones.svg" alt="" width="22" height="22">':ModernoSettingsIcons[name]||'')+'</span>';
@@ -62,7 +62,7 @@ window.SettingsUI=(()=>{
   const fields=html=>`<div class="settings-fields">${html}</div>`;
   function photo(key,label){return `<div class="settings-person">${draft[key]?`<img class="settings-photo" ${fileImageAttrs(draft[key])} alt="${E(label)}">`:''}<button class="btn btn-ghost" type="button" data-settings-action="photo">Elegir imagen</button><input hidden style="display:none" type="file" id="settings-photo" accept="image/png,image/jpeg,image/webp" data-photo="${key}"><span>JPG, PNG o WebP · hasta 5 MB</span></div>`;}
   function content(){
-    if(section==='historial')return histBody();
+    if(section==='historial')return `<div data-settings-history><div data-settings-history-fallback>${histBody()}</div></div>`;
     if(section==='cuenta')return box('Perfil personal','Tus datos de acceso a Moderno.app.',photo('avatar','Foto de perfil')+fields(field('first','Nombre')+field('last','Apellidos')+field('email','Correo electrónico','email')+field('timezone','Zona horaria','select',options([...new Set([draft.timezone,...Intl.supportedValuesOf('timeZone')])],draft.timezone)))+'')+box('Apariencia','Elige cómo se muestra la aplicación en este navegador.',`<div class="settings-theme"><button type="button" class="btn btn-ghost" onclick="SettingsUI.theme(false)">${icon('modo no oscuro.svg')}Claro</button><button type="button" class="btn btn-ghost" onclick="SettingsUI.theme(true)">${icon('Modo oscuro.svg')}Oscuro</button></div>`);
     if(section==='estudio')return box('Información del estudio','Los datos de tu estudio.',photo('logo','Logo del estudio')+fields(field('name','Nombre del estudio')+field('type','Tipo de estudio')+field('location','Localización')+field('country','País','select',options(['',...PAISES],draft.country))+field('taxId','Identificación fiscal')+field('web','Página web')+field('instagram','Instagram')+field('facebook','Facebook')+field('about','Sobre el estudio','textarea')))+box('Contacto','Correo, teléfono y dirección del estudio.',fields(field('email','Correo de contacto','email')+field('phone','Teléfono','tel')+field('address','Dirección')+field('address2','Dirección adicional')+field('city','Ciudad')+field('postcode','Código postal')+field('province','Provincia')+field('contactCountry','País de contacto','select',options([...new Set(['',draft.contactCountry,...PAISES])],draft.contactCountry))))+box('Espacios de trabajo','Gestiona las marcas y áreas del estudio.','<div class="settings-workspaces">'+visibleWsOrder().map((k,i)=>`<button type="button" class="btn btn-ghost" data-workspace-edit="${i}">${E(BRAND[k]?.name||'Espacio de trabajo')}${state.brandFilter===k?' · Actual':''}</button>`).join('')+'<button type="button" class="btn btn-ghost" data-settings-action="workspace">+ Añadir espacio de trabajo</button></div>')+box('Dirección de acceso','Tu acceso actual es app.moderno.app. Las direcciones personalizadas todavía no están disponibles.','<p>La incorporación de personas se gestiona mediante invitaciones en Equipo.</p><button type="button" class="btn btn-ghost" data-settings-action="import">Importar datos</button> <button type="button" class="btn btn-ghost" data-settings-action="history">Historial de versiones</button> <button type="button" class="btn btn-ghost" data-settings-action="trash">Papelera</button> <button type="button" class="btn btn-ghost" data-settings-action="sync">Estado de guardado</button>');
     if(section==='impuestos')return box('Configuración fiscal','Impuestos y datos de facturación de tu estudio.',fields(field('country','País fiscal','select',options([...new Set([draft.country,...PAISES])],draft.country))+field('currency','Divisa','select',options([...new Set([draft.currency,...Object.keys(CURR)])],draft.currency))+field('taxName','Nombre del impuesto')+field('vat','Impuesto por defecto (%)','number')+field('irpf','Retención por defecto (%)','number'))+`<label class="settings-check"><input data-setting="retention" type="checkbox" ${draft.retention?'checked':''}> Aplicar retención</label>`)+box('Emisor de documentos','Datos para tus facturas y presupuestos.',fields(field('emitter_name','Razón social')+field('emitter_nif','NIF / CIF')+field('emitter_addr','Dirección')+field('emitter_city','Ciudad')+field('emitter_country','País','select',options([...new Set([draft.emitter_country,...PAISES])],draft.emitter_country))+field('emitter_phone','Teléfono','tel')+field('margin','Margen por defecto (%)','number')+field('fc','Serie de facturas')+field('ps','Serie de presupuestos')))+box('Pagos por transferencia','La cuenta se usará en los nuevos documentos. Los anteriores conservan sus datos.',fields(field('paymentIban','IBAN'))+(C.bankConflict(state.account,state.emitter)?`<p>Hay dos cuentas anteriores distintas. Elige cuál usar para los nuevos documentos o escribe otra arriba.</p><div class="settings-bank-choices"><button type="button" class="btn btn-ghost" data-settings-bank="account">Usar ${E(state.account.iban)}</button><button type="button" class="btn btn-ghost" data-settings-bank="emitter">Usar ${E(state.emitter.iban)}</button></div>`:''));
@@ -162,6 +162,29 @@ window.SettingsUI=(()=>{
       mountedFailure={slot,component};
       component?.update({mode:'err',detail:message,retry:()=>save(),retrying:busy});
     }catch{restore();}
+  }
+  function refreshHistory(){
+    const slot=document.querySelector('[data-settings-history]');
+    if(mountedHistory?.slot!==slot){mountedHistory?.component?.unmount();mountedHistory=null;}
+    const mount=window.ModernoProfileComponent?.mountControlledSurfaces;
+    if(!slot||!mount||mountedHistory||!isAdmin())return;
+    const fallback=slot.firstElementChild,host=document.createElement('div');
+    host.hidden=true;slot.prepend(host);
+    const recover=()=>{fallback.hidden=false;host.remove();};
+    const study=ESTUDIO_ID,user=sessionKey(),block=state._histBloque||'proyectos';
+    const valid=()=>host.isConnected&&active()&&section==='historial'&&isAdmin()&&ESTUDIO_ID===study&&sessionKey()===user;
+    const response=state._hist?.bloque===block?state._hist:null;
+    try {
+      const component=mount(host,recover,()=>{if(host.isConnected){fallback.hidden=true;host.hidden=false;}});
+      mountedHistory={slot,component};
+      component.update({kind:'history',block,blocks:Object.keys(CLOUD_BLOCKS),
+        status:!sb||!study?'offline':response?.failed?'failed':response?.rows?'ready':'loading',
+        rows:(response?.rows||[]).map(row=>({id:row.id,timestamp:new Date(row.guardado_en).toLocaleString(APP_LOCALE()),count:blockCount(row.contenido),actor:row.actor})),
+        choose(value){if(valid()&&Object.hasOwn(CLOUD_BLOCKS,value)){state._histBloque=value;state._hist=null;render();}},
+        restore(id){if(valid())histRestore(id);},
+        retry(){if(valid()&&sb&&study){state._hist=null;render();}},
+      });
+    }catch{recover();}
   }
   function guardExit(fn){
     if(busy)return true;
@@ -343,7 +366,7 @@ window.SettingsUI=(()=>{
   const oldRender=render;render=function(){
     const result=oldRender.apply(this,arguments);
     if(!active())openPlans=false;
-    chrome();refreshAccount();refreshFailure();
+    chrome();refreshAccount();refreshFailure();refreshHistory();
     if(active()&&personal.has(section)&&!metadata&&!_accessLoading&&profileAttempt!==sessionKey()+'|'+section)loadPersonal();
     if(!active()||section!=='equipo')teamAttempt='';
     else if(sb&&isAdmin()&&!_accessLoading&&teamAttempt!==sessionKey()){

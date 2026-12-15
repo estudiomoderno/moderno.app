@@ -76,6 +76,7 @@ lucide-react/dist/esm/icons/save.mjs:
 lucide-react/dist/esm/icons/settings-2.mjs:
 lucide-react/dist/esm/icons/share-2.mjs:
 lucide-react/dist/esm/icons/table.mjs:
+lucide-react/dist/esm/icons/trash-2.mjs:
 lucide-react/dist/esm/icons/archive.mjs:
 lucide-react/dist/esm/icons/arrow-down.mjs:
 lucide-react/dist/esm/icons/arrow-left-right.mjs:
@@ -153,7 +154,6 @@ lucide-react/dist/esm/icons/text-align-end.mjs:
 lucide-react/dist/esm/icons/text-align-justify.mjs:
 lucide-react/dist/esm/icons/text-align-start.mjs:
 lucide-react/dist/esm/icons/text-quote.mjs:
-lucide-react/dist/esm/icons/trash-2.mjs:
 lucide-react/dist/esm/icons/type.mjs:
 lucide-react/dist/esm/icons/underline.mjs:
 lucide-react/dist/esm/icons/undo-2.mjs:

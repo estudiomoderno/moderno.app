@@ -10,6 +10,11 @@
   color:var(--ink,#202020);
   font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif;
 }
+.mail-connect-reui,.mail-connect-page>[data-mail-connect-fallback]{grid-area:1/1;width:100%;max-width:620px}
+.mail-setup-reui{position:relative;z-index:30000}
+@media (max-width:1099px){
+  body.reui-shell-live #moderno-reui-shell .main>#view:has(>.mail-connect-page[data-mail-connect-surface]){min-height:100%;display:flex}
+}
 .mail-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .mail-connect-empty{display:flex;width:100%;max-width:620px;flex-direction:column;align-items:center;padding:24px;text-align:center}
 .mail-connect-header{display:flex;flex-direction:column;align-items:center;gap:0}
@@ -113,3 +118,23 @@ body.dark .mail-account-card{box-shadow:none}body.dark .mail-add-account{backgro
 .mail-settings-host{position:relative;z-index:50;display:inline-flex;flex:0 0 36px;width:36px;height:36px;align-items:center;justify-content:center;overflow:visible}.mail-inbox-toolbar .mail-toolbar-actions{overflow:visible}
 .mail-composer-emoji-reui{left:280px;width:auto;max-width:none;padding:0;overflow:visible}
 .mail-message-row[hidden]{display:none}
+.mail-list-scroll{container-type:inline-size}
+@container (max-width:400px){
+  .mail-workspace .mail-message-row{grid-template-columns:18px 6px minmax(0,1fr) max-content;grid-template-rows:auto auto;gap:2px 6px;min-height:58px;padding:8px 10px}
+  .mail-message-row .mail-message-select{grid-column:1;grid-row:1/3}
+  .mail-message-row .mail-message-unread{grid-column:2;grid-row:1/3}
+  .mail-message-row .mail-message-from{grid-column:3;grid-row:1}
+  .mail-message-row .mail-message-subject{grid-column:3/5;grid-row:2}
+  .mail-message-row time{grid-column:4;grid-row:1}
+}
+@media (max-width:600px){
+  .mail-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .mail-folders{display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:8px;column-gap:12px;padding:8px 10px;border-right:0;border-bottom:1px solid var(--ui-line,#dedede)}
+  .mail-folders nav{grid-column:1/-1;grid-row:2;display:flex;overflow-x:auto;margin:0;padding:2px}
+  .mail-folder-button{width:auto;flex-shrink:0;white-space:nowrap}
+  .mail-account-switcher{min-width:0;margin:0}
+  .mail-account-identity{padding:0;border-top:0}
+  .mail-inbox-panel{padding:12px 10px 0}
+  .mail-inbox-toolbar{gap:8px;padding-bottom:10px}
+  .mail-pagination-content{gap:6px;flex-wrap:wrap}
+}

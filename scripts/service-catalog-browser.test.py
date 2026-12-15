@@ -14,6 +14,9 @@ from playwright.sync_api import expect, sync_playwright
 
 
 repo = Path(__file__).resolve().parents[1]
+captures = os.environ.get("CATALOG_TEST_CAPTURES")
+if captures:
+    Path(captures).mkdir(parents=True, exist_ok=True)
 parsed = ast.parse((repo / "scripts/shopping-loading-browser.test.py").read_text())
 fixture_setup = next(ast.literal_eval(node.value) for node in parsed.body
                      if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "fixture_setup" for target in node.targets))
@@ -86,7 +89,8 @@ try:
                 else:
                     request.continue_()
             page.route("**/*", route)
-            page.goto(origin, wait_until="networkidle")
+            page.goto(origin, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_function("!!window.ModernoProfileComponent?.mountServiceCatalog", timeout=45000)
             page.evaluate(fixture_setup)
             page.evaluate("""items=>{
                 state.catalog=items.map((item,index)=>({...item,id:-(index+1),brand:'both'}));
@@ -96,7 +100,7 @@ try:
                 go('catalogo');
             }""", rows)
             catalog = page.locator("[data-service-catalog]")
-            expect(catalog.get_by_text("Catálogo de Servicios", exact=True)).to_be_visible()
+            expect(catalog.get_by_text("Catálogo de Servicios", exact=True)).to_be_visible(timeout=45000)
             expect(catalog.get_by_text(f"{len({row['cat'] for row in rows})} capítulos · {len(rows)} de {len(rows)} partidas")).to_be_visible()
             if mobile:
                 expect(catalog.get_by_role("table")).to_have_count(0)
@@ -162,10 +166,13 @@ try:
                     catalog.get_by_role("button", name="Acciones de " + first["code"]).click()
                     catalog.get_by_role("menuitem", name="Editar partida").click()
                     sheet = catalog.get_by_role("dialog")
+                    expect(sheet).to_have_attribute("data-side", "right")
                     field = sheet.get_by_label("Descripción breve")
                     expect(field).to_have_value(first.get("desc", "") if pass_index == 0 else revised)
                     expect(sheet.get_by_label("Notas y observaciones")).to_have_value(clean_note)
                     if pass_index == 0:
+                        if captures:
+                            page.screenshot(path=str(Path(captures) / f"editar-servicio-{width}.png"), animations="disabled")
                         field.fill(revised)
                         sheet.get_by_role("button", name="Guardar partida").click()
                         if not data_path:
@@ -178,6 +185,7 @@ try:
                 catalog.get_by_role("button", name="Nueva partida").click()
                 sheet = catalog.get_by_role("dialog")
                 expect(sheet.get_by_label("Código", exact=True)).to_be_visible()
+                expect(sheet.get_by_role("button", name="Guardar partida", exact=True)).to_be_in_viewport(ratio=1)
                 for label, value in [("Código", "PRUEBA.001"), ("Nombre de la partida", "Partida ficticia creada"),
                                      ("Capítulo", first["cat"]), ("Tipo", first["itemType"]), ("Unidad", first["unit"])]:
                     sheet.get_by_label(label, exact=True).fill(value)

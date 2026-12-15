@@ -15,6 +15,8 @@ import {MailEmoji} from './mail-emoji';
 import {MailProjectPicker} from './mail-project-picker';
 import {MailSettings} from './mail-settings';
 import {MailSignature} from './mail-signature';
+import {MailSetup,MailWelcome} from './mail-connection';
+import {PasswordSheet} from './password-sheet';
 import {FinanceGridPattern} from './finance-grid';
 import {InvoiceOverview,ProjectFinanceGrid} from './finance-insights';
 import {AgendaGrid} from './agenda-grid';
@@ -25,12 +27,19 @@ import {DocumentPdfViewer} from './document-pdf-viewer';
 import {DocumentForm} from './document-form';
 import {DocumentLineSheet} from './document-line-sheet';
 import {ExpenseSheet} from './expense-sheet';
+import {WorkspaceTaskProjectSheet} from './workspace-task-project-sheet';
 import {QuoteProductPicker} from './quote-product-picker';
 import {PartsExportSheet} from './parts-export-sheet';
 import {ProjectStudioControls} from './project-studio';
 import {UnsavedChangesDialog} from './unsaved-changes-dialog';
 import {ProjectsOverview,ProjectSearchResults} from './projects-overview';
 import {SettingsWorkspace} from './settings-workspace';
+import {SharedSurfaces} from './shared-surfaces';
+
+export function mountSharedSurfaces(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,SharedSurfaces,onError,onReady);}
+import {ControlledSurfaces} from './controlled-surfaces';
+
+export function mountControlledSurfaces(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ControlledSurfaces,onError,onReady);}
 
 import {ProjectShoppingForm} from './project-shopping-form';
 export function mountShoppingForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,ProjectShoppingForm,onError);}
@@ -56,6 +65,9 @@ export function mountMailEmoji(host:HTMLElement,onError?:()=>void,onReady?:()=>v
 export function mountMailProjectPicker(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailProjectPicker,onError,onReady);}
 export function mountMailSettings(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailSettings,onError,onReady);}
 export function mountMailSignature(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailSignature,onError,onReady);}
+export function mountMailSetup(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailSetup,onError,onReady);}
+export function mountMailWelcome(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,MailWelcome,onError,onReady);}
+export function mountPasswordSheet(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,PasswordSheet,onError,onReady);}
 export function mountShoppingAdd(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ShoppingAdd,onError,onReady);}
 
 export function mountNewProject(host:HTMLElement,onError?:()=>void,onReady?:()=>void){return mountComponent(host,ProjectForm,onError,onReady);}
@@ -64,6 +76,7 @@ export function mountProjectManagement(host:HTMLElement,onError?:()=>void,onRead
 
 export function mountDocumentForm(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentForm,onError);}
 export function mountExpenseSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,ExpenseSheet,onError);}
+export function mountTaskProjectSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,WorkspaceTaskProjectSheet,onError);}
 export function mountDocumentLineSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,DocumentLineSheet,onError);}
 export function mountQuoteProductPicker(host:HTMLElement,onError?:()=>void){return mountComponent(host,QuoteProductPicker,onError);}
 export function mountPartsExportSheet(host:HTMLElement,onError?:()=>void){return mountComponent(host,PartsExportSheet,onError);}
