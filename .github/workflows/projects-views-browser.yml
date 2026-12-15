@@ -99,6 +99,7 @@ on:
       - scripts/document-editor-browser.test.py
       - scripts/document-parts-export-browser.test.py
       - scripts/budget-panels-browser.test.py
+      - scripts/document-line-sheet-browser.test.py
       - scripts/budget-date-selector-browser.test.py
       - scripts/quote-product-picker-browser.test.py
       - app/quote-product-picker.js
@@ -372,6 +373,17 @@ jobs:
             python scripts/finance-ledger-scroll-browser.test.py
             python scripts/office-navigation-recovery-browser.test.py
             python scripts/expense-sheet-browser.test.py
+          fi
+
+      - name: Validar líneas de facturas y presupuestos con datos ficticios
+        if: matrix.area == 'oficina'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/document-line-editor.js app/brand/document-editor.css app/index.html app/catalog-ui.js ui/team-profile/document-line-sheet.tsx scripts/document-line-sheet-browser.test.py; then
+            if ! command -v pdftotext >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends poppler-utils
+            fi
+            python scripts/document-line-sheet-browser.test.py
           fi
 
       - name: Validar partidas, fechas y partes de presupuesto con datos ficticios

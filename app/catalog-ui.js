@@ -176,17 +176,5 @@ const CatalogUI=(()=>{
   let intent,error;try{intent=ModernoCatalog.priceIntent(line,item,line.price,line.unit,{role:_accessRole,studyId:ESTUDIO_ID});}catch(e){error=e.message;}
   return {intent,error,name:item.name,current:money(item)+' / '+unitLabel(item.unit),next:fmt(line.price)+' / '+unitLabel(line.unit)};
  }
- function saveLine(i){
-  const draft=state.draft,study=ESTUDIO_ID,old=draft?.lines[i];if(!old)return;const get=id=>document.getElementById(id).value;
-  let line;
-  try{line=lineFromFields(old,{name:get('leN'),desc:get('leD'),cap:get('leC'),price:get('leP'),qty:get('leQ'),unit:get('leU'),cost:get('leK'),provider:get('leV')});}
-  catch(error){toast(error.message);return;}
-  const finish=intent=>{if(ESTUDIO_ID!==study||state.draft!==draft||draft.lines[i]!==old){toast('El documento cambió; vuelve a abrir la línea');return;}if(intent)line.catalogPriceIntent=intent;draft.lines[i]=line;closeModal();render();};
-  const choice=priceChoice(draft,old,line);
-  if(!choice){finish();return;}
-  const {intent,error,name,current,next}=choice;
-  modal(`<h3>¿Dónde aplicar este precio?</h3><p><b>${E(name)}</b></p><p>Catálogo: ${E(current)}<br>Nuevo precio: ${E(next)}</p><p>Se aplicará al catálogo cuando guardes el documento. Los demás documentos conservarán sus importes.</p>${error?`<p>${E(error)}</p>`:''}<div class="modal-foot"><button class="btn btn-ghost" id="catPriceOnly">Solo este documento</button>${intent?'<button class="btn btn-dark" id="catPriceStudy">Actualizar catálogo del estudio</button>':''}</div>`);
-  document.getElementById('catPriceOnly').onclick=()=>finish();if(intent)document.getElementById('catPriceStudy').onclick=()=>finish(intent);
- }
- return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,closePicker,picker:pickerDraw,add,pickOne,addOne,addId,saveLine,lineFromFields,priceChoice,trySeed};
+ return {view,legacyView,gridData,layout,filter,remove,duplicate,edit,saveItem,openPicker,closePicker,picker:pickerDraw,add,pickOne,addOne,addId,lineFromFields,priceChoice,trySeed};
 })();
