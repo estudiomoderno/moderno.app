@@ -13,6 +13,7 @@ import { Textarea } from './vendor/reui/textarea'
 type LineFields = Record<'name' | 'cap' | 'desc' | 'qty' | 'unit' | 'price' | 'cost' | 'provider', string>
 type PriceChoice = { name: string; current: string; next: string; error?: string; canUpdateCatalog: boolean }
 type Props = {
+  kind: 'factura' | 'presupuesto'; reference: string;
   editing: boolean; initial: LineFields; chapters: string[]; suppliers: string[]; units: [string, string][];
   format: (value: number) => string; canSaveLibrary: boolean; container: HTMLElement;
   onClose: () => void; onSave: (fields: LineFields, scope?: 'document' | 'catalog') => PriceChoice | null;
@@ -35,7 +36,7 @@ function SuggestedText({ id, label, value, options, onChange, container }: {
   </Field>
 }
 
-export function DocumentLineSheet({ editing, initial, chapters, suppliers, units, format, canSaveLibrary, container,
+export function DocumentLineSheet({ kind, reference, editing, initial, chapters, suppliers, units, format, canSaveLibrary, container,
   onClose, onSave, onSaveLibrary, onRemove }: Props) {
   const formId = useId()
   const [values, setValues] = useState(initial)
@@ -52,6 +53,8 @@ export function DocumentLineSheet({ editing, initial, chapters, suppliers, units
   const [qty, price] = [values.qty, values.price].map(value => value.trim() ? Number(value.replace(',', '.')) : NaN)
   const amount = qty >= 0 && price >= 0 && Number.isFinite(qty * price) ? format(qty * price) : '—'
   const submitLabel = editing ? 'Guardar cambios' : 'Añadir línea'
+  const documentLabel = kind === 'factura' ? 'Factura' : 'Presupuesto'
+  const saveTarget = kind === 'factura' ? 'la factura' : 'el presupuesto'
   function act(action: () => void) {
     setError('')
     try { action() }
@@ -93,6 +96,7 @@ export function DocumentLineSheet({ editing, initial, chapters, suppliers, units
   </>
 
   return <RelaySheet container={container} title={editing ? 'Editar línea' : 'Nueva línea'} fullScreenMobile finalFocus={false}
+    description={reference ? `${documentLabel} ${reference}` : documentLabel}
     formId={formId} onClose={onClose} onSubmit={choice ? undefined : save} footer={footer} busy={storing}>
     {choice ? <FieldSet className="gap-3">
       <FieldLegend>¿Dónde aplicar este precio?</FieldLegend>
@@ -101,7 +105,7 @@ export function DocumentLineSheet({ editing, initial, chapters, suppliers, units
         <div><dt className="text-muted-foreground">Precio del catálogo</dt><dd>{choice.current}</dd></div>
         <div><dt className="text-muted-foreground">Nuevo precio</dt><dd>{choice.next}</dd></div>
       </dl>
-      {choice.canUpdateCatalog && <p className="text-muted-foreground text-sm">La actualización del catálogo se aplicará al guardar el presupuesto.</p>}
+      {choice.canUpdateCatalog && <p className="text-muted-foreground text-sm">La actualización del catálogo se aplicará al guardar {saveTarget}.</p>}
       {choice.error && <p className="text-muted-foreground text-sm">{choice.error}</p>}
     </FieldSet> : <>
       <FieldSet className="gap-3">

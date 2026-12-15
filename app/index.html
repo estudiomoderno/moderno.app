@@ -1286,7 +1286,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/catalog-core.js?v=2033"></script>
 <link rel="stylesheet" href="/catalog.css?v=2032">
 <link rel="stylesheet" href="/select-controls.css?v=3617">
-<script src="/catalog-ui.js?v=2084"></script>
+<script src="/catalog-ui.js?v=2102"></script>
 <link rel="stylesheet" href="/contact-controls.css?v=353">
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
@@ -10549,19 +10549,6 @@ function addDocumentLineToLibrary(line){
   state.library=state.library||[];state.library.push(item);
   return item;
 }
-function lineToLibrary(i){
-  const l=state.draft&&state.draft.lines[i]; if(!l) return;
-  const g=id=>document.getElementById(id);
-  const name=(g("leN")?g("leN").value:l.name||"").trim()||"Producto";
-  const price=g("leP")?(+g("leP").value||0):(+l.price||0), cost=g("leK")&&g("leK").value!==""?(+g("leK").value||0):(l.cost==null?0:+l.cost);
-  const unit=g("leU")?g("leU").value:(l.unit||"ud"), prov=(g("leV")?g("leV").value:l.provider||"").trim(), desc=(g("leD")?g("leD").value:l.desc||"").trim();
-  const cat=(g("leC")?g("leC").value:l.cap||"").trim()||"Otros";
-  try{
-    l.libId=addDocumentLineToLibrary({name,price,cost,unit,provider:prov,desc,cap:cat,qty:Math.max(1,+(g('leQ')?g('leQ').value:l.qty)||1)}).id;
-    persistSoon();cloudDirty();
-    toast('«'+name+'» guardado en la Biblioteca');
-  }catch(error){toast(error.message);}
-}
 /* Resumen interno por proveedor / constructor: qué le corresponde a cada uno (coste) y exportación de su parte */
 function provLines(d){ const M=new Map(); (d.lines||[]).filter(lineOn).forEach((l,i)=>{ const k=(l.provider||"").trim()||"Sin asignar"; if(!M.has(k)) M.set(k,[]); M.get(k).push({l,i}); }); return [...M.entries()].sort((a,b)=>a[0]==="Sin asignar"?1:b[0]==="Sin asignar"?-1:a[0].localeCompare(b[0],"es")); }
 function quoteParts(d){
@@ -10679,33 +10666,11 @@ async function provExportPDF(prov,{draft:d=state.draft,part,valid,silent=false}=
   return printAs("Parte "+prov+(pr?" – "+pr.num:""),{valid,silent});
 }
 function addManualDocumentLine(){
-  const draft=state.draft;
-  if(!draft||draft.kind==='presupuesto'&&window.ModernoDocumentLine?.open())return;
-  draft.lines.push({name:'',qty:1,unit:'ud',price:0});
-  lineEditModal(draft.lines.length-1,true);
+  lineEditModal();
 }
-function lineEditModal(i, nueva){
-  if(!nueva&&state.draft?.kind==='presupuesto'&&window.ModernoDocumentLine?.open(i))return;
-  const l=state.draft&&state.draft.lines[i]; if(!l) return;
-  modal(`<h3>${nueva?"Nueva línea":"Editar línea"}</h3>
-    <label>Concepto</label><textarea id="leN" rows="2" style="width:100%" placeholder="Nombre del servicio o concepto…">${(l.name||"").replace(/</g,"&lt;")}</textarea>
-    <label>Capítulo <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— agrupa las líneas en el documento; vacío = «Otros capítulos»</small></label>
-    <input id="leC" list="leCapList" value="${(lineCap(l)===CAP_OTROS?"":lineCap(l)).replace(/"/g,"&quot;")}" placeholder="Ej: Demoliciones, Electricidad…" autocomplete="off"><datalist id="leCapList">${[...new Set(catCats().concat(capGroups(state.draft.lines).map(g=>g.cap).filter(c=>c!==CAP_OTROS)))].map(c=>`<option value="${c.replace(/"/g,"&quot;")}">`).join("")}</datalist>
-    <label>Detalle <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— texto largo bajo el concepto (opcional)</small></label><textarea id="leD" rows="4" style="width:100%" placeholder="Qué incluye, condiciones, plazos…">${(l.desc||"").replace(/</g,"&lt;")}</textarea>
-    <div class="row2" style="margin-top:8px"><div><label>Cantidad</label><input id="leQ" type="number" min="0" step="0.01" value="${l.qty}"></div>
-    <div><label>Unidad</label><select id="leU">${UNITS.map(([v,t])=>`<option value="${v}" ${(l.unit||"ud")===v?"selected":""}>${t}</option>`).join("")}</select></div></div>
-    <div class="row2"><div><label>Precio (€)</label><input id="leP" type="number" step="0.01" value="${l.price}"></div>
-    <div><label>Coste interno (€) <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— por unidad, solo tú</small></label><input id="leK" type="number" step="0.01" value="${l.cost??""}" placeholder="lo que te cuesta"></div></div>
-    <label>Proveedor / constructor <small style="color:var(--ink-faint);text-transform:none;letter-spacing:0">— de la Agenda; interno, para saber a quién pagas esta parte</small></label>
-    <input id="leV" list="leProvList" value="${(l.provider||"").replace(/"/g,"&quot;")}" placeholder="Escribe para buscar…" autocomplete="off"><datalist id="leProvList">${state.clients.filter(c=>["Proveedor","Contratista","Técnico","Team"].includes(c.type)).map(c=>`<option value="${c.name.replace(/"/g,"&quot;")}" label="${(c.type||"")+(c.trade?" · "+c.trade:"")}">`).join("")}</datalist>
-    <div class="modal-foot" style="display:flex;gap:6px">
-      <button class="btn btn-ghost" style="color:var(--red-ink)" onclick="state.draft.lines.splice(${i},1);closeModal();render()">${ico("eliminar")} Quitar</button>
-      <button class="btn btn-ghost" title="Guardar esta línea como producto de la Biblioteca (nombre, precio, coste, unidad y proveedor)" onclick="lineToLibrary(${i})">🗃 A biblioteca</button>
-      <span style="flex:1"></span>
-      <button class="btn btn-ghost" onclick="${nueva?`state.draft.lines.splice(${i},1);`:""}closeModal();render()">Cancelar</button>
-      <button class="btn btn-dark" onclick="CatalogUI.saveLine(${i})">Guardar</button>
-    </div>`);
-  setTimeout(()=>{ const t=document.getElementById("leN"); if(t){ t.focus(); } },40);
+function lineEditModal(index){
+  if(window.ModernoDocumentLine)window.ModernoDocumentLine.open(index);
+  else toast('No se pudo abrir la línea. Vuelve a intentarlo.');
 }
 const CAP_OTROS="Otros capítulos";
 /* Líneas ocultas (l.hidden): se quedan en el documento por si el cliente cambia de idea, pero no suman ni se imprimen */
@@ -11758,7 +11723,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.99";
+const MODERNO_VER="v2.0.100";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14151,15 +14116,15 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2101"></script>
+<script src="/profile-component.js?v=2102"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
 <script src="/product-library.js?v=2101"></script>
-<link rel="stylesheet" href="/brand/document-editor.css?v=2084">
+<link rel="stylesheet" href="/brand/document-editor.css?v=2102">
 <script src="/document-pdf.js?v=2027"></script>
-<script src="/document-line-editor.js?v=2084"></script>
+<script src="/document-line-editor.js?v=2102"></script>
 <script src="/document-editor.js?v=2087"></script>
 <script src="/agenda-grid.js?v=2101"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>

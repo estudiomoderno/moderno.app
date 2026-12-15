@@ -1,16 +1,19 @@
-/* Edit a budget line separately from the document until it is confirmed. */
+/* Edit a document line separately from the draft until it is confirmed. */
 window.ModernoDocumentLine = (() => {
   let active = null;
 
   function allowed(draft) {
-    return draft?.kind === 'presupuesto' && state.draft === draft && draftEditing()
-      && !_accessLoading && !['gestoria', 'contratista', 'cliente'].includes(_accessRole)
-      && canView('presupuestos') && wsVisible(draft.brand);
+    const view = draft?.kind === 'factura' ? 'facturas' : draft?.kind === 'presupuesto' ? 'presupuestos' : null;
+    return view && state.draft === draft && draftEditing() && Array.isArray(draft.lines)
+      && !state.portalAnon && !_accessLoading && !['gestoria', 'contratista', 'cliente'].includes(_accessRole)
+      && canView(view) && wsVisible(draft.brand);
   }
 
   function valid(entry) {
-    return active === entry && entry.owner === fileViewIdentity() && allowed(entry.draft)
-      && (!entry.line || entry.draft.lines[entry.index] === entry.line && JSON.stringify(entry.line) === entry.baseline);
+    const { draft, kind, brand, lines, line, index, baseline, owner } = entry;
+    return active === entry && owner === fileViewIdentity() && allowed(draft)
+      && draft.kind === kind && draft.brand === brand && draft.lines === lines
+      && (!line || lines[index] === line && JSON.stringify(line) === baseline);
   }
 
   function close(restoreFocus = true) {
@@ -26,12 +29,18 @@ window.ModernoDocumentLine = (() => {
   }
 
   function requireActive(entry) {
-    if (!valid(entry)) throw Error('Ha cambiado el presupuesto o la sesión. Vuelve a abrir la línea.');
+    if (!valid(entry)) throw Error('El documento o la sesión ha cambiado. Vuelve a abrir la línea.');
   }
 
   function refresh() {
     if (document.querySelector('#view [data-document-editor]')) ModernoDocumentEditor.refresh();
     else render();
+  }
+
+  function finish() {
+    persistSoon();
+    close();
+    queueMicrotask(refresh);
   }
 
   function save(entry, fields, scope) {
@@ -49,8 +58,7 @@ window.ModernoDocumentLine = (() => {
     if (entry.libraryId) line.libId = entry.libraryId;
     if (entry.line) entry.draft.lines[entry.index] = line;
     else entry.draft.lines.push(line);
-    close();
-    queueMicrotask(refresh);
+    finish();
     return null;
   }
 
@@ -66,23 +74,34 @@ window.ModernoDocumentLine = (() => {
       if (index >= 0) library.splice(index, 1);
       throw error;
     }
-    entry.libraryId = item.id;
     if (entry.owner === fileViewIdentity()) cloudDirty();
+    requireActive(entry);
+    entry.libraryId = item.id;
   }
 
   function open(index) {
-    if (active) return true;
+    if (active) {
+      if (valid(active)) return true;
+      close(false);
+    }
     const draft = state.draft;
+    if (!allowed(draft)) return false;
+    if (index != null && (!Number.isInteger(index) || index < 0 || !draft.lines[index])) return false;
     const mount = window.ModernoProfileComponent?.mountDocumentLineSheet;
-    if (!mount || !allowed(draft)) return false;
+    if (!mount) {
+      toast('No se pudo abrir la línea. Vuelve a intentarlo.');
+      return false;
+    }
     const line = index == null ? null : draft.lines[index];
-    if (index != null && !line) return false;
     const host = document.createElement('div');
     host.className = 'document-action-sheet-host';
     host.dataset.documentLineEditor = '';
     let trigger = document.activeElement;
     while (trigger?.shadowRoot?.activeElement) trigger = trigger.shadowRoot.activeElement;
-    const entry = { host, trigger, draft, line, index, owner: fileViewIdentity(), baseline: JSON.stringify(line) };
+    const entry = {
+      host, trigger, draft, kind: draft.kind, brand: draft.brand, lines: draft.lines, line, index,
+      owner: fileViewIdentity(), baseline: JSON.stringify(line),
+    };
     active = entry;
     document.body.append(host);
     const fail = () => queueMicrotask(() => {
@@ -97,7 +116,8 @@ window.ModernoDocumentLine = (() => {
     try {
       entry.component = mount(host, fail);
       entry.component.update({
-        editing: !!line, chapters, suppliers, format: fmt, canSaveLibrary: canView('biblioteca'),
+        kind: draft.kind, reference: draft.editRef || '', editing: !!line,
+        chapters, suppliers, format: fmt, canSaveLibrary: canView('biblioteca'),
         units: UNITS.some(item => item[0] === unit) ? UNITS : [...UNITS, [unit, unitLabel(unit)]],
         initial: {
           name: line?.name || '', cap: chapter === CAP_OTROS ? '' : chapter, desc: lineDesc(line),
@@ -111,8 +131,7 @@ window.ModernoDocumentLine = (() => {
           requireActive(entry);
           if (!line) return;
           draft.lines.splice(index, 1);
-          close();
-          queueMicrotask(refresh);
+          finish();
         },
       });
     } catch { fail(); }
