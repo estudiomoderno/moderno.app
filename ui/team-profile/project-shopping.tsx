@@ -24,7 +24,7 @@ type Filters = { label: string; supplier: string; min: string; max: string; stat
 type Choice = { id: string; label: string }
 type AddSource = "url" | "library" | "manual"
 type ProductAction = "edit" | "photo"
-type RoomAction = "overview" | "create" | "settings" | "export" | "refresh" | "margin" | "section"
+type RoomAction = "overview" | "create" | "capture" | "settings" | "export" | "refresh" | "margin" | "section"
 type SectionAction = "rename" | "delete" | "up" | "down"
 type Product = {
   key: string; section: number; index: number; name: string; supplier: string; image: string;
@@ -205,24 +205,28 @@ export function ProjectShopping(props: Props) {
       block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     }));
   }
-  const title = <h1 className="text-foreground flex min-w-0 items-center gap-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button type="button" variant="ghost"
-        className="h-auto min-w-0 justify-start gap-2 px-0 py-1 text-inherit font-semibold whitespace-normal text-left"
-        aria-label={`Cambiar lista: ${props.name}`} data-shopping-picker />}>
-        <span className="min-w-0 break-words">{props.name}</span> <ChevronDownIcon aria-hidden="true" className="shrink-0" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent container={container} className="w-72 max-w-[calc(100vw-2rem)]">
-        <DropdownMenuRadioGroup value={props.room} onValueChange={props.onRoom}>
-          <DropdownMenuLabel>Listas de compra</DropdownMenuLabel>
-          {props.rooms.map(room => <DropdownMenuRadioItem closeOnClick key={room.id} value={room.id} className="break-words">{room.label}</DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onAction("create")}><PlusIcon aria-hidden="true" /> Crear nueva lista</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onAction("overview")}><ArrowLeftIcon aria-hidden="true" /> Todas las listas</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  </h1>;
+  const title = <div className="text-foreground flex min-w-0 items-center gap-2">
+    <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label="Volver a listas" title="Volver a listas" onClick={() => onAction("overview")}>
+      <ArrowLeftIcon aria-hidden="true" />
+    </Button>
+    <h1 className="flex min-w-0 items-center gap-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger render={<Button type="button" variant="ghost"
+          className="h-auto min-w-0 justify-start gap-2 px-0 py-1 text-inherit font-semibold whitespace-normal text-left"
+          aria-label={`Cambiar lista: ${props.name}`} data-shopping-picker />}>
+          <span className="min-w-0 break-words">{props.name}</span> <ChevronDownIcon aria-hidden="true" className="shrink-0" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent container={container} className="w-72 max-w-[calc(100vw-2rem)]">
+          <DropdownMenuRadioGroup value={props.room} onValueChange={props.onRoom}>
+            <DropdownMenuLabel>Listas de compra</DropdownMenuLabel>
+            {props.rooms.map(room => <DropdownMenuRadioItem closeOnClick key={room.id} value={room.id} className="break-words">{room.label}</DropdownMenuRadioItem>)}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => onAction("create")}><PlusIcon aria-hidden="true" /> Crear nueva lista</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </h1>
+  </div>;
   const summary = <>
     <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span>{props.count} {props.count === 1 ? "producto" : "productos"}</span>
@@ -232,6 +236,7 @@ export function ProjectShopping(props: Props) {
     {props.cost && <p className="text-muted-foreground text-xs tabular-nums">Coste {props.cost} · Beneficio {props.gain}{props.margin && ` · Margen general ${props.margin}`}</p>}
   </>;
   const actions = <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+    <Button type="button" variant="outline" onClick={() => onAction("capture")}><LinkIcon aria-hidden="true" /> Capturar producto</Button>
     <Button type="button" variant="outline" size="icon" aria-label="Exportar lista" title="Exportar lista" onClick={() => onAction("export")}><FileDownIcon aria-hidden="true" /></Button>
     <Button type="button" variant="outline" size="icon" aria-label="Ajustes de la lista" title="Ajustes de la lista" onClick={() => onAction("settings")}><Settings2Icon aria-hidden="true" /></Button>
   </div>;

@@ -34,7 +34,9 @@ try:
     window.beforeDetails=p.rooms.map(r=>JSON.stringify(r)).sort().join('|');window.beforeRefs=JSON.stringify(p.pres);render();
     window.names=()=>state.projects[0].rooms.map(r=>r.name);
    }""")
-   grid=page.locator('.shopping-list-overview .dl-grid').first
+   index=page.locator('[data-shopping-list-index]')
+   expect(index).to_be_visible()
+   grid=index.locator('.dl-grid').first
    assert grid.locator('.shopping-room-grip').count()==3
    def drag_to_next(cancel=False):
     a=grid.locator('.shopping-room-grip').first;b=grid.locator('.dl-card').nth(1)
@@ -59,7 +61,7 @@ try:
    assert page.evaluate("state.projects[0].rooms.map(r=>JSON.stringify(r)).sort().join('|')===beforeDetails&&JSON.stringify(state.projects[0].pres)===beforeRefs")
    page.evaluate('persistNow();window.savedNames=JSON.stringify(names());state.projects=JSON.parse(localStorage.getItem(LS_KEY)).state.projects;render()')
    assert page.evaluate('JSON.stringify(names())===savedNames')
-   expect(grid.locator('.dl-add')).to_be_visible()
+   expect(index.get_by_role('button',name='Nueva lista',exact=True)).to_be_visible()
    if output:page.screenshot(path=str(output/f'room-order-{width}.png'),full_page=True)
    page.evaluate("_accessRole='colaborador';render()")
    assert page.locator('.shopping-room-grip').count()==0

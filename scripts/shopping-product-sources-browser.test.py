@@ -189,10 +189,10 @@ try:
    assert page.evaluate('urlCalls.join()===\'capture,capture,read\'&&captureIds.length===2&&captureIds[0]===captureIds[1]&&coverRevisions.length===0&&records()===beforeCapture')
    assert dialog.locator('form#shopping-captured-product img').count()==2
    if output:page.screenshot(path=str(output/f'product-url-cover-{width}.png'),full_page=True)
-   dialog.get_by_role('button',name='Añadir producto',exact=True).click()
+   dialog.get_by_role('button',name='Añadir a la lista',exact=True).click()
    expect(dialog.get_by_role('alert').last).to_contain_text('Error ficticio')
    expect(cover).to_have_attribute('aria-pressed','true');assert page.evaluate('records()===beforeCapture')
-   page.evaluate('failCoverSave=false');dialog.get_by_role('button',name='Añadir producto',exact=True).click()
+   page.evaluate('failCoverSave=false');dialog.get_by_role('button',name='Añadir a la lista',exact=True).click()
    expect(dialog).not_to_be_visible()
    expect(page.locator('#itName')).to_have_value('Lámpara importada ficticia')
    assert page.evaluate("coverRevisions.length===2&&coverRevisions.every(r=>r.primaryImage.endsWith('/side.webp'))&&getRoom().r.sections[0].items.at(-1).img.endsWith('/side.webp')")

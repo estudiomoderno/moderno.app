@@ -40,8 +40,17 @@ on:
       - ui/team-profile/project-shopping.tsx
       - ui/team-profile/project-shopping-form.tsx
       - ui/team-profile/install-project-shopping-form.mjs
+      - ui/team-profile/install-shopping-categories.mjs
+      - ui/team-profile/shopping-list-index.tsx
       - scripts/project-shopping-browser.test.py
       - scripts/shopping-product-editor-browser.test.py
+      - scripts/shopping-list-capture-browser.test.py
+      - scripts/shopping-room-order-browser.test.py
+      - scripts/shopping-product-sources-browser.test.py
+      - scripts/product-clipper-sql.mjs
+      - SQL/productos-entrantes.sql
+      - SQL/rollback-clipper-listas-pendientes.sql
+      - supabase/migrations/*_clipper_listas_pendientes.sql
       - app/brand/project-studio.css
       - app/project-workspace.js
       - app/project-management.js
@@ -276,9 +285,20 @@ jobs:
       - name: Validar Compras de proyecto con listas ficticias
         if: matrix.area == 'herramientas'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/product-clipper.js app/spec-master.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/project-shopping-form.tsx ui/team-profile/install-project-shopping.mjs ui/team-profile/install-project-shopping-form.mjs scripts/project-shopping-browser.test.py scripts/shopping-product-editor-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-shopping.js app/product-clipper.js app/spec-master.js app/project-studio.js app/project-ui.js ui/team-profile/project-shopping.tsx ui/team-profile/project-shopping-form.tsx ui/team-profile/install-project-shopping.mjs ui/team-profile/install-project-shopping-form.mjs ui/team-profile/install-shopping-categories.mjs ui/team-profile/shopping-list-index.tsx scripts/project-shopping-browser.test.py scripts/shopping-product-editor-browser.test.py scripts/shopping-list-capture-browser.test.py scripts/shopping-room-order-browser.test.py scripts/shopping-product-sources-browser.test.py; then
             python scripts/project-shopping-browser.test.py
             python scripts/shopping-product-editor-browser.test.py
+            python scripts/shopping-list-capture-browser.test.py
+            python scripts/shopping-room-order-browser.test.py
+            python scripts/shopping-product-sources-browser.test.py
+          fi
+
+      - name: Validar captura y guardado transaccional en PostgreSQL aislado
+        if: matrix.area == 'herramientas'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- SQL/productos-entrantes.sql SQL/rollback-clipper-listas-pendientes.sql supabase/migrations/*_clipper_listas_pendientes.sql scripts/product-clipper-sql.mjs; then
+            npm install --prefix "$RUNNER_TEMP/clipper-pglite" --ignore-scripts --no-save @electric-sql/pglite@0.5.8
+            node scripts/product-clipper-sql.mjs "$RUNNER_TEMP/clipper-pglite/node_modules/@electric-sql/pglite/dist/index.js"
           fi
 
       - name: Validar Productos y el envío a Compras con datos ficticios

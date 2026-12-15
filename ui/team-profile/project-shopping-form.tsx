@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AlertCircleIcon, ExternalLinkIcon, FileIcon, ImageIcon, LinkIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { RelaySheet } from './licensed/relay-sheet'
-import { InsetSeparator, ProductRow, ProductThumbnailUpload, productAlert5Media, productCarouselLayout, productDialog2Body, productDialog3Body } from './licensed/project-shopping-form/layout'
+import { InsetSeparator, ProductRow, ProductThumbnailUpload, productAlert5Media, productCarouselLayout, productDialog2Body } from './licensed/project-shopping-form/layout'
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './licensed/project-shopping-form/carousel'
 import { Alert, AlertDescription } from './vendor/reui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from './vendor/reui/alert-dialog'
 import { Badge } from './vendor/reui/badge'
 import { Button, buttonVariants } from './vendor/reui/button'
 import { Checkbox } from './vendor/reui/checkbox'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './vendor/reui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './vendor/reui/dialog'
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from './vendor/reui/field'
 import { Input } from './vendor/reui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from './vendor/reui/input-group'
@@ -28,7 +28,7 @@ interface CaptureResult {
 }
 interface CaptureRevision { name: string; category: string; unit: string; useSourcePrice: boolean; primaryImage: string | null }
 interface CaptureProps extends PanelProps {
-  kind: 'capture'; url: string; hasPrevious: boolean; message?: string; error?: boolean; busy?: boolean;
+  kind: 'capture'; url: string; roomName: string; hasPrevious: boolean; message?: string; error?: boolean; busy?: boolean;
   result?: CaptureResult; loadImage: LoadImage; onCapture: (url: string) => void; onRead: () => void; onAdd: (revision: CaptureRevision) => void
 }
 interface Attachment { name: string; data?: string; type?: string }
@@ -91,11 +91,11 @@ function Choice({ id, value, options, container, disabled, onChange }: { id: str
     <SelectContent alignItemWithTrigger={false} container={container}>{items.map(option=><SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
   </Select>
 }
-function CapturedProduct({ result, busy, onAdd, container, loadImage }: Pick<CaptureProps,'busy'|'onAdd'|'container'|'loadImage'> & {result:CaptureResult}) {
+function CapturedProduct({ result, busy, container, loadImage }: Pick<CaptureProps,'busy'|'container'|'loadImage'> & {result:CaptureResult}) {
   const [name,setName]=useState(result.name),[category,setCategory]=useState(result.category),[unit,setUnit]=useState(result.unit)
   const [primaryImage,setImage]=useState(result.images[0]?.storagePath??null),[useSourcePrice,setUsePrice]=useState(result.compatible)
-  function confirm(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!busy)onAdd({name,category,unit,useSourcePrice,primaryImage})}
-  return <form id="shopping-captured-product" onSubmit={confirm} className="space-y-4">
+  return <div className="space-y-4">
+    <input type="hidden" name="category" value={category}/><input type="hidden" name="primaryImage" value={primaryImage??''}/><input type="hidden" name="useSourcePrice" value={String(useSourcePrice)}/>
     <p className="text-muted-foreground"><span className="text-foreground font-medium">Destino</span> {result.where}</p>
     <FieldSet className="gap-2">
       <FieldLegend>Imágenes del producto</FieldLegend>
@@ -107,10 +107,10 @@ function CapturedProduct({ result, busy, onAdd, container, loadImage }: Pick<Cap
       </Button>)}</div> : <p className="text-muted-foreground text-sm">No se encontraron imágenes. Puedes añadir una después.</p>}
     </FieldSet>
     <FieldGroup className="gap-3">
-      <Field><FieldLabel htmlFor="clip-name">Nombre</FieldLabel><Input id="clip-name" value={name} onChange={event=>setName(event.target.value)} required maxLength={500} disabled={busy}/></Field>
+      <Field><FieldLabel htmlFor="clip-name">Nombre</FieldLabel><Input id="clip-name" name="name" value={name} onChange={event=>setName(event.target.value)} required maxLength={500} disabled={busy}/></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field><FieldLabel htmlFor="clip-category">Categoría</FieldLabel><Choice id="clip-category" value={category} options={result.categories.map(value=>({value,label:value}))} onChange={setCategory} container={container} disabled={busy}/></Field>
-        <Field><FieldLabel htmlFor="clip-unit">Unidad de venta</FieldLabel><Input id="clip-unit" value={unit} onChange={event=>setUnit(event.target.value)} required maxLength={40} disabled={busy}/></Field>
+        <Field><FieldLabel htmlFor="clip-unit">Unidad de venta</FieldLabel><Input id="clip-unit" name="unit" value={unit} onChange={event=>setUnit(event.target.value)} required maxLength={40} disabled={busy}/></Field>
       </div>
     </FieldGroup>
     {result.room && <p className="text-muted-foreground text-xs">Estancia sugerida {result.room}</p>}
@@ -119,33 +119,36 @@ function CapturedProduct({ result, busy, onAdd, container, loadImage }: Pick<Cap
     {result.compatible ? <Field orientation="horizontal"><Checkbox id="clip-use-price" checked={useSourcePrice} onCheckedChange={setUsePrice} disabled={busy}/>
       <FieldLabel htmlFor="clip-use-price">Usar el precio de origen en euros con IVA incluido</FieldLabel></Field> :
       <p className="text-muted-foreground text-xs">El precio de origen conserva su moneda e impuestos. Puedes confirmar el importe en la ficha.</p>}
-  </form>
+  </div>
 }
-function CaptureDialog({ container, onClose, url, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
+function CaptureDialog({ container, onClose, url, roomName, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
   const [value,setValue]=useState(url)
-  return <Dialog open onOpenChange={open=>{if(!open)onClose()}}>
-    <DialogContent container={container} className="max-h-[calc(100dvh-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
-      <DialogHeader><DialogTitle>Añadir producto desde URL</DialogTitle><DialogDescription>Revisa los datos de la tienda y elige una fotografía de portada.</DialogDescription></DialogHeader>
-      <div className={`${productDialog3Body} min-h-0 space-y-4`}>
-        <form onSubmit={event=>{event.preventDefault();if(!busy)onCapture(value)}} noValidate>
+  function confirm(event:FormEvent<HTMLFormElement>){
+    if(!result)return
+    const revision = new FormData(event.currentTarget)
+    onAdd({name:String(revision.get('name')??''),category:String(revision.get('category')??''),unit:String(revision.get('unit')??''),
+      useSourcePrice:revision.get('useSourcePrice')==='true',primaryImage:String(revision.get('primaryImage')??'')||null})
+  }
+  return <RelaySheet {...{container,onClose,busy}} fullScreenMobile title="Añadir producto desde URL" description={`Lista de destino: ${roomName}`}
+    formId="shopping-captured-product" onSubmit={confirm} disabled={!result} submitLabel="Añadir a la lista">
+      <div className="space-y-4 px-5 pt-4 sm:px-6">
+        <div>
           <Field><FieldLabel htmlFor="clip-url">Enlace del producto</FieldLabel>
             <InputGroup><InputGroupAddon><LinkIcon aria-hidden="true"/></InputGroupAddon>
-              <InputGroupInput id="clip-url" type="url" inputMode="url" autoComplete="off" placeholder="https://…" value={value} onChange={event=>setValue(event.target.value)} disabled={busy} />
+              <InputGroupInput id="clip-url" type="text" inputMode="url" autoComplete="off" placeholder="https://…" value={value} onChange={event=>setValue(event.target.value)} disabled={busy}
+                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();if(!busy && !event.nativeEvent.isComposing)onCapture(value)}}} />
             </InputGroup>
           </Field>
-          <Button type="submit" size="sm" className="mt-3" disabled={busy}>{busy&&<Spinner aria-hidden="true"/>}Obtener datos</Button>
-        </form>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={busy} onClick={()=>onCapture(value)}>{busy&&<Spinner aria-hidden="true"/>}Obtener datos</Button>
+            {hasPrevious && <Button type="button" size="sm" variant="ghost" onClick={onRead} disabled={busy}>Consultar última captura</Button>}
+          </div>
+        </div>
         {message && (error ? <Alert variant="destructive"><AlertCircleIcon aria-hidden="true"/><AlertDescription>{message}</AlertDescription></Alert> :
           <p role="status" className="text-muted-foreground text-sm">{message}</p>)}
-        {result && <CapturedProduct key={result.id} {...{result,busy,onAdd,container,loadImage}}/>}
+        {result && <CapturedProduct key={result.id} {...{result,busy,container,loadImage}}/>}
       </div>
-      <DialogFooter className="flex-wrap">
-        {hasPrevious && <Button type="button" variant="ghost" onClick={onRead} disabled={busy}>Consultar última captura</Button>}
-        <DialogClose render={<Button type="button" variant="outline"/>}>Cancelar</DialogClose>
-        <Button type="submit" form="shopping-captured-product" disabled={!result||busy}>Añadir producto</Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
+  </RelaySheet>
 }
 
 function Editor({ container, onClose, title, itemName, values: initialValues, initial, status, suggestion, showCost, labelLocked, units, suppliers, labels, loadImage, money, adjustAmount, onSave, onDelete, onLibrary, compare, actions, onAction, download }: EditorProps) {

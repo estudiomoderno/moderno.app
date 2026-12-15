@@ -13,11 +13,72 @@ function shoppingClientCollaborationToggle(pid){
 function shoppingListActions(pid){
  const project=state.projects.find(project=>project.id===pid),collaboration=shoppingClientCollaborationEnabled(project);
  const icons={create:'anadir-mas',export:'descargar',print:'imprimir',collaborate:'colaborar-con-cliente'};
- const actions=[['create','Añadir lista',`newRoom(${pid},'estancia')`],['export','Descargar',`shoppingListExport(${pid})`],['print','Imprimir',`exportListsModal(${pid},'pdf',true)`]];
+ const actions=[['create','Nueva lista',`newRoom(${pid},'estancia','Nueva lista')`],['export','Descargar',`shoppingListExport(${pid})`],['print','Imprimir',`exportListsModal(${pid},'pdf',true)`]];
  if(myAccessLevel()==='owner')actions.push(['collaborate',collaboration?'Desactivar colaboración con cliente':'Colaborar con cliente',`shoppingClientCollaborationToggle(${pid})`]);
- return `<div class="shopping-actions" role="group" aria-label="Acciones de listas de compra">${actions.map(([key,label,action])=>`<button type="button" class="shopping-action ${key==='collaborate'&&collaboration?'is-active':''}" data-shopping-action="${key}" aria-label="${label}" title="${label}" ${key==='collaborate'?`aria-pressed="${collaboration}"`:''} onclick="${action}">${projectUiIcon(icons[key],'shopping-action-icon')}</button>`).join('')}</div>`;
+ return `<div class="shopping-actions" role="group" aria-label="Acciones de listas de compra">${actions.map(([key,label,action])=>`<button type="button" class="${key==='create'?'btn btn-dark':'shopping-action'} ${key==='collaborate'&&collaboration?'is-active':''}" data-shopping-action="${key}" aria-label="${label}" title="${label}" ${key==='collaborate'?`aria-pressed="${collaboration}"`:''} onclick="${action}">${projectUiIcon(icons[key],'shopping-action-icon')}${key==='create'?` ${label}`:''}</button>`).join('')}</div>`;
 }
 function shoppingListExport(pid){exportListsModal(pid);}
+
+function shoppingListGroups(project){
+ const groups=[['estancia','Estancias','Nueva lista'],['pav','Pavimentos y Revestimientos','Nueva lista de pavimentos'],['otra','Otras listas','Añadir otra lista']];
+ const rooms=(project.rooms||[]).map((room,index)=>{
+  const items=(room.sections||[]).flatMap(section=>section.items||[]);
+  const icon=Object.hasOwn(RICONS,room.icon)?rico(room.icon):rico('sofa');
+  const images=items.flatMap(item=>[item.img,...(item.files||[]).filter(file=>file?.type?.startsWith('image/')).map(fileSrc)]);
+  return {id:String(room.id),kind:room.kind||'estancia',index,name:room.name||'Lista',icon,count:items.length,images:[...new Set(images.filter(image=>typeof image==='string'&&image.trim()))]};
+ });
+ return groups.map(([kind,label,addLabel])=>({kind,label,addLabel,rooms:rooms.filter(room=>room.kind===kind)})).filter(group=>group.kind==='estancia'||group.rooms.length);
+}
+
+function shoppingListOverview(project){
+ const escape=ModernoDaily.escape, pid=project.id, groups=shoppingListGroups(project), canMove=shoppingRoomsMoveAllowed();
+ const count=groups.reduce((sum,group)=>sum+group.rooms.reduce((n,room)=>n+room.count,0),0);
+ const total=(project.rooms||[]).reduce((sum,room)=>sum+roomTotal(room),0);
+ return `<div class="dl shopping-list-overview">
+  <div class="shopping-index-native">
+   <div class="shopping-list-header"><h2 class="sec" style="margin:0">Listas de compra</h2>${shoppingListActions(pid)}</div>
+   ${groups.map(group=>`${group.kind==='estancia'?'':`<div class="dl-ghead"><b>${group.label}</b><button type="button" class="btn btn-ghost" onclick="newRoom(${pid},'${group.kind}')">${group.addLabel}</button></div>`}
+    <div class="dl-grid">${group.rooms.map(room=>{
+     const name=escape(room.name), label=`${room.count} producto${room.count===1?'':'s'}`, index=room.index;
+     return `<div class="dl-card shopping-list-native-card" data-shopping-room-index="${index}">
+      <button type="button" class="shopping-list-native-open" aria-label="Abrir ${name}" onclick="shoppingListOpen(${index})">
+       <span class="dl-mosaic">${room.images.length?room.images.slice(0,5).map(source=>`<span class="t s">${shoppingImageHtml(source)}</span>`).join(''):`<span aria-hidden="true">${room.icon}</span>`}</span>
+       <span class="dl-cfoot"><strong class="dl-name">${name}</strong><span>${label}</span></span>
+      </button>
+      ${canMove?`<button type="button" class="shopping-room-grip" aria-label="Mover ${name}" onpointerdown="shoppingRoomsMoveStart(event,${index})" onkeydown="shoppingRoomsMoveKey(event,${index})">⠿</button>`:''}
+     </div>`;
+    }).join('')}</div>`).join('')}
+   ${(project.rooms||[]).length?'':'<p>Aún no hay listas de compra.</p>'}
+  </div>
+  ${(project.rooms||[]).length?`<div class="dl-budget" style="margin-top:24px">
+   <div><span class="dl-lab">Presupuesto del Proyecto</span><div style="font-size:11px;color:var(--dl-soft);margin-top:3px">${count} producto${count===1?'':'s'}</div></div>
+   <button type="button" class="shopping-quote" title="Crea un presupuesto con las fichas del proyecto, agrupadas por estancia" onclick="listToQuote(${pid})"><span class="shopping-quote-paper" aria-hidden="true">${ico('presupuestos')}</span><span>Generar presupuesto</span><span class="shopping-quote-arrow" aria-hidden="true">→</span></button>
+   <b class="dl-num">${fmt(total)}</b>
+  </div>`:''}
+ </div>`;
+}
+
+function shoppingListOpen(index){
+ if(state.view!=='proyecto'||projectTabKey(state.projTab)!=='listas'||!canView('proyecto')||_accessLoading)return;
+ const project=state.projects.find(item=>item.id===state.currentProject),room=project?.rooms?.[index];
+ if(room)openRoom(project.id,room.id);
+}
+
+function shoppingListIndexMount(panel,project,mount){
+ const legacy=panel.querySelector('.shopping-index-native'),target=document.createElement('div');
+ if(!legacy)return;
+ target.className='shopping-list-index-host';legacy.before(target);
+ const owner=shoppingProductIdentity();
+ const valid=()=>target.isConnected&&state.view==='proyecto'&&projectTabKey(state.projTab)==='listas'&&state.currentProject===project.id&&owner===shoppingProductIdentity()&&!_accessLoading&&canView('proyecto')&&!document.querySelector('.overlay.open,dialog[open],[data-shopping-panel]');
+ mount(target,{kind:'project-shopping-index',native:legacy,groups:shoppingListGroups(project),canMove:shoppingRoomsMoveAllowed(),collaboration:shoppingClientCollaborationEnabled(project),loadImage:(image,source)=>fileLoadProductImage(image,source,{quiet:true}),
+  onOpen:index=>{if(valid())shoppingListOpen(index);},
+  onCreate:kind=>{if(valid())newRoom(project.id,kind,kind==='estancia'?'Nueva lista':undefined);},
+  onExport:()=>{if(valid())shoppingListExport(project.id);},
+  onPrint:()=>{if(valid())exportListsModal(project.id,'pdf',true);},
+  onCollaborate:myAccessLevel()==='owner'?()=>{if(valid())shoppingClientCollaborationToggle(project.id);}:null,
+  onMove:(event,index)=>{if(valid()){if(event.type==='keydown')shoppingRoomsMoveKey(event,index);else shoppingRoomsMoveStart(event,index);}},
+ });
+}
 function shoppingClientProductBadge(item){return item?.clientAdded===true?'<span class="shopping-client-added">Añadido por el cliente</span>':'';}
 /* Project presentation. Existing editors and persistence remain the source of truth. */
 function projectTabKey(key){return key==='resumen'?'proyecto':key==='chat'?'cliente':key;}
@@ -72,7 +133,10 @@ function shoppingRoomsMoveCommit(ctx,target,after){
  const at=to+(after?1:0)-(from<to?1:0);if(at===from)return false;
  group.splice(from,1);group.splice(at,0,ctx.room);
  let i=0;rooms.forEach((r,index)=>{if((r.kind||'estancia')===ctx.kind)rooms[index]=group[i++];});
- render();document.querySelector(`[data-shopping-room-index="${rooms.indexOf(ctx.room)}"] .shopping-room-grip`)?.focus();return true;
+ render();
+ const root=document.querySelector('.shopping-list-index-host')?.shadowRoot||document;
+ root.querySelector(`[data-shopping-room-index="${rooms.indexOf(ctx.room)}"] .shopping-room-grip`)?.focus({preventScroll:true});
+ return true;
 }
 function shoppingRoomsMoveKey(event,index){
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
@@ -83,21 +147,19 @@ function shoppingRoomsMoveKey(event,index){
 function shoppingRoomsMoveStart(event,index){
  if(event.button!==0)return;event.preventDefault();event.stopPropagation();
  const ctx=shoppingRoomsMoveContext(index),button=event.currentTarget,source=button.closest('.dl-card');if(!ctx||!source)return;
- const grid=source.parentElement,box=source.getBoundingClientRect(),ghost=source.cloneNode(true),gap=document.createElement('div');
+ const grid=source.parentElement,root=source.getRootNode(),box=source.getBoundingClientRect(),ghost=source.cloneNode(true),gap=document.createElement('div');
  ghost.classList.add('shopping-drag-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;ghost.style.width=box.width+'px';ghost.style.height=box.height+'px';
  gap.className='shopping-room-gap';gap.style.height=box.height+'px';gap.textContent='Colocar estancia aquí';
  let destination=null,active=false;const x=event.clientX,y=event.clientY,offsetX=x-box.left,offsetY=y-box.top;
  const move=e=>{
   if(!active&&Math.hypot(e.clientX-x,e.clientY-y)<6)return;
-  if(!active){active=true;document.body.append(ghost);source.classList.add('shopping-drag-source');}
+  if(!active){active=true;(source.closest('.style-nova')||document.body).append(ghost);source.classList.add('shopping-drag-source');}
   ghost.style.left=e.clientX-offsetX+'px';ghost.style.top=e.clientY-offsetY+'px';
-  const hit=document.elementFromPoint(e.clientX,e.clientY);if(hit===gap)return;
+  const hit=root.elementFromPoint(e.clientX,e.clientY);if(hit===gap)return;
   const card=hit?.closest('[data-shopping-room-index]');
   if(card&&card!==source&&card.parentElement===grid){
    const rect=card.getBoundingClientRect(),sameRow=Math.abs(rect.top-box.top)<box.height/2,after=sameRow?e.clientX>rect.left+rect.width/2:e.clientY>rect.top+rect.height/2;
    destination={room:ctx.snapshot[Number(card.dataset.shoppingRoomIndex)],after};card[after?'after':'before'](gap);
-  }else if(hit?.closest('.dl-add')?.parentElement===grid){
-   destination={room:ctx.snapshot.filter(r=>(r.kind||'estancia')===ctx.kind).at(-1),after:true};grid.insertBefore(gap,grid.querySelector('.dl-add'));
   }else if(hit?.closest('.dl-grid')!==grid){destination=null;gap.remove();}
   const scroll=document.querySelector('.main');if(scroll){if(e.clientY<70)scroll.scrollBy(0,-18);else if(e.clientY>innerHeight-70)scroll.scrollBy(0,18);}
  };

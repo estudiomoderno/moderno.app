@@ -17,8 +17,8 @@ window.ModernoProjectStudio=(()=>{
    const saved=globalThis.ModernoProjectWorkspace?.planState?.(id);
    contexts.set(id,{
     selected:saved?.selected??null,views:new Map(),visibility:new Map(),
-    planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingRoom:null,shoppingLists:new Map(),
-    toolScroll:new Map(),shoppingNavigation:null,taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
+    planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingLists:new Map(),
+    toolScroll:new Map(),taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
     fileFilters:{query:'',format:'',view:'grid',page:0},
     workTimeline:{view:'timeline',scale:'month',date:'',closed:[],zoom:1,treeWidth:null},
    });
@@ -82,18 +82,7 @@ window.ModernoProjectStudio=(()=>{
     if(sidebar?.isConnected){ctx.planPanel=!ctx.planPanel;savePlanContext(ctx);paintPlanSidebar();}
    },
    tareas:()=>projTab('tareas'),
-   listas:()=>{
-    const enter=()=>{
-     if(!valid()||guard(enter))return;
-     const room=(p.rooms||[]).find(item=>item.id===ctx.shoppingRoom)||p.rooms?.[0];
-     if(!room){projTab('listas');return;}
-     const saved=ctx.shoppingNavigation;
-     state.roomSearch='';
-     state.rf=saved?.room===room.id?saved.filters:null;
-     openRoom(p.id,room.id);
-    };
-    enter();
-   },
+   listas:()=>projTab('listas'),
    obra:()=>projTab('obra'),
    diario:projectDiaryAccess()?()=>projTab('diario'):null,
    notas:()=>projTab('notas'),
@@ -106,10 +95,8 @@ window.ModernoProjectStudio=(()=>{
    expanded:key==='planos'&&sidebar?ctx.planPanel:undefined,
    unread:key==='conversaciones'?ModernoProjectFinanceChat.unread(p):undefined,
    open:()=>{
-    if(!valid()||key===activeSection&&key!=='planos')return;
-    if(state.view==='estancia'&&key!=='listas'){
-     ctx.shoppingNavigation={room:state.currentRoom,filters:state.rf?{...state.rf}:null};
-    }
+    const reopen=key==='planos'||(key==='listas'&&state.view==='estancia');
+    if(!valid()||(key===activeSection&&!reopen))return;
     actions[key]();
    },
   }));
@@ -280,11 +267,11 @@ window.ModernoProjectStudio=(()=>{
    c=factory(host,()=>{
     if(props.kind==='project-shopping'){ModernoProjectShopping.fallback(host);return;}
     if(props.kind==='work-gantt'){props.onError();return;}
-    if(['diary','finance-summary'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
+    if(['diary','finance-summary','project-shopping-index'].includes(props.kind)){props.native.hidden=false;host.remove();return;}
     if(props.kind==='task-board'){for(const child of props.native)child.hidden=false;host.remove();return;}
     if(props.kind==='plan-sidebar'){delete host.dataset.reuiReady;queueMicrotask(()=>placePlanZoom(host));}
     host.textContent='No se ha podido cargar este panel. Recarga cuando hayas guardado tus cambios.';
-   },()=>{if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','finance-summary'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
+   },()=>{if(props.kind==='plan-sidebar')placePlanZoom(host);if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;});
    components.set(host,c);
   }
   c.update(props);return c;
@@ -699,7 +686,7 @@ window.ModernoProjectStudio=(()=>{
   if(sec==='listas'){
    if(state.view==='estancia'&&window.ModernoProjectShopping&&!panel.firstChild){
     ModernoProjectShopping.mount(panel,p,ctx,mount);
-   }
+   }else if(state.view==='proyecto'&&window.ModernoProfileComponent?.mountProjectStudio&&!panel.querySelector('.shopping-list-index-host'))shoppingListIndexMount(panel,p,mount);
    return;
   }
   if(sec!=='planos')return;

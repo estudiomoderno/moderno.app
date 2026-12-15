@@ -18,16 +18,52 @@ const ProductClipper=(()=>{
  function loading(ctx,busy){if(ctx.panel&&valid(ctx))ctx.panel.update({busy});}
  function sameDestination(a,b){return !!b&&['kind','projectId','roomId','sectionId'].every(key=>String(a[key])===String(b[key]));}
  function invalid(ctx,selector,text){const el=ctx.dialog.querySelector(selector);message(ctx,text);el.setAttribute('aria-invalid','true');el.focus();el.scrollIntoView({block:'center'});}
+ const atId=(rows,id)=>Array.isArray(rows)?rows.find(row=>String(row.id)===id):null;
+ function knownProject(id){
+  try{return atId(JSON.parse(_cloudHash.proyectos),id);}
+  catch{return null;}
+ }
+ function draftFor(destination,room){
+  const project=knownProject(destination.projectId),section=room?.sections?.[0];
+  if(!project||atId(project.rooms,destination.roomId)||room.sections?.length!==1||section?.name!=='General'||section.items?.length||String(section.id)!==destination.sectionId)return null;
+  const draft={id:room.id,name:room.name,kind:room.kind,icon:room.icon,created:room.created};
+  return canon(room)===canon({...draft,sections:[{id:section.id,name:'General',items:[]}]})?draft:null;
+ }
+ // The capture RPC persists this exact empty room and its first product together.
+ // Other unsaved local edits still go through the normal versioned cloud save.
+ function onlyDraftPending(dest){
+  const draft=dest.draftRoom;if(!draft)return null;
+  const projects=CLOUD_BLOCKS.proyectos.get(),project=atId(projects,dest.projectId);
+  const index=project?.rooms?.findIndex(room=>String(room.id)===dest.roomId),room=project?.rooms?.[index];
+  if(!room||canon(room)!==canon({...draft,sections:[{id:dest.sectionId,name:'General',items:[]}]}))return null;
+  const known=knownProject(dest.projectId);if(!known||atId(known.rooms,dest.roomId))return null;
+  const prior={...project,rooms:project.rooms.filter((_,i)=>i!==index)};
+  if(!Object.hasOwn(known,'rooms')&&!prior.rooms.length)delete prior.rooms;
+  const before=projects.map(p=>p===project?prior:p);
+  return canon(before)===_cloudHash.proyectos?{project,index,room}:null;
+ }
+ async function syncDestination(ctx,dest){
+  const block=dest.kind==='biblioteca'?'compras':'proyectos';
+  if(onlyDraftPending(dest))return;
+  await cloudFlush();if(!valid(ctx))return;
+  if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Los cambios pendientes todavía no se han guardado. Conserva este panel y vuelve a intentarlo.');
+ }
  function savedItem(ctx,content,id){
   const dest=ctx.row.destino;
-  const items=dest.kind==='biblioteca'?content:content?.find(p=>String(p.id)===dest.projectId)?.rooms?.find(r=>String(r.id)===dest.roomId)?.sections?.find(s=>String(s.id)===dest.sectionId)?.items;
+  const items=dest.kind==='biblioteca'?content:atId(atId(atId(content,dest.projectId)?.rooms,dest.roomId)?.sections,dest.sectionId)?.items;
   return Array.isArray(items)?items.find(it=>String(it.id)===String(id)&&it.captureId===ctx.id):null;
  }
  async function confirmSaved(ctx,id){
   const block=ctx.row.destino.kind==='biblioteca'?'compras':'proyectos';
   const {data,error}=await cloudReadBlock(block);if(!valid(ctx))return false;if(error)throw error;
   if(!data||!savedItem(ctx,data.contenido,id))throw Error('El servidor todavía no confirma el producto en su destino. Conserva esta captura y pulsa Consultar última captura.');
-  cloudApplyRemote(block,data.contenido,data.updated_at);if(!valid(ctx))return false;
+  const draft=onlyDraftPending(ctx.row.destino);
+  if(draft)draft.project.rooms.splice(draft.index,1);
+  try{cloudApplyRemote(block,data.contenido,data.updated_at);}
+  finally{
+   if(draft&&atId(CLOUD_BLOCKS.proyectos.get(),ctx.row.destino.projectId)===draft.project&&!atId(draft.project.rooms,ctx.row.destino.roomId))draft.project.rooms.splice(draft.index,0,draft.room);
+  }
+  if(!valid(ctx))return false;
   if(!savedItem(ctx,CLOUD_BLOCKS[block].get(),id))throw Error('El producto está guardado en la nube, pero hay cambios locales pendientes. Conserva la captura y vuelve a consultar cuando estén guardados.');
   persistNow();return true;
  }
@@ -40,7 +76,7 @@ const ProductClipper=(()=>{
   closeModal();render();
   if(dest.kind==='lista'){
    const p=state.projects.find(p=>String(p.id)===dest.projectId),r=p?.rooms?.find(r=>String(r.id)===dest.roomId),si=r?.sections?.findIndex(s=>String(s.id)===dest.sectionId),ii=si>=0?r.sections[si].items.findIndex(it=>String(it.id)===String(ctx.savedId)):-1;
-   if(ii>=0&&typeof itemModal==='function'){
+   if(ctx.showEditor&&ii>=0&&typeof itemModal==='function'){
     const fields=ctx.row.captura?.fields,price=fields?.price?.value,currency=fields?.currency?.value;
     const suggestion=item.price==null&&price!=null&&currency==='EUR'&&Number.isFinite(Number(price))&&Number(price)>=0?
      {price,text:'Precio encontrado en la tienda: '+price+' EUR'+(ctx.row.captura.tax?.status==='excluded'?' · IVA no incluido':ctx.row.captura.tax?.status==='included'?' · IVA incluido':' · La tienda no indica si incluye IVA')+'. Puedes ajustarlo antes de guardar.'}:undefined;
@@ -48,7 +84,7 @@ const ProductClipper=(()=>{
     if(ctx.panel)queueMicrotask(open);else open();
    }
   }else if(typeof libEdit==='function'){const index=state.library.findIndex(it=>String(it.id)===String(ctx.savedId));if(index>=0)libEdit(index);}
-  toast('Producto añadido. Puedes ajustar sus datos en la ficha.');
+  toast(dest.kind==='lista'&&!ctx.showEditor?'Producto añadido a la lista.':'Producto añadido. Puedes ajustar sus datos en la ficha.');
  }
  async function invoke(body,{signal,user}={}){
   const {data:auth,error:authError}=await sb.auth.getSession(),token=auth?.session?.access_token;
@@ -59,16 +95,16 @@ const ProductClipper=(()=>{
   if(!response.ok)throw Object.assign(Error(detail?.error||'No se pudo consultar el importador. Conserva esta ventana y comprueba el estado.'),{code:detail?.code,status:response.status});
   return detail;
  }
- function open(kind,sectionIndex){
+ function open(kind,sectionIndex,{showEditor=true}={}){
   if(!sb||!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)){toast('Necesitas acceso al estudio para importar productos.');return;}
   if(active&&valid(active)){active.dialog?.focus();return;}
-  let destination,url;
+  let destination,url,list;
   if(kind==='biblioteca'){destination={kind,brand:state.brandFilter&&state.brandFilter!=='all'?state.brandFilter:wsOrder[0]};url=document.getElementById('lbUrl')?.value||'';}
-  else{const {p,r}=getRoom(),s=r?.sections?.[sectionIndex];if(!p?.id||!r?.id||!s?.id){toast('Guarda primero el proyecto, la estancia y la sección.');return;}destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:String(s.id)};url=document.getElementById('itUrl')?.value||'';}
+  else{const {p,r}=getRoom(),s=r?.sections?.[sectionIndex];if(!p?.id||!r?.id||!s?.id){toast('La lista o su sección ya no está disponible.');return;}destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:String(s.id)};list=r;url=document.getElementById('itUrl')?.value||'';}
   if(kind==='lista'){
-   const ctx={destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null};active=ctx;
+   const ctx={destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null,showEditor};active=ctx;
    ctx.panel=window.ModernoProjectShopping?.present('capture',{
-    url,hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
+    url,roomName:list.name||'Lista',hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
     onCapture:entered=>capture(ctx,undefined,entered),onRead:()=>{if(!ctx.busy)read(ctx);},
     onAdd:revision=>save(ctx,revision),onDispose:()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);if(active===ctx)active=null;},
    });
@@ -87,7 +123,8 @@ const ProductClipper=(()=>{
  async function capture(ctx,pending,entered){
   if(!valid(ctx)||ctx.busy)return;const raw=pending?.url||String(entered??ctx.dialog?.querySelector('#clip-url').value??'').trim();
   try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{message(ctx,'Pega una URL completa de producto.',true);return;}
-  const request=pending||{id:crypto.randomUUID(),url:raw},previousId=ctx.id,previousCache=localStorage.getItem(cacheKey());
+  const draft=ctx.panel&&!pending?draftFor(ctx.destination,getRoom().r):null;
+  const request=pending||{id:crypto.randomUUID(),url:raw,destination:draft?{...ctx.destination,draftRoom:draft}:ctx.destination},previousId=ctx.id,previousCache=localStorage.getItem(cacheKey());
   let queued=false;
   ctx.busy=true;loading(ctx,true);clearTimeout(ctx.poll);
   if(ctx.panel&&valid(ctx)&&!pending){ctx.row=null;ctx.panel.update({result:null});}
@@ -95,10 +132,9 @@ const ProductClipper=(()=>{
   controls.forEach(el=>el.disabled=true);
   const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=false;
   try{
-   await cloudFlush();if(!valid(ctx))return;const block=ctx.destination.kind==='biblioteca'?'compras':'proyectos';
-   if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Hay cambios pendientes en el destino. Espera a que estén guardados antes de importar.');
+   await syncDestination(ctx,request.destination);if(!valid(ctx))return;
    ctx.id=request.id;localStorage.setItem(cacheKey(),ctx.id);if(ctx.panel)ctx.panel.update({hasPrevious:true});message(ctx,'Buscando la información del producto…');
-   await invoke({action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:ctx.destination});if(valid(ctx)){ctx.busy=false;await read(ctx);}
+   await invoke({action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:request.destination});if(valid(ctx)){ctx.busy=false;await read(ctx);}
   }catch(e){
    // PT429 is returned before staging when the three active slots are occupied.
    // Unknown/network failures may have staged the request: never auto-repeat those.
@@ -171,8 +207,7 @@ const ProductClipper=(()=>{
   const useSourcePrice=Boolean(revision?.useSourcePrice??d?.querySelector('#clip-use-price')?.checked);
   const primaryImage=revision?.primaryImage??d?.querySelector('[name="clip-primary"]:checked')?.value??null;
   ctx.busy=true;loading(ctx,true);const saveButton=d?.querySelector('[data-save]');if(saveButton)saveButton.disabled=true;
-  try{await cloudFlush();if(!valid(ctx))return;
-   const block=ctx.row.destino.kind==='biblioteca'?'compras':'proyectos';if(_cloudBusy||_cloudHash[block]!==canon(CLOUD_BLOCKS[block].get()))throw Error('Espera a que se guarden los cambios pendientes del destino.');
+  try{await syncDestination(ctx,ctx.row.destino);if(!valid(ctx))return;
    message(ctx,'');
    const {data,error}=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:{confirmed:true,name,category,unit,useSourcePrice,primaryImage}});if(error)throw Error(error.message);
    if(!valid(ctx))return;if(!data?.itemId||!['absorbed','already_absorbed'].includes(data.status))throw Error('No se pudo confirmar el guardado. Pulsa Consultar última captura antes de repetir.');

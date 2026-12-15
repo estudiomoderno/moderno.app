@@ -141,6 +141,7 @@ lucide-react/dist/esm/icons/folder.mjs:
 lucide-react/dist/esm/icons/funnel.mjs:
 lucide-react/dist/esm/icons/grid-2x2.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
+lucide-react/dist/esm/icons/grip.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:

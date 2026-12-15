@@ -8,6 +8,7 @@ import { ButtonGroup, ButtonGroupText } from './vendor/reui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './vendor/reui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
 import { ProjectShopping } from './project-shopping';
+import { ShoppingListIndex } from './shopping-list-index';
 import { ProjectTaskList } from './project-task-list';
 import { Page as ProjectTaskBoard } from './licensed/project-task-board/page';
 import { ProjectTaskDetail } from './project-task-detail';
@@ -44,6 +45,7 @@ function PlanNavigation({page,pages,zoom,onPage,onZoom,onFit,zoomTarget}:{
 export function ProjectStudioControls(p:any){
  if(p.kind==='plan-navigation')return <PlanNavigation {...p}/>;
  if(p.kind==='project-shopping')return <ProjectShopping {...p}/>;
+ if(p.kind==='project-shopping-index')return <ShoppingListIndex {...p}/>;
  if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
  if(p.kind==='task-board')return <ProjectTaskBoard {...p}/>;
  if(p.kind==='task-detail')return <ProjectTaskDetail {...p}/>;

@@ -254,7 +254,15 @@ try:
             else:
                 tool(page, 'Compras').click()
             expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
+            lists = page.locator('.shopping-list-index-host')
+            salon = lists.get_by_role('button', name='Abrir Salón', exact=True)
+            expect(lists.get_by_role('heading', name='Listas de compra', exact=True)).to_be_visible()
+            salon.click()
             expect(page.locator('.studio-project-shopping').get_by_text('Mesa de roble', exact=True)).to_be_visible()
+            tool(page, 'Compras').click()
+            expect(salon).to_be_visible()
+            expect(page.locator('.studio-project-shopping')).to_have_count(0)
+            salon.click()
             start = check_geometry(page)
             assert dock(page).evaluate("el=>getComputedStyle(el.getRootNode().host).position") == 'fixed'
             search = page.locator('.studio-project-shopping').get_by_role('searchbox', name='Buscar producto por nombre, SKU o proveedor')
@@ -262,6 +270,8 @@ try:
             tool(page, 'Obra').click()
             expect(page.locator('.studio-work-gantt').get_by_role('button', name='Preparación de obra', exact=True)).to_be_visible()
             tool(page, 'Compras').click()
+            expect(salon).to_be_visible()
+            salon.click()
             expect(search).to_have_value('')
             assert check_geometry(page) == start
             search.fill('lámpara')
