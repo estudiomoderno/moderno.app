@@ -134,7 +134,15 @@ const ProductClipper=(()=>{
   try{
    await syncDestination(ctx,request.destination);if(!valid(ctx))return;
    ctx.id=request.id;localStorage.setItem(cacheKey(),ctx.id);if(ctx.panel)ctx.panel.update({hasPrevious:true});message(ctx,'Buscando la información del producto…');
-   await invoke({action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:request.destination});if(valid(ctx)){ctx.busy=false;await read(ctx);}
+   const payload={action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:request.destination};
+   try{await invoke(payload);}
+   catch(error){
+    // Older servers can reject an unsaved destination before staging anything.
+    if(!valid(ctx)||error.status!==409||error.code!=='PT409'||!onlyDraftPending(request.destination))throw error;
+    await syncDestination(ctx,ctx.destination);if(!valid(ctx))return;
+    await invoke({...payload,destination:ctx.destination});
+   }
+   if(valid(ctx)){ctx.busy=false;await read(ctx);}
   }catch(e){
    // PT429 is returned before staging when the three active slots are occupied.
    // Unknown/network failures may have staged the request: never auto-repeat those.

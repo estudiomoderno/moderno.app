@@ -42,9 +42,16 @@ CLIPPER_FIXTURE = """({source, origin}) => {
   let cloud = copy(CLOUD_BLOCKS[block].get());
   window.fixtureCloud = () => copy(cloud);
   window.fixtureFailure = 'before';
+  window.fixtureLegacyCapture = false;
+  window.fixtureListFlushes = 0;
   _cloudBusy = false;
   _cloudHash[block] = canon(cloud);
-  cloudFlush = async () => {};
+  cloudFlush = async () => {
+    if (!window.fixtureLegacyCapture) return;
+    window.fixtureListFlushes++;
+    cloud = copy(CLOUD_BLOCKS[block].get());
+    _cloudHash[block] = canon(cloud);
+  };
   cloudReadBlock = async name => {
     if (name !== block) throw Error('Unexpected read: ' + name);
     return {data: {contenido: copy(cloud), updated_at: 'version-ficticia'}};
@@ -69,6 +76,9 @@ CLIPPER_FIXTURE = """({source, origin}) => {
       const saved = cloud[0].rooms.some(room => String(room.id) === body.destination.roomId);
       if (saved ? body.destination.draftRoom : body.destination.draftRoom?.name !== r.name) {
         throw Error('Capture did not distinguish a saved list from a draft');
+      }
+      if (!saved && window.fixtureLegacyCapture) {
+        return {ok:false, status:409, json:async () => ({code:'PT409',error:'Destino aún no guardado'})};
       }
       const storagePath = ESTUDIO_ID + '/clipper/' + body.id + '/front.webp';
       const name = body.url.endsWith('/lampara') ? 'Lámpara de muestra' : 'Aplique de muestra';
@@ -272,6 +282,26 @@ def check_list_capture(page, origin, device, release_image):
     expect_visible_image(cover_state(bed, "ready"))
     expect(page.get_by_role("tab", name="PR-9001 Proyecto ficticio", exact=True)).to_have_attribute("aria-selected", "true")
 
+    page.evaluate("fixtureLegacyCapture = true")
+    activate(index.get_by_role("button", name="Nueva lista", exact=True), touch)
+    creator.locator("#nrName").fill("Cortinas")
+    activate(creator.get_by_role("button", name="Crear", exact=True), touch)
+    activate(detail.get_by_role("button", name="Capturar producto", exact=True), touch)
+    link.fill(url)
+    activate(capture.get_by_role("button", name="Obtener datos", exact=True), touch)
+    expect(product).to_have_value("Lámpara de muestra")
+    assert page.evaluate("""() => {
+      const last = fixtureCaptureRequests.filter(request => request.action === 'capture').slice(-2);
+      const room = fixtureCloud()[0].rooms.find(room => room.name === 'Cortinas');
+      return fixtureListFlushes === 1 && room.sections[0].items.length === 0 && last[0].id === last[1].id &&
+        last[0].destination.draftRoom?.name === 'Cortinas' && !last[1].destination.draftRoom;
+    }""")
+    activate(add, touch)
+    expect(capture).not_to_be_visible()
+    activate(menu, touch)
+    expect(index.locator(".dl-card")).to_have_count(6)
+    expect(list_card(index, "Cortinas")).to_contain_text("1 producto")
+
 
 def run():
     if CAPTURES:
@@ -348,7 +378,7 @@ def run():
                     raise
                 assert not writes, writes
                 assert not errors, errors
-                print(device, "PASS: índice, miniaturas, lista nueva, fallo y reintento sin duplicados, recarga y captura existente", flush=True)
+                print(device, "PASS: índice, miniaturas, lista nueva, reintento sin duplicados, recarga, captura existente y servidor anterior", flush=True)
                 page.close()
             browser.close()
     finally:

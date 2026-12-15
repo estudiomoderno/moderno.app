@@ -71,6 +71,22 @@ test('closing or changing identity while queued never sends another capture',asy
 test('unknown HTTP 429 or lost network response is never automatically recaptured',async()=>{
  for(const code of ['upstream_rate_limit',null]){const f=captureSetup({code});await f.capture();assert.equal(f.timers.size,0);assert.equal(f.ctx.busy,false);assert.equal(f.requests.length,1);assert.equal(f.cache.get('moderno-clipper:study|user'),'request-1');}
 });
+test('an older server can capture after saving the still-pending list with the existing path',async()=>{
+ const f=captureSetup({code:'PT409',status:409});
+ const room={id:2,name:'Iluminación',kind:'estancia',icon:'bulb',created:'2026-12-15',sections:[{id:'3',name:'General',items:[]}]};
+ f.state.projects[0].rooms=[room];
+ f.c._cloudHash.proyectos=JSON.stringify([{id:1,rooms:[]}]);
+ f.c.getRoom=()=>({r:room});
+ f.ctx.panel={valid:()=>true,update(){}};
+ let flushes=0;
+ f.c.cloudFlush=async()=>{flushes++;f.c._cloudHash.proyectos=JSON.stringify(f.state.projects);};
+ await f.capture();
+ assert.equal(flushes,1);
+ assert.equal(f.requests.length,2);
+ assert.equal(f.requests[0].destination.draftRoom.name,'Iluminación');
+ assert.deepEqual(f.requests[1].destination,{kind:'lista',projectId:'1',roomId:'2',sectionId:'3'});
+ assert.equal(f.requests[0].id,f.requests[1].id);
+});
 test('a quota rejection without a prior capture does not cache a nonexistent request',async()=>{
  const f=captureSetup();f.ctx.id=null;f.cache.clear();await f.capture();assert.equal(f.cache.size,0);assert.equal(f.ctx.id,null);assert.equal(f.ctx.busy,true);
 });
