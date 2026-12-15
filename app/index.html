@@ -11721,7 +11721,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.101";
+const MODERNO_VER="v2.0.102";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11910,7 +11910,7 @@ function syncTag(mode,msg,knownChanged){
   if(typeof document!=='undefined'&&typeof Event!=='undefined')document.dispatchEvent(new Event('moderno:sync-state'));
 }
 function syncDownloadCurrent(){
-  try{const raw=JSON.stringify({v:1,appVersion:MODERNO_VER,when:Date.now(),state,BRAND,wsOrder,sync:localSnapshotSync()});const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='moderno-cambios-actuales-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){toast('No se pudo descargar la copia. Conserva esta pestaña abierta.');}
+  try{const raw=JSON.stringify({v:1,appVersion:MODERNO_VER,when:Date.now(),...prepareLocalCopy(),sync:localSnapshotSync()});const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='moderno-cambios-actuales-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){toast('No se pudo descargar la copia. Conserva esta pestaña abierta.');}
 }
 function syncDownloadDiagnostics(){
   const data={version:MODERNO_VER,when:new Date().toISOString(),metrics:efficiencyMetrics.snapshot()};
@@ -12687,6 +12687,12 @@ const searchTextKeys=['projQ','catQ','catSearch','libQ','lpQ','agQ','libPickQ','
 function clearSearchTexts(snapshot){
   for(const key of searchTextKeys)delete snapshot[key];
 }
+function prepareLocalCopy(){
+  const snapshot={...state};
+  clearSearchTexts(snapshot);
+  if(snapshot.draft)snapshot.draftOnClose=draftEditing()&&draftDirty();
+  return {state:snapshot,BRAND,wsOrder};
+}
 function localSnapshotSync(){
   if(typeof _cloudLoadedStudy==='undefined'||_cloudLoadedStudy!==ESTUDIO_ID||_accessLoading||!_cloudUserId||state.sessionUser?.id!==_cloudUserId)return undefined;
   return ModernoPendingRecovery.capture({study:ESTUDIO_ID,user:_cloudUserId,role:_accessRole,loaded:true,hashes:_cloudHash,versions:_cloudSeen,values:Object.fromEntries(Object.entries(CLOUD_BLOCKS).map(([b,io])=>[b,io.get()])),canonical:canon,conflicts:window._cloudConflicts||{}});
@@ -12726,12 +12732,10 @@ function persistNow(options){
   const owner=localCopyOwner(),started=Date.now();
   let revision,raw,content,cloudChanged;
   try{
-    const snapshot={...state};
-    clearSearchTexts(snapshot);
-    if(state.draft)snapshot.draftOnClose=draftEditing()&&draftDirty();
+    const snapshot=prepareLocalCopy();
     const recovery=localSnapshotSync();
     if(recovery)cloudChanged=Object.keys(recovery.pending).length>0;
-    content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:recovery});
+    content=JSON.stringify({...snapshot,sync:recovery});
     if(_localWriteContent?.revision===_localRevision&&_localWriteContent.owner===owner&&_localWriteContent.content===content){
       if(sync)cloudDirty(cloudChanged);
       return;
@@ -13813,19 +13817,30 @@ document.addEventListener("change", e=>{
   if(e.target.matches("input,select,textarea")) adminSavedPing();
 }, true);
 /* Centinela de caché: compara la versión que corre con la que hay subida al servidor */
-async function prepareAppReload(report=()=>{}){
+function updateSessionGuard(){
+  const owner=localCopyOwner(),attempt=typeof _accessAttempt==='undefined'?undefined:_accessAttempt;
+  return ()=>localCopyOwner()===owner&&!(typeof _accessLoading!=='undefined'&&_accessLoading)&&
+    (typeof _accessAttempt==='undefined'||_accessAttempt===attempt);
+}
+async function prepareAppReload(report){
+  const hasReport=typeof report==='function';
+  if(!hasReport)report=()=>{};
   if(globalThis.ModernoProjectStudio?.dirty()){globalThis.ModernoProjectStudio.navigate(()=>report('Notas resueltas. Pulsa Actualizar de nuevo.'));report('Resuelve los cambios de Notas antes de actualizar.');return false;}
   if(typeof projectPlanDialog!=='undefined'&&projectPlanDialog?.hasChanges?.()){report('Guarda o descarta las anotaciones antes de actualizar.');return false;}
-  const stop=message=>{report(message);toast(message);return false;};
+  const stop=(message,reason)=>{report(message,reason);if(!reason||!hasReport)toast(message);return false;};
   const editorOpen=()=>!!document.querySelector('.overlay.open,dialog[open]')||(typeof SettingsUI!=='undefined'&&SettingsUI.dirty());
   if(editorOpen())return stop('Guarda o cancela la ventana abierta antes de actualizar.');
   if(typeof _accessLoading!=='undefined'&&_accessLoading)return stop('Estamos comprobando tu acceso. Espera un momento y vuelve a actualizar.');
-  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,typeof _accessRole==='undefined'?'':_accessRole]),owner=identity();
-  const sameSession=()=>identity()===owner&&!(typeof _accessLoading!=='undefined'&&_accessLoading);
+  const sameSession=updateSessionGuard();
   let archived=false;
   const verifiedCopy=async()=>{
     if(_saveErr||_localResumePending)return false;
-    try{const copy=JSON.parse(await ModernoPendingArchive.resolve(localStorage,LS_KEY,pendingArchiveStore()));return copy?.v===1&&JSON.stringify([copy.state,copy.BRAND,copy.wsOrder])===JSON.stringify([state,BRAND,wsOrder]);}catch(e){return false;}
+    try{
+      const copy=JSON.parse(await ModernoPendingArchive.resolve(localStorage,LS_KEY,pendingArchiveStore()));
+      // Sync versions can advance during the read. The pending-change and
+      // conflict guards check them separately before and after the final copy.
+      return copy?.v===1&&!_saveErr&&!_localResumePending&&JSON.stringify({state:copy.state,BRAND:copy.BRAND,wsOrder:copy.wsOrder})===JSON.stringify(prepareLocalCopy());
+    }catch(e){return false;}
   };
   const waitLocal=async()=>{
     if(!_localWrite)return true;
@@ -13834,7 +13849,7 @@ async function prepareAppReload(report=()=>{}){
   const keepCopy=async()=>{
     persistNow();
     if(_localWrite){report('Conservando la copia local…');if(!await waitLocal())return false;}
-    if(typeof _localRepair!=='undefined'&&_localRepair){report('Conservando copias anteriores para liberar espacio…');await _localRepair;}
+    if(typeof _localRepair!=='undefined'&&_localRepair){report('Conservando copias anteriores para liberar espacio…');await _localRepair;if(!await waitLocal())return false;}
     if(await verifiedCopy())return true;
     if(archived||!syncCopyKeys().length)return false;
     archived=true;report('Conservando copias anteriores para liberar espacio…');
@@ -13845,10 +13860,11 @@ async function prepareAppReload(report=()=>{}){
       persistNow();if(!await waitLocal())return false;return verifiedCopy();
     }catch(e){return false;}
   };
-  const copyFailure='No se ha podido guardar la copia en este navegador. Descarga los cambios actuales desde el estado de guardado y conserva esta pestaña abierta.';
-  if(!await keepCopy())return stop(copyFailure);
+  const copyFailure='No se ha podido guardar la copia en este navegador. Descarga los cambios actuales y conserva esta pestaña abierta.';
+  const keptBefore=await keepCopy();
   if(!sameSession())return stop('La sesión ha cambiado. Comprueba tu acceso antes de actualizar.');
   if(editorOpen())return stop('Guarda o cancela la ventana abierta antes de actualizar.');
+  if(!keptBefore)return stop(copyFailure,'local-copy');
   if(sb&&ESTUDIO_ID){
     const deadline=Date.now()+15000;
     while(_cloudBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,100));
@@ -13860,23 +13876,64 @@ async function prepareAppReload(report=()=>{}){
     if(!saved||_cloudBusy)return stop('El guardado sigue en curso. Conserva esta pestaña y vuelve a actualizar cuando termine.');
     if(Object.keys(window._cloudConflicts||{}).length||syncHasChanges())return stop('Hay cambios pendientes. Abre el estado de guardado para revisarlos antes de actualizar.');
   }
-  if(!await keepCopy())return stop(copyFailure);
+  const keptAfter=await keepCopy();
   if(!sameSession())return stop('La sesión ha cambiado. Comprueba tu acceso antes de actualizar.');
   if(editorOpen())return stop('Guarda o cancela la ventana abierta antes de actualizar.');
+  if(!keptAfter)return stop(copyFailure,'local-copy');
   if(sb&&ESTUDIO_ID&&(_cloudBusy||Object.keys(window._cloudConflicts||{}).length||syncHasChanges()))return stop('Hay cambios pendientes. Abre el estado de guardado para revisarlos antes de actualizar.');
   return true;
 }
-async function applyAppUpdate(button){
+let versionCopyAlert=null;
+function clearVersionCopyAlert(){
+  if(!versionCopyAlert)return;
+  const {host,component}=versionCopyAlert;
+  versionCopyAlert=null;
+  host.remove();component.unmount();
+}
+function showVersionCopyAlert(button,status,props){
+  const bar=button.closest?.('#verBar');
+  const mount=window.ModernoProfileComponent?.mountVersionUpdateFailure;
+  if(!bar||!mount)return;
+  if(!versionCopyAlert){
+    const host=document.createElement('div');
+    bar.append(host);
+    try{
+      const component=mount(host,()=>queueMicrotask(()=>{if(versionCopyAlert?.host===host){clearVersionCopyAlert();status.hidden=false;}}),
+        ()=>{if(versionCopyAlert?.host===host)status.hidden=true;});
+      versionCopyAlert={host,component};
+    }catch(error){host.remove();throw error;}
+  }
+  versionCopyAlert.props=props;
+  versionCopyAlert.component.update(props);
+  if(versionCopyAlert?.host.dataset.reuiReady==='true')status.hidden=true;
+}
+async function applyAppUpdate(button,{reload=true}={}){
   if(!button||button.disabled)return;
   const status=document.getElementById('verBarStatus'),label=button.textContent;
   const report=message=>{if(status){status.hidden=false;status.textContent=message;}};
-  button.disabled=true;button.textContent='Preparando actualización…';
+  const sameSession=updateSessionGuard(),changedSession='La sesión ha cambiado. Comprueba tu acceso antes de actualizar.';
+  const recoveryAction=action=>()=>{
+    if(sameSession())return action();
+    clearVersionCopyAlert();report(changedSession);
+  };
+  button.disabled=true;button.textContent=reload?'Preparando actualización…':'Reintentando guardado…';
+  let focusUpdate=false;
   try{
-    let explained=false;
-    if(!await prepareAppReload(message=>{explained=true;report(message);})){if(!explained)report('Guarda los cambios pendientes antes de actualizar.');return;}
+    if(versionCopyAlert)versionCopyAlert.component.update({...versionCopyAlert.props,retrying:true});
+    let explained=false,copyFailure;
+    const ready=await prepareAppReload((message,reason)=>{explained=true;if(reason==='local-copy')copyFailure=message;report(message);});
+    if(!sameSession()){clearVersionCopyAlert();report(changedSession);return;}
+    if(!ready){
+      if(copyFailure&&status)showVersionCopyAlert(button,status,{detail:copyFailure,download:recoveryAction(syncDownloadCurrent),retry:recoveryAction(()=>applyAppUpdate(button,{reload:false}))});
+      else clearVersionCopyAlert();
+      if(!explained)report('Guarda los cambios pendientes antes de actualizar.');
+      return;
+    }
+    clearVersionCopyAlert();
+    if(!reload){report('Copia local verificada. Puedes actualizar ahora.');focusUpdate=true;return;}
     report('Actualizando…');const target=new URL(location.href);target.searchParams.delete('vchk');target.searchParams.set('v',String(Date.now()));location.replace(target.href);
-  }catch(e){report('No se ha podido actualizar. Conserva esta pestaña y vuelve a intentarlo.');}
-  finally{button.disabled=false;button.textContent=label;}
+  }catch(e){clearVersionCopyAlert();report('No se ha podido actualizar. Conserva esta pestaña y vuelve a intentarlo.');}
+  finally{button.disabled=false;button.textContent=label;if(focusUpdate)button.focus?.();}
 }
 async function versionSentinel(){
   try{
@@ -14172,7 +14229,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2102"></script>
+<script src="/profile-component.js?v=2105"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
