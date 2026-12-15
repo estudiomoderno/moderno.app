@@ -38,6 +38,20 @@ function product_clipper_proxy_request(array $server,string $raw): array {
         return ['token'=>$session,'raw'=>$raw];
     }
     if (!is_string($body['id'] ?? null)||!preg_match($uuid,$body['id'])) throw new ProductClipperProxyError('Solicitud no válida',400);
+    if (($body['action'] ?? '')==='cancel') return ['token'=>$session,'raw'=>$raw];
+    if (($body['action'] ?? '')==='confirm') {
+        $revision=$body['revision']??null;
+        if (!is_array($revision)||($revision['confirmed']??null)!==true||
+            (isset($revision['primaryImage'])&&(!is_string($revision['primaryImage'])||!preg_match($uuid,$revision['primaryImage'])))) {
+            throw new ProductClipperProxyError('La revisión del producto no es válida',400);
+        }
+        return ['token'=>$session,'raw'=>$raw];
+    }
+    if (($body['action'] ?? '')==='preview') {
+        if (!is_string($body['imageId'] ?? null)||!preg_match($uuid,$body['imageId'])) throw new ProductClipperProxyError('Imagen no válida',400);
+        return ['token'=>$session,'raw'=>$raw];
+    }
+    if (($body['action'] ?? '')==='classification') return ['token'=>$session,'raw'=>$raw];
     if (($body['action'] ?? '')==='read') return ['token'=>$session,'raw'=>$raw];
     if (($body['action'] ?? '')!=='capture'||!is_string($body['studyId'] ?? null)||!preg_match($uuid,$body['studyId'])||!is_array($body['destination'] ?? null)) throw new ProductClipperProxyError('Solicitud no válida',400);
     $url=filter_var($body['url'] ?? '',FILTER_VALIDATE_URL);

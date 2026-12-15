@@ -62,6 +62,55 @@ const sourcePriceItem={id:'captured',captureId:captureBody.id,url:product.url,pr
 const priceProjects=items=>[{id:1,rooms:[{id:2,sections:[{id:'s',items}]}]}];
 const shopPage=(data,url=product.url)=>({url,bytes:Buffer.from(page(data)),headers:{'content-type':'text/html'}});
 
+test('cover-only capture publishes metadata before images or classification and stores no file',async()=>{
+ const actor={id:'fixture'},calls=[];let row,claimed=false;
+ const expires_at=new Date(Date.now()+60_000).toISOString();
+ const bytes=Buffer.from('89504e470d0a1a0a0000000d4948445200000096000000a0080600000000000000','hex');
+ const handle=createHandler({authenticate:async()=>actor,
+  start:async(_actor,input)=>{assert.equal(input.mode,'cover-only');return {start:true};},
+  finish:async(_actor,_id,captura)=>{calls.push('finish');row={actor:actor.id,captura,estado:'incompleto',expires_at};},
+  read:async()=>row,upload:async()=>assert.fail('Preview must not upload to Storage'),sign:async()=>assert.fail('Temporary candidates are not stored images'),
+  claimClassification:async()=>{if(claimed)return false;claimed=true;return true;},
+  suggest:async capture=>{calls.push('classification');assert.equal(capture.fields.name.value,'Silla');return {category:'Mobiliario'};},
+  fetchPage:async (url,options)=>{
+   calls.push(url);
+   if(url===product.url)return shopPage(offerWithVat);
+   assert.equal(options.referer,product.url);assert.equal(options.maxBytes,4*1024*1024);
+   return {url,bytes,headers:{'content-type':'image/png'}};
+  }});
+ const result=await handle(request({...captureBody,mode:'cover-only'}));
+ assert.deepEqual(await result.json(),{id:captureBody.id,mode:'cover-only',estado:'incompleto',classificationAvailable:true});
+ assert.equal(row.captura.fields.price.value,'88.50');assert.equal(row.captura.gallery.stored,0);
+ assert.deepEqual(calls,[product.url,'finish']);
+ const [candidate]=row.captura.images;
+ assert.equal(candidate.url,product.image);assert.equal(candidate.storagePath,undefined);
+ const detail=await (await handle(request({...captureBody,action:'read'}))).json();
+ assert.deepEqual(detail.captura.images,[{id:candidate.id}]);
+ const preview=await handle(request({...captureBody,action:'preview',imageId:candidate.id}));
+ assert.deepEqual(await preview.json(),{src:'data:image/png;base64,'+bytes.toString('base64')});
+ assert.equal(preview.headers.get('cache-control'),'no-store');
+ assert.deepEqual(calls,[product.url,'finish',product.image]);
+ const classification=await handle(request({...captureBody,action:'classification'}));
+ assert.deepEqual(await classification.json(),{suggestions:{category:'Mobiliario'}});
+ assert.deepEqual(await (await handle(request({...captureBody,action:'classification'}))).json(),{suggestions:null});
+ assert.deepEqual(calls,[product.url,'finish',product.image,'classification']);
+});
+
+test('temporary previews and classification require a current staged capture of the same actor',async()=>{
+ const imageId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const valid={actor:'owner',estado:'listo',expires_at:new Date(Date.now()+60_000).toISOString(),captura:{mode:'cover-only',images:[{id:imageId,url:product.image}]}};
+ let row;
+ const handle=createHandler({authenticate:async()=>({id:'owner'}),read:async()=>row,claimClassification:async()=>assert.fail('Invalid requests must not claim classification'),
+  fetchPage:async()=>assert.fail('Invalid requests must not fetch files'),suggest:async()=>assert.fail('Invalid requests must not start classification')});
+ for(const change of [{actor:'other'},{estado:'absorbido'},{expires_at:'2000-01-01'},{captura:null}]){
+  row={...valid,...change};
+  for(const action of ['preview','classification'])assert.equal((await handle(request({...captureBody,action,imageId}))).status,404);
+ }
+ row=valid;
+ assert.equal((await handle(request({...captureBody,action:'preview',imageId:product.image}))).status,400);
+ assert.equal((await handle(request({...captureBody,action:'preview',imageId:captureBody.id}))).status,404);
+});
+
 test('rechecks only saved captured products in the authorized list, without importing or uploading',async()=>{
  const other={...sourcePriceItem,id:'other',cost:30},manual={id:'manual',url:product.url,price:40};
  const projects=priceProjects([sourcePriceItem,other,manual]),before=JSON.stringify(projects);

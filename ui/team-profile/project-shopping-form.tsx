@@ -24,7 +24,7 @@ interface RoomFormProps extends PanelProps {
 }
 type LoadImage = (element: HTMLImageElement, source: string) => void | Promise<unknown>
 interface ProductDetails extends PanelProps { kind: 'product'; title: string; url: string; fields: [string, string][]; images: string[]; loadImage: LoadImage; onEdit: () => void }
-interface CaptureImage { storagePath: string; previewUrl: string }
+interface CaptureImage { id: string; previewUrl?: string; failed?: boolean }
 interface CaptureResult {
   id: string; name: string; category: string; categories: string[]; unit: string; images: CaptureImage[]; where: string;
   compatible: boolean; room: string; details: [string, unknown][]; dimensions: string; variant: boolean;
@@ -33,7 +33,7 @@ interface CaptureResult {
 interface CaptureRevision { name: string; category: string; unit: string; useSourcePrice: boolean; primaryImage: string | null }
 interface CaptureProps extends PanelProps {
   kind: 'capture'; url: string; roomName: string; library?: boolean; hasPrevious: boolean; message?: string; error?: boolean; busy?: boolean;
-  result?: CaptureResult; loadImage: LoadImage; onCapture: (url: string) => void; onRead: () => void; onAdd: (revision: CaptureRevision) => void
+  result?: CaptureResult; onCapture: (url: string) => void; onRead: () => void; onAdd: (revision: CaptureRevision) => void
 }
 type LibraryValues = Record<'name'|'url'|'supplier'|'sku'|'category'|'price'|'cost'|'qty'|'unit'|'margin',string>
 interface LibraryEditorProps extends PanelProps {
@@ -107,21 +107,19 @@ function Choice({ id, value, options, container, disabled, onChange }: { id: str
     <SelectContent alignItemWithTrigger={false} container={container}>{items.map(option=><SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
   </Select>
 }
-function CapturedProduct({ result, busy, container, loadImage }: Pick<CaptureProps,'busy'|'container'|'loadImage'> & {result:CaptureResult}) {
-  const [name,setName]=useState(result.name),[category,setCategory]=useState(result.category),[unit,setUnit]=useState(result.unit)
-  const [primaryImage,setImage]=useState(result.images[0]?.storagePath??null),[useSourcePrice,setUsePrice]=useState(result.compatible)
-  return <div className="space-y-4">
+function CapturedProduct({ result, busy, container }: Pick<CaptureProps,'busy'|'container'> & {result:CaptureResult}) {
+  const [name,setName]=useState(result.name),[chosenCategory,setCategory]=useState<string>(),[unit,setUnit]=useState(result.unit)
+  const [chosenImage,setImage]=useState<string|null>(),[useSourcePrice,setUsePrice]=useState(result.compatible)
+  const [decoded,setDecoded]=useState<Record<string,boolean>>({})
+  const category=chosenCategory??result.category
+  const primaryImage=chosenImage&&decoded[chosenImage]?chosenImage:null
+  function imageLoaded(id:string,available:boolean) {
+    setDecoded(previous=>({...previous,[id]:available}))
+    if(available)setImage(current=>current===undefined?id:current)
+  }
+  return <div className="space-y-4" data-capture-editable="">
     <input type="hidden" name="category" value={category}/><input type="hidden" name="primaryImage" value={primaryImage??''}/><input type="hidden" name="useSourcePrice" value={String(useSourcePrice)}/>
     <p className="text-muted-foreground"><span className="text-foreground font-medium">Destino</span> {result.where}</p>
-    <FieldSet className="gap-2">
-      <FieldLegend>Imágenes del producto</FieldLegend>
-      {result.images.length ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{result.images.map(({storagePath,previewUrl},index)=><Button type="button" key={storagePath}
-        aria-label={`Usar imagen ${index+1} como portada`} aria-pressed={primaryImage===storagePath} variant={primaryImage===storagePath?'secondary':'outline'}
-        className="flex h-auto min-w-0 flex-col gap-1 p-1.5" disabled={busy} onClick={()=>setImage(storagePath)}>
-        <StoredImage source={previewUrl} alt="" loadImage={loadImage} className="aspect-square w-full rounded-sm object-contain"/>
-        <span className="text-xs">{primaryImage===storagePath?'Portada':'Elegir portada'}</span>
-      </Button>)}</div> : <p className="text-muted-foreground text-sm">No se encontraron imágenes. Puedes añadir una después.</p>}
-    </FieldSet>
     <FieldGroup className="gap-3">
       <Field><FieldLabel htmlFor="clip-name">Nombre</FieldLabel><Input id="clip-name" name="name" value={name} onChange={event=>setName(event.target.value)} required maxLength={500} disabled={busy}/></Field>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -131,6 +129,23 @@ function CapturedProduct({ result, busy, container, loadImage }: Pick<CapturePro
     </FieldGroup>
     {result.room && <p className="text-muted-foreground text-xs">Estancia sugerida {result.room}</p>}
     <InfoList values={[["Variante",result.variant?'Verificada':'Por comprobar'],['Origen',result.domain],['IVA',result.tax],['Medidas',result.dimensions],...result.details]} />
+    <FieldSet className="gap-2">
+      <FieldLegend>Imágenes del producto</FieldLegend>
+      {result.images.length ? <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{result.images.map(({id,previewUrl,failed},index)=>{
+          const available=!!decoded[id]&&!failed,unavailable=failed||decoded[id]===false
+          return <Button type="button" key={id} aria-label={`Usar imagen ${index+1} como portada`} aria-pressed={primaryImage===id}
+            data-capture-image-state={available?'available':unavailable?'failed':'loading'} variant={primaryImage===id?'secondary':'outline'}
+            className="flex h-auto min-w-0 flex-col gap-1 p-1.5" disabled={busy||!available} onClick={()=>setImage(id)}>
+            {previewUrl&&!unavailable ? <img src={previewUrl} alt="" decoding="async" referrerPolicy="no-referrer"
+              onLoad={()=>imageLoaded(id,true)} onError={()=>imageLoaded(id,false)} className="aspect-square w-full rounded-sm object-contain" /> :
+              <span className="text-muted-foreground flex aspect-square w-full items-center justify-center">{unavailable?<ImageIcon aria-hidden="true"/>:<Spinner aria-hidden="true"/>}</span>}
+            <span className="text-xs">{unavailable?'No disponible':!available?'Cargando…':primaryImage===id?'Portada':'Elegir portada'}</span>
+          </Button>
+        })}</div>
+        <Button type="button" size="sm" variant="ghost" className="w-fit" aria-pressed={chosenImage===null} disabled={busy} onClick={()=>setImage(null)}>Sin portada</Button>
+      </> : <p className="text-muted-foreground text-sm">No se encontraron imágenes. Puedes añadir una después.</p>}
+    </FieldSet>
     {result.description && <details><summary className="cursor-pointer font-medium">Descripción de la tienda</summary><p className="text-muted-foreground mt-2 whitespace-pre-wrap break-words">{result.description}</p></details>}
     {result.compatible ? <Field orientation="horizontal"><Checkbox id="clip-use-price" checked={useSourcePrice} onCheckedChange={setUsePrice} disabled={busy}/>
       <FieldLabel htmlFor="clip-use-price">Usar el precio de origen en euros con IVA incluido</FieldLabel></Field> :
@@ -154,7 +169,7 @@ function RoomForm({container,onClose,title,placeholder,name:initialName,icon:ini
   </RelaySheet>
 }
 
-function CaptureDialog({ container, onClose, url, roomName, library, hasPrevious, message, error, busy, result, loadImage, onCapture, onRead, onAdd }: CaptureProps) {
+function CaptureDialog({ container, onClose, url, roomName, library, hasPrevious, message, error, busy, result, onCapture, onRead, onAdd }: CaptureProps) {
   const [value,setValue]=useState(url)
   function confirm(event:FormEvent<HTMLFormElement>){
     if(!result)return
@@ -162,8 +177,8 @@ function CaptureDialog({ container, onClose, url, roomName, library, hasPrevious
     onAdd({name:String(revision.get('name')??''),category:String(revision.get('category')??''),unit:String(revision.get('unit')??''),
       useSourcePrice:revision.get('useSourcePrice')==='true',primaryImage:String(revision.get('primaryImage')??'')||null})
   }
-  return <RelaySheet {...{container,onClose,busy}} fullScreenMobile title="Añadir producto desde URL" description={library?'Destino: Biblioteca':`Lista de destino: ${roomName}`}
-    formId="shopping-captured-product" onSubmit={confirm} disabled={!result} submitLabel={library?'Añadir a la biblioteca':'Añadir a la lista'}>
+  return <RelaySheet {...{container,onClose}} busy={!!busy&&!!result} fullScreenMobile title="Añadir producto desde URL" description={library?'Destino: Biblioteca':`Lista de destino: ${roomName}`}
+    formId="shopping-captured-product" onSubmit={confirm} disabled={!!busy||!result} submitLabel={library?'Guardar en Biblioteca':'Añadir a la lista'}>
       <div className="space-y-4 px-5 pt-4 sm:px-6">
         <div>
           <Field><FieldLabel htmlFor="clip-url">Enlace del producto</FieldLabel>
@@ -179,7 +194,7 @@ function CaptureDialog({ container, onClose, url, roomName, library, hasPrevious
         </div>
         {message && (error ? <Alert variant="destructive"><AlertCircleIcon aria-hidden="true"/><AlertDescription>{message}</AlertDescription></Alert> :
           <p role="status" className="text-muted-foreground text-sm">{message}</p>)}
-        {result && <CapturedProduct key={result.id} {...{result,busy,container,loadImage}}/>}
+        {result && <CapturedProduct key={result.id} {...{result,busy,container}}/>}
       </div>
   </RelaySheet>
 }

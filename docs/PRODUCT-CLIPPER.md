@@ -12,7 +12,9 @@ El usuario revisa los campos, elige categoría, unidad e imagen principal y conf
 
 Los campos conservan valor, estado y procedencia. Lectura por JSON-LD Product, microdatos, Open Graph con evidencia de producto y adaptadores DOM acotados. No interpreta instrucciones de la página ni usa IA para inventar campos. Precios se guardan como cadenas decimales exactas junto a moneda, texto original y evidencia fiscal. No convierte rangos, ofertas agregadas ni variantes ambiguas a un importe concreto. Solo un precio EUR con IVA explícitamente incluido y variante verificada puede aplicarse tras confirmación. Los importes netos o impuestos desconocidos quedan para revisión manual; no se presupone el 21 %. Medidas se convierten a cm solo con eje y unidad conocidos; los rangos permanecen como texto.
 
-Las imágenes se descargan en el backend y se guardan en el bucket **privado** `archivos`, bajo `<estudio>/clipper/<captura>/<sha256>.<ext>`. Las referencias canónicas de Storage se resuelven con firma temporal; no son acceso público ni hotlinks finales a la tienda. La primera imagen es la principal propuesta, editable al revisar. Las alternativas de resolución se comparan mediante dimensiones reales. No se garantiza que la galería de la tienda sea completa.
+El protocolo original guarda la galería en el bucket privado `archivos`, bajo `<estudio>/clipper/<captura>/<sha256>.<ext>`. Las referencias se resuelven con firma temporal. La primera imagen es la propuesta inicial y se puede cambiar al revisar. Las alternativas de resolución se comparan mediante dimensiones reales. No se garantiza que la galería de la tienda sea completa.
+
+Consulta el contrato de `cover-only` y los pasos de activación en [Captura progresiva de productos y portada privada](CAPTURA-PROGRESIVA-PORTADA.md).
 
 ## Red y límites
 
