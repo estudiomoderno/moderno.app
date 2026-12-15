@@ -1,37 +1,59 @@
 (function(root){
   'use strict';
   const own=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
-  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const isObject=value=>value!==null&&typeof value==='object';
+  // The inputs are JSON snapshots. Comparing their fields avoids re-encoding
+  // each ancestor of a changed record just to discover that it differs.
+  function equal(a,b){
+    if(a===b)return true;
+    if(!isObject(a)||!isObject(b)||Array.isArray(a)!==Array.isArray(b))return false;
+    if(Array.isArray(a))return a.length===b.length&&a.every((value,i)=>equal(value,b[i]));
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(key=>own(b,key)&&equal(a[key],b[key]));
+  }
   // Paths are arrays, not JavaScript expressions or JSON Pointer strings.
   // Array length changes use one splice; stable arrays keep field-level edits.
   function delta(before,after,max=64){
     const ops=[];
     function walk(a,b,path){
-      if(equal(a,b))return;
-      if(ops.length>=max)throw Error('delta too large');
+      if(a===b)return;
       if(Array.isArray(a)&&Array.isArray(b)){
-        if(a.length===b.length){for(let i=0;i<b.length;i++)walk(a[i],b[i],path.concat(String(i)));return;}
+        if(a.length===b.length){
+          for(let i=0;i<b.length;i++)if(a[i]!==b[i])walk(a[i],b[i],path.concat(String(i)));
+          return;
+        }
         let first=0,last=0;
         while(first<Math.min(a.length,b.length)&&equal(a[first],b[first]))first++;
         while(last<Math.min(a.length,b.length)-first&&equal(a[a.length-1-last],b[b.length-1-last]))last++;
-        ops.push({op:'splice',path,index:first,delete:a.length-first-last,items:b.slice(first,b.length-last)});return;
+        add({op:'splice',path,index:first,delete:a.length-first-last,items:b.slice(first,b.length-last)});return;
       }
-      if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){
-        for(const k of Object.keys(a))if(!own(b,k))ops.push({op:'remove',path:path.concat(k)});
-        for(const k of Object.keys(b))if(!own(a,k))ops.push({op:'set',path:path.concat(k),value:b[k]});else walk(a[k],b[k],path.concat(k));
-        if(ops.length>max)throw Error('delta too large');return;
+      if(isObject(a)&&isObject(b)&&!Array.isArray(a)&&!Array.isArray(b)){
+        for(const k of Object.keys(a))if(!own(b,k))add({op:'remove',path:path.concat(k)});
+        for(const k of Object.keys(b)){
+          if(!own(a,k))add({op:'set',path:path.concat(k),value:b[k]});
+          else if(a[k]!==b[k])walk(a[k],b[k],path.concat(k));
+        }
+        return;
       }
-      ops.push({op:'set',path,value:b});
+      add({op:'set',path,value:b});
     }
-    try{walk(before,after,[]);return ops.length<=max?ops:null;}catch{return null;}
+    function add(op){
+      if(ops.length>=max||op.path.length>64)throw Error('delta too large');
+      ops.push(op);
+    }
+    try{walk(before,after,[]);return ops;}catch{return null;}
   }
   function change(plan){
     const full={bloque:plan.b,contenido:plan.merged,base:plan.version};
     if(plan.base===undefined||plan.version===null)return full;
     let base;try{base=plan.patchBase!==undefined?plan.patchBase:typeof plan.base==='string'?JSON.parse(plan.base):plan.base;}catch{return full;}
     const ops=delta(base,plan.merged);
+    if(!ops)return full;
     const patch={bloque:plan.b,cambios:ops,base:plan.version};
-    return ops&&JSON.stringify(patch).length<JSON.stringify(full).length*.8?patch:full;
+    const fullLength=typeof plan.mergedHash==='string'
+      ? JSON.stringify({...full,contenido:null}).length-4+plan.mergedHash.length
+      : JSON.stringify(full).length;
+    return JSON.stringify(patch).length<fullLength*.8?patch:full;
   }
   function backoff(attempt,random=Math.random){return Math.round(Math.min(120000,15000*2**Math.min(3,Math.max(0,attempt-1)))*(.85+.3*random()));}
   // No names, URLs, user identifiers, input values or server error text.

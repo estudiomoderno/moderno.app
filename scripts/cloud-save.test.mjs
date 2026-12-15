@@ -103,8 +103,38 @@ test('unknown baseline cannot replace an existing block without confirmation',as
 test('a conflict in the second block prevents saving the first block',async()=>{
  const store=fixture(),a=structuredClone(base);a[0].name='Cambio local';const s=session(store,a);
  let agenda=[{id:1,name:'Mi cita'}];s.c.CLOUD_BLOCKS.agenda={get:()=>agenda,set:v=>agenda=v};s.c._cloudHash.agenda=sync.canonical([{id:1,name:'Base'}]);s.c._cloudCount.agenda=1;
- s.c.cloudReadBlock=async b=>({data:b==='contactos'?structuredClone(store.row):{contenido:[{id:1,name:'Cita compañero'}],updated_at:'otro'}});
- await s.flush();assert.equal(store.writes,0);assert.equal(store.row.contenido[0].name,'A');assert.equal(s.get()[0].name,'Cambio local');assert.ok(s.c.window._cloudConflicts.agenda);
+ const reads=[],rpc=s.c.sb.rpc;
+ s.c.sb.rpc=async(name,params)=>{
+  if(name!=='app_leer_bloques')return rpc(name,params);
+  reads.push([...params.p_bloques]);
+  return {data:[
+   {...structuredClone(store.row),bloque:'contactos',rol:'admin'},
+   {contenido:[{id:1,name:'Cita compañero'}],updated_at:'otro',bloque:'agenda',rol:'admin'}
+  ]};
+ };
+ await s.flush();assert.deepEqual(reads,[['contactos','agenda']]);assert.equal(store.writes,0);assert.equal(store.row.contenido[0].name,'A');assert.equal(s.get()[0].name,'Cambio local');assert.ok(s.c.window._cloudConflicts.agenda);
+});
+
+test('retry after a lost acknowledgement confirms identical server data without rewriting it',async()=>{
+ const store=fixture(),items=structuredClone(base);items[0].name='Guardado aunque se perdió la respuesta';
+ const s=session(store,items),rpc=s.c.sb.rpc;
+ s.c.sb.rpc=async(name,params)=>{
+  const result=await rpc(name,params);
+  if(name==='app_guardar_lote')return {error:new Error('Se perdió la respuesta')};
+  return result;
+ };
+ await s.flush();assert.equal(s.local.dirty,true);assert.equal(store.writes,1);
+ await s.flush();assert.equal(store.writes,1);assert.equal(s.local.dirty,false);
+ assert.equal(s.c._cloudSeen.contactos,store.row.updated_at);assert.deepEqual(store.row.contenido,items);
+});
+
+test('an acknowledgement from a previous user in the same study does not mark the new session saved',async()=>{
+ const store=fixture(),items=structuredClone(base);items[0].name='Cambios del usuario anterior';
+ const s=session(store,items,{afterWrite(){s.c.state.sessionUser={id:'nuevo'};}});
+ s.c.state={sessionUser:{id:'anterior'}};
+ await s.flush();
+ assert.equal(store.writes,1);assert.equal(s.local.dirty,true);
+ assert.equal(s.c._cloudHash.contactos,sync.canonical(base));
 });
 
 for(const phase of ['read','write'])test('hung '+phase+' expires, preserves pending edits, ignores late acknowledgement and permits retry',async()=>{

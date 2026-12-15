@@ -159,11 +159,25 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
 
   let center, sync, notificationsHost, statusHost, toaster, owner = '', cached = '', queue = false;
   let latest = '', ledger = {}, receipts, checkAgain = false, feedback = null, feedbackQueued = false, retrying = false;
+  let saveContext = null;
   const narrow = window.matchMedia('(max-width:767px)');
   const signedIn = () => Boolean(state.sessionUser && document.getElementById('loginScreen')?.style.display !== 'grid' &&
     !state.portalAnon && !['portalcli', 'portalobra'].includes(state.view));
   const available = () => signedIn() && !_accessLoading && ['admin', 'miembro', 'colaborador'].includes(_accessRole);
   const scope = () => JSON.stringify([LS_KEY, ESTUDIO_ID, state.sessionUser?.id || meMail()]);
+  const saveArea = () => JSON.stringify([state.view, state.brandFilter,
+    state.view === 'estancia' || state.view === 'proyecto' ? state.currentProject : null,
+    state.view === 'estancia' ? state.currentRoom : state.view === 'proyecto' ? state.projTab : null]);
+  const saveAnchors = {
+    facturas: '[data-document-editor], [data-finance-grid-book]',
+    presupuestos: '[data-document-editor], [data-finance-grid-book]',
+    contabilidad: '[data-finance-grid-book]',
+    agenda: '[data-agenda-grid]',
+    biblioteca: '[data-product-library]',
+    documentos: '#office-documents',
+    estancia: '.shopping-room-view',
+    proyecto: '#project-tab-panel',
+  };
   const storageKey = id => 'moderno-notification-read:' + id;
   const brandVisible = value => !value.brand || value.brand === 'both' ||
     wsVisible(value.brand) && (!state.brandFilter || ['all', value.brand].includes(state.brandFilter));
@@ -423,6 +437,19 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
     finally { retrying = false; feedbackPaint(); }
   }
 
+  function rememberSaveContext({ ref = '' } = {}) {
+    if (!signedIn()) return;
+    const identity = scope(), area = saveArea();
+    const reference = String(ref).slice(0, 100);
+    if (saveContext?.identity !== identity) {
+      saveContext = { identity, area, reference };
+    } else if (saveContext.area !== area) {
+      saveContext = { identity, area: null, reference: '' };
+    } else if (saveContext.reference !== reference) {
+      saveContext.reference = '';
+    }
+  }
+
   function feedbackPaint() {
     feedbackQueued = false;
     const next = signedIn() && _accessRole !== 'gestoria' && feedback?.identity === scope() ? feedback : null;
@@ -437,9 +464,13 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
       statusHost = document.createElement('div');
       statusHost.id = 'moderno-sync-feedback';
       sync = ModernoProfileComponent.mountSyncFeedback(statusHost);
-      document.getElementById('view')?.before(statusHost);
     }
-    sync.update({ ...next, retry, retrying, details: syncDetails });
+    const view = document.getElementById('view');
+    const inArea = saveContext?.identity === next.identity && saveContext.area === saveArea();
+    const anchor = (inArea && saveAnchors[state.view] && view?.querySelector(saveAnchors[state.view])) || view;
+    if (anchor && statusHost.nextElementSibling !== anchor) anchor.before(statusHost);
+    const detail = inArea && saveContext.reference ? `${saveContext.reference}. ${next.detail}` : next.detail;
+    sync.update({ ...next, detail, retry, retrying, details: syncDetails });
     document.dispatchEvent(new Event('moderno:sync-feedback'));
   }
 
@@ -447,6 +478,7 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
     const mode = next.mode === 'err' || Boolean(_syncNotice) ? 'err' : 'hidden';
     const detail = mode === 'err' ? (_saveErr ? next.detail : _syncNotice || next.detail) : '';
     const identity = scope();
+    if (saveContext?.identity !== identity || next.mode === 'ok' && mode === 'hidden') saveContext = null;
     if (feedback?.identity === identity && feedback.mode === mode && feedback.detail === detail) return;
     feedback = { mode, detail, identity };
     if (!feedbackQueued) { feedbackQueued = true; queueMicrotask(feedbackPaint); }
@@ -475,5 +507,5 @@ if (typeof document !== 'undefined') window.ModernoNotificationCenter = (() => {
   setInterval(() => { if (!document.hidden && available()) refresh(true); }, 60000);
   refresh();
   if (state.sessionUser) syncRefresh();
-  return { refresh, open, action, showSync, legacyRead };
+  return { refresh, open, action, showSync, rememberSaveContext, legacyRead };
 })();
