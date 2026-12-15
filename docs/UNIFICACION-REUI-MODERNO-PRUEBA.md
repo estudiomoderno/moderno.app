@@ -1,0 +1,48 @@
+# Moderno.app · Unificación ReUI Base Nova
+
+Rama de revisión `codex/unificar-reui-modernoprueba`, candidata v2.0.99. La comparación parte de v2.0.98 (`175353b7`). La auditoría y el inventario adjuntos partían de `f5167fa`.
+
+## Cambios y comprobaciones por recorrido
+
+| Vista y acción | Recursos Base Nova | Comprobación y alcance |
+| --- | --- | --- |
+| Marco, navegación, Inicio y pestañas de proyecto | Frame 1 `@reui/c-frame-1`, App Shell 31 `@reui/app-shell-31`, Input Group 4 `@reui/c-input-group-4` | Se mantienen las composiciones instaladas. La mejora compartida aplica la fuente local de la aplicación a los estilos base y ordena la superposición del Secretario y los paneles modales. |
+| Confirmar acciones destructivas desde el diálogo compartido | Alert Dialog 5 `@reui/c-alert-dialog-5` | El diálogo reutiliza el manejador existente, incluido el estado del formulario y las acciones adicionales. Antes y después, un contacto ficticio sigue presente al cancelar y se elimina al confirmar. |
+| Utilidades → Papel pintado, Pintura y Baldosas | Frame 1, Field e Input | Los tres cálculos conservan las fórmulas. Se verifican con los mismos valores en escritorio, tablet y móvil emulados. |
+| Soporte, Tutoriales y Conversaciones sin contenido | Empty de ReUI, variante Nova | Se mantienen el título y el estado de cada pantalla y se muestra el recurso común. Se usa el listado de conversaciones existente donde esté disponible. |
+| Proyectos → tarjetas y menú de fila | Card 21 `@reui/card-21`, App Shell 31, Sheet 8 `@reui/sheet-8` | Se conserva el listado y el panel instalado de edición de proyecto. El cambio en confirmaciones cubre las acciones que ya entran por el diálogo compartido. |
+| Proyectos → Compras → Listas de compra | Category Card 1 `@reui/category-card-1`, Sheet 8 | El acceso principal vuelve al índice. El alta de estancia o lista y la captura mantienen la lista como destino. La confirmación del producto permite continuar en una lista pendiente de guardar. |
+| Oficina → Productos / Servicios | Product Grid 2 `@reui/product-grid-2`, Sheet 8, Dialog 2 `@reui/c-dialog-2` | Se comparten el capturador URL y las composiciones de alta, edición y duplicación. Se mantienen los campos, el destino de las fichas y la biblioteca de cada estudio. |
+| Proyectos → Planos → opciones de fila | App Shell 16 `@reui/app-shell-16`, Sheet 8, Dropdown Menu 12 `@reui/c-dropdown-menu-12`, Alert Dialog 5 | Renombrar conserva el identificador, cancelar vuelve al plano y eliminar usa el flujo de papelera. Visor y herramientas conservan su implementación. |
+| Proyectos → Presentaciones | Card, Sheet 8, Button, Button Group, Toggle Group, Dropdown Menu | Se revisa el índice y se adapta la barra del editor. Se ejercitaron duplicación, eliminación, orientación, propiedades y acceso de lectura para el cliente con un registro ficticio. |
+| Proyectos → Obra, Diario y Notas | Grouping 7 `@reui/data-grid-grouping-7`, Gantt 1 `@reui/gantt-1`, Timeline 4 `@reui/timeline-4`, Whiteboard 1 `@reui/whiteboard-1`, Rich Text Editor 1 `@reui/rich-text-editor-1` | Se conservan las composiciones instaladas y los editores. Hubo comprobaciones parciales en Diario y Notas. Requieren completar las suites de navegación y persistencia. |
+| Oficina → Agenda → alta, edición, importación y exportación | Lead Scoring Contacts `@reui/data-grid-base-2`, Data Grid 28 `@reui/c-data-grid-28`, Input Group 4, Sheet 8 | Se conserva la carga continua. Alta y edición desde Agenda abren el mismo Sheet 8. Se comprobaron los datos de contacto, alta de oficio, selección de dirección, edición y cancelación de baja. Los mismos parsers procesan CSV y vCard. |
+| Oficina → Documentos → nuevo, mover, renombrar y buscar | Solution Files 1 `@reui/solution-files-1`, Sheet 8, Input Group 4, Alert Dialog 5 | El explorador y el editor conservan el almacenamiento existente. Se comprueban acciones de carpeta y documento con archivos ficticios. |
+| Proyecto → Documentos | Solution Files 1 | Se conserva el explorador del proyecto. La revisión de filtros y permisos se limita a las rutas de prueba identificadas. |
+| Tareas globales y de proyecto; Calendario | Kanban Board 6 `@reui/kanban-board-6`, Sheet 9 `@reui/sheet-9`, Sheet 8, Event Calendar, Input Group 4, Alert Dialog 5 | Se adapta el selector de proyecto de Nueva tarea y la confirmación de eliminar del Calendario. Se conservan los tableros, el editor de tarea y el calendario activo. |
+| Oficina → Finanzas → Resumen, Previsión, Ventas y Presupuestos | Dashboard 7 `@reui/dashboard-7`, Chart 21 `@reui/chart-21`, Card 35 `@reui/card-35`, Data Grid 27 `@reui/c-data-grid-27`, Form 3 `@reui/form-3` | Se conservaron los bloques activos. Se comprueban indicadores, filtros, movimientos, orden y desplazamiento hasta la última fila con datos ficticios. |
+| Oficina → Finanzas → Gastos → Nuevo / Editar / Ver justificante | Sheet 8, Date Selector 2 `@reui/c-date-selector-2`, Dialog 2 y Attachment | Nuevo y Editar comparten panel. La edición y el reintento conservan identificador, importes y justificante. Dialog 2 muestra fotos con su proporción y acceso al original. Los PDF conservan su visor especializado. |
+| Proyecto → Finanzas → plan de pagos, cobros y pagos | Dashboard 8 `@reui/dashboard-8`, Sheet 8 y Alert Dialog 5 | Se ejercitaron movimientos parciales, justificantes, saldo y conservación de documentos vinculados. |
+| Mail → buzón sin conexión o error / configurar proveedor | Empty 4 `@reui/c-empty-4`, Sheet 8, Alert, Spinner | Los paneles de Gmail, iCloud y correo externo mantienen su flujo. El espacio de la bandeja se adapta a pantallas estrechas. Se probaron respuestas simuladas del proveedor. |
+| Acceso, registro y recuperación | Sign In `@reui/auth-1`, Verify Code `@reui/auth-19`, Sheet 8 | Se conservan las pantallas de acceso y registro. Recuperación y nueva contraseña usan el panel con los manejadores existentes. |
+| Ajustes, Equipo e Integraciones | Profile 3 `@reui/profile-3`, Profile 8 `@reui/profile-8`, Settings 3 `@reui/settings-3`, Settings 13 `@reui/settings-13`, Sheet 8 | Se conservan las composiciones instaladas de cuenta y catálogo. El alta y edición de roles, la invitación y el cambio manual de rol usan el mismo panel lateral y respetan las acciones del rol. |
+| Gestoría | Data Grid 27, Frame 1 | Los listados muestran los registros del rol de lectura. Se mantienen el filtro por espacio y las descargas existentes. |
+| Administración → Estudio → Historial | Frame 1, Select, Alert, Empty y Button | Se revisa la ruta activa de historial, con los mismos permisos y controles del estudio. |
+| Portales de cliente y obra | Frame 1, Sheet 8 y Dialog 2 | Se usa el panel para editar enlaces y añadir productos compartidos. La galería usa el recurso visual compartido. Los portales conservan el alcance de sus enlaces. |
+| Secretario | Recursos de chat activos y capa compartida de ventanas | Se mantiene la sesión del chat al abrir un diálogo y se libera el acceso a su pie. |
+
+## Evidencia y límites de aceptación
+
+La evidencia de navegador usa el servidor oficial y datos ficticios. Las dimensiones de iPad y móvil corresponden a emulación Chromium. Las comparativas repiten el mismo conjunto de datos y el mismo rol en la versión anterior y en el candidato. Se comprobaron permisos de interfaz ante respuestas controladas. La prueba de Compras con rol colaborador usa también PostgreSQL desechable para guardar y recuperar el producto conservando el coste privado.
+
+El CSV conserva las 1.673 referencias estáticas del inventario y muestra su correspondencia con el código actual. Una coincidencia de código indica procedencia, no una prueba del botón. Los resultados interactivos figuran por recorrido, rol y anchos en los registros de comprobación. Las variantes de rol, de datos y de fallos que aún no se han ejecutado se mantienen pendientes de aceptación.
+
+La prueba general de navegación abrió 34 de 36 entradas con el fixture de administrador. Mail y Equipo también se abrieron con sus datos de cuenta ficticios en las pruebas específicas. El recorrido de ocultar y volver a mostrar el lanzador al abrir un panel se verificó en Compras y Calendario. La suite del Secretario se detuvo al inicializar el fixture local tanto en la referencia como en el candidato y pasó en GitHub Actions.
+
+Quedan por verificar el recorrido completo en una instancia navegable de Moderno Prueba, Auth, Storage, permisos remotos, proveedores externos y las acciones de lote u opciones antiguas que figuran en el inventario. Safari en iPad, Apple Pencil y gestos de tablets Android requieren hardware físico. Las comprobaciones parciales de Planos, Obra, Diario y Notas se describen junto a sus capturas. El servidor local responde en `4174`, configurado con el proyecto Supabase de Moderno Prueba. Cloud carece de vista previa HTTP para ese puerto y su política bloquea el acceso del navegador a Auth en el proyecto aislado.
+
+El compositor y el buscador de Mail conectado, los formularios especializados de elementos de Presentaciones, el alta de un contacto desde otras herramientas y algunas acciones secundarias de Finanzas conservan partes de la implementación anterior. La exportación PDF de Presentaciones sigue siendo una función provisional del editor y el detalle de Calendario conserva algunas cadenas en inglés. Los PDF adjuntos se abren en su visor especializado.
+
+## Reversión
+
+La rama contiene cambios de aplicación y sus pruebas. El repositorio conserva el estado de referencia en `175353b7`. Para revertir el candidato basta con retirar esta rama del entorno de revisión o volver a desplegar esa referencia. La entrega carece de cambios de esquema, Storage y permisos del servidor.

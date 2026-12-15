@@ -16,10 +16,12 @@ import type { FilterQuery } from "./vendor/reui/filters/filters-types"
 import { CalendarPortal } from "./calendar-ui/portal"
 import { AgendaSelectionBar, AgendaToolbar, ContactAvatar, ContactType, ContactValue, EMPTY_QUERY, matchAgendaRule, spanishType, TOOL_BUTTON, type AgendaRow } from "./agenda-grid-tools"
 import { AgendaContactFrame, AgendaInfiniteScroll } from "./licensed/agenda-grid/layout"
+import { AgendaImport, type ImportedContact } from "./agenda-import"
+import { AgendaContactSheet, type ContactEditorOptions } from "./agenda-contact-sheet"
 
 type RelatedProject = { id: string; name: string; num: string; role: string }
 type ContactDetails = { fields: { label: string; value: string }[]; folder: string; projects: RelatedProject[] }
-type AgendaAction = "create" | "edit" | "delete" | "project" | "import" | "whatsapp"
+type AgendaAction = "create" | "edit" | "delete" | "project" | "whatsapp"
 
 const countLabel = (count: number) => `${count} ${count === 1 ? "contacto" : "contactos"}`
 const PHONE="(max-width: 639px)"
@@ -46,13 +48,17 @@ function FixedColumnHeader({column,title}: {column:Column<DataGridFeatures,Agend
   return <DataGridColumnHeader title={title} column={sortOnly} />
 }
 
-export function AgendaGrid({ rows, total, category, categories, search, multiWorkspace, initialPins, savePins, onFilter, onDetails, onAction, onExport, container }: {
+export function AgendaGrid({ rows, total, category, categories, search, multiWorkspace, initialPins, savePins, onFilter, onDetails, onAction, onExport, parseImport, importContacts, editor, closeEditor, container }: {
   rows: AgendaRow[]; total: number; category: string; categories: string[]; search: string; multiWorkspace: boolean;
   initialPins:string[]; savePins:(pins:string[])=>void;
   onFilter: (category: string, search: string) => void;
   onDetails: (id: string) => ContactDetails | null;
   onAction: (action: AgendaAction, id?: string, projectId?: string) => void;
   onExport:(format:"csv"|"pdf",ids:string[])=>void;
+  parseImport:(filename: string, text: string)=>ImportedContact[];
+  importContacts:(rows: ImportedContact[], type: string)=>void;
+  editor?:ContactEditorOptions;
+  closeEditor?:()=>void;
   container: HTMLElement;
 }) {
   const [sorting, setSorting] = useState<SortingState>([])
@@ -63,6 +69,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   const [query,setQuery]=useState<FilterQuery>(EMPTY_QUERY)
   const [selected, setSelected] = useState<AgendaRow | null>(null)
   const [open, setOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const trigger = useRef<HTMLElement | null>(null)
   const tableBox = useRef<HTMLDivElement>(null)
   const scrollContext = useRef<{left: number; column?: string} | null>(null)
@@ -80,6 +87,12 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   // pinned contacts would otherwise occupy the whole first batch.
   const pagination: PaginationState = {pageIndex: 0, pageSize: limit + pinnedCount}
   const loaded = Math.min(pagination.pageSize, filtered.length)
+  const modalOpen = open || importOpen || Boolean(editor)
+  useLayoutEffect(() => {
+    const host = (container.getRootNode() as ShadowRoot).host
+    host.toggleAttribute("data-reui-modal-open", modalOpen)
+    return () => host.removeAttribute("data-reui-modal-open")
+  }, [container, modalOpen])
   const fetchMore = useCallback(() => {
     setLimit(current => current === limit ? Math.min(current + CONTACT_BATCH, filtered.length) : current)
   }, [limit, filtered.length])
@@ -253,7 +266,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
                 <DropdownMenuItem onClick={() => onExport("pdf",selectedIds)}><FileTextIcon aria-hidden="true" />Exportar PDF</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onExport("csv",selectedIds)}><DownloadIcon aria-hidden="true" />Exportar CSV</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onAction("import")}><UploadIcon aria-hidden="true" />Importar contactos</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setImportOpen(true)}><UploadIcon aria-hidden="true" />Importar contactos</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Button type="button" className={TOOL_BUTTON} onClick={() => onAction("create")} aria-label="Nuevo contacto">
@@ -272,6 +285,10 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
           </div>
       </AgendaContactFrame>
     </DataGrid>
+
+    {editor && closeEditor && <AgendaContactSheet options={editor} container={container} onClose={closeEditor} />}
+    {importOpen && <AgendaImport container={container} parseImport={parseImport} onClose={() => setImportOpen(false)}
+      onImport={(rows, type) => { setImportOpen(false); importContacts(rows, type) }} />}
 
     <Sheet open={open && !!details} onOpenChange={setOpen} onOpenChangeComplete={next => {
       if (next) return

@@ -21,6 +21,42 @@ fixture_source = ast.parse((repo / "scripts/shopping-loading-browser.test.py").r
 fixture = next(ast.literal_eval(node.value) for node in fixture_source.body
                if isinstance(node, ast.Assign)
                and any(isinstance(target, ast.Name) and target.id == "fixture_setup" for target in node.targets))
+clipper_source = (repo / "app/product-clipper.js").read_text()
+library_capture_fixture = """source => {
+  const copy = value => JSON.parse(JSON.stringify(value));
+  let cloud = copy(state.library), staged;
+  window.libraryCaptureWrites = [];
+  window.libraryCaptureFail = true;
+  cloudFlush = async () => {};
+  _cloudBusy = false;
+  _cloudHash.compras = canon(cloud);
+  cloudReadBlock = async block => ({data:{contenido:copy(cloud),updated_at:'version ficticia'}});
+  cloudApplyRemote = (block,contents) => {if(block!=='compras')throw Error('Bloque incorrecto');state.library=copy(contents);_cloudHash.compras=canon(contents);};
+  const mockFetch = async (endpoint,{body}) => {
+    if(endpoint!=='/api/product-clipper.php')throw Error('Destino inesperado: '+endpoint);
+    const request=JSON.parse(body).payload;
+    if(request.action==='capture'){
+      if(request.destination.kind!=='biblioteca')throw Error('Destino incorrecto');
+      staged={id:request.id,estado:'listo',destino:request.destination,destino_snapshot:{kind:'biblioteca'},captura:{
+        fields:{name:{value:'Banqueta ficticia capturada'},unit:{value:'ud'},price:{value:'18'},currency:{value:'EUR'}},
+        tax:{status:'included'},variant:{verified:true},images:[],dimensions:[],domain:'tienda.example.invalid',suggestions:{category:'Mobiliario'},
+      }};
+      return {ok:true,status:200,json:async()=>({id:request.id})};
+    }
+    if(request.action!=='read')throw Error('Acción inesperada');
+    return {ok:true,status:200,json:async()=>copy(staged)};
+  };
+  const client={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:state.sessionUser}}})},rpc:async(name,params)=>{
+    if(name!=='clipper_absorber'||params.p_id!==staged.id)throw Error('Solicitud incorrecta');
+    libraryCaptureWrites.push(copy(params));
+    if(libraryCaptureFail)return {error:{message:'Error ficticio de confirmación'}};
+    const id='producto-'+staged.id;
+    if(!cloud.some(product=>product.id===id))cloud.push({id,captureId:staged.id,name:params.p_revision.name,cat:params.p_revision.category,
+      price:params.p_revision.useSourcePrice?18:null,qty:1,unit:params.p_revision.unit});
+    return {data:{status:'absorbed',itemId:id}};
+  }};
+  Object.assign(ProductClipper,new Function('sb','fetch',source+';return ProductClipper;')(client,mockFetch));
+}"""
 
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
@@ -71,6 +107,7 @@ try:
             page.wait_for_function("typeof sb!=='undefined'&&typeof window.ModernoProfileComponent?.mountProductLibrary==='function'")
             page.evaluate(fixture)
             page.evaluate("""() => {
+              ESTUDIO_ID = '28c43e0a-c6e1-4e50-8f4a-08a51b120789';
               const photo='/brand/illustrations/nuevo-producto.webp';
               state.library=[
                 {id:101,name:'Mesa Álamo',cat:'Mobiliario',supplier:'Taller ficticio',sku:'AL-001',price:128.75,cost:75,qty:2,unit:'m2',img:photo},
@@ -116,11 +153,19 @@ try:
             expect(library.locator("[data-library-product]")).to_have_count(5)
 
             product.get_by_role("button", name="Abrir ficha de Mesa Álamo").click()
-            expect(page.locator("#lbN")).to_have_value("Mesa Álamo")
-            expect(page.locator("#lbK")).to_have_value("AL-001")
-            page.get_by_role("button", name="Usar en proyecto").click()
-            page.locator("#luR").select_option(label="Dormitorio ficticio")
-            page.get_by_role("button", name="Añadir a la lista").click()
+            editor = page.get_by_role("dialog", name="Editar producto de biblioteca")
+            expect(editor).to_have_attribute("data-side", "right")
+            expect(editor.get_by_label("Nombre", exact=True)).to_have_value("Mesa Álamo")
+            expect(editor.get_by_label("SKU", exact=True)).to_have_value("AL-001")
+            expect(editor.get_by_text("257,50 €", exact=True)).to_be_visible()
+            expect(editor.get_by_text("107,50 €", exact=True)).to_be_visible()
+            if captures:
+                page.screenshot(path=str(captures / f"editar-biblioteca-{width}.png"), animations="disabled")
+            editor.get_by_role("button", name="Usar en proyecto").click()
+            destination = page.get_by_role("dialog", name="Usar «Mesa Álamo» en un proyecto")
+            destination.get_by_role("combobox", name="Lista").click()
+            page.get_by_role("option", name="Dormitorio ficticio").click()
+            destination.get_by_role("button", name="Añadir a la lista").click()
             assert page.evaluate("""() => {
               const item=state.projects[0].rooms[1].sections[0].items.at(-1);
               return JSON.stringify(state.library)===productsBefore && item.id!==101 &&
@@ -131,8 +176,43 @@ try:
             expect(library.get_by_text("Todavía no hay catálogos de marcas")).to_be_visible()
             library.get_by_role("tab", name="Mi estudio").click()
             expect(library.locator("[data-library-product]")).to_have_count(5)
+
+            library.get_by_role("button", name="Añadir producto", exact=True).click()
+            draft = page.get_by_role("dialog", name="Añadir producto de biblioteca")
+            draft.get_by_label("Nombre", exact=True).fill("Borrador conservado")
+            draft.get_by_role("button", name="Importar producto", exact=True).click()
+            expect(draft.get_by_label("Nombre", exact=True)).to_have_value("Borrador conservado")
+            draft.get_by_role("button", name="Cancelar", exact=True).click()
+            expect(draft).to_have_count(0)
+            assert page.evaluate("state.library.length===5")
+
+            page.evaluate(library_capture_fixture,clipper_source)
+            library.get_by_role("button", name="Capturar producto", exact=True).click()
+            capture = page.get_by_role("dialog", name="Añadir producto desde URL")
+            expect(capture).to_have_attribute("data-side", "right")
+            url = "https://tienda.example.invalid/banqueta"
+            capture.get_by_label("Enlace del producto", exact=True).fill(url)
+            capture.get_by_role("button", name="Obtener datos", exact=True).click()
+            expect(capture.get_by_role("alert").last).to_contain_text("Error ficticio de confirmación")
+            expect(capture.get_by_label("Enlace del producto", exact=True)).to_have_value(url)
+            expect(capture.get_by_label("Nombre", exact=True)).to_have_value("Banqueta ficticia capturada")
+            assert page.evaluate("state.library.length===5&&libraryCaptureWrites.length===1")
+            if captures:
+                page.screenshot(path=str(captures / f"capturar-biblioteca-{width}.png"), animations="disabled")
+            page.evaluate("libraryCaptureFail=false")
+            capture.get_by_role("button", name="Añadir a la biblioteca", exact=True).click()
+            expect(capture).to_have_count(0)
+            expect(editor.get_by_label("Nombre", exact=True)).to_have_value("Banqueta ficticia capturada")
+            editor.get_by_label("Proveedor", exact=True).fill("Proveedor revisado")
+            editor.get_by_role("button", name="Guardar", exact=True).click()
+            expect(editor).to_have_count(0)
+            assert page.evaluate("""()=>{
+              const product=state.library.find(x=>x.name==='Banqueta ficticia capturada');
+              return state.library.length===6&&product?.supplier==='Proveedor revisado'&&product?.price===18&&product?.qty===1&&
+               libraryCaptureWrites.length===2&&new Set(libraryCaptureWrites.map(write=>write.p_id)).size===1;
+            }""")
             assert not writes and not errors, (writes, errors)
-            print(f"{width} PASS: Product Grid 2, búsqueda, filtro, ficha existente y copia independiente en Compras", flush=True)
+            print(f"{width} PASS: Product Grid 2, búsqueda, filtro, edición, copia a Compras y captura en Biblioteca con reintento", flush=True)
             page.close()
         browser.close()
 finally:

@@ -162,7 +162,7 @@ try:
             cards = host.get_by_role('list', name='Resultados de la biblioteca')
             expect(cards.get_by_role('listitem')).to_have_count(10)
             tabs = host.get_by_role('tablist').bounding_box()
-            search = host.get_by_role('searchbox', name='Buscar plantillas').bounding_box()
+            search = host.locator('.office-library-search').bounding_box()
             card_grid = cards.bounding_box()
             content = host.locator('.office-library').bounding_box()
             assert tabs['y'] < search['y'] < card_grid['y'], (tabs, search, card_grid)

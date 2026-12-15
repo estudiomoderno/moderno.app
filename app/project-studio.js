@@ -1,7 +1,7 @@
 /* Project workspace composition. Records, uploads, editors and save contracts stay owned by the app. */
 window.ModernoProjectStudio=(()=>{
  'use strict';
- const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolsMain=null,toolView=null,ganttModule,notesTimer,rayonDialog=null;
+ const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolsMain=null,toolView=null,ganttModule,notesTimer,rayonDialog=null,presentationSheet=null;
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
@@ -267,6 +267,8 @@ window.ModernoProjectStudio=(()=>{
    c=factory(host,()=>{
     if(props.kind==='project-shopping'){ModernoProjectShopping.fallback(host);return;}
     if(props.kind==='work-gantt'){props.onError();return;}
+    if(props.kind==='presentation-create'){props.onFailure();return;}
+    if(props.kind.startsWith('presentation-')&&props.native){props.native.hidden=false;host.remove();return;}
     if(['diary','finance-summary','project-shopping-index'].includes(props.kind)){
      props.native.hidden=false;host.remove();
      if(props.kind==='project-shopping-index')host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
@@ -279,12 +281,72 @@ window.ModernoProjectStudio=(()=>{
     if(props.kind==='plan-sidebar')placePlanZoom(host);
     if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;
     if(props.kind==='project-shopping-index'&&host.isConnected)host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
+    if(props.kind.startsWith('presentation-')&&props.native&&host.isConnected)props.native.hidden=true;
    });
    components.set(host,c);
   }
   c.update(props);return c;
  }
  function cleanup(){for(const [host,c] of components)if(!host.isConnected){c.unmount();components.delete(host);}}
+ function presentationControls(root,kind,values){
+  if(!window.ModernoProfileComponent?.mountProjectStudio)return;
+  const target=root.querySelector(`[data-presentation-target="${kind}"]`),native=target?.nextElementSibling;
+  if(!target||!native?.hasAttribute('data-presentation-native')||components.has(target))return;
+  mount(target,{kind:'presentation-'+kind,native,...values});
+ }
+ function showPresentationIndex(panel,p){
+  const own=identity();
+  const valid=()=>inProject()===p&&section()==='pres'&&identity()===own;
+  presentationControls(panel,'index',{
+   project:p.num+' '+p.name,
+   rows:(p.pres||[]).map(pr=>({id:pr.id,name:pr.name,pages:pr.pages.length,visible:!!pr.visible})),
+   onCreate:()=>{if(valid())presNew(p.id);},
+   onAction:(action,id)=>{if(valid())presListAction(p.id,id,action);},
+  });
+ }
+ function showPresentationEditor(){
+  const view=document.getElementById('view');
+  if(!view||!presCur)return;
+  const {p,pr}=presGet(),scope=presCur,own=identity();
+  const valid=()=>state.view==='presedit'&&presCur===scope&&identity()===own;
+  presentationControls(view,'toolbar',{
+   name:pr.name,client:presClient,orientation:pr.orient==='h'?'h':'v',foot:!!pr.foot?.on,
+   commentsOpen:presComm,comments:pr.comments?.length||0,visible:!!pr.visible,
+   onAction:(action,value)=>{if(valid())presToolbarAction(action,value);},
+  });
+  const element=presEl();
+  if(presClient||!element)return;
+  presentationControls(view,'selection',{
+   element,fonts:Object.entries(PFONT_NAMES).map(([value,label])=>({value,label})),
+   rooms:(p.rooms||[]).map(room=>({value:String(room.id),label:room.name})),
+   onAction:(action,value)=>{if(valid()&&!presClient&&presEl()===element)presSelectionAction(action,value);},
+   onFile:file=>{if(valid()&&!presClient&&presEl()===element)pinImgUp(file);},
+  });
+ }
+ function activePresentationSheet(entry){
+  return entry&&inProject()===entry.p&&section()==='pres'&&entry.owner===identity();
+ }
+ function closePresentationSheet(){
+  const entry=presentationSheet;
+  if(!entry)return;
+  presentationSheet=null;entry.host.remove();
+  queueMicrotask(cleanup);
+  if(activePresentationSheet(entry)&&entry.focus?.isConnected)entry.focus.focus({preventScroll:true});
+ }
+ function openPresentationSheet(id){
+  const p=inProject();
+  if(!window.ModernoProfileComponent?.mountProjectStudio||p?.id!==id||section()!=='pres')return false;
+  if(presentationSheet)return true;
+  closeModal();
+  const entry={p,owner:identity(),host:host(document.body,'studio-presentation-sheet'),
+   focus:document.activeElement?.shadowRoot?.activeElement||document.activeElement};
+  presentationSheet=entry;
+  mount(entry.host,{kind:'presentation-create',onClose:closePresentationSheet,
+   onCreate:name=>{if(presentationSheet===entry&&activePresentationSheet(entry)){closePresentationSheet();presCreate(id,name);}},
+   onFailure:()=>{if(presentationSheet===entry){closePresentationSheet();if(activePresentationSheet(entry))presNew(id,true);}},
+  });
+  return true;
+ }
  function host(parent,cls){const node=document.createElement('div');node.className=cls;parent.append(node);return node;}
  function guard(action){
   if(globalThis.ModernoUnsavedChanges?.active())return true;
@@ -655,6 +717,9 @@ window.ModernoProjectStudio=(()=>{
  function refresh(){
   cleanup();const next=identity();if(next!==owner){ModernoProjectNotes.stop();ModernoProjectDrive.stop();ModernoProjectFinanceChat.reset();removeTools();contexts.clear();notes=null;owner=next;}
   ModernoProjectTaskDetail.validate();ModernoProjectDiary.validate();
+  globalThis.ModernoPlanOptions?.validate?.();
+  if(presentationSheet&&!activePresentationSheet(presentationSheet))closePresentationSheet();
+  if(state.view==='presedit')showPresentationEditor();
   const p=inProject();document.body.classList.toggle('project-studio-active',!!p);current=null;
   if(rayonDialog&&!rayonProject(rayonDialog))closeRayon(rayonDialog);
   if(!p||section()!=='notas')ModernoProjectNotes.stop();
@@ -677,6 +742,7 @@ window.ModernoProjectStudio=(()=>{
   panel.setAttribute('aria-label',sec==='proyecto'?'Resumen del proyecto':toolLabels[sec]||'Espacio del proyecto');panel.removeAttribute('aria-labelledby');
   if(sec==='tareas'){showTasks(panel,p,ctx);return;}
   if(sec==='diario'){showDiary(panel,p,ctx);return;}
+  if(sec==='pres'){showPresentationIndex(panel,p);return;}
   if(sec==='archivos'){showFiles(panel,p,ctx);return;}
   if(sec==='obra'){showWork(panel,p,ctx);return;}
   if(sec==='fin'||sec==='conversaciones'){showFinanceChat(panel,p,ctx,sec);return;}
@@ -790,5 +856,5 @@ window.ModernoProjectStudio=(()=>{
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty()){event.preventDefault();event.returnValue='';}});
- return {refresh,navigation,openTask,toolContentBottom,dirty:()=>dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,openDiaryDraftTask,openDiarySavedTask,placeDiaryDraftTask,usesWorkTimeline:p=>project()===p};
+ return {refresh,navigation,openTask,openPresentationSheet,toolContentBottom,dirty:()=>dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty(),navigate,remember,saveNotes,plans,context,closePlanTab,openDiaryDraftTask,openDiarySavedTask,placeDiaryDraftTask,usesWorkTimeline:p=>project()===p};
 })();

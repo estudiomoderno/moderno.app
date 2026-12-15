@@ -81,13 +81,58 @@ window.ModernoAgenda=(()=>{
     }catch{return [];}
   }
 
+  function editContact(contact=null){
+    const entry=mounted;
+    if(!entry||entry.editor)return;
+    const exists=()=>mounted===entry&&active()&&(!contact||state.clients.includes(contact)&&byBrand([contact]).length);
+    const close=()=>{if(mounted===entry){entry.editor=null;update();}};
+    const numeric=value=>/(\d+)\s*$/.exec(value||'')?.[1]||'';
+    const nextNumber=type=>numeric(nextClientNum(type,state.clients.indexOf(contact)))||'1';
+    const type=contact?.type||'Cliente';
+    const phoneCountry=state.account?.country||'España';
+    const country=PAISES.includes(contact?.country)?contact.country:phoneCountry;
+    const workspaces=wsOrder.map(value=>({value,label:BRAND[value]?.name||'Mi espacio'}));
+    const brand=wsOrder.includes(contact?.brand)||contact?.brand==='both'?contact.brand:wsOrder[0];
+    if(workspaces.length>1)workspaces.push({value:'both',label:'Ambas'});
+    const numberFrom=(kind,value)=>idPre(kind)+' - '+(Math.max(1,Math.floor(+value||0))||nextNumber(kind));
+    const duplicate=(kind,value)=>state.clients.find(item=>item!==contact&&_capNorm(item.num||'')===_capNorm(numberFrom(kind,value)));
+    entry.editor={
+      draft:{number:numeric(contact?.num)||nextNumber(type),type,brand,country,
+        ...Object.fromEntries(['trade','name','fiscal','nif','addr','cp','city','province','placeId','phone','email']
+          .map(key=>[key,text(contact?.[key])]))},
+      editing:Boolean(contact),workspaces,types:Object.keys(ID_PREFIX),countries:[...PAISES].sort((a,b)=>a.localeCompare(b,APP_LOCALE?APP_LOCALE():'es')),
+      countryCodes:PAIS_ISO,phoneCountry,prefix:idPre,nextNumber,trades:tradeList,
+      usedBy:(kind,value)=>{const item=duplicate(kind,value);return item?item.name||'otro contacto':null;},
+      addTrade:(kind,value)=>{
+        if(!exists())return;
+        const values=tradeList(kind);
+        if(!values.some(item=>normalize(item)===normalize(value)))values.push(value);
+        persistSoon();
+      },
+      onSave:draft=>{
+        if(!exists()||!Object.hasOwn(ID_PREFIX,draft.type))return 'El contacto ya no está disponible.';
+        const {number,...fields}=draft;
+        const num=numberFrom(fields.type,number);
+        if(duplicate(fields.type,number))return 'El ID '+num+' ya lo tiene otro contacto. Elige otro número.';
+        const data={...fields,num,name:fields.name||'Sin nombre',fiscal:fields.fiscal||fields.name,cp:fields.cp.trim(),
+          brand:fields.type==='Cliente'?fields.brand:wsOrder[0],
+          trade:['Contratista','Técnico'].includes(fields.type)?fields.trade:'',
+          folder:contact?.folder||'',notes:contact?.notes||''};
+        commitClientData(data,state.clients.indexOf(contact),close,false);
+        return null;
+      },
+      onDelete:()=>{if(contact&&exists())removeAgendaContact(contact,close);},
+    };
+    entry.closeEditor=close;
+    update();
+  }
+
   function action(kind,key,projectId){
     if(!active())return;
-    if(kind==='create'){clientModal();return;}
-    if(kind==='import'){importModal();return;}
+    if(kind==='create'){editContact();return;}
     const contact=contactFor(key);
     if(!contact)return;
-    if(kind==='edit'){clientModal(state.clients.indexOf(contact));return;}
+    if(kind==='edit'){editContact(contact);return;}
     if(kind==='delete'){delClient(state.clients.indexOf(contact));return;}
     if(kind==='whatsapp'){
       const number=whatsappNumber(contact);
@@ -120,7 +165,10 @@ window.ModernoAgenda=(()=>{
         city:text(row.city),country:text(row.country),workspace:workspace(row)};
     });
     mounted?.component.update({rows,total,category:tab,categories:tabs,search:text(state.agQ),multiWorkspace:wsOrder.length>1,
-      initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExport:exportContacts});
+      initialPins:mounted.pins,savePins:mounted.savePins,onFilter:filter,onDetails:details,onAction:action,onExport:exportContacts,
+      editor:mounted.editor,closeEditor:mounted.closeEditor,
+      parseImport:(name,content)=>/\.vcf$/i.test(name)?parseVcf(content):parseCsv(content),
+      importContacts:(rows,type)=>{if(active()&&Object.hasOwn(ID_PREFIX,type)&&rows.length)importAgendaContacts(rows,type);}});
   }
 
   function clear(){

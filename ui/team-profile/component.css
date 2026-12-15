@@ -10,6 +10,7 @@
 @source not "./project-notes";
 @source not "./project-drive";
 @source "./pattern.tsx";
+@source "./shared-surfaces.tsx";
 @source "./notifications.tsx";
 @source "./project-settings.tsx";
 @source "./account-settings.tsx";
@@ -30,9 +31,13 @@
 @source "./mail-project-picker.tsx";
 @source "./mail-settings.tsx";
 @source "./mail-signature.tsx";
+@source "./mail-connection.tsx";
+@source "./password-sheet.tsx";
 @source "./file-upload-compact.tsx";
 @source "./shopping-add.tsx";
 @source "./shopping-list-index.tsx";
+@source "./project-presentations.tsx";
+@source "./project-plan-options.tsx";
 @source "./licensed/shopping-categories/layout.tsx";
 @source "./new-project.tsx";
 @source "./licensed/project-dialog-9.ts";
@@ -52,6 +57,7 @@
 @source "./licensed/project-diary-activity.tsx";
 @source "./page-breadcrumbs.tsx";
 @source "./finance-grid.tsx";
+@source "./controlled-surfaces.tsx";
 @source "./licensed/finance-invoice-tiles/*.tsx";
 @source "./finance-responsive.tsx";
 @source "./service-catalog.tsx";
@@ -65,6 +71,9 @@
 @source "./parts-export-sheet.tsx";
 @source "./licensed/invoice-section.tsx";
 @source "./agenda-grid.tsx";
+@source "./agenda-contact-sheet.tsx";
+@source "./agenda-import.tsx";
+@source "./workspace-task-project-sheet.tsx";
 @source "./agenda-grid-tools.tsx";
 @source "./licensed/agenda-grid/*.tsx";
 @source "./vendor/reui/**/*.tsx";

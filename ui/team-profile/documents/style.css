@@ -4,6 +4,7 @@
 @import "../vendor/reui/style-nova.css" layer(base);
 @source "./";
 @source "../save-failure-alert.tsx";
+@source "../licensed/relay-sheet.tsx";
 @source "../vendor/reui/**/*.tsx";
 
 @custom-variant dark (&:is(.dark *));

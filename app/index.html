@@ -105,7 +105,7 @@ window.ModernoAppLoading=(()=>{
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%}
-body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+body{font-family:"Moderno ReUI Inter",Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 button:focus,select:focus{outline:none}
 button:focus-visible,select:focus-visible{outline:2px solid var(--ink-faint);outline-offset:2px}
@@ -1015,8 +1015,9 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/studio-login.js?v=2021" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=3626">
 <script src="/workflow-polish.js?v=2087"></script><link rel="stylesheet" href="/workflow-polish.css?v=3611">
-<script src="/client-portal-site.js?v=2087"></script>
+<script src="/client-portal-site.js?v=2101"></script>
 <link rel="stylesheet" href="/client-portal-site.css?v=365153">
+<link rel="stylesheet" href="/brand/controlled-surfaces.css?v=2101">
 <link rel="stylesheet" href="/home-dashboard.css?v=3640">
 <link rel="stylesheet" href="/home-map.css?v=365135">
 <link rel="stylesheet" href="/menu-polish.css?v=3650">
@@ -1240,14 +1241,14 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/sync-merge.js?v=2083"></script>
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
-<script src="/gestoria.js?v=2083"></script>
+<script src="/gestoria.js?v=2101"></script>
 <script src="/pending-archive.js?v=36758"></script>
 <script src="/save-efficiency.js?v=36599"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
 <script src="/router.js?v=2091"></script>
 <script defer src="/retire-project-trial.js?v=1"></script>
-<script src="/office-documents.js?v=2089"></script>
+<script src="/office-documents.js?v=2101"></script>
 <script src="/specifications.js?v=36587"></script>
 <script src="/accounting-report.js?v=36541"></script>
 <link rel="stylesheet" href="/accounting-report.css?v=36541">
@@ -1263,7 +1264,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/cad-viewer.js?v=202.3"></script>
 <script src="/dwg-preview.js?v=2"></script>
 <script src="/project-documents.js?v=2091"></script>
-<script src="/plan-options.js?v=2087"></script>
+<script src="/plan-options.js?v=2101"></script>
 <script src="/plan-gallery.js?v=202.2"></script>
 <link rel="stylesheet" href="/brand/plan-gallery.css?v=202.4">
 <link rel="stylesheet" href="/plan-editor.css?v=202.23">
@@ -1290,8 +1291,8 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/phone-vendor.js?v=1.13.13"></script>
 <script src="/phone-controls.js?v=3492"></script>
 <link rel="stylesheet" href="/product-clipper.css?v=36618">
-<script src="/product-clipper.js?v=2100"></script>
-<script src="/mail-connections.js?v=2093"></script>
+<script src="/product-clipper.js?v=2101"></script>
+<script src="/mail-connections.js?v=2101"></script>
 <script>/* QR Code Generator (c) Kazuhiko Arase — MIT — incrustado para funcionar sin conexión */
 //---------------------------------------------------------------------
 //
@@ -3833,28 +3834,35 @@ function cliItems(p, soloEnviados){
   return out;
 }
 async function portalPlanoView(pid,i){
-  const fl=state.projects.find(x=>x.id===pid).obraPlanos[i]; if(!fl) return;
-  const resolvedSrc=await fileResolveForView(fl); if(resolvedSrc===false)return;
+  const fl=state.projects.find(x=>x.id===pid)?.obraPlanos?.[i]; if(!fl) return;
+  const owner=fileViewIdentity(),resolvedSrc=await fileResolveForView(fl);if(!resolvedSrc||owner!==fileViewIdentity())return;
+  const legacy=()=>{
   const body = fl.type==="application/pdf" ? `<embed src="${resolvedSrc}" type="application/pdf" style="width:100%;height:84vh;border-radius:12px">`
     : fl.type&&fl.type.startsWith("image/") ? `<img ${fileImageAttrs(resolvedSrc)} style="width:100%;max-height:82vh;object-fit:contain;border-radius:12px;display:block;margin:0 auto">`
     : `<p style="font-size:13px">\ud83d\udcd0 ${fl.name}</p>`;
   mb.classList.add("wide"); mb.classList.add("xwide");
   modal(`<h3 style="display:flex;align-items:center;gap:7px">\ud83d\udcd0 ${fl.name}</h3>${body}
   <div class="btn-row" style="margin-top:12px"><a class="btn btn-ghost" href="${resolvedSrc}" download="${fl.name}">\u2193 Descargar</a><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
+  };
+  if(!ClientPortalSite.previewWorkFile(fl,resolvedSrc,undefined,legacy))legacy();
 }
 async function portalFileView(pid,f,i){
-  const x=state.projects.find(p=>p.id===pid).obraF[f].items[i], fl=x.file; if(!fl) return;
-  const resolvedSrc=await fileResolveForView(fl); if(resolvedSrc===false)return;
+  const x=state.projects.find(p=>p.id===pid)?.obraF?.[f]?.items?.[i],fl=x?.file;if(!fl)return;
+  const owner=fileViewIdentity(),resolvedSrc=await fileResolveForView(fl);if(!resolvedSrc||owner!==fileViewIdentity())return;
+  const legacy=()=>{
   const body = fl.type==="application/pdf" ? `<embed src="${resolvedSrc}" type="application/pdf" style="width:100%;height:74vh;border-radius:12px">`
     : (fl.type||"").startsWith("image/") ? `<img ${fileImageAttrs(resolvedSrc)} style="max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto">`
     : `<p style="font-size:13px">\ud83d\udcc4 ${fl.name}</p>`;
   modal(`<h3 style="display:flex;align-items:center;gap:7px">${ico("clip")} ${fl.name}</h3><p style="font-size:11.5px;color:var(--ink-faint);margin-top:0">${x.t}</p>${body}
   <div class="btn-row" style="margin-top:12px"><a class="btn btn-ghost" href="${resolvedSrc}" download="${fl.name}">\u2193 Descargar</a><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
+  };
+  if(!ClientPortalSite.previewWorkFile(fl,resolvedSrc,x.t,legacy))legacy();
 }
 /* Portal de obra: lo que ve quien escanea el QR pegado en el tajo. Sin precios, listas ni finanzas. */
 function vPortalObra(){
   const p=state.projects.find(x=>x.id===state.currentProject);
   if(!p) return `<div style="padding:60px;text-align:center">Este enlace ya no est\u00e1 activo.</div>`;
+  const E=ModernoDaily.escape;
   ensureObra(p);
   const b=BRAND[p.brand]||{name:""};
   const lg=state.logos && state.logos[p.brand];
@@ -3867,13 +3875,13 @@ function vPortalObra(){
   const planosFirst=!!state.obraPortalPlanos;
   const planosHtml=`<div class="cliCard" id="portalPlanos"><h2 class="sec" style="margin-top:0">Planos definitivos <span class="chip neutral" style="font-size:10px">${pls.length||"ninguno a\u00fan"}</span></h2>
       ${pls.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
-        ${pls.map((fl,i)=>`<div style="background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer" onclick="portalPlanoView(${p.id},${i})">
+        ${pls.map((fl,i)=>`<button type="button" class="obra-portal-plan" onclick="portalPlanoView(${p.id},${i})">
           <div style="height:110px;display:grid;place-items:center;background:var(--panel)">${fl.type&&fl.type.startsWith("image/")?`<img ${fileImageAttrs(fileSrc(fl))} style="width:100%;height:110px;object-fit:cover">`:`<span style="font-size:34px">\ud83d\udcd0</span>`}</div>
-          <div style="padding:8px 10px;font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fl.name}</div>
-        </div>`).join("")}
+          <div style="padding:8px 10px;font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(fl.name)}</div>
+        </button>`).join("")}
       </div>`:`<p style="font-size:12px;color:var(--ink-faint)">El estudio a\u00fan no ha subido los planos definitivos.</p>`}
-      ${adj.length?`<h3 style="font-size:12.5px;margin:14px 0 6px">Archivos de las fases</h3><div class="entry-col">${adj.map(a=>`<div class="entry" style="background:var(--card);cursor:pointer" onclick="portalFileView(${p.id},${a.fi},${a.ii})"><span style="flex:1">\ud83d\udcc4 ${a.file.name}</span><small style="color:var(--ink-faint)">${a.fase}</small></div>`).join("")}</div>`:""}
-      ${(p.files||[]).some(f=>fileOk(f)&&fileCli(f))?`<h3 style="font-size:12.5px;margin:14px 0 6px">Archivos del proyecto</h3><div class="entry-col">${(p.files||[]).map((f,i)=>({f:fobj(f),i})).filter(x=>fileOk(x.f)&&fileCli(x.f)).map(x=>`<div class="entry" style="background:var(--card);cursor:pointer" onclick="${x.f.docRef?`portalInvoicePrint('${x.f.docRef}')`:x.f.body?`fileView(${p.id},${x.i},true)`:`portalProjFileView(${p.id},${x.i})`}"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">\ud83d\udcc4 ${x.f.name}</span><small style="color:var(--ink-faint)">Ver</small></div>`).join("")}</div>`:""}
+      ${adj.length?`<h3 style="font-size:12.5px;margin:14px 0 6px">Archivos de las fases</h3><div class="entry-col">${adj.map(a=>`<button type="button" class="obra-portal-file" onclick="portalFileView(${p.id},${a.fi},${a.ii})"><span>\ud83d\udcc4 ${E(a.file.name)}</span><small>${E(a.fase)}</small></button>`).join("")}</div>`:""}
+      ${(p.files||[]).some(f=>fileOk(f)&&fileCli(f))?`<h3 style="font-size:12.5px;margin:14px 0 6px">Archivos del proyecto</h3><div class="entry-col">${(p.files||[]).map((f,i)=>({f:fobj(f),i})).filter(x=>fileOk(x.f)&&fileCli(x.f)).map(x=>`<button type="button" class="obra-portal-file" onclick="${x.f.docRef?`portalInvoicePrint(${E(JSON.stringify(String(x.f.docRef)))})`:x.f.body?`fileView(${p.id},${x.i},true)`:`portalProjFileView(${p.id},${x.i})`}"><span>\ud83d\udcc4 ${E(x.f.name)}</span><small>Ver</small></button>`).join("")}</div>`:""}
     </div>`;
   const fasesHtml=`<div class="cliCard"><h2 class="sec" style="margin-top:0">Fases de la obra</h2>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
@@ -3885,7 +3893,7 @@ function vPortalObra(){
         ${f.items.map(x=>`<div style="font-size:11.5px;color:${x.done?"var(--ink-faint)":"var(--ink)"};margin-top:3px">${x.done?"\u2713":"\u25cb"} <span style="${x.done?"text-decoration:line-through":""}">${x.t}</span></div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}
       </div>`; }).join("")}
       </div></div>`;
-  return `<div style="min-height:100vh;background:var(--card)">
+  return `<div class="obra-portal-workspace">
   <div style="max-width:820px;margin:0 auto;padding:26px 18px 60px">
     <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
       ${lg?`<img ${fileImageAttrs(lg)} style="height:46px;max-width:180px;object-fit:contain">`:`<div style="font-weight:900;font-size:24px;letter-spacing:-0.5px">${b.name||state.portalEstudio||""}</div>`}
@@ -4527,6 +4535,8 @@ document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.onclick=()=>{
 drawBrandSwitch();
 
 function render(){
+  if(_accessRole!=='gestoria'||state.view==='ajustes')window.gestoriaRelease?.();
+  if(typeof ClientPortalSite!=='undefined')ClientPortalSite.validate?.();
   globalThis.ModernoUnsavedChanges?.validate();
   globalThis.ModernoExpenseSheet?.validate();
   globalThis.ModernoDocumentEditor?.validatePreview();
@@ -4537,7 +4547,7 @@ function render(){
   if(_accessLoading&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>'+(_accessError?'No se ha podido abrir el estudio':'Conectando con tu estudio')+'</h1><p>'+ModernoDaily.escape(_accessError||'Comprobando el acceso y cargando tus datos.')+'</p>'+(_accessError?'<p>Tus copias se conservan. Puedes descargar los cambios desde el estado de sincronización.</p>':'')+'<button class="btn btn-ghost" '+(_accessConnecting?'disabled':'')+' onclick="cloudLoad()">'+(_accessConnecting?'Conectando…':'Reintentar conexión')+'</button>'+((typeof ModernoInvitations!=='undefined'&&ModernoInvitations.context()&&_accessError)?'<button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión y usar la cuenta invitada</button>':'');return;}
   state.view=resolveOfficeView(state.view);
   if((_accessRole==='contratista'||_accessRole==='cliente')&&!['portalcli','portalobra'].includes(state.view)){V.innerHTML='<h1>Acceso al proyecto</h1><p>Abre el enlace de proyecto que te ha compartido el estudio.</p><button class="btn btn-ghost" onclick="sbLogout()">Cerrar sesión</button>';return;}
-  if(_accessRole==="gestoria"&&state.view!=="ajustes"){ V.innerHTML=vGestoria();applyRoleNav();return; }
+  if(_accessRole==="gestoria"&&state.view!=="ajustes"){ gestoriaRender(V);applyRoleNav();return; }
   if(!canView(state.view)){
     if(state.view==='documentos'&&state.sessionUser)toast(ModernoOfficeDocuments.accessMessage());
     state.view=canView('proyectos')?'proyectos':'home';
@@ -5679,16 +5689,42 @@ function urlDomain(u){
 function libUrlImport(){
  const raw=(document.getElementById('libUrlImp')?.value||'').trim();
  if(!urlDomain(raw)){toast('Pega un enlace válido de producto');return;}
- libEdit(-1);document.getElementById('lbUrl').value=/^https?:\/\//i.test(raw)?raw:'https://'+raw;
- ProductClipper.open('biblioteca');
+ ProductClipper.open('biblioteca',undefined,{url:/^https?:\/\//i.test(raw)?raw:'https://'+raw});
 }
 function newLibraryId(){
  let id;do{id=Date.now()*1000+crypto.getRandomValues(new Uint32Array(1))[0]%1000;}while(state.library.some(x=>x.id===id));return id;
 }
 let lbImg="",libraryUploadDraft=null;
-function libEdit(i){
+function libEdit(i,draft){
   const x = i>=0? state.library[i] : {name:"",url:"",sku:"",supplier:"",price:null,cost:null,unit:"ud",img:"",dims:"",material:"",color:""};
   if(!x)return;
+  if(state.view==='biblioteca'&&globalThis.ModernoProjectShopping){
+    const categories=allCats(),inContext=()=>state.view==='biblioteca'&&!state.portalAnon&&canView('biblioteca')&&(i<0||state.library[i]===x);
+    const initial=draft?.values??{name:x.name||'',url:x.url||'',sku:x.sku||'',supplier:x.supplier||'',category:categories.includes(x.cat)?x.cat:categories[0]||'Otros',
+      price:String(x.price??''),cost:String(x.cost??''),qty:String(x.qty??1),unit:x.unit||'ud',margin:mgAuto(x)==='libre'?'':String(mgAuto(x)??'')};
+    const panel=ModernoProjectShopping.present('library-editor',{
+      title:(i>=0?'Editar':'Añadir')+' producto de biblioteca',initial,inContext,categories,image:x.img||'',initialPhoto:draft?.photo||null,
+      suppliers:state.clients.filter(c=>c.type==='Proveedor').map(c=>c.name),loadImage:fileLoadProductImage,money:fmt,adjustAmount:shoppingProductMargin,
+      units:[...new Set(['ud','m2','m','m3','l','kg','h',initial.unit])].map(unit=>({value:unit,label:unitLabel(unit)})),
+      onCategoryAdd:name=>panel.valid()&&addLibCat(name),
+      onCapture:i<0?(values,photo)=>{if(!panel.valid())return;panel.close(false);queueMicrotask(()=>{
+        if(!inContext())return;
+        const resume=()=>queueMicrotask(()=>{if(inContext())libEdit(i,{values,photo});});
+        if(!ProductClipper.open('biblioteca',undefined,{url:values.url,onCancel:resume}))resume();
+      });}:null,
+      onUse:i>=0?()=>{if(!panel.valid())return;panel.close(false);queueMicrotask(()=>libUse(i));}:null,
+      onDelete:i>=0?()=>{if(!panel.valid())return;panel.close(false);queueMicrotask(()=>WorkflowPolish.removeLibrary(i));}:null,
+      onSave:async(values,photo)=>{
+        if(!panel.valid())throw Error('La ficha cambió. Vuelve a abrir el producto.');
+        const amounts=shoppingProductAmounts(values.price,values.cost,values.qty);
+        if(!amounts)throw Error('Revisa precio, coste y cantidad: deben ser números válidos, cero o mayores');
+        const image=photo?await fileUp(photo):x.img||'';
+        if(!panel.valid()||image==null)throw Error('No se pudo guardar la imagen. Revisa la ficha y vuelve a intentarlo.');
+        storeLibraryProduct(i,values,amounts,image);panel.close(false);render();
+      },
+    });
+    if(panel)return;
+  }
   lbImg = x.img||"";
   modal(`<h3>${i>=0?"Editar":"Añadir"} producto de biblioteca</h3>
   <label>URL de la tienda</label>
@@ -5822,6 +5858,14 @@ function productAmountsValid(priceId,costId,qtyId){
   if(shoppingProductAmounts(...[priceId,costId,qtyId].map(id=>document.getElementById(id).value)))return true;
   toast('Revisa precio, coste y cantidad: deben ser números válidos, cero o mayores');return false;
 }
+function storeLibraryProduct(i,values,amounts,image){
+  const x={...(i>=0?state.library[i]:{img:'',dims:'',material:'',color:''}),name:values.name||'Producto',supplier:values.supplier,
+    sku:values.sku,...amounts,unit:values.unit,url:values.url,img:image,cat:values.category,
+    margin:values.margin===''?null:Number(values.margin)||0};
+  if(x.cat==='Otros'){const guessed=aiCategory(x.name+' '+x.url);if(guessed!=='Otros')x.cat=guessed;}
+  if(i>=0){x.id=state.library[i].id??newLibraryId();state.library[i]=x;}
+  else{x.id=newLibraryId();state.library.push(x);}
+}
 function libSave(i){
   const editor=libraryUploadDraft;
   if(!editor?.form.isConnected||editor.owner!==fileViewIdentity()||(i>=0&&state.library[i]!==editor.product)){
@@ -5830,15 +5874,8 @@ function libSave(i){
   if(libraryUploadDraft?.pending){toast("Espera a que termine la imagen");return;}
   if(!productAmountsValid('lbP','lbC','lbQty'))return;
   if(document.getElementById("lbP").value.trim()===""){toast("Indica el precio comprobado; puedes escribir 0 si es gratuito");return;}
-  const x = {...(i>=0?state.library[i]:{img:"",dims:"",material:"",color:""}),
-    name:document.getElementById("lbN").value||"Producto", supplier:document.getElementById("lbS").value,
-    sku:document.getElementById("lbK").value, price:+document.getElementById("lbP").value||0,
-    cost:document.getElementById("lbC").value===""?null:+document.getElementById("lbC").value, unit:document.getElementById("lbU").value, url:document.getElementById("lbUrl").value, img:lbImg,
-    cat:document.getElementById("lbCat").value, qty:+document.getElementById("lbQty").value,
-    margin:(document.getElementById("lbMgV").value===""?null:(+document.getElementById("lbMgV").value||0))};
-  if(x.cat==="Otros"){ const g=aiCategory(x.name+" "+x.url); if(g!=="Otros") x.cat=g; }
-  if(i>=0){ x.id=state.library[i].id??newLibraryId(); state.library[i]=x;  }
-  else { x.id=newLibraryId();state.library.push(x); }
+  const get=id=>document.getElementById(id).value;
+  storeLibraryProduct(i,{name:get('lbN'),supplier:get('lbS'),sku:get('lbK'),unit:get('lbU'),url:get('lbUrl'),category:get('lbCat'),margin:get('lbMgV')},shoppingProductAmounts(get('lbP'),get('lbC'),get('lbQty')),lbImg);
   closeModal(); render();
 }
 function libraryAvailableProjects(){
@@ -5850,6 +5887,15 @@ function libUse(i){
   const product=state.library[i],projects=libraryAvailableProjects();
   if(!product)return;
   if(!projects.length){toast('Crea una lista de compra para usar este producto.');return;}
+  if(state.view==='biblioteca'&&globalThis.ModernoProjectShopping){
+    const inContext=()=>state.view==='biblioteca'&&canView('biblioteca')&&state.library[i]===product;
+    const panel=ModernoProjectShopping.present('library-destination',{
+      title:'Usar «'+product.name+'» en un proyecto',inContext,
+      projects:projects.map(p=>({id:String(p.id),name:[p.num,p.name].filter(Boolean).join(' '),rooms:p.rooms.filter(room=>room.sections?.[0]).map(room=>({id:String(room.id),name:room.name}))})),
+      onSave:(pid,rid)=>{if(panel.valid()&&applyLibraryProduct(product,pid,rid))panel.close();},
+    });
+    if(panel)return;
+  }
   const E=ModernoDaily.escape;
   modal(`<h3>Usar «${E(product.name)}» en un proyecto</h3>
   <label for="luP">Proyecto</label><select id="luP" onchange="luRooms()">${projects.map(p=>`<option value="${E(p.id)}">${E(p.num)} ${E(p.name)}</option>`).join("")}</select>
@@ -5868,12 +5914,16 @@ function luRooms(){
 function luAdd(i){
   const context=libraryProjectDraft;
   if(!context?.form.isConnected||context.owner!==fileViewIdentity()||context.product!==state.library[i])return;
-  const project=libraryAvailableProjects().find(p=>String(p.id)===context.form.value);
-  const room=project?.rooms.find(r=>String(r.id)===document.getElementById('luR')?.value);
-  if(!room?.sections?.[0]){toast('Elige una lista de compra disponible.');return;}
-  room.sections[0].items.push(ModernoSpec.fromProduct(context.product));
-  libraryProjectDraft=null;persistSoon();closeModal();
+  if(applyLibraryProduct(context.product,context.form.value,document.getElementById('luR')?.value)){libraryProjectDraft=null;closeModal();}
+}
+function applyLibraryProduct(product,pid,rid){
+  const project=libraryAvailableProjects().find(p=>String(p.id)===pid);
+  const room=project?.rooms.find(r=>String(r.id)===rid);
+  if(!room?.sections?.[0]){toast('Elige una lista de compra disponible.');return false;}
+  room.sections[0].items.push(ModernoSpec.fromProduct(product));
+  persistSoon();
   toast("＋ Añadido a "+room.name+" ("+project.num+")");
+  return true;
 }
 /* Orden natural por serie y número: CM-1, CM-2, … PR-1, PR-2 (prefijo alfabético, número ascendente) */
 function projSortKey(p){ const m=String(p.num||"").match(/^([A-Za-z0-9]+)[\s-]*(\d+)/); return m ? [m[1].toUpperCase(), +m[2]] : [String(p.num||"").toUpperCase(), Number.MAX_SAFE_INTEGER]; }
@@ -6129,6 +6179,8 @@ ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ 
     <input type="file" id="obraFileInp" accept="application/pdf,image/*" style="display:none" onchange="obraFileLoad(this)">
     <p style="font-size:11px;color:var(--ink-faint);margin-top:12px">Arrastra fases y puntos para reordenarlos, y usa el clip 🖇 para llevar el plano de cada punto encima en la obra. El diseño vive en Tareas y las compras en las Listas — aquí solo la obra. En la app real el cliente podrá ver este avance (solo lectura) en su portal.</p>`;})()}
   ${tb!=="pres"?"":`
+  <div data-presentation-target="index"></div>
+  <div data-presentation-native>
   <h2 class="sec" id="pj-pres" style="margin-top:0">Presentaciones <span class="sec-note">Dossieres multipágina con datos en vivo de las listas.</span></h2>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:26px">
     ${(p.pres||[]).map(pr=>`
@@ -6142,6 +6194,7 @@ ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ 
       <button class="collbtn" style="position:absolute;top:8px;right:8px;background:rgba(255,255,255,.9)" title="Opciones" onclick="event.stopPropagation();presMenu(${p.id},${pr.id})">⋯</button>
     </div>`).join("")}
     <div class="room-card" style="display:grid;place-items:center;color:var(--ink-faint);border:2px dashed #D8D8D5;background:transparent;min-height:130px" onclick="presNew(${p.id})">${ico("mas")} Nueva presentación</div>
+  </div>
   </div>
   `}
   ${tb!=="proyecto"||myAccessLevel()==="colab"?"":`
@@ -7039,8 +7092,8 @@ function doDocUse(i,pid){
   closeModal(); render();
   toast("✓ «"+d.name+"» rellenada con los datos de "+p.num+" y guardada en sus archivos — el cliente puede abrirla y firmarla en su portal");
 }
-function utilCalc(){
-  const g=id=>+((document.getElementById(id)||{}).value)||0;
+function utilCalc(root=document){
+  const g=id=>+((root.getElementById(id)||{}).value)||0;
   // Papel pintado
   const an=g("wpAn"), al=g("wpAl"), rw=g("wpRw")||0.53, rl=g("wpRl")||10.05, rp=g("wpRp")/100;
   let wpTxt="—";
@@ -7051,19 +7104,20 @@ function utilCalc(){
     const rollos = Math.ceil(tiras/tpr);
     wpTxt = `<b style="font-size:20px">${rollos} rollos</b> <small>(${tiras} tiras · ${tpr} por rollo · corte ${corte.toFixed(2)} m)</small><br><small style="color:var(--ink-faint)">Recomendado pedir ${rollos+1} — siempre 1 de reserva del mismo lote</small>`;
   }
-  const el1=document.getElementById("wpRes"); if(el1) el1.innerHTML=wpTxt;
+  const el1=root.getElementById("wpRes"); if(el1) el1.innerHTML=wpTxt;
   // Pintura
   const pm=g("ptM2"), pc=g("ptCap")||2, pr=g("ptRen")||12;
-  const el2=document.getElementById("ptRes");
+  const el2=root.getElementById("ptRes");
   if(el2) el2.innerHTML = pm>0? `<b style="font-size:20px">${(pm*pc/pr).toFixed(1)} L</b> <small>(${pc} manos · ${pr} m²/L)</small>` : "—";
   // Baldosas
   const bm=g("bdM2"), bc=g("bdCaja")||1.44, bmer=g("bdMer")||10;
-  const el3=document.getElementById("bdRes");
+  const el3=root.getElementById("bdRes");
   if(el3) el3.innerHTML = bm>0? `<b style="font-size:20px">${Math.ceil(bm*(1+bmer/100)/bc)} cajas</b> <small>(${(bm*(1+bmer/100)).toFixed(1)} m² con ${bmer}% de merma)</small>` : "—";
 }
 function vUtils(){
   const inp=(id,lab,val,step)=>`<div><label>${lab}</label><input id="${id}" type="number" step="${step||0.01}" value="${val}" oninput="utilCalc()"></div>`;
   return `
+  <div data-shared-surface="utilities"></div><section>
   <h1 class="big">Utilidades</h1>
   <p class="sub">Calculadoras rápidas de obra e interiorismo — el resultado se actualiza mientras escribes.</p>
   <div class="two-col utils" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start">
@@ -7091,7 +7145,7 @@ function vUtils(){
     </div>
 
   </div>
-  <p style="font-size:11px;color:var(--ink-faint);margin-top:14px">Resultados orientativos — comprueba siempre el lote y las medidas del fabricante. Iremos añadiendo más utilidades.</p>`;
+  <p style="font-size:11px;color:var(--ink-faint);margin-top:14px">Resultados orientativos — comprueba siempre el lote y las medidas del fabricante. Iremos añadiendo más utilidades.</p></section>`;
 }
 const INTEGRS = [
   {cat:"Calendario y contactos", items:[
@@ -7110,7 +7164,7 @@ const INTEGRS = [
 ];
 function integrToggle(){ toast("Esta conexión todavía no está disponible"); }
 function vAutomatizaciones(){return `<section class="connections-page automations-page"><h1>Automatizaciones</h1>${FolderAutomations.render()}</section>`;}
-function vOfficeSoon(title){return `<section class="connections-page"><h1>${title}</h1><article class="connection-card"><span class="chip">Próximamente</span><p>Esta sección todavía no está disponible.</p></article></section>`;}
+function vOfficeSoon(title){const name=ModernoDaily.escape(title);return `<div data-shared-surface="unavailable" data-surface-title="${name}"></div><section class="connections-page"><h1>${name}</h1><article class="connection-card"><span class="chip">Próximamente</span><p>Esta sección todavía no está disponible.</p></article></section>`;}
 function vMailSetup(){return ModernoMail.renderMail();}
 function vIntegraciones(onlyPlugins=false){
  if(!onlyPlugins)return window.IntegrationsUI?.render?.()||`<section class="settings-page"><header><h1>Integraciones</h1><p>El catálogo de integraciones no está disponible en este momento.</p></header></section>`;
@@ -8239,21 +8293,57 @@ function coverEls(p){
     {t:"text",x:66,y:88,w:28,text:new Date().toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}),size:12,font:"sora",weight:400,color:"#141414",align:"right"},
   ];
 }
-function presNew(pid){
+function presCreate(pid,name){
+  const project=state.projects.find(item=>item.id===pid);
+  if(!project)return;
+  const presentation={id:Date.now(),name:name||'Presentación',visible:false,orient:'h',pages:[{name:'Portada',els:coverEls(project)}],comments:[]};
+  (project.pres ||= []).push(presentation);
+  closeModal();
+  presOpen(pid,presentation.id);
+}
+function presNew(pid,native=false){
+  if(!native&&window.ModernoProjectStudio?.openPresentationSheet(pid))return;
   modal(`<h3>${ico("mas")} Nueva presentación</h3>
   <label>Nombre</label><input id="prN" placeholder="Ej: Propuesta de decoración v1">
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
-  <button class="btn btn-dark" onclick="(function(){const p=state.projects.find(x=>x.id===${pid});p.pres=p.pres||[];const pr={id:Date.now(),name:document.getElementById('prN').value||'Presentación',visible:false,orient:'h',pages:[{name:'Portada',els:coverEls(p)}],comments:[]};p.pres.push(pr);closeModal();presOpen(${pid},pr.id)})()">Crear</button></div>`);
+  <button class="btn btn-dark" onclick="presCreate(${pid},document.getElementById('prN').value)">Crear</button></div>`);
+}
+function presListAction(pid,prid,action){
+  const project=state.projects.find(item=>item.id===pid),presentation=project?.pres?.find(item=>item.id===prid);
+  if(!presentation)return;
+  if(action==='open')presOpen(pid,prid);
+  if(action==='pdf')toast('↧ PDF simulado — en la app real exporta todas las páginas en A4');
+  if(action==='share'){
+    presentation.visible=!presentation.visible;
+    closeModal();render();
+    toast(presentation.visible?'✓ Visible en el portal del cliente':'Oculta del portal');
+  }
+  if(action==='copy'){
+    const copy=JSON.parse(JSON.stringify(presentation));
+    copy.id=Date.now();
+    copy.name+=' (copia)';
+    project.pres.push(copy);
+    closeModal();render();toast('Duplicada ✓');
+  }
+  if(action==='delete'){
+    const identity=fileViewIdentity();
+    askConfirm(`¿Eliminar la presentación «${ModernoDaily.escape(presentation.name)}»?`,'Eliminar',()=>{
+      const current=state.projects.find(item=>item.id===pid);
+      if(fileViewIdentity()!==identity||!current?.pres?.includes(presentation))return;
+      current.pres=current.pres.filter(item=>item!==presentation);
+      render();
+    });
+  }
 }
 function presMenu(pid,prid){
   const p=state.projects.find(x=>x.id===pid), pr=p.pres.find(x=>x.id===prid);
-  modal(`<h3>📑 ${pr.name}</h3>
+  modal(`<h3>📑 ${ModernoDaily.escape(pr.name)}</h3>
   <div class="entry-col">
-    <button class="entry pm-it" onclick="closeModal();presOpen(${pid},${prid})">Abrir editor</button>
-    <button class="entry pm-it" onclick="(function(){pr.visible=!pr.visible;closeModal();render();toast(pr.visible?'✓ Visible en el portal del cliente':'Oculta del portal')})()">${pr.visible?"Ocultar del portal":"Compartir en el portal"}</button>
-    <button class="entry pm-it" onclick="toast('↧ PDF simulado — en la app real exporta todas las páginas en A4')">${ico("pdf")} Exportar PDF</button>
-    <button class="entry pm-it" onclick="(function(){const c=JSON.parse(JSON.stringify(pr));c.id=Date.now();c.name+=' (copia)';p.pres.push(c);closeModal();render();toast('Duplicada ✓')})()">${ico("duplicar")} Duplicar</button>
-    <button class="entry pm-it danger" onclick="askConfirm('¿Eliminar la presentación «${pr.name.replace(/'/g,"")}»?','Eliminar',()=>{const p=state.projects.find(x=>x.id===${pid});p.pres=p.pres.filter(x=>x.id!==${prid});render()})">✕ Eliminar</button>
+    <button class="entry pm-it" onclick="presListAction(${pid},${prid},'open')">Abrir editor</button>
+    <button class="entry pm-it" onclick="presListAction(${pid},${prid},'share')">${pr.visible?"Ocultar del portal":"Compartir en el portal"}</button>
+    <button class="entry pm-it" onclick="presListAction(${pid},${prid},'pdf')">${ico("pdf")} Exportar PDF</button>
+    <button class="entry pm-it" onclick="presListAction(${pid},${prid},'copy')">${ico("duplicar")} Duplicar</button>
+    <button class="entry pm-it danger" onclick="presListAction(${pid},${prid},'delete')">✕ Eliminar</button>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cerrar</button></div>`);
 }
@@ -8266,6 +8356,47 @@ function presOpen(pid,prid,client){
   presSnap();
 }
 function presEl(){ const {pr}=presGet(); return presSel!=null ? pr.pages[presPg].els[presSel] : null; }
+function presToolbarAction(action,value){
+  const {p,pr}=presGet();
+  if(action==='back'){
+    go('proyecto',p.id);
+    if(presClient)setTimeout(()=>projectPortal(p.id),80);
+    return;
+  }
+  if(presClient)return;
+  if(action==='undo')presUndo();
+  if(action==='redo')presRedo();
+  if(action==='orientation'&&['v','h'].includes(value)){pr.orient=value;render();}
+  if(action==='insert')presInsert(value);
+  if(action==='foot')presFootModal();
+  if(action==='demo')demoCursor();
+  if(action==='comments'){presComm=!presComm;render();}
+  if(action==='share'){
+    pr.visible=!pr.visible;render();
+    toast(pr.visible?'✓ En el portal del cliente':'Oculta del portal');
+  }
+  if(action==='pdf')toast('↧ PDF simulado — en la app real exporta en A4 '+(pr.orient==='h'?'horizontal':'vertical'));
+  if(action==='save')presSnap();
+}
+function presSelectionAction(action,value){
+  if(presClient)return;
+  const element=presEl();
+  if(!element)return;
+  if(action==='editText'){presTextModal(presSel);return;}
+  if(action==='editProduct'){prodCard(presCur.pid,element.rid,element.rsi,element.rii);return;}
+  if(action==='delete'){
+    presSnap();presGet().pr.pages[presPg].els.splice(presSel,1);presSel=null;render();
+    return;
+  }
+  const changes={
+    font:()=>({font:value}),size:()=>({size:+value}),bold:()=>({weight:element.weight>=700?400:900}),
+    color:()=>({color:value}),align:()=>({align:value}),background:()=>({nobg:!element.nobg}),
+    caption:()=>({cap:element.cap===true?false:true}),room:()=>({rid:+value}),note:()=>({note:value}),
+  };
+  if(!Object.hasOwn(changes,action))return;
+  presSnap();Object.assign(element,changes[action]());render();
+  if(action==='background')toast(element.nobg?'✓ Fondo quitado (fusión con el papel)':'Fondo restaurado');
+}
 function vPresEdit(){
   const {p,pr}=presGet();
   if(presPg>=pr.pages.length) presPg=Math.max(0,pr.pages.length-1);
@@ -8273,6 +8404,8 @@ function vPresEdit(){
   const el = presEl();
   const c = presClient;
   return `
+  <div data-presentation-target="toolbar"></div>
+  <div data-presentation-native>
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
     <button class="btn btn-ghost" onclick="${c?`go('proyecto',${p.id});setTimeout(()=>projectPortal(${p.id}),80)`:`go('proyecto',${p.id})`}">${ico("atras")} ${c?"Volver al portal":"Volver"}</button>
     <b style="font-size:15px">📑 ${pr.name}</b>
@@ -8290,8 +8423,9 @@ function vPresEdit(){
     <button class="btn btn-ghost" onclick="toast('↧ PDF simulado — en la app real exporta en A4 ${""}'+(presGet().pr.orient==='h'?'horizontal':'vertical'))">${ico("pdf")} PDF</button>
     <button class="btn btn-dark" onclick="presSnap()">Guardar</button>`}
   </div>
-  ${!c && el ? presToolbar(el) : ""}
-  <div style="display:grid;grid-template-columns:66px 1fr ${presComm?"250px":""};gap:12px;align-items:start">
+  </div>
+  ${!c && el ? `<div data-presentation-target="selection"></div><div data-presentation-native>${presToolbar(el)}</div>` : ""}
+  <div class="presentation-workspace" ${presComm?'data-presentation-comments':''}>
     <div>
       ${pr.pages.map((x,i)=>`<div style="margin-bottom:10px">
         <div onclick="presPg=${i};presSel=null;render()" style="aspect-ratio:${pr.orient==='h'?'297/210':'210/297'};background:#FBFAF7;border-radius:8px;cursor:pointer;display:grid;place-items:center;font-size:11px;font-weight:800;color:#9A938A;${i===presPg?'outline:2.5px solid var(--ink)':'box-shadow:var(--shadow)'}">${i+1}</div>
@@ -8306,7 +8440,7 @@ function vPresEdit(){
       ${(pr.foot&&pr.foot.on)?presFooter(p,pr):""}
       ${!pg.els.length&&!c?`<div style="position:absolute;inset:0;display:grid;place-items:center;color:#C9C3BA;font-size:13px;pointer-events:none">Usa ＋ Insertar para añadir texto, imágenes, productos, pines o tablas</div>`:""}
     </div>
-    ${presComm?`<div class="widget" style="padding:12px">
+    ${presComm?`<div class="widget presentation-comments" style="padding:12px">
       <b style="font-size:12.5px">💬 Comentarios del equipo</b>
       <div style="max-height:300px;overflow-y:auto;margin:8px 0">
         ${(pr.comments||[]).map(cm=>`<div style="background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:11.5px"><b>${cm.who}</b> <small style="color:var(--ink-faint)">${cm.when}</small><br>${cm.txt}</div>`).join("")||`<div class="empty" style="padding:10px;font-size:11px">Sin comentarios aún</div>`}
@@ -8384,7 +8518,7 @@ function presRenderEl(p,e,i,c){
   const grab = c?"":`onpointerdown="elDrag(event,${i})"`;
   const handle = sel&&e.t!=="pin" ? `<span onpointerdown="event.stopPropagation();elResize(event,${i})" style="position:absolute;right:-7px;bottom:-7px;width:16px;height:16px;border-radius:5px;background:#141414;cursor:nwse-resize;display:grid;place-items:center;color:#fff;font-size:8px">◢</span>` : "";
   if(e.t==="text"){
-    return `<div style="${base}" ${grab} ondblclick="presTextModal(${i})">
+    return `<div style="${base}" ${grab} ${c?'':`ondblclick="presTextModal(${i})"`}>
       <div style="font-family:${PFONTS[e.font||"sora"]};font-size:${e.size||16}px;font-weight:${e.weight||400};color:${e.color||"#141414"};text-align:${e.align||"left"};letter-spacing:${e.ls?e.ls+"px":"normal"};line-height:1.25;white-space:pre-wrap;word-break:break-word">${(e.text||"").replace(/</g,"&lt;")}</div>${handle}</div>`;
   }
   if(e.t==="img"){
@@ -8495,6 +8629,7 @@ function presToolbar(el){
   return "";
 }
 function presTextModal(i){
+  if(presClient)return;
   const el = presGet().pr.pages[presPg].els[i];
   modal(`<h3>✎ Texto</h3>
   <textarea id="ptx" rows="5" style="width:100%;box-sizing:border-box;border-radius:12px;border:1.5px solid #E2E2E0;padding:10px;font-family:inherit;font-size:14px">${(el.text||"").replace(/</g,"&lt;")}</textarea>
@@ -8528,21 +8663,51 @@ function elResize(ev,i){
   const up = () => { document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); presSnap(); render(); };
   document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up);
 }
+function presInsert(kind){
+  if(presClient)return;
+  const {p,pr}=presGet();
+  if(kind==='product'){presProdPick('prod');return;}
+  if(kind==='product-pin'){presProdPick('pin');return;}
+  if(kind==='table'){presTablePick();return;}
+  if(kind==='image'||kind==='plan'){
+    const legacy=document.getElementById(kind==='image'?'insImgFile':'insPlanFile');
+    if(legacy&&ov.classList.contains('open')){legacy.click();return;}
+    const input=document.createElement('input'),context=presCur,selectedPage=presPg,identity=fileViewIdentity();
+    input.type='file';input.accept=kind==='image'?'image/*':'.pdf,.dwg,.dxf,application/pdf';
+    input.addEventListener('change',()=>{
+      if(state.view==='presedit'&&presCur===context&&presPg===selectedPage&&!presClient&&fileViewIdentity()===identity)
+        (kind==='image'?presImgIns:presPlanIns)(input.files?.[0]);
+    },{once:true});
+    input.click();return;
+  }
+  const options={
+    text:{t:'text',x:10,y:10,w:50,text:'Escribe aquí…',size:18,font:'sora',weight:400,color:'#141414'},
+    'image-pin':{t:'pin',kind:'img',x:50,y:50,color:'#E2E2E0'},
+    index:{t:'toc',x:10,y:12,w:44,font:'serif',size:11,color:'#141414'},
+    logo:state.logos[p.brand]?{t:'img',x:8,y:8,w:20,img:state.logos[p.brand]}:{t:'text',x:8,y:8,w:40,text:BRAND[p.brand].name,size:20,font:'serif',weight:800,color:'#141414'},
+  };
+  if(!Object.hasOwn(options,kind))return;
+  presSnap();
+  const elements=pr.pages[presPg].els;
+  elements.push(options[kind]);
+  if(kind!=='logo')presSel=elements.length-1;
+  closeModal();render();
+  if(kind==='image-pin')toast('Pin de imagen en el centro — súbele una imagen desde su barra y arrástralo');
+}
 function presInsertMenu(){
-  const {p}=presGet();
   modal(`<h3>＋ Insertar en la página</h3>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presSnap();presGet().pr.pages[presPg].els.push({t:'text',x:10,y:10,w:50,text:'Escribe aquí…',size:18,font:'sora',weight:400,color:'#141414'});presSel=presGet().pr.pages[presPg].els.length-1;closeModal();render()"><b style="font-size:12.5px">${ico("ins_texto")} Texto</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="document.getElementById('insImgFile').click()"><b style="font-size:12.5px">${ico("ins_imagen")} Imagen</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('text')"><b style="font-size:12.5px">${ico("ins_texto")} Texto</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('image')"><b style="font-size:12.5px">${ico("ins_imagen")} Imagen</b></button>
     <input type="file" id="insImgFile" accept="image/*" style="display:none" onchange="presImgIns(this.files[0])">
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presProdPick('prod')"><b style="font-size:12.5px">${ico("ins_producto")} Producto de las listas</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presProdPick('pin')"><b style="font-size:12.5px">${ico("ins_pin")} Pin de producto</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presSnap();presGet().pr.pages[presPg].els.push({t:'pin',kind:'img',x:50,y:50,color:'#E2E2E0'});presSel=presGet().pr.pages[presPg].els.length-1;closeModal();render();toast('Pin de imagen en el centro — súbele una imagen desde su barra y arrástralo')"><b style="font-size:12.5px">${ico("ins_casa")} Pin de imagen</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="document.getElementById('insPlanFile').click()"><b style="font-size:12.5px">${ico("ins_dwg")} Plano PDF / DWG / DXF</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('product')"><b style="font-size:12.5px">${ico("ins_producto")} Producto de las listas</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('product-pin')"><b style="font-size:12.5px">${ico("ins_pin")} Pin de producto</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('image-pin')"><b style="font-size:12.5px">${ico("ins_casa")} Pin de imagen</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('plan')"><b style="font-size:12.5px">${ico("ins_dwg")} Plano PDF / DWG / DXF</b></button>
     <input type="file" id="insPlanFile" accept=".pdf,.dwg,.dxf,application/pdf" style="display:none" onchange="presPlanIns(this.files[0])">
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presTablePick()"><b style="font-size:12.5px">${ico("ins_tabla")} Tabla de lista de compra</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presSnap();presGet().pr.pages[presPg].els.push({t:'toc',x:10,y:12,w:44,font:'serif',size:11,color:'#141414'});presSel=presGet().pr.pages[presPg].els.length-1;closeModal();render()"><b style="font-size:12.5px">${ico("ins_indice")} Índice de páginas</b></button>
-    <button class="room-card" style="text-align:center;padding:14px" onclick="presSnap();presGet().pr.pages[presPg].els.push(state.logos['${p.brand}']?{t:'img',x:8,y:8,w:20,img:state.logos['${p.brand}']}:{t:'text',x:8,y:8,w:40,text:BRAND['${p.brand}'].name,size:20,font:'serif',weight:800,color:'#141414'});closeModal();render()"><b style="font-size:12.5px">${ico("ins_logo")} Logo del espacio</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('table')"><b style="font-size:12.5px">${ico("ins_tabla")} Tabla de lista de compra</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('index')"><b style="font-size:12.5px">${ico("ins_indice")} Índice de páginas</b></button>
+    <button class="room-card" style="text-align:center;padding:14px" onclick="presInsert('logo')"><b style="font-size:12.5px">${ico("ins_logo")} Logo del espacio</b></button>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button></div>`);
 }
@@ -8976,19 +9141,35 @@ let nrIcon = "";
 function newRoom(pid,kind,title){
   nrIcon = kind==="pav" ? "wall" : kind==="otra" ? "bulb" : "sofa";
   const labels={estancia:"Nueva estancia",pav:"Nueva lista de pavimentos y revestimientos",otra:"Nueva lista"};
-  modal(`<h3>${title||labels[kind]||"Nueva lista"}</h3>
-  <label>Nombre</label><input id="nrName" placeholder="${kind==='otra'?'Ej: Eléctrico, Molduras, Carpintería…':kind==='pav'?'Ej: Pavimentos planta 1':'Ej: Salón — Comedor, Baño 01…'}">
+  const heading=title||labels[kind]||'Nueva lista';
+  const placeholder=kind==='otra'?'Ej: Eléctrico, Molduras, Carpintería…':kind==='pav'?'Ej: Pavimentos planta 1':'Ej: Salón — Comedor, Baño 01…';
+  if(globalThis.ModernoProjectShopping){
+    const project=state.projects.find(item=>item.id===pid);
+    const inContext=()=>!state.portalAnon&&['proyecto','estancia'].includes(state.view)&&state.currentProject===pid&&state.projects.includes(project)&&canView('proyecto');
+    if(!project||!inContext())return;
+    const panel=ModernoProjectShopping.present('room-form',{
+      title:heading,placeholder,name:'',icon:nrIcon,icons:Object.keys(RICONS).map(key=>({key,svg:rico(key)})),inContext,
+      onSave:values=>{
+        if(!panel.valid()||!Object.hasOwn(RICONS,values.icon))return;
+        panel.close(false);doNewRoom(pid,kind,values);
+      },
+    });
+    if(panel)return;
+  }
+  modal(`<h3>${ModernoDaily.escape(heading)}</h3>
+  <label for="nrName">Nombre</label><input id="nrName" placeholder="${placeholder}">
   <label>Icono</label>
   <div id="nrIcons">${riconPicker(nrIcon,"pickNrIcon('KEY')")}</div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
   <button class="btn btn-dark" onclick="doNewRoom(${pid},'${kind}')">Crear</button></div>`);
 }
 function pickNrIcon(k){ nrIcon=k; document.getElementById("nrIcons").innerHTML = riconPicker(k,"pickNrIcon('KEY')"); }
-function doNewRoom(pid,kind){
+function doNewRoom(pid,kind,values){
   const p = state.projects.find(x=>x.id===pid);
+  if(!p)return;
   p.rooms = p.rooms || [];
-  const r = {id:Date.now(), kind:kind||"estancia", icon:nrIcon, name:document.getElementById("nrName").value||"Lista", created:new Date().toISOString().slice(0,10), sections:[{id:crypto.randomUUID(),name:"General", items:[]}]};
-  p.rooms.push(r);closeModal();persistSoon();openRoom(pid,r.id);
+  const r = {id:Date.now(), kind:kind||"estancia", icon:values?.icon??nrIcon, name:(values?.name??document.getElementById("nrName")?.value)||"Lista", created:new Date().toISOString().slice(0,10), sections:[{id:crypto.randomUUID(),name:"General", items:[]}]};
+  p.rooms.push(r);if(!values)closeModal();persistSoon();openRoom(pid,r.id);
 }
 function renameSection(si){
   const {r}=getRoom(); const s=r&&r.sections[si]; if(!s) return;
@@ -9659,14 +9840,17 @@ function parseVcf(txt){
 }
 function doImport(){
   const tipo = document.querySelector("#impT .on")?.dataset.v||"Cliente";
+  importAgendaContacts(impRows,tipo,closeModal);
+}
+function importAgendaContacts(rows,tipo,onClose){
   let added=0, dup=0;
-  impRows.forEach(r=>{
+  rows.forEach(r=>{
     if(state.clients.some(c=>c.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")===r.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""))){ dup++; return; }
     state.clients.push({name:r.name, fiscal:r.fiscal||r.name, type:tipo, brand:state.brandFilter!=="all"?state.brandFilter:wsOrder[0],
       phone:r.phone, email:r.email, nif:r.nif, addr:r.addr, city:r.city, cp:r.cp||"", country:r.country||"España", notes:r.notes||""});
     added++;
   });
-  ensureClientNums();persistSoon();closeModal();render();
+  ensureClientNums();persistSoon();onClose?.();render();
   toast("✓ "+added+" contacto"+(added===1?"":"s")+" importado"+(added===1?"":"s")+(dup?" · "+dup+" ya existían (omitidos)":""));
 }
 const ID_PREFIX={Cliente:"Cliente",Proveedor:"Prov",Contratista:"Contra",Técnico:"Tec",Team:"Team"};
@@ -9812,7 +9996,12 @@ function clientModal(editIdx=-1, presetType){
 function delClient(i){
   const c=state.clients[i]; if(!c) return;
   askConfirm("\u00bfEliminar a \u00ab"+ModernoDaily.escape(c.name)+"\u00bb de la agenda? Sus facturas y proyectos no se tocan.","Eliminar contacto",
-    ()=>{const current=state.clients.indexOf(c);if(current<0)return;state.clients.splice(current,1);persistSoon();closeModal();render();toast("Contacto eliminado");});
+    ()=>removeAgendaContact(c,closeModal));
+}
+function removeAgendaContact(contact,close){
+  const index=state.clients.indexOf(contact);
+  if(index<0)return;
+  state.clients.splice(index,1);persistSoon();close();render();toast("Contacto eliminado");
 }
 /* ID de contacto: si el número ya lo usa otro contacto de la misma serie, se avisa en rojo */
 function clNumTaken(num, editIdx){ const n=_capNorm(num); return state.clients.some((x,i)=>i!==editIdx && _capNorm(x.num||"")===n); }
@@ -9838,14 +10027,19 @@ function saveClient(editIdx=-1){
     addr:document.getElementById("clAddr").value, cp:(document.getElementById("clCp")||{value:""}).value.trim(), city:document.getElementById("clCity").value,
     province:(document.getElementById("clProvince")||{value:""}).value, placeId:(document.getElementById("clPlaceId")||{value:""}).value };
   if(clNumTaken(data.num, editIdx)){ toast("⚠ El ID "+data.num+" ya lo tiene otro contacto: elige otro número"); const e=document.getElementById("clNum"); if(e){ e.focus(); e.select(); } return; }
+  commitClientData(data,editIdx,closeModal);
+}
+function commitClientData(data,editIdx,close,returnToOrigin=true){
   if(editIdx>=0){
+    const previous=state.clients[editIdx];
     const old = state.clients[editIdx].name;
     for(const field of ["avatar","photo"])if(Object.hasOwn(previous,field))data[field]=previous[field];
     state.clients[editIdx] = data;
     if(old!==data.name){ state.projects.forEach(p=>{ if(p.client===old) p.client=data.name; }); state.invoices.forEach(f=>{ if(f.client===old) f.client=data.name; }); state.quotes.forEach(f=>{ if(f.client===old) f.client=data.name; }); }
-    closeModal(); toast("Cliente actualizado ✓"); render();
+    close(); toast("Cliente actualizado ✓"); render();
   } else {
-    state.clients.push(data); closeModal(); toast("✓ «"+data.name+"» añadido a la agenda"); render();
+    state.clients.push(data); close(); toast("✓ «"+data.name+"» añadido a la agenda"); render();
+    if(!returnToOrigin)return;
     const ctx = state.afterClient; state.afterClient=null;
     if(ctx==="draft" && state.draft){ state.draft.clientIdx = state.clients.length-1; render(); }
     if(ctx==="projectedit"){ projectClientCreateReturn(data.name); }
@@ -9961,7 +10155,10 @@ function esToIso(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s||""); retur
 function isoToEs(s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m? `${m[3]}/${m[2]}/${m[1]}` : ""; }
 function entryModal(kind){
   const ed = state._entryEdit!=null ? state.entries.find(x=>x.id===state._entryEdit) : null;
-  if(kind==="out"&&!ed)return ModernoExpenseSheet.open();
+  if(kind==="out"){
+    state._entryEdit=null;
+    return ModernoExpenseSheet.open({entry:ed});
+  }
   enFile=ed?(ed.file||null):null; enBase=ed?(ed.base??null):null; enIva=ed?(ed.iva??null):null;
   const sups = state.clients.filter(c=>c.type==="Proveedor"||c.type==="Contratista"||c.type==="Técnico");
   modal(`<h3>${ed?"Editar":"Nuevo"} ${kind==="in"?"ingreso":"gasto"}</h3>
@@ -11226,6 +11423,12 @@ async function gastoFile(id, originalViewer=false){
     const valid=()=>owner===fileViewIdentity()&&state.entries.includes(e)&&
       (typeof e.file==="object"?e.file===fo:String(e.file)===fo.name)&&canView(view)&&(!e.brand||e.brand==='both'||wsVisible(e.brand));
     const srcOk = await fileResolveForView(fo); if(srcOk===false||!valid())return;
+    if(!originalViewer&&srcOk&&fo.type?.startsWith("image/")&&window.ModernoExpenseSheet?.previewImage({
+      title:e.kind==="in"?"Justificante del ingreso":"Justificante del gasto",name:fo.name||"Imagen",source:srcOk,
+      summary:e.concept+" · "+fmt(e.amount)+" · "+e.date,stillCurrent:valid,
+      onExpand:()=>fileFull(fileSrc(fo)),onDownload:()=>descargaArchivo(fileSrc(fo),fo.name),
+      onRemove:()=>{e.file=null;render();},fallback:()=>gastoFile(id,true),
+    }))return;
     if(!originalViewer&&srcOk&&(fo.type==="application/pdf"||/\.pdf$/i.test(fo.name||""))&&window.ModernoDocumentEditor?.openAttachment({
       url:srcOk,title:(e.kind==="in"?"Factura del ingreso":"Factura del gasto")+(fo.name?" · "+fo.name:""),
       filename:fo.name,valid,fallback:()=>gastoFile(id,true),
@@ -11475,8 +11678,9 @@ let _askExtra=null;
 function askConfirm(msg, btnLabel, ok, cancel, extra){
   _askOk=ok||null; _askCancel=cancel||null; _askExtra=(extra&&extra.fn)||null;
   modal(`<h3 style="display:flex;align-items:center;gap:8px">${ico("alerta")} Confirmar</h3>
-  <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">${msg}</p>
+  <p data-shared-confirm-message style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">${msg}</p>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askCancelGo()">Cancelar</button>${extra?`<button class="btn btn-ghost" onclick="askExtraGo()">${extra.label}</button>`:""}<button class="btn btn-dark" style="background:var(--red-ink)" onclick="askConfirmGo()">${btnLabel||"Confirmar"}</button></div>`);
+  window.ModernoSharedSurfaces?.confirm(btnLabel||'Confirmar',extra?.label,ov,mb,{cancel:askCancelGo,confirm:askConfirmGo,extra:askExtraGo});
 }
 function askExtraGo(){ const cb=_askExtra; _askOk=_askCancel=_askExtra=null; closeModal(); if(cb) cb(); }
 function askConfirmGo(){ const cb=_askOk; _askOk=_askCancel=null; closeModal(); if(cb) cb(); }
@@ -11493,10 +11697,10 @@ function askInputCancel(){ const cb=_inpCancel; _inpOk=_inpCancel=null; closeMod
 
 /* =================== UI HELPERS =================== */
 const ov=document.getElementById("overlay"), mb=document.getElementById("modalBox");
-function modal(html){ CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
-function closeModal(){ delete state.lpQ; CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
+function modal(html){ window.ModernoSharedSurfaces?.closeConfirm(); CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup(); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); mb.innerHTML=html; ov.classList.add("open"); ModernoDialog.open(mb); try{syncRefresh();}catch(e){} }
+function closeModal(){ window.ModernoSharedSurfaces?.closeConfirm(); delete state.lpQ; CatalogUI.closePicker(false); window.ModernoDocumentEditor?.closePreview(); try{contactAddressCleanup();}catch(e){} if(window.ModernoProjectEdit)ModernoProjectEdit.cleanup();if(window.ModernoNewProject)ModernoNewProject.cleanup();mb.removeAttribute('aria-hidden'); shoppingRoomDeleteCleanup();mb.classList.remove('project-drawer','project-delete-confirm','task-phase-dialog','task-phase-confirm','shopping-quote-tax-dialog');ov.classList.remove('project-drawer-overlay'); ModernoDialog.close(); _obLock=false; state._entryEdit=null; ov.classList.remove("open"); mb.classList.remove("xwide"); setTimeout(()=>{ try{ _rtFlushRerender(); }catch(e){} },60); ov.classList.remove("ob"); mb.classList.remove("wide"); try{syncRefresh();}catch(e){} }
 ov.addEventListener("click",e=>{ /* clic fuera NO cierra: solo Cancelar/Guardar */ });
-document.addEventListener("keydown",e=>{if(!globalThis.ModernoUnsavedChanges?.active()&&ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay"))ModernoDialog.trap(e,mb);});
+document.addEventListener("keydown",e=>{if(!globalThis.ModernoUnsavedChanges?.active()&&ov.classList.contains("open")&&!ov.classList.contains("shopping-delete-overlay")&&!ov.classList.contains("new-project-enhanced-overlay")&&!ov.classList.contains("reui-confirm-overlay"))ModernoDialog.trap(e,mb);});
 function toast(msg){
   const feedback=document.getElementById("toast");
   if(feedback)feedback.textContent=msg;
@@ -11554,7 +11758,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.98";
+const MODERNO_VER="v2.0.99";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -12337,6 +12541,7 @@ function syncUsersFromInvs(){
 /* Historial de versiones (tabla datos_estudio_hist, rellenada por trigger en Supabase) */
 function histBody(){
   const bl=state._histBloque||"proyectos";
+  if(_accessRole!=='admin')return '';
   if(sb && ESTUDIO_ID && (!state._hist || state._hist.bloque!==bl)) histLoad(bl);
   const rows=(state._hist&&state._hist.bloque===bl)?state._hist.rows:null;
   return `<h2 class="sec" style="margin-top:0">Historial de versiones</h2>
@@ -12344,28 +12549,35 @@ function histBody(){
     <label>Bloque</label>
     <div class="opt-pills">${Object.keys(CLOUD_BLOCKS).map(b=>`<button class="${bl===b?"on":""}" onclick="state._histBloque='${b}';state._hist=null;render()">${b}</button>`).join("")}</div>
     <div style="margin-top:12px">
-    ${rows===null&&!sb?`<div class="empty">Sin conexión con el estudio</div>`: rows===null?`<div class="empty">Cargando historial…</div>`: rows.length===0?`<div class="empty">Aún no hay versiones anteriores de «${bl}»</div>`:
+    ${!sb||!ESTUDIO_ID?`<div class="empty">Sin conexión con el estudio</div>`:state._hist?.failed?`<div class="empty" role="alert">No se pudo leer el historial.</div><button type="button" class="btn btn-ghost" onclick="state._hist=null;render()">Reintentar</button>`:rows===null?`<div class="empty">Cargando historial…</div>`:rows.length===0?`<div class="empty">Aún no hay versiones anteriores de «${bl}»</div>`:
       rows.map(r=>`<div class="entry" style="background:var(--white);margin-bottom:6px;flex-wrap:wrap;gap:8px">
         <b style="font-size:12.5px">${new Date(r.guardado_en).toLocaleString(APP_LOCALE())}</b>
         <span class="chip neutral">${blockCount(r.contenido)} elementos</span>
-        <small style="color:var(--ink-faint);flex:1">${r.actor||"—"}</small>
+        <small style="color:var(--ink-faint);flex:1">${ModernoDaily.escape(r.actor||"—")}</small>
         ${isAdminU()?`<button class="btn btn-ghost" onclick="histRestore(${r.id})">Restaurar esta versión</button>`:""}
       </div>`).join("")}
     </div>`;
 }
 async function histLoad(bl){
-  state._hist={bloque:bl, rows:null};
+  if(_accessRole!=='admin'||!sb||!ESTUDIO_ID||!Object.hasOwn(CLOUD_BLOCKS,bl))return;
+  const study=ESTUDIO_ID,user=state.sessionUser?.id,request={bloque:bl,rows:null};
+  const valid=()=>state._hist===request&&_accessRole==='admin'&&ESTUDIO_ID===study&&state.sessionUser?.id===user;
+  state._hist=request;
   try{
-    const {data,error}=await sb.from("datos_estudio_hist").select("id,bloque,contenido,guardado_en,actor").eq("estudio_id",ESTUDIO_ID).eq("bloque",bl).order("guardado_en",{ascending:false}).limit(60);
+    const {data,error}=await sb.from("datos_estudio_hist").select("id,bloque,contenido,guardado_en,actor").eq("estudio_id",study).eq("bloque",bl).order("guardado_en",{ascending:false}).limit(60);
+    if(!valid())return;
     if(error) throw error;
     state._hist={bloque:bl, rows:data||[]};
-  }catch(e){ state._hist={bloque:bl, rows:[]}; toast("No se pudo leer el historial: "+(e.message||e)); }
+  }catch{if(!valid())return;state._hist={bloque:bl, rows:[],failed:true};}
   render();
 }
 function histRestore(id){
-  const r=(state._hist&&state._hist.rows||[]).find(x=>x.id===id); if(!r) return;
+  if(_accessRole!=='admin'||!ESTUDIO_ID)return;
+  const study=ESTUDIO_ID,user=state.sessionUser?.id,history=state._hist;
+  const r=(history?.rows||[]).find(x=>x.id===id); if(!r) return;
   askConfirm(`Restaurar «<b>${r.bloque}</b>» a la versión del <b>${new Date(r.guardado_en).toLocaleString(APP_LOCALE())}</b> (${blockCount(r.contenido)} elementos). La versión actual quedará guardada en el historial.`,
     "Restaurar", ()=>{
+      if(_accessRole!=='admin'||ESTUDIO_ID!==study||state.sessionUser?.id!==user||state._hist!==history)return;
       const io=CLOUD_BLOCKS[r.bloque]; if(!io) return;
       _cloudApplying=true; try{ io.set(r.contenido); }finally{ _cloudApplying=false; }
       _cloudForce[r.bloque]=true; persistNow(); cloudDirty(); state._hist=null; render();
@@ -13775,9 +13987,50 @@ async function sbMailLogin(){
       : "Correo o contraseña incorrectos"));
   }
 }
-function sbMailReset(){
+let passwordSheet=null;
+function openPasswordSheet(props,fallback){
+  const mount=window.ModernoProfileComponent?.mountPasswordSheet;
+  if(!mount)return false;
+  if(passwordSheet)return true;
+  const trigger=document.activeElement,host=document.createElement('div');
+  host.style.cssText='position:relative;z-index:30000';
+  document.body.append(host);
+  const entry={host,component:null};passwordSheet=entry;
+  const close=()=>{
+    if(passwordSheet!==entry)return;
+    passwordSheet=null;entry.component?.unmount();host.remove();
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});
+  };
+  const recover=()=>queueMicrotask(()=>{if(passwordSheet===entry){close();fallback();}});
+  try{
+    entry.component=mount(host,recover,()=>{
+      if(passwordSheet===entry)host.shadowRoot.querySelector('input')?.focus({preventScroll:true});
+    });
+    entry.component.update({...props,onClose:close});
+  }catch{recover();}
+  return true;
+}
+const normalizedRecoveryMail=raw=>raw.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const validRecoveryMail=email=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+async function requestPasswordRecovery(raw){
+  const email=normalizedRecoveryMail(raw);
+  const redirectTo=routeAuthRedirect();
+  return window.ModernoInvitations?.context()
+    ? sb.auth.resetPasswordForEmail(email,{redirectTo})
+    : ModernoPasswordAccess.beginRecovery(raw.trim().toLowerCase());
+}
+const recoveryError="No se pudo solicitar la recuperación. Vuelve a intentarlo.";
+const recoveryNotice="📬 Si ese correo tiene cuenta, te hemos enviado un enlace — revisa la bandeja y el spam";
+function sbMailReset(legacy=false){
   if(!sb){ toast("La recuperación estará disponible con la autenticación real"); return; }
-  const pre=_lgVal("lgEmail").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const pre=normalizedRecoveryMail(_lgVal("lgEmail"));
+  if(legacy!==true&&openPasswordSheet({mode:'request',email:pre,onSubmit:async data=>{
+    const raw=String(data.get('email')||'');
+    if(!validRecoveryMail(normalizedRecoveryMail(raw)))return 'Escribe un correo válido';
+    const {error}=await requestPasswordRecovery(raw);
+    if(error)return recoveryError;
+    toast(recoveryNotice);return null;
+  }},()=>sbMailReset(true)))return;
   modal(`<h3>🔑 Recuperar contraseña</h3>
   <p style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">Escribe el correo de tu cuenta. Si te registraste sin confirmar el correo, solicita y abre el enlace en un navegador donde ya hayas iniciado sesión.</p>
   <label>Tu correo</label><input id="rstMail" type="email" placeholder="correo@ejemplo.com" value="${pre.replace(/"/g,"&quot;")}">
@@ -13788,29 +14041,34 @@ function sbMailReset(){
   setTimeout(()=>{ const el=document.getElementById("rstMail"); if(el && !el.value) el.focus(); }, 60);
 }
 async function sbMailResetGo(){
-  const email=_lgVal("rstMail").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast("Escribe un correo válido"); return; }
+  const raw=_lgVal("rstMail");
+  if(!validRecoveryMail(normalizedRecoveryMail(raw))){ toast("Escribe un correo válido"); return; }
   const btn=document.getElementById("rstGoBtn");
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="lg-spin"></span> Enviando…'; }
-  routeAuthRedirect();
-  const {error} = window.ModernoInvitations?.context()
-    ? await sb.auth.resetPasswordForEmail(email, {redirectTo:routeAuthRedirect()})
-    : await ModernoPasswordAccess.beginRecovery(_lgVal("rstMail").trim().toLowerCase());
+  const {error}=await requestPasswordRecovery(raw);
   closeModal();
-  toast(error ? "⚠ No se pudo solicitar la recuperación. Vuelve a intentarlo." : "📬 Si ese correo tiene cuenta, te hemos enviado un enlace — revisa la bandeja y el spam");
+  toast(error ? "⚠ "+recoveryError : recoveryNotice);
 }
-function passResetModal(){
+function passResetModal(legacy=false){
+  if(legacy!==true&&openPasswordSheet({mode:'reset',onSubmit:async data=>{
+    const error=await saveNewPassword(String(data.get('password')||''),String(data.get('confirmation')||''));
+    if(error)return error;
+    toast("✓ Contraseña cambiada");return null;
+  }},()=>passResetModal(true)))return;
   modal(`<h3>🔑 Elige tu nueva contraseña</h3>
   <label>Nueva contraseña</label><input id="np1" type="password" placeholder="Mínimo 8 caracteres">
   <label>Repítela</label><input id="np2" type="password">
   <div class="modal-foot"><button class="btn btn-gold" onclick="passResetGo()">Guardar contraseña</button></div>`);
 }
-async function passResetGo(){
-  const a=_lgVal("np1"), b=_lgVal("np2");
-  if(a.length<8){ toast("Mínimo 8 caracteres"); return; }
-  if(a!==b){ toast("Las contraseñas no coinciden"); return; }
+async function saveNewPassword(a,b){
+  if(a.length<8)return "Mínimo 8 caracteres";
+  if(a!==b)return "Las contraseñas no coinciden";
   const {error} = await sb.auth.updateUser({password:a});
-  if(error){ toast("⚠ "+error.message); return; }
+  return error ? error.message||"No se pudo actualizar la contraseña" : null;
+}
+async function passResetGo(){
+  const error=await saveNewPassword(_lgVal("np1"),_lgVal("np2"));
+  if(error){toast(error);return;}
   closeModal(); toast("✓ Contraseña cambiada");
 }
 async function adminPassGo(){
@@ -13853,11 +14111,11 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/project-folio.css?v=3586">
 <script src="/team-presence.js?v=3562"></script>
 <script src="/settings-icons.js?v=353"></script>
-<script src="/team-settings.js?v=2089"></script>
+<script src="/team-settings.js?v=2101"></script>
 <script src="/billing-ui.js?v=2096"></script>
 <script src="/calendar-subscriptions.js?v=2091"></script>
 <script src="/integrations-ui.js?v=2094"></script>
-<script src="/settings-ui.js?v=2097"></script>
+<script src="/settings-ui.js?v=2101"></script>
 <link rel="stylesheet" href="/brand/hook-sidebar.css?v=3588">
 <script src="/hook-sidebar.js?v=3587"></script>
 <link rel="stylesheet" href="/brand/project-options.css?v=36550">
@@ -13878,9 +14136,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2099">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2099">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2101">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2099">
-<link rel="stylesheet" href="/brand/mail-ui.css?v=2086">
+<link rel="stylesheet" href="/brand/mail-ui.css?v=2101">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
 <link rel="stylesheet" href="/brand/desktop-project-overview.css?v=196.3">
 <script src="/header-presence.js?v=365100"></script>
@@ -13893,27 +14151,28 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2100"></script>
+<script src="/profile-component.js?v=2101"></script>
+<script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
 <script src="/catalog-grid.js?v=2030"></script>
-<script src="/product-library.js?v=2087"></script>
+<script src="/product-library.js?v=2101"></script>
 <link rel="stylesheet" href="/brand/document-editor.css?v=2084">
 <script src="/document-pdf.js?v=2027"></script>
 <script src="/document-line-editor.js?v=2084"></script>
 <script src="/document-editor.js?v=2087"></script>
-<script src="/agenda-grid.js?v=2091"></script>
+<script src="/agenda-grid.js?v=2101"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2029">
-<script src="/expense-sheet.js?v=1"></script>
+<script src="/expense-sheet.js?v=2101"></script>
 <script src="/page-breadcrumbs.js?v=2086"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2087">
 <script src="/finance-grid.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work.js?v=2082"></script>
 <script src="/calendar-ui.js?v=2089"></script>
-<script src="/workspace-views.js?v=2087"></script>
+<script src="/workspace-views.js?v=2101"></script>
 <script>
 ModernoAppLoading.setProbe(()=>(_localResumeFailed||!!sb||!_localResumePending&&!document.documentElement.classList.contains('portalboot'))&&(!_accessLoading||!!_accessError||document.getElementById('loginScreen')?.style.display==='grid'||document.getElementById('studio-onboarding')?.hidden===false));
 if(!sb)ModernoAppLoading.sessionReady();
@@ -13928,15 +14187,15 @@ shoppingRoomAddEnhance();
 <script src="/secretary-feedback.js?v=2"></script>
 <script src="/secretario-ui.js?v=2086"></script>
 <script src="/secretario-corner.js?v=2038"></script>
-<link rel="stylesheet" href="/brand/project-studio.css?v=2099">
+<link rel="stylesheet" href="/brand/project-studio.css?v=2101">
 <script src="/project-task-detail.js?v=2083"></script>
-<script src="/project-shopping.js?v=2100"></script>
+<script src="/project-shopping.js?v=2101"></script>
 <script src="/project-notes.js?v=2087"></script>
 <script src="/project-drive.js?v=2087"></script>
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2087"></script>
-<script src="/project-studio.js?v=2100"></script>
+<script src="/project-studio.js?v=2101"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2087"></script>
 </body>

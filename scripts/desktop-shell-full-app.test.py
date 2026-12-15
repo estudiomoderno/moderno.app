@@ -327,50 +327,44 @@ try:
      expect(page.locator('aside.sidebar [data-view=catalogo]')).to_have_text('Servicios')
      expect(page.locator('[data-service-catalog]').get_by_role('searchbox',name='Buscar en el catálogo')).to_be_visible()
     if view=='mail':
-     expect(page.locator('.mail-connect-page')).to_be_visible()
-     expect(page.locator('#mail-connect-title')).to_have_text('Conecta tu correo')
-     assert page.locator('#view>h1,.mail-connect-page h1').count()==0
-     assert 'Próximamente' not in page.locator('#view').inner_text()
-     expect(page.locator('.mail-connect-actions>button')).to_have_text(['Conectar Gmail','Conectar iCloud Mail','Configurar servidor externo'])
-     assert page.locator('.mail-connect-media svg').get_attribute('viewBox')=='0 0 200 120'
-     page.locator('.mail-connect-page').evaluate('(e)=>Promise.all(e.closest("#view").getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{})))')
-     assert page.locator('.mail-connect-button--primary').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(23, 23, 23)'
+     mail=page.locator('.mail-connect-page')
+     empty=mail.locator('.mail-connect-reui [data-slot="empty"]')
+     expect(empty.get_by_role('heading',name='Conecta tu correo',exact=True)).to_be_visible()
+     expect(empty.get_by_role('group',name='Servicios de correo').get_by_role('button')).to_have_text(['Conectar Gmail','Conectar iCloud Mail','Configurar servidor externo'])
+     expect(empty.locator('[data-slot="empty-icon"] svg')).to_be_visible()
+     expect(empty.get_by_role('button',name='Conectar Gmail',exact=True)).to_have_attribute('data-slot','button')
      if width>=1100:
-      page_box=page.locator('.mail-connect-page').bounding_box();empty_box=page.locator('.mail-connect-empty').bounding_box()
+      page_box=mail.bounding_box();empty_box=empty.bounding_box()
       assert abs((page_box['x']+page_box['width']/2)-(empty_box['x']+empty_box['width']/2))<=1,(page_box,empty_box)
       assert abs((page_box['y']+page_box['height']/2)-(empty_box['y']+empty_box['height']/2))<=1,(page_box,empty_box)
       mail_scroll=page.locator('.main').evaluate('(e)=>({client:e.clientHeight,scroll:e.scrollHeight})')
       assert mail_scroll['scroll']==mail_scroll['client'],mail_scroll
      if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'mail-empty-{width}.png'),full_page=True)
-     page.get_by_role('button',name='Conectar Gmail',exact=True).click()
-     expect(page.locator('#mail-setup-title')).to_have_text('Conectar Gmail')
-     assert page.locator('.mail-setup-grid').count()==0
-     assert page.locator('.mail-provider-mark img').get_attribute('src').startswith('/brand/mail-icons/gmail.svg')
-     assert page.locator('.mail-setup-back img').get_attribute('src').startswith('/brand/mail-icons/back.svg')
-     assert page.locator('.mail-provider-mark img').evaluate('(img)=>{const i=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return i.width<=24&&i.height<=24&&i.left>=p.left&&i.right<=p.right&&i.top>=p.top&&i.bottom<=p.bottom}')
-     title_gap=page.locator('.mail-setup-header h2').evaluate('(title)=>title.nextElementSibling.getBoundingClientRect().top-title.getBoundingClientRect().bottom')
-     assert title_gap<=2,title_gap
+     empty.get_by_role('button',name='Conectar Gmail',exact=True).click()
+     gmail=page.get_by_role('dialog',name='Conectar Gmail',exact=True)
+     expect(gmail.get_by_role('button',name='Continuar con Google',exact=True)).to_be_visible()
+     expect(gmail.get_by_role('note')).to_contain_text('Los tokens y contraseñas se cifran en el servidor')
+     expect(gmail.locator('input')).to_have_count(0)
      if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'mail-gmail-{width}.png'),full_page=True)
-     expect(page.locator('.mail-setup-notice')).to_contain_text('Los tokens y contraseñas se cifran en el servidor')
-     page.get_by_role('button',name='Volver',exact=True).click()
-     page.get_by_role('button',name='Conectar iCloud Mail',exact=True).click()
-     expect(page.locator('.mail-setup-grid input')).to_have_count(2)
-     assert page.locator('.mail-provider-mark img').get_attribute('src').startswith('/brand/mail-icons/icloud.svg')
-     assert page.locator('.mail-provider-mark img').evaluate('(img)=>{const i=img.getBoundingClientRect(),p=img.parentElement.getBoundingClientRect();return i.width<=24&&i.height<=24&&i.left>=p.left&&i.right<=p.right&&i.top>=p.top&&i.bottom<=p.bottom}')
-     assert page.locator('.mail-setup-card').get_attribute('autocomplete')=='off'
+     gmail.get_by_role('button',name='Cancelar',exact=True).click()
+     empty.get_by_role('button',name='Conectar iCloud Mail',exact=True).click()
+     icloud=page.get_by_role('dialog',name='Conectar iCloud Mail',exact=True)
+     expect(icloud.get_by_label('Correo de iCloud',exact=True)).to_be_visible()
+     expect(icloud.get_by_label('Contraseña específica para aplicaciones',exact=True)).to_have_value('')
      if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'mail-icloud-{width}.png'),full_page=True)
-     page.get_by_role('button',name='Cancelar',exact=True).click()
-     page.get_by_role('button',name='Configurar servidor externo',exact=True).click()
-     expect(page.locator('.mail-setup-grid input')).to_have_count(8)
-     assert page.locator('.mail-provider-mark img').get_attribute('src').startswith('/brand/mail-icons/external-mail.svg')
-     expect(page.locator('.mail-setup-grid select')).to_have_count(2)
-     assert page.locator('.mail-setup-card input[type=password]').evaluate_all('(inputs)=>inputs.every(input=>input.value==="")')
-     if width>=1100:
-      setup_page=page.locator('.mail-connect-page').bounding_box();setup_card=page.locator('.mail-setup-card').bounding_box()
-      assert setup_card['y']>=setup_page['y'] and setup_card['y']+setup_card['height']<=setup_page['y']+setup_page['height'],(setup_page,setup_card)
-      assert page.locator('.main').evaluate('(e)=>e.scrollHeight===e.clientHeight')
+     icloud.get_by_role('button',name='Cancelar',exact=True).click()
+     empty.get_by_role('button',name='Configurar servidor externo',exact=True).click()
+     setup=page.get_by_role('dialog',name='Configurar servidor externo',exact=True)
+     expect(setup.get_by_label('Servidor IMAP',exact=True)).to_be_visible()
+     expect(setup.get_by_label('Servidor SMTP',exact=True)).to_be_visible()
+     expect(setup.get_by_label('Puerto IMAP',exact=True)).to_have_value('993')
+     expect(setup.get_by_label('Puerto SMTP',exact=True)).to_have_value('465')
+     expect(setup.get_by_label('Seguridad IMAP',exact=True)).to_have_text('SSL / TLS')
+     expect(setup.get_by_label('Seguridad SMTP',exact=True)).to_have_text('SSL / TLS')
+     expect(setup.get_by_label('Contraseña',exact=True)).to_have_value('')
+     assert setup.bounding_box()['y']>=0
      if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'mail-server-{width}.png'),full_page=True)
-     page.get_by_role('button',name='Cancelar',exact=True).click()
+     setup.get_by_role('button',name='Cancelar',exact=True).click()
     neutral_canvas(page)
     if width>=1100:
      if view=='proyectos':
@@ -431,61 +425,35 @@ try:
     assert page.evaluate('state.agendaTab')=='Proveedores'
     agenda.get_by_role('combobox',name='Tipo de contacto').click()
     page.get_by_role('option',name='Clientes',exact=True).click()
+    page.evaluate('''() => {window.__agendaPlacesOriginal=window.ModernoPlaces;window.ModernoPlaces={available:async()=>true,session:async()=>({search:async()=>[{label:"Calle Mayor 1, Jaén"}],select:async()=>({street:"Calle Mayor",number:"1",city:"Jaén",province:"Jaén",cp:"23001",country:"España",placeId:"place-fixture"}),close(){}})};}''')
     agenda.get_by_role('button',name='Acciones de Cliente ficticio',exact=True).click()
     page.get_by_role('menuitem',name='Editar',exact=True).click()
-    expect(page.locator('.agenda-contact-editor')).to_be_visible()
-    assert page.locator('#modalBox').evaluate('(e)=>getComputedStyle(e).height')==str(page.viewport_size['height'])+'px'
-    expect(page.locator('.agenda-contact-editor .product-editor-footer').get_by_role('button')).to_have_text(['Eliminar contacto','Cancelar','Guardar cambios'])
-    assert page.get_by_text('El nombre de la serie',exact=False).count()==0
-    assert page.locator('#clFolder,#clNotes').count()==0
-    assert page.locator('.shopping-editor-delete svg,.shopping-editor-delete .svgi').count()==0
-    dom_ids=page.locator('.agenda-contact-editor').evaluate('(root)=>[...root.querySelectorAll("#clNum,#clType,#clName,#clFiscal,#clNif,#clAddr,#clPhone,#clEmail,#clTradeWrap")].map(e=>e.id)')
-    assert dom_ids==['clNum','clType','clTradeWrap','clName','clFiscal','clNif','clAddr','clPhone','clEmail'],dom_ids
-    expect(page.locator('#clType [role="option"]')).to_have_text(['Cliente','Proveedor','Contratista','Técnico','Team'])
-    assert page.locator('#clType [data-v="Proveedor"] .agenda-cascader-icon').evaluate('(e)=>getComputedStyle(e).maskImage').find('contact-proovedores.svg')>=0
-    expect(page.get_by_label('Buscar dirección',exact=True)).to_have_count(0)
-    expect(page.get_by_label('Dirección',exact=True)).to_be_visible();expect(page.get_by_label('País',exact=True)).to_be_visible()
-    section_gaps=page.locator('.agenda-contact-section-title').evaluate_all('(titles)=>titles.map(e=>e.nextElementSibling.getBoundingClientRect().top-e.getBoundingClientRect().bottom)')
-    assert max(section_gaps)-min(section_gaps)<=1 and max(section_gaps)<=10,section_gaps
-    address_gap=page.get_by_label('Código postal',exact=True).evaluate('(e)=>e.previousElementSibling.getBoundingClientRect().top-e.closest(".row2").previousElementSibling.querySelector("input").getBoundingClientRect().bottom')
-    assert address_gap<=12,address_gap
-    phone=page.locator('.agenda-contact-editor .phone-control')
-    assert phone.get_attribute('data-variant')=='lg'
-    phone_style=phone.evaluate('(e)=>({radius:getComputedStyle(e).borderRadius,height:getComputedStyle(e).height,overflow:getComputedStyle(e).overflow,border:getComputedStyle(e).borderWidth,outline:getComputedStyle(e).outlineWidth,shadow:getComputedStyle(e).boxShadow,inputBorder:getComputedStyle(e.querySelector("input")).borderWidth})')
-    assert phone_style=={'radius':'8px','height':'44px','overflow':'hidden','border':'1px','outline':'0px','shadow':'none','inputBorder':'0px'},phone_style
-    page.locator('#modalBox').evaluate('(e)=>Promise.all(e.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{})))')
-    phone_box=phone.bounding_box();email_box=page.locator('#clEmail').bounding_box()
-    assert abs(phone_box['x']-email_box['x'])<=1 and abs(phone_box['width']-email_box['width'])<=1 and email_box['y']>phone_box['y']+phone_box['height'],(phone_box,email_box)
-    page.evaluate('''() => { window.__agendaPlacesOriginal=window.ModernoPlaces; window.ModernoPlaces={available:async()=>true,session:async()=>({search:async()=>[{label:"Calle Mayor 1, Jaén"}],select:async()=>({street:"Calle Mayor",number:"1",city:"Jaén",province:"Jaén",cp:"23001",country:"España",placeId:"place-fixture"}),close(){}})}; contactAddressStart(); }''')
-    page.locator('#clAddr').fill('Calle Mayor');page.locator('#clAddr').dispatch_event('input')
-    expect(page.locator('#clAddressResults [role="option"]')).to_have_text('Calle Mayor 1, Jaén',timeout=2500)
-    page.locator('.agenda-contact-editor .product-editor-header h3').click()
-    expect(page.locator('#clAddressResults')).to_be_hidden()
-    page.locator('#clAddr').fill('Calle Mayor 2');page.locator('#clAddr').dispatch_event('input')
-    expect(page.locator('#clAddressResults [role="option"]')).to_have_text('Calle Mayor 1, Jaén',timeout=2500)
-    page.locator('#clAddressResults [role="option"]').click()
-    expect(page.locator('#clAddr')).to_have_value('Calle Mayor 1');expect(page.locator('#clCp')).to_have_value('23001');expect(page.locator('#clCity')).to_have_value('Jaén')
-    assert page.locator('#clPlaceId').input_value()=='place-fixture'
-    page.evaluate('window.ModernoPlaces=window.__agendaPlacesOriginal;delete window.__agendaPlacesOriginal')
-    page.locator('#clType summary').click();expect(page.locator('#clType .agenda-cascader-content')).to_be_visible()
-    page.locator('.agenda-contact-editor .product-editor-header h3').click();assert page.locator('#clType').get_attribute('open') is None
-    page.locator('#clType summary').click();page.locator('#clType [data-v="Contratista"]').click()
-    expect(page.locator('#clTradeWrap')).to_be_visible()
-    assert page.locator('#clNumWarn').inner_text()==''
+    contact = page.get_by_role('dialog',name='Editar contacto',exact=True)
+    expect(contact).to_be_visible()
+    expect(contact.get_by_role('textbox',name='Nombre',exact=True)).to_have_value('Cliente ficticio')
+    for action in ('Eliminar contacto', 'Cancelar', 'Guardar cambios'):
+     expect(contact.get_by_role('button',name=action,exact=True)).to_be_visible()
+    expect(contact.get_by_role('textbox',name='NIF / CIF',exact=True)).to_be_visible()
+    expect(contact.get_by_role('combobox',name='País',exact=True)).to_be_visible()
+    expect(contact.get_by_role('textbox',name='Teléfono',exact=True)).to_be_visible()
+    expect(contact.get_by_role('textbox',name='Email',exact=True)).to_be_visible()
+    contact.get_by_role('combobox',name='Buscar dirección',exact=True).fill('Calle Mayor')
+    contact.get_by_role('option',name='Calle Mayor 1, Jaén',exact=True).click()
+    expect(contact.get_by_role('textbox',name='Dirección',exact=True)).to_have_value('Calle Mayor 1')
+    expect(contact.get_by_role('textbox',name='Código postal',exact=True)).to_have_value('23001')
+    expect(contact.get_by_role('textbox',name='Ciudad',exact=True)).to_have_value('Jaén')
+    contact.get_by_role('combobox',name='Tipo',exact=True).click()
+    expect(page.get_by_role('listbox').get_by_role('option')).to_have_text(['Cliente','Proveedor','Contratista','Técnico','Team'])
+    page.get_by_role('option',name='Contratista',exact=True).click()
+    expect(contact.get_by_role('combobox',name='Oficio',exact=True)).to_be_visible()
     expected_contractor=page.evaluate("(/(\\d+)$/.exec(nextClientNum('Contratista',0))||[])[1]")
-    assert page.locator('#clNum').input_value()==expected_contractor
-    assert page.locator('#clTradeWrap').evaluate('(e)=>e.previousElementSibling.id')=='clType'
-    page.locator('#clTrade summary').click()
-    assert page.locator('#clTrade .agenda-cascader-icon').count()==0
-    assert page.locator('#clTrade .agenda-cascader-new').inner_text().strip()=='＋ Nuevo oficio'
-    page.locator('#clTrade .agenda-cascader-new').click();expect(page.locator('#clTradeNew')).to_be_visible()
-    page.locator('.agenda-contact-editor .product-editor-header h3').click();assert page.locator('#clTrade').get_attribute('open') is None
-    fiscal_gap=page.locator('.agenda-contact-section-title').first.evaluate('(e)=>e.nextElementSibling.querySelector("label").getBoundingClientRect().top-e.getBoundingClientRect().bottom')
-    assert fiscal_gap<=10,fiscal_gap
+    expect(contact.get_by_role('spinbutton',name='ID',exact=True)).to_have_value(expected_contractor)
+    contact.get_by_role('button',name='Nuevo oficio',exact=True).click()
+    expect(contact.get_by_role('textbox',name='Nuevo oficio',exact=True)).to_be_visible()
     if len(sys.argv)>1:
-     page.wait_for_timeout(250)
      page.screenshot(path=str(Path(sys.argv[1])/f'agenda-contact-editor-{width}.png'),full_page=True)
-    page.get_by_role('button',name='Cerrar edición de contacto',exact=True).click()
+    contact.get_by_role('button',name='Cerrar panel',exact=True).click()
+    page.evaluate('window.ModernoPlaces=window.__agendaPlacesOriginal;delete window.__agendaPlacesOriginal')
     agenda.get_by_role('button',name='Importar y exportar contactos',exact=True).click()
     expect(page.get_by_role('menu').get_by_role('menuitem')).to_have_text(['Exportar PDF','Exportar CSV','Importar contactos'])
     with page.expect_download() as agenda_download:
@@ -495,14 +463,14 @@ try:
     assert '"ID";"Nombre";"Razón social";"Tipo"' in csv_text and 'Cliente ficticio' in csv_text
     agenda.get_by_role('button',name='Importar y exportar contactos',exact=True).click()
     page.get_by_role('menuitem',name='Importar contactos',exact=True).click()
-    expect(page.locator('.agenda-import-sheet')).to_be_visible()
-    expect(page.locator('#impT>button')).to_have_text(['Clientes','Proveedores','Contratistas','Técnicos','Team'])
-    assert page.locator('#modalBox').evaluate('(e)=>getComputedStyle(e).height')==str(page.viewport_size['height'])+'px'
-    page.locator('.agenda-import-file input').set_input_files({'name':'contactos-ficticios.csv','mimeType':'text/csv','buffer':b'nombre;email\nContacto Nuevo;nuevo@example.test'})
-    expect(page.locator('#impPreview')).to_contain_text('Contacto Nuevo')
-    expect(page.locator('#impGo')).to_be_visible()
+    importer = page.get_by_role('dialog', name='Importar contactos', exact=True)
+    expect(importer).to_be_visible()
+    expect(importer.get_by_role('combobox', name='Tipo de contacto')).to_have_text('Clientes')
+    importer.get_by_label('Archivo de contactos', exact=True).set_input_files({'name':'contactos-ficticios.csv','mimeType':'text/csv','buffer':b'nombre;email\nContacto Nuevo;nuevo@example.test'})
+    expect(importer.get_by_role('region', name='Vista previa de contactos')).to_contain_text('Contacto Nuevo')
+    expect(importer.get_by_role('button', name='Importar 1', exact=True)).to_be_visible()
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'agenda-import-{width}.png',),full_page=True)
-    page.get_by_role('button',name='Cerrar',exact=True).click()
+    importer.get_by_role('button',name='Cerrar panel',exact=True).click()
     page.evaluate("go('contabilidad')")
     page.locator('#page-route-bar').get_by_role('tab',name='Resumen',exact=True).click()
     assert page.evaluate('state.view')=='informes'
@@ -533,17 +501,18 @@ try:
     expect(tools.get_by_role('tab',name=label,exact=True)).to_have_attribute('aria-selected','true')
    if width>=1100:
     page.evaluate("projTab('utilidades')")
-    page.locator('#ptM2').fill('24')
-    page.evaluate('window.originalCalculator=document.querySelector("#ptM2")')
+    utilities=page.locator('[data-reui-utilities]')
+    utilities.locator('#ptM2').fill('24')
+    utilities.locator('#ptM2').evaluate('input=>{window.originalCalculator=input}')
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
     page.get_by_role('button',name='Comprimir menú lateral',exact=True).click()
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','64px')
     expect(page.get_by_role('button',name='Perfil')).to_be_visible()
     page.get_by_role('button',name='Desplegar menú lateral',exact=True).press('Enter')
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
-    assert page.evaluate('document.querySelector("#ptM2")===originalCalculator')
-    assert page.locator('#ptM2').input_value()=='24'
-    assert '4.0 L' in page.locator('#ptRes').inner_text()
+    assert utilities.locator('#ptM2').evaluate('input=>input===originalCalculator')
+    assert utilities.locator('#ptM2').input_value()=='24'
+    assert '4.0 L' in utilities.locator('#ptRes').inner_text()
    page.evaluate("projTab('cliente')")
    expect(page.locator('#project-tab-panel> .client-project-editor')).to_be_visible()
    assert page.evaluate('fixtureRecords()===fixtureBaseline'),'Navigation changed stored records'

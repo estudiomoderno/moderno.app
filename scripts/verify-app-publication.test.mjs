@@ -15,6 +15,7 @@ const expectedAssets=[
  ...[1,2,3].map(index=>'brand/reui-onboarding-'+index+'.jpg'),
  'reui-app-shell.js','brand/reui-app-shell.css',
  'workspace-views.js','reui-workspace.js','brand/reui-workspace.css',
+ 'reui-shared-surfaces.js','brand/controlled-surfaces.css',
  'brand/tasks-identity.css','brand/app-identity.css',
  'brand/reui/geist-latin-wght-normal.woff2','brand/reui/LICENSE-Geist.txt',
  'secretario-bridge.js','secretario-ui.js','secretary-feedback.js','brand/secretario.css',
@@ -58,7 +59,7 @@ test('publication checks every public entry/module with no credentials and a fix
  const providerLogos=(await readdir(new URL('../app/brand/integraciones/',import.meta.url))).filter(name=>name.endsWith('.svg'));
  assert.ok(['google-drive.svg','dropbox.svg','onedrive.svg'].every(name=>providerLogos.includes(name)));
  assert.ok(providerLogos.every(name=>seen.includes('/brand/integraciones/'+name)));
- assert.equal(seen.length,229+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length);
+ assert.equal(seen.length,231+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));

@@ -159,16 +159,17 @@ window.ModernoProjectShopping=(()=>{
   const host=document.createElement('div');host.dataset.shoppingPanel=kind;
   const focused=document.activeElement,origin=focused?.shadowRoot?.activeElement||focused;
   const {p, r}=getRoom(),owner=shoppingProductIdentity();
-  if(!p||!r||state.view!=='estancia'||!canView('proyecto')||_accessLoading)return null;
+  const inContext=options.inContext||(()=>{
+   const current=getRoom();
+   return p&&r&&state.view==='estancia'&&String(current.p?.id)===String(p.id)&&String(current.r?.id)===String(r.id)&&canView('proyecto');
+  });
+  if(_accessLoading||!inContext())return null;
   document.body.append(host);
   let component,closed=false;
-  const panel={kind,host,valid:()=>{
-   const current=getRoom();
-   return shoppingPanel===panel&&!closed&&host.isConnected&&state.view==='estancia'&&String(current.p?.id)===String(p.id)&&String(current.r?.id)===String(r.id)&&shoppingProductIdentity()===owner&&canView('proyecto')&&!_accessLoading;
-  },update(patch){
+  const panel={kind,host,valid:()=>shoppingPanel===panel&&!closed&&host.isConnected&&shoppingProductIdentity()===owner&&!_accessLoading&&inContext(),update(patch){
    if(!panel.valid())return;
    Object.assign(options,patch);
-   component.update({kind, ...options, onClose:()=>panel.close()});
+   component.update({kind, ...options, onClose:()=>{if(panel.valid())options.onCancel?.();panel.close();}});
   },close(restore=true){
    if(closed)return;
    closed=true;if(shoppingPanel===panel)shoppingPanel=null;

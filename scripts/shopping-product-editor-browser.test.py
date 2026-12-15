@@ -30,7 +30,7 @@ try:
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle')
-   page.wait_for_function('!!window.ModernoProjectWorkspace')
+   page.wait_for_function('!!window.ModernoProjectWorkspace && !!window.ModernoProjectShopping && !!window.ModernoProfileComponent?.mountShoppingForm')
    page.evaluate("""()=>{
     if(sb!==null)throw Error('Backend must be disabled');
     state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fixture'};
@@ -65,6 +65,7 @@ try:
    }""")
    host=page.locator('[data-shopping-panel=editor]')
    box=host.get_by_role('dialog',name='Editar producto',exact=True)
+   name=box.get_by_label('Nombre',exact=True)
    footer=box.locator('[data-slot=sheet-footer]');save=footer.get_by_role('button',name='Guardar',exact=True)
    expect(box).to_be_visible();expect(footer).to_be_visible()
    delete=footer.get_by_role('button',name='Eliminar producto',exact=True)
@@ -92,17 +93,17 @@ try:
    box.get_by_role('button',name='Revisar datos de biblioteca',exact=True).click()
    box.get_by_role('checkbox',name='Nombre',exact=False).check()
    box.get_by_role('button',name='Aplicar selección al formulario',exact=True).click()
-   expect(box.locator('#itName')).to_have_value('Maestro ficticio')
+   expect(name).to_have_value('Maestro ficticio')
    assert page.evaluate('records()===editorBaseline')
    assert abs(footer.bounding_box()['y']-footer_before['y'])<1
    expect(save).to_be_in_viewport()
    box.locator('[data-slot=scroll-area-viewport]').evaluate('node=>node.scrollTo({top:0,behavior:"instant"})')
-   box.locator('#itName').fill('Cambio descartado')
+   name.fill('Cambio descartado')
    footer.get_by_role('button',name='Cancelar',exact=True).click()
    expect(host).to_have_count(0)
    assert page.evaluate('records()===editorBaseline')
    page.evaluate('itemModal(0,0)')
-   expect(box.locator('#itName')).to_have_value('Sillón ficticio')
+   expect(name).to_have_value('Sillón ficticio')
    box.locator('#itPrice').fill('120')
    box.get_by_role('button',name='20%',exact=True).click()
    expect(box.locator('#itCost')).to_have_value('100.00')
@@ -119,7 +120,7 @@ try:
    expect(box.locator('#itPrice')).to_have_value('100.00')
    box.locator('#itQty').fill('3')
    expect(box.locator('#itSum')).to_contain_text('300,00')
-   box.locator('#itName').fill('Sillón actualizado ficticio')
+   name.fill('Sillón actualizado ficticio')
    box.locator('#itAttachFiles').set_input_files({'name':'archivo ficticio.txt','mimeType':'text/plain','buffer':b'obra ficticia'})
    expect(box.get_by_text('archivo ficticio.txt',exact=True)).to_be_attached()
    save.click();expect(host).to_have_count(0)
@@ -158,7 +159,7 @@ try:
    box.get_by_role('button',name='Cancelar',exact=True).click();expect(host).to_have_count(0)
    page.evaluate("_accessRole='admin';itemModal(0,-1)")
    new=host.get_by_role('dialog',name='Añadir producto',exact=True)
-   expect(new.locator('#itName')).to_have_value('');expect(new.get_by_role('button',name='Eliminar producto',exact=True)).to_have_count(0)
+   expect(new.get_by_label('Nombre',exact=True)).to_have_value('');expect(new.get_by_role('button',name='Eliminar producto',exact=True)).to_have_count(0)
    new.get_by_role('button',name='Cerrar panel',exact=True).click()
    assert page.evaluate('sb===null')
    assert not writes,writes;assert not errors,errors

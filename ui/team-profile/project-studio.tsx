@@ -16,6 +16,8 @@ import { ProjectTaskPlanLayer, ProjectTaskPlacement } from './project-task-plan-
 import { ProjectDiary } from './project-diary';
 import { ProjectDiaryEditor } from './project-diary-editor';
 import { ProjectFiles } from './project-files';
+import { PresentationCreate, PresentationIndex, PresentationSelection, PresentationToolbar } from './project-presentations';
+import { ProjectPlanOptions } from './project-plan-options';
 import { Textarea } from './vendor/reui/textarea';
 import { SaveFailureAlert } from './save-failure-alert';
 import { Tabs, TabsList, TabsTrigger } from './vendor/reui/tabs';
@@ -46,6 +48,10 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='plan-navigation')return <PlanNavigation {...p}/>;
  if(p.kind==='project-shopping')return <ProjectShopping {...p}/>;
  if(p.kind==='project-shopping-index')return <ShoppingListIndex {...p}/>;
+ if(p.kind==='presentation-index')return <PresentationIndex {...p}/>;
+ if(p.kind==='presentation-toolbar')return <PresentationToolbar {...p}/>;
+ if(p.kind==='presentation-selection')return <PresentationSelection {...p}/>;
+ if(p.kind==='presentation-create')return <PresentationCreate {...p}/>;
  if(p.kind==='task-list')return <ProjectTaskList {...p}/>;
  if(p.kind==='task-board')return <ProjectTaskBoard {...p}/>;
  if(p.kind==='task-detail')return <ProjectTaskDetail {...p}/>;
@@ -62,6 +68,7 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='plans-empty')return <ProjectPlansStart onUpload={p.onUpload} onRayon={p.onRayon} showIntegrations={p.showIntegrations}/>;
  if(p.kind==='plan-rayon-editor')return <RayonPlanSheet {...p}/>;
  if(p.kind==='plan-rayon-unlink')return <RayonPlanUnlink {...p}/>;
+ if(p.kind==='plan-options')return <ProjectPlanOptions {...p}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">
    <CardHeader><CardTitle>Planos del proyecto</CardTitle><CardDescription>PDF, imágenes y planos CAD compatibles.</CardDescription></CardHeader>

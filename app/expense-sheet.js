@@ -1,7 +1,7 @@
-/* New expenses use the existing accounting rows and confirmed save path. */
+/* Expense creation and editing share the accounting row and confirmed save path. */
 var ModernoExpenseSheet = (() => {
   'use strict';
-  let active = null;
+  let active = null, preview = null;
 
   function allowed() {
     return !_accessLoading && !state.portalAnon && ['admin', 'miembro'].includes(_accessRole) && canView('contabilidad');
@@ -53,9 +53,12 @@ var ModernoExpenseSheet = (() => {
     } while (!id || state.entries.some(entry => entry.id === id) || state.entriesDel?.[id]);
     return id;
   }
-  function confirmed(row) {
+  function confirmed({ row, changes }) {
     if (typeof _cloudHash.facturas !== 'string') return false;
-    try { return canon(JSON.parse(_cloudHash.facturas).entries.find(entry => entry.id === row.id)) === canon(row); }
+    try {
+      const saved = JSON.parse(_cloudHash.facturas).entries.find(entry => entry.id === row.id && entry.kind === 'out');
+      return !!saved && (changes ? Object.keys(changes).every(key => canon(saved[key]) === canon(changes[key])) : canon(saved) === canon(row));
+    }
     catch { return false; }
   }
   async function upload(panel, file) {
@@ -89,28 +92,55 @@ var ModernoExpenseSheet = (() => {
     try {
       if (sb && (!panel.study || !navigator.onLine || _syncReview)) throw Error('No hay conexión con el estudio o hay cambios pendientes de revisión. Vuelve a intentarlo.');
       if (!panel.pending) {
-        const amount = decimal(fields.amount), vat = decimal(fields.vat), irpf = state.irpf ? retention(fields) : null;
+        const previous = panel.editing ? state.entries.find(entry => entry.id === panel.id && entry.kind === 'out') : null;
+        const requireCurrent = () => {
+          if (panel.editing && (!previous || !state.entries.includes(previous) || canon(previous) !== panel.baseline)) {
+            throw Error('El gasto ha cambiado. Cierra el panel y vuelve a abrirlo para revisar los datos actuales.');
+          }
+        };
+        requireCurrent();
+        const initial = panel.props.initial;
+        const amount = decimal(fields.amount), vat = decimal(fields.vat), irpf = state.irpf ? retention(fields) : previous?.irpf ?? null;
         const date = accountingISODate(fields.date || hoyEs());
         if (!Number.isFinite(amount) || !Number.isFinite(vat) || vat < 0 || irpf !== null && (!Number.isFinite(irpf) || irpf < 0)) throw Error('Revisa el importe y los porcentajes.');
         if (!date) throw Error('Revisa la fecha del gasto.');
-        if (!wsVisible(fields.brand)) throw Error('Selecciona una marca a la que tengas acceso.');
+        const keepBrand = previous && fields.brand === initial.brand;
+        if (!keepBrand && !wsVisible(fields.brand)) throw Error('Selecciona una marca a la que tengas acceso.');
+        const keepProject = previous && fields.project === initial.project;
         const project = fields.project === 'none' ? null : projects().find(p => String(p.id) === fields.project);
-        if (fields.project !== 'none' && !project) throw Error('Elige un proyecto disponible.');
+        if (!keepProject && fields.project !== 'none' && !project) throw Error('Elige un proyecto disponible.');
         if (!['pend', 'cobr'].includes(fields.status) || !['none', 'mensual', 'anual'].includes(fields.recurrence)) throw Error('Revisa el estado y la recurrencia.');
         const totals = breakdown(fields);
-        const attachment = await upload(panel, file);
+        const keepTotals = previous && fields.amount === initial.amount && fields.vat === initial.vat;
+        const changes = { concept: fields.concept.trim() || 'Entrada', sup: fields.supplier.trim() || null,
+          pid: keepProject ? previous.pid : project?.id ?? null, brand: keepBrand ? previous.brand : fields.brand, amount,
+          base: keepTotals ? previous.base : totals?.base ?? null, iva: keepTotals ? previous.iva : totals?.vatAmount ?? null,
+          date: isoToEs(date), vat: keepTotals ? previous.vat : vat, irpf, rec: fields.recurrence === 'none' ? null : fields.recurrence,
+          status: fields.status };
+        if (previous && ModernoProjectFinance.history(previous).length) {
+          const recorded = ModernoProjectFinance.balance(previous).recorded;
+          if (ModernoProjectFinance.balance({ ...previous, ...changes }).total < recorded) throw Error('El importe no puede ser menor que los movimientos ya registrados.');
+          changes.status = previous.status;
+        }
+        const attachment = file ? await upload(panel, file) : previous ? previous.file : null;
         requireValid();
-        const row = { id: panel.id, kind: 'out', link: null, concept: fields.concept.trim() || 'Entrada',
-          sup: fields.supplier.trim() || null, pid: project?.id ?? null, brand: fields.brand, amount, base: totals?.base ?? null,
-          iva: totals?.vatAmount ?? null, date: isoToEs(date), vat, irpf, rec: fields.recurrence === 'none' ? null : fields.recurrence,
-          status: fields.status, file: attachment };
-        state.entries.push(row);
+        requireCurrent();
+        changes.file = attachment;
+        const row = previous ? { ...previous, ...changes } : { id: panel.id, kind: 'out', link: null, ...changes };
+        if (previous) state.entries[state.entries.indexOf(previous)] = row;
+        else state.entries.push(row);
         try { await persistEditorCopy(); }
         catch (error) {
-          if (panel.owner === fileViewIdentity()) state.entries = state.entries.filter(entry => entry !== row);
+          if (panel.owner === fileViewIdentity()) {
+            const index = state.entries.indexOf(row);
+            if (index >= 0) {
+              if (previous) state.entries[index] = previous;
+              else state.entries.splice(index, 1);
+            }
+          }
           throw error;
         }
-        panel.pending = row;
+        panel.pending = { row, changes: previous && changes };
       }
       if (sb && !confirmed(panel.pending)) {
         const deadline = Date.now() + 15000;
@@ -145,10 +175,11 @@ var ModernoExpenseSheet = (() => {
     });
   }
   function present(panel) {
-    panel.component.update({ ...panel.props, visible: !panel.selectSupplier, suppliers: supplierNames(),
-      projects: [{ value: 'none', label: 'Sin proyecto' }, ...projects().map(p => ({ value: String(p.id), label: `${p.num} · ${p.name}${p.status === 'Archivado' ? ' · archivado' : ''}` }))],
-      brands: visibleWsOrder().map(brand => ({ value: brand, label: BRAND[brand].name })),
-    });
+    const projectOptions = [{ value: 'none', label: 'Sin proyecto' }, ...projects().map(p => ({ value: String(p.id), label: `${p.num} · ${p.name}${p.status === 'Archivado' ? ' · archivado' : ''}` }))];
+    const brands = visibleWsOrder().map(brand => ({ value: brand, label: BRAND[brand].name }));
+    if (panel.editing && !projectOptions.some(option => option.value === panel.props.initial.project)) projectOptions.push({ value: panel.props.initial.project, label: 'Proyecto anterior' });
+    if (panel.editing && !brands.some(option => option.value === panel.props.initial.brand)) brands.push({ value: panel.props.initial.brand, label: 'Marca anterior' });
+    panel.component.update({ ...panel.props, visible: !panel.selectSupplier, suppliers: supplierNames(), projects: projectOptions, brands });
   }
   function resume(supplier) {
     const panel = active;
@@ -168,19 +199,27 @@ var ModernoExpenseSheet = (() => {
     mb.querySelector('.modal-foot .btn-ghost').onclick = cancel;
     mb.querySelector('.product-editor-close').onclick = cancel;
   }
-  function open({ besideSecretary = false } = {}) {
+  function open({ besideSecretary = false, entry = null } = {}) {
     if (!allowed()) return false;
+    if (entry && (entry.kind !== 'out' || !state.entries.includes(entry) || (entry.brand && entry.brand !== 'both' && !wsVisible(entry.brand)))) return false;
     if (active) return true;
+    const title = entry ? 'Editar gasto' : 'Nuevo gasto';
     const mount = window.ModernoProfileComponent?.mountExpenseSheet;
-    if (!mount) { toast('No se pudo abrir Nuevo gasto. Vuelve a intentarlo.'); return false; }
+    if (!mount) { toast(`No se pudo abrir ${title.toLowerCase()}. Vuelve a intentarlo.`); return false; }
     const host = document.createElement('div');
     host.className = 'document-action-sheet-host';
     host.dataset.expenseSheet = '';
     const origin = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
-    const panel = { host, origin, id: entryId(), owner: fileViewIdentity(), study: ESTUDIO_ID, view: state.view };
-    const brand = wsVisible(state.brandFilter) ? state.brandFilter : visibleWsOrder()[0];
-    panel.props = { initial: { concept: '', supplier: '', amount: '', vat: String(state.account.vat ?? 21), date: esToIso(hoyEs()),
-      retention: String(retPct()), withRetention: false, project: 'none', brand, recurrence: 'none', status: 'pend' },
+    const panel = { host, origin, id: entry?.id ?? entryId(), editing: !!entry, baseline: entry && canon(entry),
+      owner: fileViewIdentity(), study: ESTUDIO_ID, view: state.view };
+    const brand = entry ? entry.brand || 'previous' : wsVisible(state.brandFilter) ? state.brandFilter : visibleWsOrder()[0];
+    const existingAttachment = entry?.file ? {
+      name: typeof entry.file === 'string' ? entry.file : entry.file.name || 'Justificante adjunto', size: entry.file.size,
+    } : null;
+    panel.props = { title, existingAttachment,
+      initial: { concept: entry?.concept ?? '', supplier: entry?.sup ?? '', amount: String(entry?.amount ?? ''), vat: String(entry?.vat ?? state.account.vat ?? 21),
+        date: esToIso(entry?.date || hoyEs()), retention: String(entry?.irpf > 0 ? entry.irpf : retPct()), withRetention: entry?.irpf > 0,
+        project: entry?.pid == null ? 'none' : String(entry.pid), brand, recurrence: entry?.rec ?? 'none', status: entry?.status ?? 'pend' },
       format: fmt, breakdown, retentionLabel: state.irpf ? retLabel() : '', currency: projectCurrencySymbol(),
       canCreateSupplier: canView('agenda'), validateFile, readFile, finalFocus: origin, besideSecretary,
       onClose: () => { if (!panel.writing) close(panel); }, onNewSupplier: select => queueMicrotask(() => addSupplier(panel, select)),
@@ -188,10 +227,51 @@ var ModernoExpenseSheet = (() => {
     };
     active = panel;
     document.body.append(host);
-    panel.component = mount(host, () => queueMicrotask(() => { close(panel); toast('No se pudo abrir Nuevo gasto. Vuelve a intentarlo.'); }));
+    panel.component = mount(host, () => queueMicrotask(() => { close(panel); toast(`No se pudo abrir ${title.toLowerCase()}. Vuelve a intentarlo.`); }));
     present(panel);
     return true;
   }
-  function validate() { if (active && !valid(active)) close(active, false); }
-  return { allowed, open, resume, validate };
+  function closePreview(panel, restoreFocus = true) {
+    if (preview !== panel) return;
+    preview = null;
+    panel.host.remove();
+    queueMicrotask(() => {
+      panel.component?.unmount();
+      if (restoreFocus && panel.origin?.isConnected) panel.origin.focus({ preventScroll: true });
+      _rtFlushRerender();
+    });
+  }
+  function previewImage({ title, name, source, summary, stillCurrent, onExpand, onDownload, onRemove, fallback }) {
+    const mount = window.ModernoProfileComponent?.mountExpenseSheet;
+    if (!mount || !stillCurrent()) return false;
+    if (preview) closePreview(preview, false);
+    const host = document.createElement('div');
+    host.className = 'document-action-sheet-host';
+    host.dataset.expenseSheet = 'image';
+    const origin = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
+    const view = state.view;
+    const panel = { host, origin, valid: () => preview === panel && state.view === view && stillCurrent() };
+    preview = panel;
+    document.body.append(host);
+    const recover = () => queueMicrotask(() => {
+      if (preview !== panel) return;
+      const current = panel.valid();
+      closePreview(panel, false);
+      if (current) fallback();
+    });
+    try {
+      panel.component = mount(host, recover);
+      panel.component.update({ imagePreview: true, title, name, source, summary, finalFocus: origin,
+        onClose: () => closePreview(panel), onExpand: () => { if (panel.valid()) onExpand(); },
+        onDownload: () => { if (panel.valid()) onDownload(); },
+        onRemove: () => { if (panel.valid()) { closePreview(panel); onRemove(); } },
+      });
+    } catch { recover(); }
+    return true;
+  }
+  function validate() {
+    if (active && !valid(active)) close(active, false);
+    if (preview && !preview.valid()) closePreview(preview, false);
+  }
+  return { allowed, open, resume, validate, previewImage };
 })();

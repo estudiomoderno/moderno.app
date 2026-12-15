@@ -12,6 +12,8 @@ from playwright.sync_api import expect, sync_playwright
 
 repo = Path(__file__).resolve().parents[1]
 output = os.environ.get('MODERNO_EXPENSE_SCREENSHOTS')
+expense_image = (repo / 'app/brand/illustrations/nuevo-producto.webp').read_bytes()
+expense_image_url = 'https://chsilowzrtumbcofspwv.supabase.co/fixture-foto-gasto.webp'
 parsed = ast.parse((repo / 'scripts/shopping-loading-browser.test.py').read_text())
 fixture = next(ast.literal_eval(node.value) for node in parsed.body if isinstance(node, ast.Assign)
                and any(isinstance(target, ast.Name) and target.id == 'fixture_setup' for target in node.targets))
@@ -71,6 +73,7 @@ setup = """async () => {
         if(name==='app_leer_versiones')return {error:{code:'PGRST202'}};
         if(name==='app_leer_bloques')return {data:(args.p_bloques||Object.keys(qa.rows)).map(key=>structuredClone(qa.rows[key]))};
         if(name!=='app_guardar_lote')throw Error('Unexpected RPC '+name);
+        if(qa.failBefore) return {error:{message:'Servicio de prueba temporalmente indisponible'}};
         qa.saveCalls++;
         const ack=[];
         for(const row of args.p_cambios){
@@ -106,7 +109,7 @@ try:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
         for width, height, dark in [(1440, 960, False), (768, 1024, True), (1024, 540, False), (390, 844, True)]:
             page = browser.new_page(viewport={'width': width, 'height': height}, locale='es-ES', timezone_id='Europe/Madrid')
-            page.set_default_timeout(12000)
+            page.set_default_timeout(25000)
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
 
@@ -114,6 +117,8 @@ try:
                 url = request.request.url
                 if url.startswith(origin + '/') and request.request.method == 'GET':
                     request.continue_()
+                elif url == expense_image_url:
+                    request.fulfill(content_type='image/webp', body=expense_image, headers={'access-control-allow-origin': origin})
                 elif url == 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2':
                     request.fulfill(content_type='application/javascript', body='window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}})};')
                 else:
@@ -162,7 +167,7 @@ try:
                 directory = Path(output)
                 directory.mkdir(parents=True, exist_ok=True)
                 sheet.locator('[data-slot=scroll-area-viewport]').evaluate('e=>e.scrollTop=0')
-                page.screenshot(path=str(directory / f'nuevo-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
+                page.screenshot(path=str(directory / f'despues-nuevo-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
             if width == 1440:
                 sheet.get_by_role('button', name='Nuevo proveedor', exact=True).click()
                 expect(page.get_by_text('Nuevo contacto', exact=True)).to_be_visible()
@@ -200,11 +205,69 @@ try:
             assert row['sup'] == ('Proveedor ficticio creado' if width == 1440 else 'Proveedor ficticio'), row
             assert row['file']['name'] == 'Justificante-ficticio.pdf' and row['file']['size'] == len(invoice_pdf())
             expect(page.get_by_text('Gasto ficticio de verificación', exact=True)).to_be_visible()
+
+            page.get_by_role('button', name='Opciones de Gasto ficticio de verificación', exact=True).click()
+            page.get_by_role('menuitem', name='Editar', exact=True).click()
+            editing = page.get_by_role('dialog', name='Editar gasto', exact=True)
+            expect(editing).to_be_visible()
+            expect(page.locator('#overlay.open')).to_have_count(0)
+            expect(editing.get_by_label('Concepto', exact=True)).to_have_value('Gasto ficticio de verificación')
+            expect(editing.get_by_label('Importe total (€)', exact=True)).to_have_value('121')
+            expect(editing.get_by_text('Justificante-ficticio.pdf', exact=True)).to_be_visible()
+            if output:
+                editing.locator('[data-slot=scroll-area-viewport]').evaluate('e=>e.scrollTop=0')
+                page.screenshot(path=str(directory / f'despues-editar-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
+            editing.get_by_label('Concepto', exact=True).fill('Gasto ficticio revisado')
+            save_edit = editing.get_by_role('button', name='Guardar gasto', exact=True)
+            page.evaluate('qaExpenses.failBefore=true')
+            edit_calls = page.evaluate('qaExpenses.saveCalls')
+            save_edit.click()
+            expect(editing.get_by_role('alert')).to_contain_text('Todavía no se ha confirmado el gasto')
+            expect(editing.get_by_label('Concepto', exact=True)).to_have_value('Gasto ficticio revisado')
+            expect(editing.get_by_text('Justificante-ficticio.pdf', exact=True)).to_be_visible()
+            assert page.evaluate('qaExpenses.rows.facturas.contenido.entries[0].concept') == row['concept']
+            page.evaluate('qaExpenses.failBefore=false')
+            save_edit.click()
+            expect(editing).to_have_count(0)
+            expect(page.get_by_text('Gasto ficticio revisado', exact=True)).to_be_visible()
+            assert page.evaluate('qaExpenses.saveCalls') == edit_calls + 1
+            assert page.evaluate('qaExpenses.uploadPaths.length') == 2
+            assert page.evaluate('qaExpenses.rows.facturas.contenido.entries') == [{**row, 'concept': 'Gasto ficticio revisado'}]
+            page.reload(wait_until='load')
+            assert page.evaluate('JSON.parse(localStorage.getItem(LS_KEY)).state.entries') == [{**row, 'concept': 'Gasto ficticio revisado'}]
+            page.evaluate("state.myRole='admin';_accessRole='admin';_accessLoading=false;applySessionUI();showLogin(false);go('contabilidad')")
+            page.evaluate("dark => document.body.classList.toggle('dark', dark)", dark)
+            expect(page.get_by_text('Gasto ficticio revisado', exact=True)).to_be_visible()
+
+            page.evaluate("""url => {
+              state.entries[0].file={name:'Foto ficticia.webp',type:'image/webp',data:url};
+              window.open=(url, target)=>{window.expenseFullScreen={url,target};};
+              render();
+            }""", expense_image_url)
+            if width <= 900:
+                page.get_by_role('button', name='Ver documento · Gasto ficticio revisado', exact=True).click()
+            else:
+                page.get_by_role('button', name='Opciones de Gasto ficticio revisado', exact=True).click()
+                page.get_by_role('menuitem', name='Ver documento', exact=True).click()
+            preview = page.get_by_role('dialog', name='Justificante del gasto', exact=True)
+            expect(preview.get_by_role('img', name='Foto ficticia.webp', exact=True)).to_be_visible()
+            expect(preview.get_by_role('img')).to_have_js_property('naturalWidth', 640)
+            expect(page.locator('[data-expense-sheet="image"]')).to_have_class('document-action-sheet-host dark' if dark else 'document-action-sheet-host')
+            if output:
+                page.screenshot(path=str(directory / f'despues-foto-gasto-{width}{"-oscuro" if dark else "-claro"}.png'), animations='disabled')
+            preview.get_by_role('button', name='Pantalla completa', exact=True).click()
+            page.wait_for_function("window.expenseFullScreen?.target === '_blank' && window.expenseFullScreen?.url.startsWith('blob:')")
+            with page.expect_download() as downloaded:
+                preview.get_by_role('button', name='Descargar', exact=True).click()
+            assert downloaded.value.suggested_filename == 'Foto ficticia.webp'
+            preview.get_by_role('button', name='Quitar archivo', exact=True).click()
+            expect(preview).to_have_count(0)
+            assert page.evaluate('state.entries.length===1 && state.entries[0].file===null && state.entries[0].amount===121')
             page.evaluate("state.myRole='gestoria';_accessRole='gestoria';render()")
             expect(launch).to_have_count(0)
             assert page.evaluate('ModernoExpenseSheet.open()===false')
             assert not errors, errors
-            print(f'{width} × {height}, {"oscuro" if dark else "claro"}: panel, justificante, reintento sin duplicados y permisos', flush=True)
+            print(f'{width} × {height}, {"oscuro" if dark else "claro"}: alta, edición del mismo asiento, justificante, imagen, reintento, recarga y permisos', flush=True)
             page.close()
         browser.close()
 finally:

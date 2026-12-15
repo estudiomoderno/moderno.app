@@ -78,10 +78,20 @@ try:
             expect(page.get_by_role("button", name="Desplegar menú lateral")).to_be_visible()
             assert workspace.evaluate(check_width)
             workspace.get_by_role("button", name="Filtros", exact=True).click()
-            workspace.get_by_role("textbox", name="Buscar tareas").fill("Revisar el plano")
+            workspace.get_by_role("searchbox", name="Buscar tareas").fill("Revisar el plano")
             expect(workspace.get_by_text("Revisar el plano ficticio", exact=True)).to_be_visible()
             expect(workspace.get_by_text("Coordinar entrega ficticia", exact=True)).to_have_count(0)
-            print(f"{width} PASS: ancho, tablero, menú contraído y filtros", flush=True)
+            task_snapshot = "state.projects[0].tasks.map(({title,col})=>[title,col])"
+            before_tasks = page.evaluate(task_snapshot)
+            workspace.get_by_role("button", name="Nueva tarea", exact=True).click()
+            picker = page.get_by_role("dialog", name="Nueva tarea", exact=True)
+            expect(picker.get_by_role("combobox", name="Proyecto", exact=True)).to_have_text("PR-9001 · Proyecto ficticio")
+            picker.get_by_role("button", name="Continuar", exact=True).click()
+            expect(picker.get_by_role("textbox", name="Nombre de la tarea", exact=True)).to_be_visible()
+            picker.get_by_role("button", name="Cerrar detalle", exact=True).click()
+            expect(picker).to_have_count(0)
+            assert page.evaluate(task_snapshot) == before_tasks
+            print(f"{width} PASS: ancho, tablero, menú contraído, búsqueda y creación cancelada", flush=True)
             page.close()
         browser.close()
 finally:

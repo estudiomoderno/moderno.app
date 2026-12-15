@@ -16,7 +16,7 @@ const ProductClipper=(()=>{
   else ctx.dialog.querySelectorAll('[data-message]').forEach(el=>el.textContent=value);
  }
  function loading(ctx,busy){if(ctx.panel&&valid(ctx))ctx.panel.update({busy});}
- function sameDestination(a,b){return !!b&&['kind','projectId','roomId','sectionId'].every(key=>String(a[key])===String(b[key]));}
+ function sameDestination(a,b){return !!b&&['kind','brand','projectId','roomId','sectionId'].every(key=>String(a[key])===String(b[key]));}
  function invalid(ctx,selector,text){const el=ctx.dialog.querySelector(selector);message(ctx,text);el.setAttribute('aria-invalid','true');el.focus();el.scrollIntoView({block:'center'});}
  const atId=(rows,id)=>Array.isArray(rows)?rows.find(row=>String(row.id)===id):null;
  function knownProject(id){
@@ -95,35 +95,49 @@ const ProductClipper=(()=>{
   if(!response.ok)throw Object.assign(Error(detail?.error||'No se pudo consultar el importador. Conserva esta ventana y comprueba el estado.'),{code:detail?.code,status:response.status});
   return detail;
  }
- function open(kind,sectionIndex,{showEditor=true}={}){
+ function open(kind,sectionIndex,{showEditor=true,url:initialUrl,onCancel}={}){
   if(!sb||!ESTUDIO_ID||!['admin','colaborador'].includes(_accessRole)){toast('Necesitas acceso al estudio para importar productos.');return;}
   if(active&&valid(active)){active.dialog?.focus();return;}
-  let destination,url,list;
-  if(kind==='biblioteca'){destination={kind,brand:state.brandFilter&&state.brandFilter!=='all'?state.brandFilter:wsOrder[0]};url=document.getElementById('lbUrl')?.value||'';}
-  else{const {p,r}=getRoom(),s=r?.sections?.[sectionIndex];if(!p?.id||!r?.id||!s?.id){toast('La lista o su sección ya no está disponible.');return;}destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:String(s.id)};list=r;url=document.getElementById('itUrl')?.value||'';}
-  if(kind==='lista'){
-   const ctx={destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null,showEditor};active=ctx;
+  let destination,url,list,section,inContext;
+  if(kind==='biblioteca'){
+   const brand=()=>state.brandFilter&&state.brandFilter!=='all'?state.brandFilter:wsOrder[0];
+   destination={kind,brand:brand()};url=initialUrl??document.getElementById('lbUrl')?.value??'';
+   inContext=()=>state.view==='biblioteca'&&!state.portalAnon&&['admin','colaborador'].includes(_accessRole)&&canView('biblioteca')&&brand()===destination.brand;
+  }else{
+   const {p,r}=getRoom(),s=r?.sections?.[sectionIndex];if(p?.id==null||r?.id==null||!s){toast('La lista o su sección ya no está disponible.');return;}
+   destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:s.id==null?'':String(s.id)};list=r;section=s;
+   url=document.getElementById('itUrl')?.value||'';
+  }
+  {
+   const ctx={destination,section,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null,showEditor};active=ctx;
    ctx.panel=window.ModernoProjectShopping?.present('capture',{
-    url,roomName:list.name||'Lista',hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
+    url,roomName:list?.name||'Lista',library:kind==='biblioteca',inContext,onCancel,
+    hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
     onCapture:entered=>capture(ctx,undefined,entered),onRead:()=>{if(!ctx.busy)read(ctx);},
     onAdd:revision=>save(ctx,revision),onDispose:()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);if(active===ctx)active=null;},
    });
-   if(!ctx.panel){active=null;toast('No se pudo abrir el importador en esta lista.');}
-   return;
+   if(ctx.panel)return true;
+   active=null;
+   if(kind==='lista'){toast('No se pudo abrir el importador en esta lista.');return false;}
   }
   const dialog=document.createElement('dialog');dialog.className='clipper-panel';dialog.setAttribute('aria-label','Importar producto desde una tienda');
   dialog.innerHTML=`<header><div><h2>Añadir producto desde URL <span class="clipper-ai-badge">✦ IA</span></h2><p>${kind==='biblioteca'?'Pega el enlace de la ficha del producto para importar sus datos. Podrás ajustarlos en la ficha.':'Pega el enlace de la ficha del producto. Podrás revisar sus datos y elegir la imagen de portada antes de añadirlo.'}</p></div><button type="button" class="btn btn-ghost" data-close aria-label="Cerrar importador">×</button></header>
    <label for="clip-url">Enlace del producto</label><div class="clipper-url"><input id="clip-url" type="url" value="${escape(url)}" placeholder="https://…"><button type="button" class="btn btn-dark" data-capture>Obtener datos</button></div>
    <p data-message role="status" aria-live="polite"></p><div data-result></div><footer><button type="button" class="btn btn-ghost" data-status>Consultar última captura</button><button type="button" class="btn btn-ghost" data-close>Volver</button></footer>`;
   document.body.appendChild(dialog);const ctx={dialog,destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null};active=ctx;
-  dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());dialog.addEventListener('close',()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);dialog.remove();if(active===ctx)active=null;});
+  dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());dialog.addEventListener('close',()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);dialog.remove();if(active===ctx)active=null;if(!ctx.savedId)onCancel?.();});
   dialog.querySelector('[data-capture]').onclick=()=>capture(ctx);dialog.querySelector('[data-status]').onclick=()=>{if(!ctx.busy)read(ctx);};
-  dialog.showModal();dialog.querySelector('input').focus();
+  dialog.showModal();dialog.querySelector('input').focus();return true;
  }
  async function capture(ctx,pending,entered){
   if(!valid(ctx)||ctx.busy)return;const raw=pending?.url||String(entered??ctx.dialog?.querySelector('#clip-url').value??'').trim();
   try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{message(ctx,'Pega una URL completa de producto.',true);return;}
-  const draft=ctx.panel&&!pending?draftFor(ctx.destination,getRoom().r):null;
+  if(ctx.destination.kind==='lista'&&!ctx.destination.sectionId){
+   if(!getRoom().r?.sections?.includes(ctx.section)){message(ctx,'La sección original ya no está disponible.',true);return;}
+   if(ctx.section.id==null||ctx.section.id==='')ctx.section.id=crypto.randomUUID();
+   ctx.destination.sectionId=String(ctx.section.id);persistSoon();
+  }
+  const draft=ctx.panel&&!pending&&ctx.destination.kind==='lista'?draftFor(ctx.destination,getRoom().r):null;
   const request=pending||{id:crypto.randomUUID(),url:raw,destination:draft?{...ctx.destination,draftRoom:draft}:ctx.destination},previousId=ctx.id,previousCache=localStorage.getItem(cacheKey());
   let queued=false;
   ctx.busy=true;loading(ctx,true);clearTimeout(ctx.poll);
@@ -169,7 +183,8 @@ const ProductClipper=(()=>{
    if(row.estado==='procesando'){processing=true;message(ctx,'Estamos leyendo el producto…');clearTimeout(ctx.poll);ctx.poll=setTimeout(()=>{if(valid(ctx))read(ctx)},2500);return;}
    if(row.estado==='error'){message(ctx,'La tienda no se pudo leer ('+(row.error_code||'error')+'). Puedes probar otra ficha o añadir el producto manualmente.',true);return;}
    if(row.estado==='absorbido'){ctx.savedId=row.item_id;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);return;}
-   show(ctx,row);if(ctx.destination?.kind!=='lista')await save(ctx);
+   const review=show(ctx,row);
+   if(ctx.destination?.kind==='biblioteca'){ctx.busy=false;await save(ctx,review);}
   }catch(e){message(ctx,e.message,true);}
   finally{if(ctx.panel){ctx.busy=processing;loading(ctx,processing);}}
  }
@@ -188,7 +203,7 @@ const ProductClipper=(()=>{
    ctx.panel.update({result:{id:ctx.id,name:String(fields.name?.value||''),category:cat,categories,unit:String(fields.unit?.value||'ud'),images,where,compatible,
     room:c.suggestions?.room||'',details,dimensions,variant:c.variant?.verified,description:fields.description?.value||'',domain:c.domain||'',capturedAt:c.capturedAt,
     tax:c.tax?.status==='included'?'Incluido, indicado por la tienda':c.tax?.status==='excluded'?'No incluido':'Sin confirmar'}});
-   return;
+   return {name:fields.name?.value||'',category:cat,unit:String(fields.unit?.value||'ud'),useSourcePrice:compatible,primaryImage:images[0]?.storagePath??null};
   }
   ctx.dialog.querySelector('[data-result]').innerHTML=`<p><strong>Destino:</strong> ${escape(where)}</p><fieldset class="clipper-images"><legend>Imágenes del producto <small>Selecciona la portada</small></legend><div class="clipper-gallery">${(c.images||[]).map((im,i)=>`<label><input type="radio" name="clip-primary" aria-label="Usar imagen ${i+1} como portada" value="${escape(im.storagePath)}" ${i===0?'checked':''}><img src="${escape(im.previewUrl)}" alt="" loading="lazy"><span class="clipper-image-caption"><span class="clipper-cover-selected">✓ Portada</span><span class="clipper-cover-choose">Elegir portada</span></span></label>`).join('')||'<p>No se encontraron imágenes descargables. Podrás añadirlas después.</p>'}</div></fieldset>
    <label for="clip-name">Nombre · obligatorio</label><input id="clip-name" value="${escape(fields.name?.value)}" maxlength="500" required>

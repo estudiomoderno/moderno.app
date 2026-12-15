@@ -47,7 +47,7 @@ function adaptBoard(source) {
   const update = (next: Record<string, BoardTask[]>) => setTicketsByColumn(previous =>
     Object.fromEntries(Object.entries(next).map(([id, items]) => [id, [...items, ...previous[id].filter(task => !matches(task))]])))
 `);
-  return `import { Input } from "@/components/ui/input"
+  return `import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { type BoardTask, type BoardView, normalize } from "@/moderno-screens"
 ` + translate(source
     .replace('useState, type ComponentProps', 'useEffect, useMemo, useState, type ComponentProps')
@@ -83,7 +83,10 @@ const FALLBACK_ASSIGNEE`)
     .replace('<EmptyColumn column={column} />','<EmptyColumn column={column} onAdd={() => onAdd?.(column.id)} />')
     .replace('columns: Record<string, SupportTicket[]>', 'columns: Record<string, BoardTask[]>')
     .replace('<BoardToolbar />', `<BoardToolbar expanded={filter} onFilter={() => { setFilter(!filter); setQuery("") }} onAdd={() => onNew("pend")} />
-      {filter && <Input aria-label="Buscar tareas" placeholder="Buscar tareas o proyectos…" value={query} onChange={event => setQuery(event.target.value)} />}`)
+      {filter && <InputGroup>
+        <InputGroupAddon><IconPlaceholder lucide="SearchIcon" aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" aria-label="Buscar tareas" placeholder="Buscar tareas o proyectos…" value={query} onChange={event => setQuery(event.target.value)} />
+      </InputGroup>}`)
     .replace('onValueChange={setTicketsByColumn}', `onValueChange={update}
         restoreOnCancel
         onValueCommit={(_, move) => {
@@ -244,12 +247,20 @@ const transforms = {
   'kanban-board-6/kanban-board.tsx': adaptBoard,
   'event-calendar-1/event-calendar-app.tsx': adaptCalendar,
   'event-calendar-1/calendars-menu.tsx': adaptCalendarsMenu,
-  'event-calendar-1/event-sheet.tsx': source => translate(source, {
+  'event-calendar-1/event-sheet.tsx': source => translate(source
+    .replace('  AlertDialogHeader,', '  AlertDialogHeader,\n  AlertDialogMedia,')
+    .replace('<SheetContent\n', '<SheetContent\n        data-reui-modal-open=""\n')
+    .replace('<AlertDialogContent>\n        <AlertDialogHeader>','<AlertDialogContent size="sm" data-reui-modal-open="">\n        <AlertDialogHeader>\n          <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive"><IconPlaceholder lucide="Trash2Icon" aria-hidden="true" /></AlertDialogMedia>')
+    .replace('<AlertDialogCancel>','<AlertDialogCancel variant="ghost">'), {
     '"Edit event"': '"Editar evento"', '"New event"': '"Nuevo evento"', '"Save"': '"Guardar"',
     '"Create event"': '"Crear evento"', '"Add title"': '"Título del evento"', '"Add a room or link"': '"Añade un lugar o enlace"',
     '"Add notes or an agenda"': '"Añade notas o la agenda"', '>Cancel<': '>Cancelar<',
+    '>Title<': '>Título<', '>Calendar<': '>Calendario<', '>Starts<': '>Inicio<', '>Ends<': '>Fin<',
+    '>From<': '>Desde<', '>To<': '>Hasta<', '>Location<': '>Ubicación<', '>Guests<': '>Invitados<',
+    '>Description<': '>Descripción<', '>Close<': '>Cerrar<', '"All day"': '"Todo el día"',
     '          Cancel\n': '          Cancelar\n', '              Edit\n': '              Editar\n',
     'Delete event?': '¿Eliminar evento?', '            Delete\n': '            Eliminar\n',
+    'This event will be removed from the calendar. This cannot be undone.': 'El evento se eliminará del calendario. Esta acción no se puede deshacer.',
     '                Delete\n': '                Eliminar\n', 'About all-day events': 'Sobre los eventos de día completo',
   }),
   'ai-chat-1/ai-chat.tsx': adaptChat,

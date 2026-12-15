@@ -315,7 +315,7 @@ try:
     expect(board.locator('[data-slot=kanban-item-handle]').filter(has_text='PR-9003').get_by_text('Sin responsable')).to_be_visible()
    expect(page.get_by_role('button',name='Todas las tareas',exact=True)).to_have_count(0)
    board.get_by_role('button',name='Filtros',exact=True).click()
-   filter_field=board.get_by_role('textbox',name='Buscar tareas')
+   filter_field=board.get_by_role('searchbox',name='Buscar tareas')
    filter_field.fill('no coincide')
    assert filter_field.evaluate("e=>getComputedStyle(e).boxShadow==='none'&&getComputedStyle(e).outlineStyle==='none'")
    expect(board.get_by_text('Tarea ficticia',exact=True)).to_have_count(0)

@@ -1,20 +1,51 @@
 /* Consulta de Gestoría. No utiliza formularios de edición ni escribe bloques. */
-var gestoriaStatusText='Solo lectura';
+var gestoriaStatusText='Solo lectura',gestoriaLoading=false,gestoriaFailed=false,gestoriaSurface=null,gestoriaRequest=0;
 function gestoriaStatus(message){
   if(message)gestoriaStatusText=message;
   const tag=document.getElementById('gestoria-read-status');
   if(tag)tag.textContent=gestoriaStatusText;
+  if(gestoriaSurface?.host.isConnected)gestoriaSurface.component?.update(gestoriaReadProps());
 }
 async function gestoriaLoad(){
-  const estudio=ESTUDIO_ID;
+  const estudio=ESTUDIO_ID,request=++gestoriaRequest;
+  gestoriaLoading=true;gestoriaFailed=false;
   gestoriaStatus('Solo lectura · Actualizando consulta…');
-  const {data,error}=await sb.rpc('gestoria_consultar',{p_estudio:ESTUDIO_ID});
-  if(_accessRole!=='gestoria'||ESTUDIO_ID!==estudio)return;
-  if(error||!data||data.readonly!==true){_gestoriaData=null;gestoriaStatus('Solo lectura · No se pudo actualizar');render();return;}
+  let response;
+  try { response=await sb.rpc('gestoria_consultar',{p_estudio:estudio}); } catch {}
+  if(_accessRole!=='gestoria'||ESTUDIO_ID!==estudio||request!==gestoriaRequest)return;
+  gestoriaLoading=false;
+  const {data,error}=response||{};
+  if(error||!data||data.readonly!==true){_gestoriaData=null;gestoriaFailed=true;gestoriaStatus('Solo lectura · No se pudo actualizar');render();return;}
   _gestoriaData=data;showLogin(false);render();
   gestoriaStatus('Solo lectura · Consulta actualizada');
 }
 function gestoriaFiles(e){return [e.file,...(Array.isArray(e.files)?e.files:[])].filter(f=>f&&typeof f==='object'&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''))&&(f.data||f.url));}
+function gestoriaReadProps(){
+  const data=_gestoriaData;
+  const files=(record,label)=>gestoriaFiles(record).map(file=>file.name||label);
+  return {
+    kind:'gestoria',status:gestoriaStatusText,loading:gestoriaLoading,failed:gestoriaFailed,
+    refresh:()=>{if(_accessRole==='gestoria')gestoriaLoad();},
+    download:(type,row,index)=>gestoriaPdf(row,index,type),summary:gestoriaInvoice,
+    tables:data?[
+      {key:'projects',label:'Proyectos',columns:['Proyecto','Cliente','Importe'],rows:(data.projects||[]).map((p,index)=>({index,values:[p.num+' '+p.name,p.client||'',fmt(p.total||0)]}))},
+      {key:'entries',label:'Contabilidad',columns:['Fecha','Concepto','Tipo','Importe','Estado'],rows:(data.entries||[]).map((e,index)=>({index,values:[e.date||'',e.concept||'',e.kind==='in'?'Ingreso':'Gasto',fmt(e.amount||0),e.status||''],files:files(e,'Descargar PDF')}))},
+      {key:'invoices',label:'Facturas',columns:['Factura','Fecha','Cliente','Total'],summary:true,rows:(data.invoices||[]).map((f,index)=>({index,values:[f.ref||f.num||'',f.date||'',typeof f.client==='string'?f.client:'',fmt(f.total||0)],files:files(f,'Descargar PDF original')}))},
+    ]:null,
+  };
+}
+function gestoriaRender(view){
+  gestoriaRelease();
+  view.innerHTML='<section data-gestoria-fallback>'+vGestoria()+'</section>';
+  const mount=globalThis.ModernoProfileComponent?.mountControlledSurfaces;if(!mount)return;
+  const fallback=view.firstElementChild,host=document.createElement('div');host.dataset.gestoriaHost='';host.hidden=true;view.prepend(host);
+  const recover=()=>{fallback.hidden=false;host.remove();};
+  try{
+    const component=mount(host,recover,()=>{if(host.isConnected){fallback.hidden=true;host.hidden=false;}});
+    gestoriaSurface={host,component};component.update(gestoriaReadProps());
+  }catch{recover();}
+}
+function gestoriaRelease(){gestoriaSurface?.component?.unmount();gestoriaSurface=null;}
 function vGestoria(){
   const E=ModernoDaily.escape,d=_gestoriaData;
   const status='<p id="gestoria-read-status" role="status">'+E(gestoriaStatusText)+'</p>';

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import {
-  EllipsisIcon, FolderIcon, GripVerticalIcon, ImageIcon, PackageIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon,
+  EllipsisIcon, FolderIcon, GripVerticalIcon, ImageIcon, LinkIcon, PackageIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon,
 } from "lucide-react"
 import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
@@ -28,7 +28,7 @@ type Props = {
   suppliers: string[]; currency: string; canAdd: boolean;
   onView: (view: View) => void; onQuery: (query: string) => void; onFilter: (filters: Filters) => void;
   onOpen: (key: string) => void; onAction: (key: string, action: "project" | "save") => void;
-  onAdd: () => void; onMore: () => void; onRetry: () => void;
+  onAdd: () => void; onCapture: () => void; onMore: () => void; onRetry: () => void;
   onCategoryAdd: (name: string) => boolean;
   onCategoryRename: (name: string) => void; onCategoryImage: (name: string, file: File) => void;
   onCategoryMove: (name: string, offset: number) => void;
@@ -136,7 +136,7 @@ function Categories({ categories, filters, canManage, container, onFilter, onCat
 
 export function ProductLibrary(props: Props) {
   const { view, query, filters, canAdd, loading, unavailable, products, count, onFilter, onQuery,
-    onView, loadImage, onOpen, onAction, onAdd, onMore, onRetry } = props
+    onView, loadImage, onOpen, onAction, onAdd, onCapture, onMore, onRetry } = props
   const [showCategories, setShowCategories] = useState(false)
   const [selected, setSelected] = useState("")
   const study = view === "study"
@@ -146,7 +146,10 @@ export function ProductLibrary(props: Props) {
   return <section aria-labelledby="product-library-heading" className="flex min-w-0 flex-col gap-4 font-sans">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 id="product-library-heading" className="text-foreground text-xl font-semibold tracking-tight">Productos</h1>
-      {study && canAdd && <Button type="button" onClick={onAdd}><PlusIcon aria-hidden="true" /> Añadir producto</Button>}
+      {study && canAdd && <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={onCapture}><LinkIcon aria-hidden="true"/>Capturar producto</Button>
+        <Button type="button" onClick={onAdd}><PlusIcon aria-hidden="true" /> Añadir producto</Button>
+      </div>}
     </header>
     <Tabs value={view} onValueChange={value => onView(value as View)} className="flex-col gap-4">
       <TabsList aria-label="Biblioteca de productos" className="self-start">

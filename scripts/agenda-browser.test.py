@@ -294,7 +294,7 @@ try:
             assert page.evaluate("fixtureAgendaRecords()===fixtureAgendaBaseline")
             page.evaluate("window.open=window.agendaOpenBackup")
             detail.get_by_role("button",name="Editar contacto",exact=True).click()
-            form = page.locator(".agenda-contact-editor")
+            form = page.get_by_role("dialog", name="Editar contacto", exact=True)
             expect(form.locator("#clName")).to_have_value("Ángela Estudio")
             form.locator("#clEmail").fill("cambio@example.invalid")
             form.get_by_role("button",name="Guardar cambios",exact=True).click()
@@ -308,12 +308,15 @@ try:
                     page.get_by_role("menuitem",name=label,exact=True).click()
 
                 frame.get_by_role("button",name="Nuevo contacto",exact=True).click()
+                form = page.get_by_role("dialog", name="Nuevo contacto", exact=True)
                 form.locator("#clName").fill("Contacto ficticio nuevo")
                 form.get_by_role("button",name="Añadir",exact=True).click()
                 expect(grid.get_by_role("button",name="Contacto ficticio nuevo",exact=True)).to_be_visible()
                 grid.get_by_role("button",name="Acciones de Contacto ficticio nuevo",exact=True).click()
                 page.get_by_role("menuitem",name="Eliminar contacto",exact=True).click()
-                page.get_by_role("button",name="Eliminar contacto",exact=True).click()
+                confirmation = page.get_by_role("alertdialog", name="Confirmar", exact=True)
+                expect(confirmation).to_contain_text("Contacto ficticio nuevo")
+                confirmation.get_by_role("button",name="Eliminar contacto",exact=True).click()
                 expect(grid.get_by_text("Contacto ficticio nuevo",exact=True)).to_have_count(0)
 
                 with page.expect_download() as download:
@@ -330,9 +333,10 @@ try:
                     ("contactos.vcf","text/vcard",b"BEGIN:VCARD\nVERSION:3.0\nFN:Contacto VCF\nEND:VCARD","Contacto VCF"),
                 ):
                     menu_action("Importar contactos")
-                    page.locator(".agenda-import-file input").set_input_files({"name":filename,"mimeType":mime,"buffer":content})
-                    expect(page.locator("#impPreview")).to_contain_text(label)
-                    page.locator("#impGo").click()
+                    importer = page.get_by_role("dialog", name="Importar contactos", exact=True)
+                    importer.get_by_label("Archivo de contactos", exact=True).set_input_files({"name":filename,"mimeType":mime,"buffer":content})
+                    expect(importer.get_by_role("region", name="Vista previa de contactos")).to_contain_text(label)
+                    importer.get_by_role("button", name="Importar 1", exact=True).click()
                     expect(grid.get_by_role("button",name=label,exact=True)).to_be_visible()
                 assert page.evaluate("state.clients.some(c=>c.name==='Contacto CSV'&&c.phone==='+351 220 000 001'&&c.nif==='PT100000000'&&c.country==='Portugal')")
 

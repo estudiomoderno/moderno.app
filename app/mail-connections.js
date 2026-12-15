@@ -13,15 +13,17 @@
   trash:{label:'Papelera',icon:'trash.svg'}
  };
  const emptyFolderCounts=()=>({inbox:0,sent:0,drafts:0,spam:0,trash:0});
+ const secureDescription='La cuenta se comprobará antes de guardarla. Los tokens y contraseñas se cifran en el servidor y no se guardan en este navegador.';
  const state={surface:'',provider:'',connections:[],activeConnectionId:'',messages:[],selectedMessageIds:[],openedMessage:null,messageLoading:false,composer:null,deletePrompt:null,downloadingAttachmentId:'',unreadCount:0,folderCounts:emptyFolderCounts(),activeFolder:'inbox',pageSize:10,pageIndex:0,pageTokens:[''],nextPageToken:'',mailboxTotal:0,mailboxLoaded:false,identity:'',loading:false,loaded:false,busy:false,error:''};
  let context=()=>({}),rerender=()=>{},notify=()=>{},confirmAction=(_m,_l,action)=>action(),deleteDialogUi=null,mailSettingsUi=null,mailSignatureUi=null,composerPortal=null,composerWidgets=[],renderToken=0,searchQuery='';
+ let mailWelcomeUi=null,mailSetupUi=null,setupFallback=false,restoreProvider='';
  const escape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const ctx=()=>context()||{};
  const identity=()=>{const c=ctx();return [c.studyId,c.userId,c.role].join('|');};
  const mark=provider=>{const data=providers[provider];return `<span class="mail-provider-mark mail-provider-mark--${data.kind}" aria-hidden="true"><img src="/brand/mail-icons/${data.file}?v=36706" width="24" height="24" alt=""></span>`;};
  function configure(options){context=options.context;const render=options.render;rerender=()=>{const token=++renderToken;cleanupMailSettings();render();queueMicrotask(()=>{if(token!==renderToken)return;syncComposerPortal();syncMailSettings();});};notify=options.toast;confirmAction=options.confirm||confirmAction;handleOAuthResult();if(!document.documentElement.dataset.mailSearchReady){document.documentElement.dataset.mailSearchReady='1';document.addEventListener('pointerdown',event=>{const target=event.target instanceof Element?event.target:null;if(!target?.closest('.mail-search-combobox'))closeSearch();if(state.composer?.activeMenu&&!target?.closest('.mail-composer-tool,.mail-composer-tool-panel')){state.composer.activeMenu='';rerender();}});}}
  function resetPagination(){state.pageIndex=0;state.pageTokens=[''];state.nextPageToken='';state.mailboxTotal=0;}
- function resetIfChanged(){const next=identity();if(state.identity===next)return;searchQuery='';cleanupDeleteDialog();cleanupMailSettings();cleanupMailSignature();cleanupComposerPortal();state.identity=next;state.connections=[];state.activeConnectionId='';state.messages=[];state.selectedMessageIds=[];state.openedMessage=null;state.messageLoading=false;state.composer=null;state.deletePrompt=null;state.downloadingAttachmentId='';state.unreadCount=0;state.folderCounts=emptyFolderCounts();state.activeFolder='inbox';resetPagination();state.mailboxLoaded=false;state.loaded=false;state.loading=false;state.error='';}
+ function resetIfChanged(){const next=identity();if(state.identity===next)return;searchQuery='';cleanupDeleteDialog();cleanupMailSettings();cleanupMailSignature();cleanupComposerPortal();cleanupMailConnection();state.identity=next;state.connections=[];state.activeConnectionId='';state.messages=[];state.selectedMessageIds=[];state.openedMessage=null;state.messageLoading=false;state.composer=null;state.deletePrompt=null;state.downloadingAttachmentId='';state.unreadCount=0;state.folderCounts=emptyFolderCounts();state.activeFolder='inbox';resetPagination();state.mailboxLoaded=false;state.loaded=false;state.loading=false;state.error='';}
  const connectedAccounts=()=>state.connections.filter(row=>row.status==='connected');
  function selectedConnection(){const rows=connectedAccounts();return rows.find(row=>row.id===state.activeConnectionId)||rows[0]||null;}
  async function invoke(body){
@@ -61,15 +63,66 @@
   }catch(error){state.error=error.message;state.loaded=true;state.mailboxLoaded=true;}finally{state.loading=false;rerender();}
  }
  function ensure(){resetIfChanged();if(!state.loaded&&!state.loading)queueMicrotask(()=>load());}
- function open(provider,surface){if(!providers[provider])return;state.provider=provider;state.surface=surface||'mail';state.error='';rerender();queueMicrotask(()=>document.querySelector('.mail-setup-back')?.focus());}
- function back(){state.provider='';state.error='';rerender();}
- function onNavigate(view){if(view!=='mail')searchQuery='';const leavingComposer=view!=='mail'&&!!state.composer,leavingSurface=(state.surface==='mail'&&view!=='mail')||(state.surface==='integrations'&&view!=='integraciones');if(leavingComposer||leavingSurface){cleanupDeleteDialog();cleanupMailSettings();cleanupMailSignature();cleanupComposerPortal();state.deletePrompt=null;state.composer=null;state.provider='';state.error='';}}
+ function open(provider,surface){if(!providers[provider])return;setupFallback=false;restoreProvider='';state.provider=provider;state.surface=surface||'mail';state.error='';rerender();queueMicrotask(()=>document.querySelector('.mail-setup-back')?.focus());}
+ function back(){restoreProvider=state.provider;state.provider='';state.error='';rerender();}
+ function onNavigate(view){if(view!=='mail'){searchQuery='';cleanupMailConnection();}const leavingComposer=view!=='mail'&&!!state.composer,leavingSurface=(state.surface==='mail'&&view!=='mail')||(state.surface==='integrations'&&view!=='integraciones');if(leavingComposer||leavingSurface){cleanupDeleteDialog();cleanupMailSettings();cleanupMailSignature();cleanupComposerPortal();state.deletePrompt=null;state.composer=null;state.provider='';state.error='';}}
  function setupFor(surface){return state.provider&&state.surface===surface?renderSetup(state.provider):'';}
- async function submit(event){
-  event.preventDefault();if(state.busy)return;const provider=state.provider,form=event.currentTarget;state.busy=true;state.error='';rerender();
+ function releaseMailPanel(entry){if(!entry)return;entry.component?.unmount();entry.host.remove();}
+ function cleanupMailConnection(){
+  const welcome=mailWelcomeUi,setup=mailSetupUi;mailWelcomeUi=null;mailSetupUi=null;
+  releaseMailPanel(welcome);releaseMailPanel(setup);
+ }
+ function syncMailWelcome(surface,profile){
+  const fallback=surface?.querySelector('[data-mail-connect-fallback]');
+  if(mailWelcomeUi?.fallback!==fallback){const previous=mailWelcomeUi;mailWelcomeUi=null;releaseMailPanel(previous);}
+  if(!fallback||mailWelcomeUi||!profile?.mountMailWelcome)return;
+  const host=document.createElement('div');host.className='mail-connect-reui';fallback.after(host);
+  const entry={host,fallback,component:null};mailWelcomeUi=entry;
+  const recover=()=>queueMicrotask(()=>{
+   if(mailWelcomeUi!==entry)return;
+   mailWelcomeUi=null;releaseMailPanel(entry);fallback.hidden=false;
+  });
+  const ready=()=>{
+   if(mailWelcomeUi!==entry||!host.isConnected)return;
+   fallback.hidden=true;
+   if(restoreProvider){host.shadowRoot.querySelector(`[data-mail-provider="${restoreProvider}"]`)?.focus();restoreProvider='';}
+  };
+  try{
+   entry.component=profile.mountMailWelcome(host,recover,ready);
+   entry.component.update({loading:!state.loaded,error:state.provider?'':state.error,onOpen:provider=>open(provider,'mail'),onRetry:()=>load(true)});
+  }catch{recover();}
+ }
+ function syncMailConnection(){
+  const surface=document.querySelector('[data-mail-connect-surface]'),profile=global.ModernoProfileComponent;
+  if(!surface){cleanupMailConnection();return;}
+  syncMailWelcome(surface,profile);
+  const provider=state.surface==='mail'&&state.provider,active=provider&&profile?.mountMailSetup&&!setupFallback;
+  if(mailSetupUi&&(!active||mailSetupUi.provider!==provider)){
+   const previous=mailSetupUi;mailSetupUi=null;releaseMailPanel(previous);
+  }
+  if(!active)return;
+  if(!mailSetupUi){
+   const host=document.createElement('div');host.className='mail-setup-reui';document.body.append(host);
+   const entry={host,provider,component:null};mailSetupUi=entry;
+   const recover=()=>queueMicrotask(()=>{
+    if(mailSetupUi!==entry)return;
+    mailSetupUi=null;releaseMailPanel(entry);setupFallback=true;rerender();
+   });
+   const ready=()=>requestAnimationFrame(()=>{
+    if(mailSetupUi===entry)host.shadowRoot.querySelector('[aria-label="Cerrar panel"]')?.focus();
+   });
+   try{entry.component=profile.mountMailSetup(host,recover,ready);}catch{recover();return;}
+  }
+  const {title,description}=providers[provider];
+  mailSetupUi.component.update({provider,title,description,secureDescription,error:state.error,busy:state.busy,onClose:back,onSubmit:submitForm});
+ }
+ function submit(event){event.preventDefault();return submitForm(event.currentTarget);}
+ async function submitForm(form){
+  if(state.busy||!providers[state.provider])return;
+  const provider=state.provider,formData=new FormData(form);state.busy=true;state.error='';rerender();
   try{
    if(provider==='gmail'){const data=await invoke({action:'gmail_begin'});location.assign(data.url);return;}
-   const formData=new FormData(form);const payload={action:'connect_password',provider,email:formData.get('email'),password:formData.get('password')};
+   const payload={action:'connect_password',provider,email:formData.get('email'),password:formData.get('password')};
    if(provider==='server')Object.assign(payload,{displayName:formData.get('displayName'),user:formData.get('user'),imapHost:formData.get('imapHost'),imapPort:Number(formData.get('imapPort')),imapSecurity:formData.get('imapSecurity'),smtpHost:formData.get('smtpHost'),smtpPort:Number(formData.get('smtpPort')),smtpSecurity:formData.get('smtpSecurity')});
    await invoke(payload);await load(true);state.provider='';notify('✓ Cuenta de correo conectada y comprobada');
   }catch(error){state.error=error.message;}finally{state.busy=false;rerender();}
@@ -196,7 +249,7 @@
  async function confirmDeleteDialog(){const prompt=state.deletePrompt,connection=selectedConnection();if(!prompt||!connection||state.loading)return;const ids=[...prompt.ids],plural=ids.length>1;cleanupDeleteDialog();state.deletePrompt=null;state.loading=true;state.error='';rerender();try{await invoke({action:'trash_messages',connectionId:connection.id,messageIds:ids,folder:prompt.folder});if(prompt.opened){state.openedMessage=null;state.composer=null;}await loadMailbox(connection);notify(plural?'Correos movidos a la papelera':'Correo movido a la papelera');}catch(error){state.error=error.message;}finally{state.loading=false;rerender();}}
  async function performDisconnect(id){const row=state.connections.find(item=>item.id===id);if(!row||state.busy)return;state.busy=true;rerender();try{await invoke({action:'disconnect',connectionId:id});await load(true);notify('Cuenta de correo desconectada');}catch(error){state.error=error.message;}finally{state.busy=false;rerender();}}
  function disconnect(id){const row=state.connections.find(item=>item.id===id);if(!row)return;confirmAction(`¿Desconectar ${row.email}? Moderno dejará de acceder a esta cuenta y eliminará sus credenciales guardadas.`,'Desconectar',()=>performDisconnect(id));}
- function setupNotice(){return `<div class="mail-setup-notice mail-setup-notice--secure" role="note"><strong>Conexión segura</strong><span>La cuenta se comprobará antes de guardarla. Los tokens y contraseñas se cifran en el servidor y no se guardan en este navegador.</span></div>`;}
+ function setupNotice(){return `<div class="mail-setup-notice mail-setup-notice--secure" role="note"><strong>Conexión segura</strong><span>${secureDescription}</span></div>`;}
  function renderSetup(provider){
   const data=providers[provider];let body='';
   if(provider==='gmail')body=`${setupNotice()}<div class="mail-google-permissions"><h3>Continuar con Google</h3><p>Se abrirá la autorización segura de Google. Moderno.app solicitará únicamente los permisos de Gmail necesarios.</p><ul><li>Leer y organizar mensajes</li><li>Enviar correo desde tu cuenta</li><li>Sincronizar remitentes y destinatarios</li></ul></div>`;
@@ -253,13 +306,14 @@
  function inboxView(){
   const folder=folders[state.activeFolder]||folders.inbox;
   const listBody=!state.mailboxLoaded?'<div class="mail-inbox-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>':state.messages.length?state.messages.map(messageRow).join(''):`<div class="mail-inbox-empty"><strong>No hay correos en ${escape(folder.label.toLowerCase())}</strong><span>Los mensajes de esta carpeta aparecerán aquí.</span></div>`,embeddedComposer=state.composer&&state.composer.mode!=='new',detail=!!state.openedMessage||!!embeddedComposer,toolbarStart=detail?`<button type="button" class="mail-reader-back" onclick="${embeddedComposer?'ModernoMail.closeComposer()':'ModernoMail.closeMessage()'}"><img src="/brand/mail-icons/back.svg?v=36706" width="18" height="18" alt="">Volver</button>`:searchBox(),deleteButton=!detail&&state.activeFolder!=='trash'&&state.selectedMessageIds.length?`<button type="button" class="mail-icon-button mail-delete-button" onclick="ModernoMail.trashSelected()" ${state.loading?'disabled':''} aria-label="Mover ${state.selectedMessageIds.length} correo${state.selectedMessageIds.length===1?'':'s'} a la papelera" title="Mover a la papelera"><img src="/brand/mail-icons/trash.svg?v=36711" width="18" height="18" alt=""></button>`:'';
-  return `<section class="mail-workspace" aria-label="Bandeja de ${escape(folder.label.toLowerCase())}"><aside class="mail-folders"><button type="button" class="mail-compose-button" onclick="ModernoMail.compose('new')"><span><img src="/brand/mail-icons/compose.svg?v=36711" width="18" height="18" alt="">Redactar</span>${arrowIcon}</button><nav aria-label="Carpetas de correo">${Object.keys(folders).map(folderButton).join('')}</nav>${accountSwitcher()}</aside><main class="mail-inbox-panel"><header class="mail-inbox-toolbar">${toolbarStart}<div class="mail-toolbar-actions">${deleteButton}${readerActions()}${detail?'':`<button type="button" class="mail-icon-button" onclick="ModernoMail.refreshInbox()" ${state.loading?'disabled':''} aria-label="Actualizar ${escape(folder.label.toLowerCase())}" title="Actualizar"><img src="/brand/mail-icons/refresh.svg?v=36711" width="18" height="18" alt=""></button>`}<span class="mail-settings-host" aria-label="Ajustes de la cuenta"></span></div></header><div class="mail-inbox-content${detail?' mail-inbox-content--reader':' mail-inbox-content--list'}">${!state.composer&&state.error?`<p class="mail-setup-error" role="alert">${escape(state.error)}</p>`:''}${embeddedComposer?messageComposer():state.openedMessage?messageReader():`<div class="mail-list-scroll"><div class="mail-message-list">${listBody}</div></div>${paginationControls()}`}${state.loading?loadingButton():''}</div></main></section>`;
+  return `<section class="mail-workspace" data-mail-connect-surface aria-label="Bandeja de ${escape(folder.label.toLowerCase())}"><aside class="mail-folders"><button type="button" class="mail-compose-button" onclick="ModernoMail.compose('new')"><span><img src="/brand/mail-icons/compose.svg?v=36711" width="18" height="18" alt="">Redactar</span>${arrowIcon}</button><nav aria-label="Carpetas de correo">${Object.keys(folders).map(folderButton).join('')}</nav>${accountSwitcher()}</aside><main class="mail-inbox-panel"><header class="mail-inbox-toolbar">${toolbarStart}<div class="mail-toolbar-actions">${deleteButton}${readerActions()}${detail?'':`<button type="button" class="mail-icon-button" onclick="ModernoMail.refreshInbox()" ${state.loading?'disabled':''} aria-label="Actualizar ${escape(folder.label.toLowerCase())}" title="Actualizar"><img src="/brand/mail-icons/refresh.svg?v=36711" width="18" height="18" alt=""></button>`}<span class="mail-settings-host" aria-label="Ajustes de la cuenta"></span></div></header><div class="mail-inbox-content${detail?' mail-inbox-content--reader':' mail-inbox-content--list'}">${!state.composer&&state.error?`<p class="mail-setup-error" role="alert">${escape(state.error)}</p>`:''}${embeddedComposer?messageComposer():state.openedMessage?messageReader():`<div class="mail-list-scroll"><div class="mail-message-list">${listBody}</div></div>${paginationControls()}`}${state.loading?loadingButton():''}</div></main></section>`;
  }
  function renderMail(){
-  ensure();if(state.provider&&state.surface==='mail')return renderSetup(state.provider);
+  ensure();queueMicrotask(syncMailConnection);
+  if(state.provider&&state.surface==='mail'&&(!global.ModernoProfileComponent?.mountMailSetup||setupFallback))return renderSetup(state.provider);
   if(connectedAccounts().length)return inboxView();
-  if(!state.loaded)return `<section class="mail-connect-page" aria-busy="true">${loadingButton('Cargando Mail…')}</section>`;
-  return `<section class="mail-connect-page" aria-labelledby="mail-connect-title"><div class="mail-connect-empty"><header class="mail-connect-header"><div class="mail-connect-media" aria-hidden="true"><svg width="200" height="120" viewBox="0 0 200 120" fill="none" xmlns="http://www.w3.org/2000/svg"><g class="mail-node-lines" stroke-width="1.5" stroke-dasharray="4 3"><line x1="100" y1="60" x2="44" y2="30"></line><line x1="100" y1="60" x2="44" y2="90"></line><line x1="100" y1="60" x2="156" y2="30"></line><line x1="100" y1="60" x2="156" y2="90"></line></g><circle cx="100" cy="60" r="18" class="mail-node-center" stroke-width="1.5"></circle><circle cx="100" cy="60" r="6" class="mail-node-center-ring"></circle><circle cx="100" cy="60" r="2.5" class="mail-node-center-dot"></circle>${[[44,30],[44,90],[156,30],[156,90]].map(([x,y])=>`<g class="mail-node-remote"><circle cx="${x}" cy="${y}" r="14" stroke-width="1.5"></circle><rect x="${x-7}" y="${y-4}" width="14" height="3" rx="1.5"></rect><rect x="${x-4}" y="${y+2}" width="8" height="2" rx="1"></rect></g>`).join('')}<circle cx="72" cy="40" r="2" class="mail-node-float-primary"></circle><circle cx="128" cy="80" r="2" class="mail-node-float-primary"></circle><circle cx="72" cy="80" r="1.5" class="mail-node-float-muted"></circle><circle cx="128" cy="40" r="1.5" class="mail-node-float-muted"></circle></svg></div><h2 id="mail-connect-title">Conecta tu correo</h2><p>Aún no hay ninguna cuenta conectada. Elige un servicio para comprobarlo y empezar a usarlo en Moderno.app.</p></header>${chooser()}${state.error?`<p class="mail-setup-error" role="alert">${escape(state.error)}</p>`:'<p class="mail-connect-note">Puedes conectar más de una cuenta y desconectarla cuando quieras.</p>'}</div></section>`;
+  const fallback=!state.loaded?loadingButton('Cargando Mail…'):`<div class="mail-connect-empty"><header class="mail-connect-header"><h2>Conecta tu correo</h2><p>Añade una cuenta para consultar y enviar correo desde Moderno.app.</p></header>${chooser()}${state.error&&!state.provider?`<p class="mail-setup-error" role="alert">${escape(state.error)}</p><button class="mail-connect-button" type="button" onclick="ModernoMail.load(true)">Volver a cargar</button>`:''}</div>`;
+  return `<section class="mail-connect-page" data-mail-connect-surface><div data-mail-connect-fallback>${fallback}</div></section>`;
  }
  function integrationCards(){ensure();return ['gmail','icloud'].map(provider=>{const data=providers[provider],rows=state.connections.filter(row=>row.provider===provider),row=rows[0];return `<article class="connection-card connection-card--mail"><div class="connection-card-provider">${mark(provider)}<div><h3>${data.name}</h3><p>${provider==='gmail'?'Consulta, organiza y envía correo con Google.':'Consulta y envía correo mediante tu cuenta de iCloud.'}</p></div></div>${row?`<span class="chip">Conectado · ${escape(row.email)}</span><div class="connection-card-actions"><button class="btn btn-ghost" onclick="ModernoMail.recheck('${escape(row.id)}')">Comprobar</button><button class="btn btn-ghost" onclick="ModernoMail.disconnect('${escape(row.id)}')">Desconectar</button></div>`:`<button class="btn btn-ghost" onclick="ModernoMail.open('${provider}','integrations')">Conectar</button>`}</article>`;}).join('');}
  global.ModernoMail={configure,load,open,back,onNavigate,submit,recheck,disconnect,refreshInbox,switchFolder,selectAccount,changePageSize,goPage,toggleMessage,openMessage,closeMessage,trashSelected,filterMessages,chooseSearch,searchKey,compose,updateComposerField,updateComposerBody,formatComposer,toggleComposerCopy,toggleComposerMenu,chooseComposerFiles,removeComposerAttachment,openComposerProjectPicker,closeComposerProjectPicker,selectComposerProject,attachComposerProjectFile,saveComposerTemplate,applyComposerTemplate,insertComposerEmoji,toggleComposerExpand,toggleComposerMinimize,closeComposer,sendComposer,printMessage,deleteOpenedMessage,downloadAttachment,openSettings,renderMail,setupFor,integrationCards,handleOAuthResult};

@@ -87,6 +87,26 @@ test('an older server can capture after saving the still-pending list with the e
  assert.deepEqual(f.requests[1].destination,{kind:'lista',projectId:'1',roomId:'2',sectionId:'3'});
  assert.equal(f.requests[0].id,f.requests[1].id);
 });
+test('capture persists an identifier only for the selected legacy section',async()=>{
+ const f=captureSetup({failures:0});
+ const room=f.state.projects[0].rooms[0];
+ const firstSection={name:'Sin elegir',items:[]}, selectedSection={name:'Elegida',items:[{id:'unchanged'}]};
+ room.sections=[firstSection,selectedSection];
+ f.ctx.section=selectedSection;
+ f.ctx.destination.sectionId='';
+ f.c.getRoom=()=>({r:room});
+ let localSaves=0;
+ f.c.persistSoon=()=>{localSaves++;};
+ f.c.cloudFlush=async()=>{f.c._cloudHash.proyectos=JSON.stringify(f.state.projects);};
+ await f.capture();
+ assert.equal(localSaves,1);
+ assert.equal(firstSection.id,undefined);
+ assert.equal(selectedSection.id,'request-1');
+ assert.equal(selectedSection.items[0].id,'unchanged');
+ assert.equal(f.requests.length,1);
+ assert.equal(f.requests[0].destination.sectionId,selectedSection.id);
+ assert.equal(f.requests[0].id,'request-2');
+});
 test('a quota rejection without a prior capture does not cache a nonexistent request',async()=>{
  const f=captureSetup();f.ctx.id=null;f.cache.clear();await f.capture();assert.equal(f.cache.size,0);assert.equal(f.ctx.id,null);assert.equal(f.ctx.busy,true);
 });
