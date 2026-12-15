@@ -40,11 +40,14 @@ export function PresentationIndex({ container, project, rows, onCreate, onAction
       <Button type="button" size="sm" onClick={onCreate}><PlusIcon aria-hidden="true" />Nueva presentación</Button>
     </header>
     {rows.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3">
-      {rows.map(row => <Card key={row.id} className="relative min-w-0" size="sm">
+      {rows.map(row => <Card key={row.id} className="min-w-0" size="sm" onClick={event => {
+        const target = event.target
+        if (target instanceof Element && event.currentTarget.contains(target) && !target.closest("button")) onAction("open", row.id)
+      }}>
         <CardHeader>
           <CardTitle className="min-w-0 truncate" title={row.name}>{row.name}</CardTitle>
           <CardDescription className="truncate" title={project}>{project}</CardDescription>
-          <CardAction className="relative z-10">
+          <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Opciones de ${row.name}`} />}>
                 <EllipsisIcon aria-hidden="true" />
@@ -63,7 +66,7 @@ export function PresentationIndex({ container, project, rows, onCreate, onAction
         <CardContent className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-muted-foreground">{row.pages} {row.pages === 1 ? "página" : "páginas"}</span>
           {row.visible && <Badge variant="secondary">En el portal</Badge>}
-          <Button type="button" size="sm" variant="outline" className="after:absolute after:inset-0" aria-label={`Abrir ${row.name}`} onClick={() => onAction("open", row.id)}>Abrir</Button>
+          <Button type="button" size="sm" variant="outline" aria-label={`Abrir ${row.name}`} onClick={() => onAction("open", row.id)}>Abrir</Button>
         </CardContent>
       </Card>)}
     </div> : <Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><FileTextIcon aria-hidden="true" /></EmptyMedia><EmptyTitle>Sin presentaciones</EmptyTitle></EmptyHeader></Empty>}

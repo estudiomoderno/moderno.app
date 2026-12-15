@@ -66,7 +66,7 @@ def exercise_presentations(page, width):
         creator.get_by_label('Nombre', exact=True).fill('Presentación auxiliar')
         creator.get_by_role('button', name='Cancelar', exact=True).click()
         assert page.evaluate('state.projects[0].pres.length===1')
-        index.get_by_role('button', name='Abrir Dossier ficticio', exact=True).click()
+        index.get_by_text('Dossier ficticio', exact=True).click()
     expect(page.locator('#presPage')).to_be_visible()
     toolbar = page if options.baseline else page.get_by_role('toolbar', name='Herramientas de presentación')
     if not options.baseline:
