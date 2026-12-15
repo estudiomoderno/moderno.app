@@ -19,7 +19,9 @@ body.project-studio-active.dark {
  --project-dock-active-ink:#c1cdff;
  --project-dock-shadow:0 2px 8px #00000040;
 }
-@media(max-width:520px),(pointer:coarse){body.project-studio-active{--project-dock-tile:clamp(28px,calc((100vw - 56px) / 9),44px)}}
+@media(max-width:520px),(pointer:coarse){
+ body.project-studio-active{--project-dock-tile:clamp(28px,calc((var(--shell-content-width,100vw) - 56px) / 9),44px)}
+}
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
 html body.project-studio-active #moderno-reui-shell .main:not(:has(.studio-panel-canvas)){padding-bottom:var(--project-dock-clearance)!important;scroll-padding-bottom:var(--project-dock-clearance)}

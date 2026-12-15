@@ -1,22 +1,21 @@
 "use client"
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Subscribe, type Column, type ColumnDef, type PaginationState, type RowPinningState, type RowSelectionState, type SortingState, useTable } from "@tanstack/react-table"
 import { ArrowUpRightIcon, DownloadIcon, EllipsisIcon, EyeIcon, FileTextIcon, FolderIcon, MessageCircleIcon, PencilIcon, PinIcon, PlusIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react"
 import { Button } from "./vendor/reui/button"
 import { Checkbox } from "./vendor/reui/checkbox"
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from "./vendor/reui/data-grid/data-grid"
 import { DataGridColumnHeader } from "./vendor/reui/data-grid/data-grid-column-header"
-import { DataGridScrollArea } from "./vendor/reui/data-grid/data-grid-scroll-area"
 import { DataGridTableRowPin, DataGridTableRowSelect } from "./vendor/reui/data-grid/data-grid-table"
-import { DataGridTableVirtual } from "./vendor/reui/data-grid/data-grid-table-virtual"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./vendor/reui/dropdown-menu"
-import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from "./vendor/reui/frame"
+import { Frame, FrameHeader, FramePanel, FrameTitle } from "./vendor/reui/frame"
 import { Separator } from "./vendor/reui/separator"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./vendor/reui/sheet"
 import type { FilterQuery } from "./vendor/reui/filters/filters-types"
 import { CalendarPortal } from "./calendar-ui/portal"
 import { AgendaSelectionBar, AgendaToolbar, ContactAvatar, ContactType, ContactValue, EMPTY_QUERY, matchAgendaRule, spanishType, TOOL_BUTTON, type AgendaRow } from "./agenda-grid-tools"
+import { AgendaContactFrame, AgendaInfiniteScroll } from "./licensed/agenda-grid/layout"
 
 type RelatedProject = { id: string; name: string; num: string; role: string }
 type ContactDetails = { fields: { label: string; value: string }[]; folder: string; projects: RelatedProject[] }
@@ -47,8 +46,6 @@ function FixedColumnHeader({column,title}: {column:Column<DataGridFeatures,Agend
   return <DataGridColumnHeader title={title} column={sortOnly} />
 }
 
-// The dense Frame, search toolbar, horizontal grid and right Sheet come from data-grid-base-2.
-// The c-data-grid-27 virtual table loads local, sorted contacts as the user scrolls.
 export function AgendaGrid({ rows, total, category, categories, search, multiWorkspace, initialPins, savePins, onFilter, onDetails, onAction, onExport, container }: {
   rows: AgendaRow[]; total: number; category: string; categories: string[]; search: string; multiWorkspace: boolean;
   initialPins:string[]; savePins:(pins:string[])=>void;
@@ -60,6 +57,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
 }) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [limit, setLimit] = useState(CONTACT_BATCH)
+  const [resetVersion, setResetVersion] = useState(0)
   const [rowSelection,setRowSelection]=useState<RowSelectionState>({})
   const [pinKeys,setPinKeys]=useState(initialPins)
   const [query,setQuery]=useState<FilterQuery>(EMPTY_QUERY)
@@ -67,50 +65,54 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLElement | null>(null)
   const tableBox = useRef<HTMLDivElement>(null)
+  const scrollContext = useRef<{left: number; column?: string} | null>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const pendingAction = useRef<(() => void) | null>(null)
   const row = selected && rows.find(item => item.id === selected.id)
   const details = row ? onDetails(row.id) : null
   const isPhone=useSyncExternalStore(subscribePhone,()=>window.matchMedia(PHONE).matches,()=>false)
   const filtered=useMemo(()=>rows.filter(item=>matchAgendaRule(item,query)??true),[rows,query])
-  // TanStack slices after filtering and sorting. The first slice grows in place,
-  // so every loaded record retains its ID and position in the result.
-  const pagination: PaginationState = {pageIndex: 0, pageSize: limit}
   const selectedIds=filtered.filter(item=>rowSelection[item.id]).map(item=>item.id)
   const pinRows=useMemo(()=>new Map(filtered.map(item=>[item.pinKey,item.id])),[filtered])
   const rowPinning:RowPinningState={top:pinKeys.map(key=>pinRows.get(key)).filter((id):id is string=>!!id),bottom:[]}
   const pinnedCount = rowPinning.top?.length ?? 0
+  // Keep the first slice sorted as it grows, with room for scrollable rows when
+  // pinned contacts would otherwise occupy the whole first batch.
+  const pagination: PaginationState = {pageIndex: 0, pageSize: limit + pinnedCount}
+  const loaded = Math.min(pagination.pageSize, filtered.length)
+  const fetchMore = useCallback(() => {
+    setLimit(current => current === limit ? Math.min(current + CONTACT_BATCH, filtered.length) : current)
+  }, [limit, filtered.length])
 
   useLayoutEffect(() => {
     setRowSelection({})
   }, [category, search, query])
 
   useLayoutEffect(() => {
-    setLimit(CONTACT_BATCH)
     const viewport = tableBox.current?.querySelector<HTMLElement>(GRID_VIEWPORT)
-    if (viewport) viewport.scrollTop = 0
-  }, [category, search, query, sorting])
+    if (viewport) {
+      const active = (container.getRootNode() as ShadowRoot).activeElement
+      const column = active?.closest<HTMLElement>('th[data-col-id]')
+      scrollContext.current = {
+        left: viewport.scrollLeft,
+        column: viewport.contains(column ?? null) ? column?.dataset.colId : undefined,
+      }
+    }
+    setLimit(CONTACT_BATCH)
+    setResetVersion(current => current + 1)
+  }, [category, search, query, sorting, container])
 
   useLayoutEffect(() => {
+    if (!resetVersion || !scrollContext.current) return
+    // Resetting the virtual list restarts loading at the top without moving the
+    // horizontal viewport or dropping focus after a keyboard sort.
     const viewport = tableBox.current?.querySelector<HTMLElement>(GRID_VIEWPORT)
-    if (!viewport || limit >= filtered.length) return
-    const loadMore = () => setLimit(current => current === limit ? Math.min(current + CONTACT_BATCH, filtered.length) : current)
-    const scroll = () => {
-      const remaining = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
-      if (viewport.scrollTop > 0 && remaining < CONTACT_ROW_HEIGHT * 6) loadMore()
-    }
-    // Very tall workspaces can fit a complete batch without a scrollbar.
-    const resize = new ResizeObserver(() => {
-      const visibleHeight = Math.min(viewport.clientHeight, window.innerHeight - Math.max(0, viewport.getBoundingClientRect().top))
-      if (visibleHeight >= limit * CONTACT_ROW_HEIGHT) loadMore()
-    })
-    viewport.addEventListener("scroll", scroll, {passive: true})
-    resize.observe(viewport)
-    return () => {
-      viewport.removeEventListener("scroll", scroll)
-      resize.disconnect()
-    }
-  }, [limit, filtered.length])
+    const {left, column} = scrollContext.current
+    scrollContext.current = null
+    if (!viewport) return
+    viewport.scrollLeft = left
+    if (column) viewport.querySelector<HTMLButtonElement>(`th[data-col-id="${CSS.escape(column)}"] button`)?.focus({preventScroll: true})
+  }, [resetVersion])
 
   function showContact(item: AgendaRow, origin?: HTMLElement) {
     trigger.current = origin || (container.getRootNode() as ShadowRoot).querySelector<HTMLButtonElement>(`[data-agenda-contact="${item.id}"]`)
@@ -236,18 +238,13 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
   return <CalendarPortal.Provider value={container}>
     <DataGrid table={table} recordCount={filtered.length} onRowClick={showContact}
       i18n={{labels:{selectRow:"Seleccionar contacto",pinRow:"Fijar contacto",unpinRow:"Desfijar contacto",sortAscending:"Ascendente",sortDescending:"Descendente"}}}
+      allRowsLoadedMessage="Todos los contactos cargados"
       emptyMessage={search||query.rules.length ? "Ningún contacto coincide con la búsqueda" : "No hay contactos en este tipo"}
       tableLayout={{dense:true,columnsResizable:true,columnsPinnable:true,cellBorder:true,headerSticky:true,rowsPinnable:true}}
       tableClassNames={{base:pinnedSurface,bodyRow:"group/row",rowPinned:"hover:bg-muted/40"}}>
-      <Frame dense variant="default" spacing="default" className="h-full min-h-0 w-full rounded-none [--frame-radius:0px]">
-        <FrameHeader className="shrink-0 flex-row items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-px">
-            <FrameTitle role="heading" aria-level={1}>Agenda</FrameTitle>
-            <FrameDescription className="flex h-4 min-w-0 items-center gap-2 text-xs tabular-nums">
-              {filtered.length!==total ? `${filtered.length} de ${countLabel(total)}` : countLabel(total)}
-            </FrameDescription>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 max-sm:gap-1.5">
+      <AgendaContactFrame
+        description={filtered.length!==total ? `${filtered.length} de ${countLabel(total)}` : countLabel(total)}
+        actions={<>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button type="button" variant="outline" className={TOOL_BUTTON} aria-label="Importar y exportar contactos" />}>
                 <DownloadIcon aria-hidden="true" /><span className="max-sm:sr-only">Importar y exportar</span>
@@ -262,23 +259,18 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
             <Button type="button" className={TOOL_BUTTON} onClick={() => onAction("create")} aria-label="Nuevo contacto">
               <PlusIcon aria-hidden="true" /><span className="max-sm:sr-only">Nuevo contacto</span>
             </Button>
-          </div>
-        </FrameHeader>
-
-        <FramePanel className="flex min-h-0 flex-1 flex-col p-0">
+        </>}>
           {selectedIds.length>0?
             <AgendaSelectionBar count={selectedIds.length} onExport={()=>onExport("csv",selectedIds)} onClear={clearSelection} />:
             <AgendaToolbar container={container} search={search} searchInput={searchInput} category={category} categories={categories} onFilter={onFilter}
               query={query} onQuery={setQuery}
               pinned={pinnedCount} onUnpin={()=>updatePins([])} />}
           <Separator className="h-px" />
-          <div ref={tableBox} className="agenda-table-viewport min-h-0 min-w-0 flex-1" data-agenda-loaded={Math.min(limit,filtered.length)}>
-            <DataGridScrollArea orientation="both" className="h-full">
-              <DataGridTableVirtual estimateSize={CONTACT_ROW_HEIGHT} />
-            </DataGridScrollArea>
+          <div ref={tableBox} className="agenda-table-viewport min-h-0 min-w-0 flex-1" data-agenda-loaded={loaded}>
+            <AgendaInfiniteScroll resetVersion={resetVersion} estimateSize={CONTACT_ROW_HEIGHT}
+              fetchMore={fetchMore} hasMore={loaded < filtered.length} />
           </div>
-        </FramePanel>
-      </Frame>
+      </AgendaContactFrame>
     </DataGrid>
 
     <Sheet open={open && !!details} onOpenChange={setOpen} onOpenChangeComplete={next => {

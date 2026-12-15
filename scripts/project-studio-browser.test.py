@@ -95,7 +95,8 @@ try:
     if r.request.url==origin+'/fixture-plan.png':r.fulfill(content_type='image/png',body=png);return
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   page.route('**/*',route);page.goto(origin,wait_until='networkidle')
+   page.wait_for_load_state('load');page.evaluate(setup)
    page.evaluate("()=>{const resolve=fileResolveForView;fileResolveForView=file=>['plan-one','plan-two'].includes(file.id)?Promise.resolve(location.origin+'/fixture-plan.png'):resolve(file);}")
    page.evaluate("""()=>{ESTUDIO_ID='fixture-study';state.projects[0].notes='Notas anteriores que deben conservarse';state.projects[0].obraPlanos=[];projTab('planos');}""")
    empty=page.locator('.studio-plans-empty [data-slot=empty]')
@@ -146,11 +147,12 @@ try:
       const card=element.getBoundingClientRect(), canvas=host.getBoundingClientRect();
       const start=element.closest('[data-plan-start]').getBoundingClientRect();
       const style=getComputedStyle(element);
+      const workspace=host.closest('.main').getBoundingClientRect();
       return host.classList.contains('dark')===dark && style.borderTopStyle==='dashed'
         && style.fontFamily.includes('Moderno ReUI Inter') && style.paddingBlock==='48px'
         && card.width<=448 && Math.abs(card.x+card.width/2-canvas.x-canvas.width/2)<2
         && Math.abs(start.y+start.height/2-canvas.y-canvas.height/2)<2
-        && Math.abs(canvas.bottom-innerHeight)<2;
+        && Math.abs(canvas.bottom-workspace.bottom)<2;
     }""",dark), (width,dark,empty.bounding_box(),page.locator('.studio-plans-empty').bounding_box())
    page.evaluate("document.body.classList.remove('dark')")
    windows=page.locator('#project-window-bar')

@@ -90,7 +90,7 @@ try {
 @import "shadcn/tailwind.css";
 @source ".";
 @source "../${workspace ? 'workspace-entry.tsx' : 'app-shell-workspace.tsx'}";
-${workspace ? '' : '@source "../office-breadcrumb.tsx";\n@source "../project-search-dialog.tsx";'}
+${workspace ? '' : '@source "../office-breadcrumb.tsx";\n@source "../project-search-dialog.tsx";\n@source "../../team-profile/vendor/reui/frame.tsx";\n@custom-variant style-nova (&:where(.style-nova *));'}
 ${primitiveSources}
 @custom-variant dark (&:where(body.dark, body.dark *));
 ${light}

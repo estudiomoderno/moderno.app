@@ -91,6 +91,12 @@ html body:not(.portalmode) #modalBox .agenda-contact-editor .phone-control.phone
 @media(prefers-reduced-motion:reduce){.contact-settings-menu,html body:not(.portalmode) #modalBox:has(>.agenda-import-sheet){animation:none}}
 .agenda-grid-host,.agenda-reui-host{display:block;min-width:0;width:100%}
 #view:has(>.agenda-grid-host),.agenda-grid-host,.agenda-reui-host{height:100%;min-height:0}
+[data-reui-workspace-frame] .agenda-reui-host{
+  --agenda-edge-width:0px;
+  --agenda-edge-radius:0px;
+  --agenda-panel-offset:0px;
+  --agenda-panel-shadow:none;
+}
 html body.reui-shell-live #moderno-reui-shell .main:has(>#view>.agenda-grid-host){padding:0!important;overflow:hidden}
 html body.secretary-corner-visible .agenda-grid-host{--agenda-bottom-clearance:calc(64px + env(safe-area-inset-bottom))}
 html body.dark #modalBox :is(.agenda-cascader>summary,.agenda-cascader-content,.agenda-address-results,.agenda-contact-id-control>#clPre,.agenda-import-file){background:var(--app-surface,var(--card));color:var(--ink);border-color:var(--ui-line)}

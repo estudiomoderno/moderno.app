@@ -92,12 +92,34 @@ def disjoint(a, b):
             or a['y'] + a['height'] <= b['y'] + 1 or b['y'] + b['height'] <= a['y'] + 1)
 
 
+def check_app_frame(page):
+    frame = page.locator('#moderno-reui-shell [data-reui-workspace-frame][data-slot=frame]')
+    expect(frame).to_be_visible()
+    geometry = frame.evaluate("""element=>{
+      const bounds=element.getBoundingClientRect();
+      const {top,right,bottom,left}=bounds;
+      const style=getComputedStyle(element);
+      const scroll=element.querySelector('[data-reui-workspace][data-slot=frame-panel] > .main');
+      const sidebar=document.querySelector('#moderno-reui-shell [data-slot=sidebar-container] [data-sidebar=sidebar]');
+      const borders=['Top','Right','Bottom','Left'].every(side=>
+        parseFloat(style['border'+side+'Width'])>0 && style['border'+side+'Color']!=='rgba(0, 0, 0, 0)');
+      const navigation=sidebar?.getBoundingClientRect();
+      const aligned=!navigation?.width || [top-navigation.top,bottom-navigation.bottom,innerWidth-right-navigation.left]
+        .every(delta=>Math.abs(delta)<1);
+      const valid=Boolean(scroll) && borders && aligned && parseFloat(style.borderTopLeftRadius)>0
+        && left>=0 && right<=innerWidth && top>=0 && bottom<=innerHeight;
+      return {valid, bounds:bounds.toJSON(), navigation:navigation?.toJSON(), borders, aligned};
+    }""")
+    assert geometry['valid'], geometry
+
+
 def check_geometry(page):
+    check_app_frame(page)
     bounds = dock(page).bounding_box()
     area = page.locator('[data-reui-workspace]').bounding_box()
     assert abs((area['x'] + area['width'] / 2) - (bounds['x'] + bounds['width'] / 2)) <= 1, (bounds, area)
     assert bounds['y'] + bounds['height'] <= page.viewport_size['height'] - 10
-    assert bounds['x'] >= area['x'] and bounds['x'] + bounds['width'] <= area['x'] + area['width']
+    assert bounds['x'] >= area['x'] and bounds['x'] + bounds['width'] <= area['x'] + area['width'], (bounds, area)
     for control in page.locator('#moderno-sync-feedback:visible, #moderno-secretario-corner button.fixed, .studio-layout [data-slot=button-group]:visible, .studio-plan-navigation [role=group]:visible').all():
         if control.is_visible():
             target = control.bounding_box()
@@ -128,7 +150,7 @@ def toggle_width(page, expanded):
     page.get_by_role('button', name=name, exact=True).click()
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width', '260px' if expanded else '64px')
     page.wait_for_function(
-        "width=>Math.abs(document.querySelector('[data-reui-workspace]').getBoundingClientRect().left-width)<1",
+        "width=>Math.abs(document.querySelector('[data-reui-workspace-frame]').getBoundingClientRect().left-width)<1",
         arg=260 if expanded else 64,
     )
 
@@ -169,6 +191,7 @@ try:
 
             page.route('**/*', route)
             page.goto(origin, wait_until='networkidle')
+            page.wait_for_load_state('load')
             page.evaluate(fixture)
             page.evaluate(records)
             page.evaluate("syncTag('ok', 'Estado de prueba')")
@@ -199,7 +222,12 @@ try:
                 page.evaluate("dark=>document.body.classList.toggle('dark',dark)", dark)
                 check_row(page)
                 check_geometry(page)
-                if width in (1440, 390):
+                page.wait_for_function("""()=>{
+                    const canvas=document.querySelector('.studio-plan-display .plan-sheet canvas');
+                    return canvas?.width===920 && canvas.height===620
+                      && canvas.getContext('2d').getImageData(130,200,1,1).data[0]===61;
+                }""")
+                if width in (1440, 768, 390):
                     if mobile:
                         tool(page, 'Planos').click()
                         expect(page.locator('.studio-plan-sidebar')).to_be_hidden()
@@ -240,11 +268,12 @@ try:
             page.evaluate('roomMenu(9001,8001)')
             expect(page.locator('.overlay.open')).to_be_visible()
             expect(page.locator('.studio-project-tools')).to_be_hidden()
+            check_app_frame(page)
             page.evaluate('closeModal()')
             expect(dock(page)).to_be_visible()
             expect(search).to_have_value('lámpara')
 
-            if width in (1440, 390):
+            if width in (1440, 768, 390):
                 page.evaluate('projectOpen(9002)')
                 expect(page.get_by_role('tab', name='PR-9002 Estudio Norte')).to_have_attribute('aria-selected', 'true')
                 expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
@@ -260,10 +289,16 @@ try:
                     expect(tool(page, name)).to_have_attribute('aria-selected', 'true')
                     expect(page.locator(target)).to_be_visible()
                     expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
+                    bounds = check_geometry(page)
                     if 'frame' in target:
-                        frame = page.locator(target)
-                        expect(frame).to_be_visible()
-                        assert disjoint(check_geometry(page), frame.bounding_box()), target
+                        assert disjoint(bounds, page.locator(target).bounding_box()), target
+                    if name == 'Tareas':
+                        page.locator(target).get_by_role('button', name='Tarea de prueba', exact=True).click()
+                        detail = page.get_by_role('dialog', name='Detalle de tarea', exact=True)
+                        expect(detail).to_be_visible()
+                        check_app_frame(page)
+                        detail.get_by_role('button', name='Cerrar detalle').click()
+                        expect(detail).to_have_count(0)
                 tool(page, 'Planos').click()
                 expect(tool(page, 'Planos')).to_have_attribute('aria-expanded', 'true')
                 expect(page.locator('.studio-plan-sidebar')).to_be_visible()

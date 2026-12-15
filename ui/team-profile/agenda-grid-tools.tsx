@@ -10,6 +10,7 @@ import type { FilterField, FilterNode, FilterQuery } from "./vendor/reui/filters
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./vendor/reui/input-group"
 import { Kbd } from "./vendor/reui/kbd"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./vendor/reui/select"
+import { agendaToolbarClass } from "./licensed/agenda-grid/layout"
 
 export type AgendaRow = {
   id: string; pinKey: string; avatar: string; num: string; name: string; fiscal: string; trade: string;
@@ -18,7 +19,6 @@ export type AgendaRow = {
 
 export const EMPTY_QUERY = createFilterQuery()
 export const TOOL_BUTTON = "max-sm:size-8 max-sm:p-0"
-const TOOLBAR = "flex shrink-0 flex-wrap items-center gap-2 px-(--frame-panel-header-px) py-(--frame-panel-header-py) max-sm:gap-1.5"
 export const spanishType = (value: string) => value === "Team" ? "Equipo" : value
 const normalize = (value: unknown) => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
 const contactTypes = ["Cliente","Proveedor","Contratista","Técnico","Team"]
@@ -116,7 +116,7 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
     document.addEventListener("keydown",keyboard)
     return ()=>document.removeEventListener("keydown",keyboard)
   },[searchInput])
-  return <div className={TOOLBAR} data-agenda-toolbar ref={toolbar}>
+  return <div className={agendaToolbarClass} data-agenda-toolbar ref={toolbar}>
     {!(expandSearch||search)&&<Button type="button" variant="outline" size="icon" className="sm:hidden" aria-label="Buscar contactos" onClick={focusSearch}><SearchIcon aria-hidden="true" /></Button>}
     <InputGroup className={cn("w-full sm:w-64",!expandSearch&&!search&&"max-sm:hidden")}
       onBlur={event=>{
@@ -155,7 +155,7 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
 }
 
 export function AgendaSelectionBar({count,onExport,onClear}: {count:number;onExport:()=>void;onClear:()=>void}) {
-  return <div role="region" aria-label="Contactos seleccionados" className={cn(TOOLBAR,"bg-muted/40 justify-between")}>
+  return <div role="region" aria-label="Contactos seleccionados" className={cn(agendaToolbarClass,"bg-muted/40 justify-between")}>
     <p className="flex h-5 min-w-0 items-center gap-2 text-sm font-medium tabular-nums" aria-live="polite">
       {count} {count===1?"contacto seleccionado":"contactos seleccionados"}
     </p>

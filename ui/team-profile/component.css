@@ -64,6 +64,7 @@
 @source "./licensed/invoice-section.tsx";
 @source "./agenda-grid.tsx";
 @source "./agenda-grid-tools.tsx";
+@source "./licensed/agenda-grid/*.tsx";
 @source "./vendor/reui/**/*.tsx";
 @source "./calendar-pattern.tsx";
 @custom-variant dark (&:is(.dark *));
@@ -295,6 +296,18 @@
 .agenda-table-viewport>div{height:100%;min-height:0}
 .agenda-table-viewport [data-slot=scroll-area-viewport]{overscroll-behavior:contain}
 .agenda-table-viewport [data-slot=scroll-area-content]{padding-block-end:var(--agenda-bottom-clearance,env(safe-area-inset-bottom))}
+[data-agenda-contact-frame]{
+  border-width:var(--agenda-edge-width,1px);
+  border-radius:var(--agenda-edge-radius,var(--frame-radius));
+}
+[data-agenda-contact-frame]>[data-agenda-contact-panel]{
+  border-inline-width:var(--agenda-edge-width,1px);
+  border-block-end-width:var(--agenda-edge-width,1px);
+  border-radius:var(--agenda-edge-radius,var(--frame-panel-radius));
+  margin-inline:var(--agenda-panel-offset,-1px);
+  margin-block-end:var(--agenda-panel-offset,-1px);
+  box-shadow:var(--agenda-panel-shadow,var(--shadow-xs));
+}
 :host(.agenda-reui-host)>.style-nova,:host(.agenda-reui-host)>.style-nova>div:first-child{height:100%;min-height:0}
 
 :host(.document-editor-host){container-type:inline-size}

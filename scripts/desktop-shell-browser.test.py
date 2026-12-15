@@ -14,20 +14,40 @@ def check_geist(locator,size,weight,line_height):
  }""")
  assert style==['"Geist Variable", sans-serif',size,weight,line_height,True],style
 
-def check_workspace_scroll(page,width):
+def check_workspace_scroll(page):
  geometry=page.locator('#moderno-reui-shell [data-reui-workspace] > .main').evaluate("""main=>{
   const view=main.querySelector('#view');
   const probe=document.createElement('span');
   probe.style.cssText='display:block;height:150vh';
   view.append(probe);
   main.scrollTop=100;
-  const result={right:main.getBoundingClientRect().right,padding:getComputedStyle(main).paddingInlineEnd,
+  const frame=main.closest('[data-reui-workspace-frame]').getBoundingClientRect();
+  const result={inside:main.getBoundingClientRect().right<=frame.right,
     commonScroll:main.scrollTop>0 && window.scrollY===0 && getComputedStyle(main).overflowY==='auto'};
   probe.remove();
   main.scrollTop=0;
   return result;
  }""")
- assert geometry=={'right':width,'padding':('26px' if width<=600 else '30px' if width<=810 else '16px'),'commonScroll':True},geometry
+ assert geometry=={'inside':True,'commonScroll':True},geometry
+
+def check_workspace_frame(page,width):
+ frame=page.locator('#moderno-reui-shell [data-reui-workspace-frame][data-slot="frame"]')
+ expect(frame).to_be_visible()
+ geometry=frame.evaluate("""element=>{
+  const box=element.getBoundingClientRect();
+  const sidebar=document.querySelector('#moderno-reui-shell [data-slot=sidebar-inner]');
+  const nav=sidebar?.getBoundingClientRect();
+  const style=getComputedStyle(element);
+  return {top:box.top,bottom:box.bottom,right:innerWidth-box.right,nav:nav?.height?{top:nav.top,bottom:nav.bottom,left:nav.left}:null,
+    borders:[style.borderTopWidth,style.borderRightWidth,style.borderBottomWidth,style.borderLeftWidth],
+    corners:[style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomRightRadius,style.borderBottomLeftRadius]};
+ }""")
+ assert all(float(value.removesuffix('px'))>0 for value in geometry['borders']+geometry['corners']),geometry
+ assert geometry['right']>0,geometry
+ if width>=768 and geometry['nav']:
+  nav=geometry['nav']
+  assert abs(geometry['top']-nav['top'])<=1 and abs(geometry['bottom']-nav['bottom'])<=1,geometry
+  assert abs(geometry['right']-nav['left'])<=1,geometry
 
 with socket.socket() as sock:
  sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -85,7 +105,8 @@ try:
    check_geist(welcome,'24px','600','32px')
    expect(page.get_by_text('Escribe un mensaje para el Secretario',exact=False)).to_have_count(0)
    assert page.url==origin+'/es/'
-   check_workspace_scroll(page,width)
+   check_workspace_frame(page,width)
+   check_workspace_scroll(page)
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    menu=drawer if width<768 else page.locator('#moderno-reui-shell [data-slot=sidebar][data-variant=floating]')
@@ -157,7 +178,8 @@ try:
     expand=menu.get_by_role('button',name='Desplegar menú lateral')
     expect(expand).to_be_focused()
     page.wait_for_function("document.querySelector('[data-slot=sidebar-gap]').getBoundingClientRect().width===64")
-    check_workspace_scroll(page,width)
+    check_workspace_frame(page,width)
+    check_workspace_scroll(page)
     expect(main.get_by_role('button',name='Tareas',exact=True)).to_be_visible()
     expect(profile).to_be_visible()
     main.get_by_role('button',name='Calendario',exact=True).click()
@@ -176,6 +198,7 @@ try:
     expect(menu.get_by_role('button',name='Comprimir menú lateral')).to_be_visible()
     expect(main.get_by_role('button',name='Calendario',exact=True)).to_have_attribute('aria-current','page')
     expect(page.locator('[data-workspace-screen=calendario] [data-slot=event-calendar]')).to_be_visible()
+    check_workspace_frame(page,width)
    else:
     trigger=page.get_by_role('button',name='Abrir menú')
     trigger.click()
@@ -312,6 +335,7 @@ try:
    menu.get_by_role('button',name='Secretario',exact=True).click()
    expect(chat.get_by_text('Mensaje ficticio de la sesión',exact=True).last).to_be_visible()
    page.evaluate("document.body.classList.add('dark')")
+   check_workspace_frame(page,width)
    assert page.locator('[data-slot=sidebar-inset]').evaluate('e=>getComputedStyle(e).backgroundColor')=='oklch(0.145 0 0)'
    if width<768:
     page.get_by_role('button',name='Abrir menú').click()
@@ -327,6 +351,7 @@ try:
     expect(trail).to_have_count(0)
     expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
     expect(page.locator('[data-office-view]')).to_have_count(0)
+    check_workspace_frame(page,width)
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    expect(header).to_have_count(0)
    assert page.evaluate("document.querySelector('.main')===originalMain && originalMain.parentElement.classList.contains('app')")

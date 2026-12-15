@@ -39,15 +39,14 @@ function adaptShell(source) {
     .replace(layout, `      <ShellContent workspace={workspace} projectMenu={projectMenu} />
 `);
   const content = between(layout, '          <div className="grid auto-rows-min', '        </div>\n      </SidebarInset>')
-    .replace('<div className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2">\n        </div>',
-      '<WorkspaceContent className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2" mount={workspace.mountContent} />')
+    .replace('<AppHeader />\n        <div className="flex flex-1 flex-col gap-4 py-2 pr-4 pl-2">\n        </div>',
+      '<WorkspaceFrame mount={workspace.mountContent} header={<AppHeader workspace={workspace} trigger={trigger} projectMenu={projectMenu} />} />')
     .replace('<AppSidebar />', `{projectMenu && workspace.projectTools
         ? <ProjectSidebar workspace={workspace} navigation={workspace.projectTools} run={run} onBack={() => workspace.navigate("proyectos")} mobileProps={mobileProps} />
         : <AppSidebar workspace={workspace} run={run} requestSearch={requestSearch} mobileProps={mobileProps} />}`)
-    .replace('<SidebarInset>', '<SidebarInset role="presentation" className="min-w-0">')
-    .replace('<AppHeader />', '<AppHeader workspace={workspace} trigger={trigger} projectMenu={projectMenu} />');
+    .replace('<SidebarInset>', '<SidebarInset role="presentation" className="style-nova min-w-0">');
   return `import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { WorkspaceContent, type Workspace } from "@/moderno-workspace"
+import { WorkspaceFrame, type Workspace } from "@/moderno-workspace"
 import { ProjectSearchDialog } from "@/moderno-project-search"
 import { ProjectSidebar } from "./c-sidebar-2"
 
@@ -166,7 +165,7 @@ function adaptProjectSidebar(source) {
     .replace('>ReUI Labs<', '>Volver a proyectos<')
     .replace(/            <span className="text-sidebar-foreground\/70 truncate text-xs">\n              Production\n            <\/span>\n/, '');
   const sidebar = source.slice(source.indexOf('      <Sidebar collapsible='), source.indexOf('      <SidebarInset className=')).trim()
-    .replace('className="absolute h-full"', 'className="absolute h-full" {...mobileProps}')
+    .replace('<Sidebar collapsible="icon" className="absolute h-full">', '<Sidebar collapsible="icon" variant="floating" className="absolute h-full" {...mobileProps}>')
     .replace('<BrandButton />', `<BrandButton onBack={onBack} />
           <SidebarTrigger aria-label="Cerrar menú" className="absolute end-2 top-2 md:hidden" />`)
     .replace('aria-label="Primary"', 'aria-label="Herramientas del proyecto"')

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { ProjectTools } from '../team-profile/project-tool-icons';
 import type { ProjectRow, ProjectSearchResultsProps } from '../team-profile/projects-overview';
+import { Frame, FramePanel } from '../team-profile/vendor/reui/frame';
 import type { OfficeCrumb } from './office-breadcrumb';
 export { projectToolIcons } from '../team-profile/project-tool-icons';
 export { OfficeBreadcrumb } from './office-breadcrumb';
@@ -88,10 +89,14 @@ export type Workspace = {
   mountContent: (container: HTMLDivElement) => () => void;
 };
 
-export function WorkspaceContent({ mount, className }: { mount: Workspace['mountContent']; className: string }) {
+export function WorkspaceFrame({ mount, header }: { mount: Workspace['mountContent']; header: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mount(host.current!), [mount]);
-  return <div ref={host} data-reui-workspace className={className} />;
+  // Basic Frame (@reui/c-frame-1) with the app header in its header slot.
+  return <Frame dense className="w-full flex-1 min-h-0" data-reui-workspace-frame>
+    {header}
+    <FramePanel ref={host} data-reui-workspace className="flex min-h-0 min-w-0 flex-1 flex-col border-0 p-0 pl-2 shadow-none" />
+  </Frame>;
 }
 
 export function Marks({ size }: { size: string }) {
