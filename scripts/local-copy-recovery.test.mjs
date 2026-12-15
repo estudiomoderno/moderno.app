@@ -57,3 +57,18 @@ test('hung expanded storage expires and Retry can save without waiting for the o
  f.c.state.note='new edit after timeout';await f.c.syncRetrySave();assert.equal(f.read('_saveErr'),false);assert.equal(JSON.parse(f.disk.get('app')).state.note,'new edit after timeout');
  release();await new Promise(r=>setImmediate(r));assert.equal(JSON.parse(f.disk.get('app')).state.note,'new edit after timeout');
 });
+
+test('a repeated request for the same large local copy shares its outstanding writer',async()=>{
+ const f=fixture({mode:'always-quota'});let release,writes=0;
+ const gate=new Promise(resolve=>{release=resolve;});
+ f.c.ModernoPendingArchive.writeCurrent=async(_storage,key,raw,_store,valid)=>{
+  writes++;await gate;if(!valid())return false;f.disk.set(key,raw);return true;
+ };
+ f.c.persistNow();await new Promise(resolve=>setImmediate(resolve));
+ const ongoing=f.read('_localWrite');
+ f.c.persistNow();
+ assert.equal(f.read('_localWrite'),ongoing);
+ release();await ongoing;
+ assert.equal(writes,1);assert.equal(f.read('_saveErr'),false);
+ assert.equal(JSON.parse(f.disk.get('app')).state.note,'latest');
+});

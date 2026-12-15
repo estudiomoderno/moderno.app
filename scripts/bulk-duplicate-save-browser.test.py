@@ -52,9 +52,9 @@ try:
     window.clearTimeout=token=>{if(token&&typeof token==='object'&&token.fn)token.cancelled=true;else realClear(token);};
    }""")
    html=(repo/'app/index.html').read_text();flush_source=html.split('async function cloudFlush(){',1)[1].split('function cloudSnapshotAll(){',1)[0]
-   dirty_source=html.split('function cloudDirty(){',1)[1].split('const _cloudCount=',1)[0]
+   dirty_source=html.split('function cloudDirty(knownChanged){',1)[1].split('const _cloudCount=',1)[0]
    page.evaluate("source=>{cloudFlush=new Function('sb','cloudReadBlock','return async function cloudFlush(){'+source)(fixtureClient,fixtureRead);}",flush_source)
-   page.evaluate("source=>{cloudDirty=new Function('sb','return function cloudDirty(){'+source)(fixtureClient);}",dirty_source)
+   page.evaluate("source=>{cloudDirty=new Function('sb','return function cloudDirty(knownChanged){'+source)(fixtureClient);}",dirty_source)
    # This fixture deliberately exercises compatibility with the legacy batch RPC.
    # The delta/metadata RPC path has its own isolated browser integration.
    page.evaluate('cloudReadSaveVersions=undefined;cloudSaveBatch=undefined')

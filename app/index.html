@@ -1242,8 +1242,8 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/private-files.js?v=36598"></script>
 <script src="/daily-work.js?v=36770"></script>
 <script src="/gestoria.js?v=2101"></script>
-<script src="/pending-archive.js?v=36758"></script>
-<script src="/save-efficiency.js?v=36599"></script>
+<script src="/pending-archive.js?v=2103"></script>
+<script src="/save-efficiency.js?v=2103"></script>
 <script src="/pending-recovery.js?v=36598"></script>
 <script src="/flow-recovery.js?v=331"></script>
 <script src="/router.js?v=2091"></script>
@@ -10446,7 +10446,7 @@ function draftSave(schedule=true){
 async function persistEditorCopy(){
   const owner=localCopyOwner();
   if(_localResumePending||_localResumeBypassed&&(!_cloudLoadedStudy||_accessLoading))throw Error('La copia local todavía no está disponible.');
-  clearTimeout(_saveT);
+  window.ModernoNotificationCenter?.rememberSaveContext?.();
   persistNow({ sync:false });
   if(_localWrite)await _localWrite;
   if(owner!==localCopyOwner())throw Error('La sesión ha cambiado.');
@@ -10794,7 +10794,6 @@ function saveDoc(){
     arr[i]=doc;
     state.entries.forEach(e=>{ if(e.link===d.editRef){ e.link=ref; e.concept="Factura "+ref+" · "+cli.name; e.amount=total; e.base=base; e.iva=iva; e.brand=d.brand; e.date=dateEs; e.due=d.due?d.due.split("-").reverse().join("/"):null; }
       else if(e.concept.includes("("+d.editRef+")")){ e.concept=e.concept.replace("("+d.editRef+")","("+ref+")"); } });
-    toast("✓ "+ref+" actualizada — contabilidad sincronizada");
   } else {
     if(isF) state.invCounter = Math.max(state.invCounter, d.num);
     else state.quoteCounter = Math.max(state.quoteCounter, d.num);
@@ -10805,11 +10804,10 @@ function saveDoc(){
       if(e){ e.status = e.status==="cobr" ? "cobr" : "env"; e.concept = e.concept + " ("+ref+")"; }
       toast("✓ "+ref+" guardada → pago marcado como Factura enviada");
     }
-    else if(isF){ state.entries.push({id:Date.now(),concept:"Factura "+ref+" · "+cli.name,brand:d.brand,kind:"in",amount:total,base:base,iva,status:"pend",date:dateEs,due:d.due?d.due.split("-").reverse().join("/"):null,link:ref,pid:d.projectId||null});
-      toast("✓ "+ref+" guardada → entrada Pendiente en Contabilidad"); }
-    else toast("✓ "+ref+" guardado");
+    else if(isF){ state.entries.push({id:Date.now(),concept:"Factura "+ref+" · "+cli.name,brand:d.brand,kind:"in",amount:total,base:base,iva,status:"pend",date:dateEs,due:d.due?d.due.split("-").reverse().join("/"):null,link:ref,pid:d.projectId||null}); }
   }
   if(state.draft&&state.draft._draftId){ state.borradores=(state.borradores||[]).filter(x=>x.id!==state.draft._draftId); }
+  globalThis.ModernoNotificationCenter?.rememberSaveContext?.({ref:(isF?"Factura ":"Presupuesto ")+ref});
   state.draft=null; if(!isF) state.qView=null; else state.fView=null; render();
   return doc;
 }
@@ -11723,7 +11721,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.100";
+const MODERNO_VER="v2.0.101";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -11886,26 +11884,29 @@ function fixBrands(){
 let _syncPhase='connecting', _syncDetail='', _syncConfirmed=false, _syncReview=false, _syncNotice='';
 function syncHasChanges(){return Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()));}
 function syncCopyKeys(){const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(LS_KEY+'_pendiente_'))keys.push(k);}}catch(e){}return keys;}
-function syncView(){
+function syncView(knownChanged){
   if(typeof _localWrite!=='undefined'&&_localWrite&&!_syncReview&&!_saveErr)return {mode:'saving',label:'Guardando',detail:'Conservando y verificando la copia local ampliada.'};
-  return ModernoDaily.saveStatus({editing:typeof document!=='undefined'&&!!document.querySelector('.overlay.open input:not([type="hidden"]), .overlay.open textarea, .overlay.open select, .overlay.open [contenteditable="true"]'),localFailure:typeof _saveErr!=='undefined'&&_saveErr,localDetail:typeof _saveErrDetail==='undefined'?'':_saveErrDetail,review:_syncReview,online:navigator.onLine,changed:syncHasChanges(),confirmed:_syncConfirmed,phase:_syncPhase,detail:_syncDetail});
+  const editing=typeof document!=='undefined'&&!!document.querySelector('.overlay.open input:not([type="hidden"]), .overlay.open textarea, .overlay.open select, .overlay.open [contenteditable="true"]');
+  const localFailure=typeof _saveErr!=='undefined'&&_saveErr,online=navigator.onLine;
+  const checkingChanges=!editing&&!localFailure&&!_syncReview&&(!online||!['saving','connecting','retry','pending'].includes(_syncPhase));
+  return ModernoDaily.saveStatus({editing,localFailure,localDetail:typeof _saveErrDetail==='undefined'?'':_saveErrDetail,review:_syncReview,online,changed:knownChanged??(checkingChanges&&syncHasChanges()),confirmed:_syncConfirmed,phase:_syncPhase,detail:_syncDetail});
 }
-function syncRefresh(){
+function syncRefresh(knownChanged){
   if(!state.sessionUser||state.view==='portalcli'||state.view==='portalobra')return;
   if(_accessRole==='gestoria'){gestoriaStatus();return;}
-  const view=syncView();
+  const view=syncView(knownChanged);
   const detail=document.querySelector('[data-sync-detail]');
   if(detail)detail.textContent=view.mode==='saving'||view.mode==='ok'?'':view.detail;
   window.ModernoNotificationCenter?.showSync(view);
 }
-function syncTag(mode,msg){
+function syncTag(mode,msg,knownChanged){
   if(_syncReview&&mode!=='err'&&mode!=='ok'){syncRefresh();return;}
   if(mode==='err'||mode==='retry')_syncNotice=msg||'Los cambios siguen pendientes. Reintenta el guardado.';
   if(mode==='err'){_syncReview=true;_syncPhase='pending';}
   else if(mode==='ok'){_syncConfirmed=true;_syncReview=false;_syncPhase='idle';_syncNotice='';}
   else if(mode==='retry'){_syncReview=false;_syncPhase='retry';}
   else {_syncPhase=mode==='saving'&&msg&&msg.startsWith('Conectando')?'connecting':mode;}
-  _syncDetail=msg||'';syncRefresh();
+  _syncDetail=msg||'';syncRefresh(knownChanged);
   if(typeof document!=='undefined'&&typeof Event!=='undefined')document.dispatchEvent(new Event('moderno:sync-state'));
 }
 function syncDownloadCurrent(){
@@ -11948,12 +11949,12 @@ async function fileUp(f){
   }
 }
 const LOCAL_SAVE_DEBOUNCE_MS=80,CLOUD_SAVE_DEBOUNCE_MS=120;
-function cloudDirty(){
+function cloudDirty(knownChanged){
   if(_accessLoading||_accessRole==='gestoria')return;
   if(!sb||!ESTUDIO_ID||_cloudApplying) return;
-  if(!syncHasChanges()){syncRefresh();return;}
+  if(!(knownChanged??syncHasChanges())){syncRefresh(false);return;}
   if(_syncPhase!=="saving"&&_syncPhase!=="connecting")_syncPhase="pending";
-  syncRefresh();
+  syncRefresh(true);
   try{ localStorage.setItem(LS_KEY+"_dirty","1"); }catch(e){}
   clearTimeout(_cloudT);
   _cloudT=setTimeout(cloudFlush,typeof _cloudRetryAfter==='undefined'?CLOUD_SAVE_DEBOUNCE_MS:Math.max(CLOUD_SAVE_DEBOUNCE_MS,_cloudRetryAfter-Date.now()));
@@ -12067,17 +12068,25 @@ async function cloudFlush(){
   if(typeof navigator!=='undefined'&&navigator.onLine===false){syncTag('pending','Sin conexión; tus cambios siguen pendientes.');return;}
   const conflicts=window._cloudConflicts||(window._cloudConflicts={});
   if(Object.keys(conflicts).length){syncTag('err','Hay cambios de dos personas que necesitan revisión. Abre el estado de guardado para resolverlos.');return;}
+  if(typeof _cloudT!=='undefined')clearTimeout(_cloudT);
+  clearTimeout(_cloudRetryT);
   _cloudBusy=true;
   const estudio=ESTUDIO_ID,role=_accessRole,plans=[],snapshots=[];
+  const attempt=typeof _accessAttempt==='undefined'?undefined:_accessAttempt;
+  const user=typeof state==='undefined'?undefined:state.sessionUser?.id;
+  const validSession=()=>ESTUDIO_ID===estudio&&_accessRole===role
+    &&(typeof _accessAttempt==='undefined'||_accessAttempt===attempt)
+    &&(typeof state==='undefined'||state.sessionUser?.id===user);
   const request=async(make,timeout=30000)=>{
     const controller=typeof AbortController==='function'?new AbortController():null;
     let timer;
     try{
+      if(!validSession())throw new Error('La sesión ha cambiado; se conservan los cambios pendientes');
       const response=await Promise.race([
         Promise.resolve().then(()=>make(controller?.signal)),
         new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new Error('El servidor tarda demasiado en responder. Los cambios siguen pendientes'));controller?.abort();},timeout);})
       ]);
-      if(ESTUDIO_ID!==estudio||_accessRole!==role)throw new Error('La sesión ha cambiado; se conservan los cambios pendientes');
+      if(!validSession())throw new Error('La sesión ha cambiado; se conservan los cambios pendientes');
       return response;
     }finally{clearTimeout(timer);}
   };
@@ -12098,38 +12107,66 @@ async function cloudFlush(){
     }
     if(snapshots.length)syncTag('saving');
     const versions=snapshots.length&&typeof cloudReadSaveVersions==='function'?await request(signal=>cloudReadSaveVersions(snapshots,signal)):null;
+    const knownVersions=new Map((versions||[]).map(row=>[row.bloque,row.updated_at]));
+    const needsCurrent=snapshots.filter(s=>s.base===undefined||!s.seen||knownVersions.get(s.b)!==s.seen).map(s=>s.b);
+    const currentRows=new Map();
+    if(needsCurrent.length===1){
+      const {data,error}=await request(signal=>cloudReadBlock(needsCurrent[0],signal));
+      if(error)throw error;
+      if(data)currentRows.set(needsCurrent[0],data);
+    }else if(needsCurrent.length>1){
+      const {data,error}=await request(signal=>cloudReadRows(needsCurrent,signal));
+      if(error)throw error;
+      for(const row of data){
+        if(!needsCurrent.includes(row.bloque)||currentRows.has(row.bloque))throw Error('Respuesta de bloques no válida');
+        currentRows.set(row.bloque,row);
+      }
+    }
     for(const s of snapshots){
-      const unchanged=versions&&s.base!==undefined&&s.seen&&versions.some(r=>r.bloque===s.b&&r.updated_at===s.seen);
-      const {data:cur,error}=unchanged?{data:{contenido:JSON.parse(s.base),updated_at:s.seen}}:await request(signal=>cloudReadBlock(s.b,signal));if(error)throw error;
-      if(cur&&s.base===undefined&&canon(cur.contenido)!==canon(s.value)&&!_cloudForce[s.b])throw Error('No se conoce la versión original; los cambios siguen pendientes');
+      const unchanged=s.base!==undefined&&s.seen&&knownVersions.get(s.b)===s.seen;
+      const remote=unchanged?null:currentRows.get(s.b);
+      const needsBase=s.base!==undefined&&(remote||unchanged);
+      const base=needsBase?JSON.parse(s.base):undefined;
+      const cur=unchanged?{contenido:base,updated_at:s.seen}:remote;
+      if(cur&&s.base===undefined&&canon(cur.contenido)!==s.valueHash&&!_cloudForce[s.b])throw Error('No se conoce la versión original; los cambios siguen pendientes');
       if(!cur&&s.seen&&!_cloudForce[s.b])throw Error('El bloque ya no está en la nube; los cambios siguen pendientes');
       let merged=s.value;
       if(cur&&s.base!==undefined){
-        try{if(s.b==='config')ModernoCatalog.validatePriceMerge(unchanged?cur.contenido:JSON.parse(s.base),s.value,cur.contenido);if(!unchanged)merged=ModernoSync.mergeSavedData(JSON.parse(s.base),s.value,cur.contenido);}
-        catch(e){if(String(e.message).startsWith('Conflicto:'))conflicts[s.b]={base:JSON.parse(s.base),local:s.value,remote:cur.contenido,version:cur.updated_at};throw e;}
+        try{if(s.b==='config')ModernoCatalog.validatePriceMerge(base,s.value,cur.contenido);if(!unchanged)merged=ModernoSync.mergeSavedData(base,s.value,cur.contenido);}
+        catch(e){if(String(e.message).startsWith('Conflicto:'))conflicts[s.b]={base,local:s.value,remote:cur.contenido,version:cur.updated_at};throw e;}
       }
-      plans.push({...s,merged,mergedHash:merged===s.value?s.valueHash:canon(merged),patchBase:cur?.contenido,version:cur?cur.updated_at:null});
+      const verified=!!(cur?.updated_at&&!unchanged&&merged===s.value&&canon(cur.contenido)===s.valueHash);
+      plans.push({...s,merged,mergedHash:merged===s.value?s.valueHash:canon(merged),patchBase:cur?.contenido,version:cur?cur.updated_at:null,verified});
     }
     if(plans.length){
-      if(ESTUDIO_ID!==estudio)throw Error('La sesión ha cambiado');
-      const {data:saved,error}=await request(signal=>{
+      if(!validSession())throw Error('La sesión ha cambiado');
+      // The response can be lost after a successful server write. An exact
+      // readback of the entire operation confirms it without writing twice.
+      const {data:saved,error}=plans.every(p=>p.verified)?{data:plans.map(p=>({bloque:p.b,updated_at:p.version}))}:await request(signal=>{
         if(typeof cloudSaveBatch==='function')return cloudSaveBatch(estudio,plans,signal);
         const query=sb.rpc('app_guardar_lote',{p_estudio:estudio,p_cambios:plans.map(p=>({bloque:p.b,contenido:p.merged,base:p.version}))});
         return signal&&typeof query.abortSignal==='function'?query.abortSignal(signal):query;
       },90000);
       if(error)throw error;
       if(!Array.isArray(saved)||plans.some(p=>!saved.some(s=>s.bloque===p.b&&s.updated_at)))throw Error('No se pudo confirmar la operación completa; se conservan los cambios');
-      if(ESTUDIO_ID!==estudio)return;
+      if(!validSession())return;
       for(const p of plans){
-        const currentHash=canon(CLOUD_BLOCKS[p.b].get()),current=JSON.parse(currentHash);
-        try{
-          const combined=p.mergedHash===p.valueHash?current:ModernoSync.mergeSavedData(p.value,current,p.merged);
-          // An acknowledgement with no new data must not invalidate open editors.
-          if(combined!==current&&canon(combined)!==currentHash){
-            _cloudApplying=true;try{CLOUD_BLOCKS[p.b].set(combined);}finally{_cloudApplying=false;}
+        let mergedHash=p.mergedHash;
+        // A simple acknowledgement leaves the live data and editor references intact.
+        if(p.mergedHash!==p.valueHash){
+          const currentHash=canon(CLOUD_BLOCKS[p.b].get()),current=JSON.parse(currentHash);
+          try{
+            const stillSubmitted=currentHash===p.valueHash;
+            const combined=stillSubmitted?p.merged:ModernoSync.mergeSavedData(p.value,current,p.merged);
+            if(stillSubmitted||combined!==current&&canon(combined)!==currentHash){
+              _cloudApplying=true;try{CLOUD_BLOCKS[p.b].set(combined);}finally{_cloudApplying=false;}
+            }
+          }catch(e){
+            conflicts[p.b]={base:p.value,local:current,remote:p.merged,version:saved.find(s=>s.bloque===p.b).updated_at};
+            mergedHash=p.valueHash;
           }
-          _cloudHash[p.b]=p.mergedHash;
-        }catch(e){conflicts[p.b]={base:p.value,local:current,remote:p.merged,version:saved.find(s=>s.bloque===p.b).updated_at};_cloudHash[p.b]=p.valueHash;}
+        }
+        _cloudHash[p.b]=mergedHash;
         _cloudSeen[p.b]=saved.find(s=>s.bloque===p.b).updated_at;_cloudCount[p.b]=blockCount(p.merged);delete _cloudForce[p.b];
         if(window._cloudGuardShown===p.b)window._cloudGuardShown=null;
         window._cloudDiag[p.b]={ok:true,at:new Date().toLocaleTimeString(),msg:''};
@@ -12138,10 +12175,10 @@ async function cloudFlush(){
     }
     if(typeof _cloudFailures!=='undefined'){_cloudFailures=0;_cloudRetryAfter=0;}
     if(Object.keys(conflicts).length){syncTag('err','Hay cambios de dos personas que necesitan revisión. Abre el estado de guardado para resolverlos.');return;}
-    if(Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()))){syncTag('pending');clearTimeout(_cloudRetryT);_cloudRetryT=setTimeout(cloudFlush,CLOUD_SAVE_DEBOUNCE_MS);}
-    else{localStorage.removeItem(LS_KEY+'_dirty');syncTag('ok');}
+    if(plans.length&&Object.keys(CLOUD_BLOCKS).some(b=>(_accessRole!=='colaborador'||['proyectos','compras','contactos','fases','agenda'].includes(b))&&_cloudHash[b]!==canon(CLOUD_BLOCKS[b].get()))){syncTag('pending',undefined,true);clearTimeout(_cloudRetryT);_cloudRetryT=setTimeout(cloudFlush,CLOUD_SAVE_DEBOUNCE_MS);}
+    else{localStorage.removeItem(LS_KEY+'_dirty');syncTag('ok',undefined,false);}
   }catch(e){
-    if(ESTUDIO_ID!==estudio||_accessRole!==role)return;
+    if(!validSession())return;
     const conflict=Object.keys(conflicts).length>0;
     syncTag(conflict?'err':'retry',conflict?'Hay cambios de dos personas que necesitan revisión. Abre el estado de guardado para resolverlos.':'No se pudo guardar la operación completa: '+(e.message||e)+' — se reintentará');
     console.warn('[sync]',e.message||e);
@@ -12149,7 +12186,7 @@ async function cloudFlush(){
   }finally{_cloudBusy=false;if(typeof CatalogUI!=='undefined')setTimeout(()=>CatalogUI.trySeed(),0);}
 }
 
-function cloudSnapshotAll(){ for(const b of Object.keys(CLOUD_BLOCKS)) _cloudHash[b]=JSON.stringify(CLOUD_BLOCKS[b].get() ?? null); }
+function cloudSnapshotAll(){ for(const b of Object.keys(CLOUD_BLOCKS)) _cloudHash[b]=canon(CLOUD_BLOCKS[b].get()); }
 function localHasData(){
   return state.projects.some(p=>!p.tpl) || state.clients.length>0 || state.library.length>0 ||
          state.entries.length>0 || state.invoices.length>0 || state.quotes.length>0 || state.onboarded===true;
@@ -12645,7 +12682,7 @@ function cloudStartBlank(){
 const LS_KEY="moderno_prod_v1";
 let _saveT=null, _lastSave=null, _saveErr=false, _saveErrDetail='', _localRepair=null, _localRepairAfter=0;
 let _verifiedLocalContent=null,_verifiedLocalReference=null;
-let _localWrite=null,_localRevision=0,_localResumePending=false,_localResumeFailed=false,_localResumeBypassed=false;
+let _localWrite=null,_localWriteContent=null,_localRevision=0,_localResumePending=false,_localResumeFailed=false,_localResumeBypassed=false;
 const searchTextKeys=['projQ','catQ','catSearch','libQ','lpQ','agQ','libPickQ','roomSearch','wsProjQ','wsQuery','financeSearch','accQ'];
 function clearSearchTexts(snapshot){
   for(const key of searchTextKeys)delete snapshot[key];
@@ -12685,22 +12722,40 @@ function repairLocalCopy(){
 function persistNow(options){
   const sync=options?.sync!==false;
   if(_localResumePending||_localResumeBypassed&&(!_cloudLoadedStudy||_accessLoading))return;
-  const revision=++_localRevision,owner=localCopyOwner(),started=Date.now();
-  let raw,content;
+  clearTimeout(_saveT);_saveT=null;
+  const owner=localCopyOwner(),started=Date.now();
+  let revision,raw,content,cloudChanged;
   try{
     const snapshot={...state};
     clearSearchTexts(snapshot);
     if(state.draft)snapshot.draftOnClose=draftEditing()&&draftDirty();
-    content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:localSnapshotSync()});
-    if(content===_verifiedLocalContent&&localStorage.getItem(LS_KEY)===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty();return;}
+    const recovery=localSnapshotSync();
+    if(recovery)cloudChanged=Object.keys(recovery.pending).length>0;
+    content=JSON.stringify({state:snapshot,BRAND,wsOrder,sync:recovery});
+    if(_localWriteContent?.revision===_localRevision&&_localWriteContent.owner===owner&&_localWriteContent.content===content){
+      if(sync)cloudDirty(cloudChanged);
+      return;
+    }
+    revision=++_localRevision;
+    let reference;
+    if(content===_verifiedLocalContent){
+      reference=localStorage.getItem(LS_KEY);
+      if(reference===_verifiedLocalReference){_saveErr=false;_saveErrDetail='';if(sync)cloudDirty(cloudChanged);return;}
+    }
     raw='{"v":1,"when":'+Date.now()+','+content.slice(1);
-    if(raw.length>524288||typeof ModernoPendingArchive.pointer==='function'&&ModernoPendingArchive.pointer(localStorage.getItem(LS_KEY))){const expanded=new Error('Usar almacenamiento ampliado');expanded.modernoExpanded=true;throw expanded;}
+    const storedInArchive=()=>{
+      if(typeof ModernoPendingArchive.pointer!=='function')return false;
+      if(reference===undefined)reference=localStorage.getItem(LS_KEY);
+      return !(reference===_verifiedLocalReference&&reference?.startsWith('{"v":1,"when":'))&&ModernoPendingArchive.pointer(reference);
+    };
+    if(raw.length>524288||storedInArchive()){const expanded=new Error('Usar almacenamiento ampliado');expanded.modernoExpanded=true;throw expanded;}
     localStorage.setItem(LS_KEY,raw);
     if(localStorage.getItem(LS_KEY)!==raw){const error=new Error();error.name='LocalCopyVerificationError';throw error;}
     _verifiedLocalContent=content;_verifiedLocalReference=raw;
     _lastSave=new Date(); _saveErr=false;_saveErrDetail='';
     if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,bytes:raw.length*2});
   }catch(e){
+    if(revision===undefined)revision=++_localRevision;
     const quota=e.modernoExpanded||localCopyFailure(e,raw);if(!e.modernoExpanded)_saveErr=true;
     if(quota&&raw){
       // Serialize writes: an older snapshot must never finish after a newer save.
@@ -12714,14 +12769,15 @@ function persistNow(options){
             new Promise((_,reject)=>{timer=setTimeout(()=>{active=false;const error=new Error('Copia local sin respuesta');error.name='LocalCopyTimeoutError';reject(error);},20000);})
           ]);
           if(!written)return;
-          if(valid()){_verifiedLocalContent=content;_verifiedLocalReference=localStorage.getItem(LS_KEY);_lastSave=new Date();_saveErr=false;_saveErrDetail='';if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,bytes:raw.length*2});if(sync)cloudDirty();}
+          if(valid()){_verifiedLocalContent=content;_verifiedLocalReference=localStorage.getItem(LS_KEY);_lastSave=new Date();_saveErr=false;_saveErrDetail='';if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,bytes:raw.length*2});}
         }catch(error){if(valid()){if(typeof efficiencyMetrics!=='undefined')efficiencyMetrics.record('local',{ms:Date.now()-started,ok:false});localCopyFailure(error,raw);_saveErr=true;repairLocalCopy();}}
         finally{active=false;clearTimeout(timer);try{syncRefresh();}catch(error){}}
       });
-      _localWrite=task;task.finally(()=>{if(_localWrite===task){_localWrite=null;try{syncRefresh();}catch(error){}}});
+      _localWriteContent={owner,content,revision};
+      _localWrite=task;task.finally(()=>{if(_localWrite===task){_localWrite=null;_localWriteContent=null;try{syncRefresh();}catch(error){}}});
     }
   }
-  if(sync)cloudDirty();   // la nube manda: se sincroniza aunque el navegador esté lleno
+  if(sync)cloudDirty(cloudChanged);   // la nube manda: se sincroniza aunque el navegador esté lleno
   if(_saveErr)syncRefresh();
 }
 async function syncRetrySave(){
@@ -12736,7 +12792,7 @@ async function syncRetrySave(){
 }
 /* v3.28: sombra en la barra fija de Contabilidad cuando queda pegada arriba */
 document.addEventListener("scroll", ev=>{ const el=document.getElementById("accSticky"); if(!el) return; const r=el.getBoundingClientRect(); const m=el.closest(".main"); const top=m?m.getBoundingClientRect().top:0; el.classList.toggle("stuck", r.top<=top+2); }, true);
-function persistSoon(){ clearTimeout(_saveT); _saveT=setTimeout(persistNow,LOCAL_SAVE_DEBOUNCE_MS); gcalSchedule(); try{syncRefresh();}catch(e){} }
+function persistSoon(){ clearTimeout(_saveT); _saveT=setTimeout(persistNow,LOCAL_SAVE_DEBOUNCE_MS); gcalSchedule(); }
 /* ============ ARRANQUE VACÍO (producción): sin datos de demostración ============ */
 (function(){
   state.projects = state.projects.filter(p=>p.tpl);   // solo las plantillas internas de proyecto
@@ -14162,6 +14218,6 @@ shoppingRoomAddEnhance();
 <script src="/rayon-plans.js?v=2087"></script>
 <script src="/project-studio.js?v=2101"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
-<script src="/notification-center.js?v=2087"></script>
+<script src="/notification-center.js?v=2103"></script>
 </body>
 </html>

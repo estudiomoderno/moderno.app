@@ -35,15 +35,15 @@ html=(repo/'app/index.html').read_text()
 read_source=html[html.index('async function cloudReadRows('):html.index('function cloudPrepareFilteredCache(')]
 load_source=html.split('async function cloudLoad(){',1)[1].split('function _dataUrlBlob(',1)[0]
 flush_source=html.split('async function cloudFlush(){',1)[1].split('function cloudSnapshotAll(){',1)[0]
-dirty_source=html.split('function cloudDirty(){',1)[1].split('const _cloudCount=',1)[0]
+dirty_source=html.split('function cloudDirty(knownChanged){',1)[1].split('const _cloudCount=',1)[0]
 
 def wire(page):
  page.expose_function('fixtureRPC',rpc)
  page.evaluate("""sources=>{
   window.fixtureClient={auth:{getUser:async()=>({data:{user:{id:'fixture',email:'persona@example.invalid',user_metadata:{full_name:'Persona ficticia'},app_metadata:{provider:'email'}}}})},rpc:(name,params)=>fixtureRPC(name,params)};
   window.fixtureRead=new Function('sb',sources.read+';return {rows:cloudReadRows,block:cloudReadBlock};')(fixtureClient);
-  cloudFlush=new Function('sb','cloudReadBlock','return async function cloudFlush(){'+sources.flush)(fixtureClient,fixtureRead.block);
-  cloudDirty=new Function('sb','return function cloudDirty(){'+sources.dirty)(fixtureClient);
+  cloudFlush=new Function('sb','cloudReadBlock','cloudReadRows','cloudReadSaveVersions','cloudSaveBatch','return async function cloudFlush(){'+sources.flush)(fixtureClient,fixtureRead.block,fixtureRead.rows,undefined,undefined);
+  cloudDirty=new Function('sb','return function cloudDirty(knownChanged){'+sources.dirty)(fixtureClient);
   window.fixtureLoad=new Function('sb','cloudReadRows','return async function cloudLoad(){'+sources.load)(fixtureClient,fixtureRead.rows);
  }""",{'read':read_source,'load':load_source,'flush':flush_source,'dirty':dirty_source})
 
