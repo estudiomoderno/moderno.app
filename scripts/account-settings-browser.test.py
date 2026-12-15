@@ -334,10 +334,14 @@ try:
             expect(cards).to_have_count(3)
             search.fill('')
             expect(cards).to_have_count(18)
+            frame = page.locator('#moderno-reui-shell [data-reui-workspace-frame]')
+            expect(frame).to_be_visible()
+            frame_before_detail = frame.bounding_box()
             gmail.get_by_role('button', name='Configurar · Gmail').click()
             sheet = center.get_by_role('dialog', name='Gmail')
             account_picker = sheet.get_by_role('combobox', name='Cuenta o servicio')
             expect(account_picker).to_have_text('buzon-ficticio@example.invalid')
+            assert frame.bounding_box() == frame_before_detail
             capture(page, 'panel-gmail', width)
             account_picker.click()
             center.get_by_role('option', name='buzon-alterno@example.invalid').click()
@@ -416,8 +420,10 @@ try:
 
             settings.get_by_role('button', name='Claro').click()
             measurements = []
+            frame_before_navigation = frame.bounding_box()
             for key, title in PAGES:
                 section = open_settings(page, origin, key, title)
+                assert frame.bounding_box() == frame_before_navigation, key
                 if key == 'equipo':
                     expect(section.get_by_text('Mateo Prueba', exact=True)).to_be_visible()
                 measure = alignment(section)

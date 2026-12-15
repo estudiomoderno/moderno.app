@@ -4,6 +4,7 @@ import csv
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -60,23 +61,32 @@ GRID_LAYOUT = """element=>{
     const table=viewport.querySelector('table');
     const header=table.tHead.getBoundingClientRect();
     const workspace=main.getBoundingClientRect(),box=viewport.getBoundingClientRect();
+    const shell=root.host.closest('[data-reui-workspace-frame]');
+    const outer=shell.getBoundingClientRect(),style=getComputedStyle(shell);
+    const sidebar=document.querySelector('#moderno-reui-shell [data-slot=sidebar-container] [data-sidebar=sidebar]')?.getBoundingClientRect();
     return { height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
       xOverflow:viewport.scrollWidth>viewport.clientWidth+1, headerTop:header.top,
       bottomGap:workspace.bottom-box.bottom, rightGap:workspace.right-box.right,
       leftGap:box.left-workspace.left, bottom:box.bottom, mainOverflow:main.scrollHeight-main.clientHeight,
+      outerTop:outer.top,outerRight:innerWidth-outer.right,outerBottom:innerHeight-outer.bottom,
+      outerBorder:style.borderRightWidth,innerBorder:getComputedStyle(element).borderRightWidth,
+      sidebarGaps:sidebar?.width ? [sidebar.top-outer.top,sidebar.bottom-outer.bottom,sidebar.left-(innerWidth-outer.right)] : [],
       mainScroll:main.scrollTop, scrollbarCount:element.querySelectorAll('[data-orientation=vertical][data-slot=data-grid-scrollbar]').length };
 }"""
 
-def check_agenda_layout(frame):
+def check_agenda_layout(frame, overflowing=True):
     layout = frame.evaluate(GRID_LAYOUT)
     assert all(abs(layout[edge]) <= 2 for edge in ("bottomGap","rightGap","leftGap")), layout
     assert layout["mainOverflow"] <= 1 and layout["mainScroll"] == 0, layout
     assert layout["scrollbarCount"] <= 1, layout
-    assert layout["scrollHeight"] > layout["height"], layout
+    assert (layout["scrollHeight"] > layout["height"]) == overflowing, layout
+    assert layout["outerBorder"] == "1px" and layout["innerBorder"] == "0px", layout
+    assert all(abs(layout[edge] - 8) <= 1 for edge in ("outerTop","outerRight","outerBottom")), layout
+    assert all(abs(gap) <= 1 for gap in layout["sidebarGaps"]), layout
     return layout
 
 
-def read_contact_window(viewport, loaded, expected_total):
+def read_contact_window(viewport, loaded, expected_total, minimum_batches):
     seen = {}
     counts = set()
     scroll_handle = viewport.element_handle()
@@ -100,7 +110,7 @@ def read_contact_window(viewport, loaded, expected_total):
                 (current===total && node.scrollHeight-node.clientHeight-node.scrollTop<=1);
         }""",arg={"node":scroll_handle,"previous":pairs[-1][0] if pairs else None,
                  "batch":current_count,"total":expected_total},polling=50,timeout=5000)
-    assert len(counts) >= 4, counts
+    assert len(counts) >= minimum_batches, counts
     assert len(seen) == expected_total, (len(seen),expected_total)
     return set(seen.values())
 
@@ -130,7 +140,9 @@ try:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=shutil.which("chromium"), headless=True, args=["--no-sandbox"])
         for width in (1440, 820, 390):
-            page = browser.new_page(viewport={"width":width,"height":900}, reduced_motion="reduce", service_workers="block")
+            options = playwright.devices["iPad Pro 11"].copy() if width == 820 else {}
+            options.update(viewport={"width":width,"height":900}, reduced_motion="reduce", service_workers="block")
+            page = browser.new_page(**options)
             page.set_default_timeout(9000)
             writes = []
             errors = []
@@ -175,6 +187,7 @@ try:
             expect(frame.get_by_label("Columnas visibles",exact=True)).to_have_count(0)
             expect(grid.get_by_text("Solo en el otro espacio",exact=True)).to_have_count(0)
             expect(grid.get_by_text("Ángela Estudio",exact=True)).to_be_visible()
+            check_agenda_layout(frame, overflowing=False)
             light = frame.evaluate("element=>getComputedStyle(element).backgroundColor")
             page.evaluate("document.body.classList.add('dark')")
             assert frame.evaluate("element=>getComputedStyle(element).backgroundColor") != light
@@ -332,39 +345,55 @@ try:
             loaded = frame.locator("[data-agenda-loaded]")
             row_list = grid.locator("tbody tr[data-row-id]")
             total = page.evaluate("agendaContactList().shown.length")
+            # The virtual grid can prefetch the next lot after a narrow mobile viewport reflows.
+            initial_batch = re.compile(r"^(40|80)$") if width < 640 else "40"
             expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_count(0)
             expect(frame.get_by_role("button",name="Página siguiente",exact=True)).to_have_count(0)
             expect(frame.locator("[data-slot=frame-panel-description]")).to_contain_text(f"{total} contactos")
-            expect(loaded).to_have_attribute("data-agenda-loaded","40")
+            expect(loaded).to_have_attribute("data-agenda-loaded",initial_batch)
             assert row_list.count() < 40
             full = check_agenda_layout(frame)
             if captures and width in (1440,820):
                 expect(page.locator("[data-sonner-toast]")).to_have_count(0, timeout=10000)
-                page.screenshot(path=captures/f"agenda-{width}.png", animations="disabled")
+                page.screenshot(path=captures/f"agenda-{width}.png", animations="disabled", scale="css")
+                page.evaluate("document.body.classList.add('dark')")
+                check_agenda_layout(frame)
+                page.screenshot(path=captures/f"agenda-oscura-{width}.png", animations="disabled", scale="css")
+                page.evaluate("document.body.classList.remove('dark')")
             page.set_viewport_size({"width":width,"height":620})
             short = check_agenda_layout(frame)
             assert short["height"] < full["height"] and short["bottom"] < full["bottom"]
             assert short["xOverflow"] == (width < 1440), short
             page.set_viewport_size({"width":width,"height":900})
 
-            if width==1440:
+            if width>=820:
                 page.get_by_role("button",name="Comprimir menú lateral",exact=True).click()
                 expect(page.get_by_role("button",name="Desplegar menú lateral",exact=True)).to_be_visible()
                 check_agenda_layout(frame)
+                if captures:
+                    page.screenshot(path=captures/f"agenda-plegada-{width}.png", animations="disabled", scale="css")
                 page.get_by_role("button",name="Desplegar menú lateral",exact=True).click()
+            if width==1440:
                 angela.get_by_role("checkbox").check()
 
             expected_names = set(page.evaluate("agendaContactList().shown.map(contact=>contact.name)"))
             start_header = check_agenda_layout(frame)["headerTop"]
-            assert read_contact_window(viewport,loaded,total) == expected_names
+            assert read_contact_window(viewport,loaded,total,3 if width < 640 else 4) == expected_names
             expect(loaded).to_have_attribute("data-agenda-loaded",str(total))
             assert row_list.count() < total
             assert abs(check_agenda_layout(frame)["headerTop"]-start_header) <= 2
             last_name = "AAA Contacto del último lote"
             last_contact = grid.get_by_role("row").filter(has_text=last_name)
             expect(last_contact).to_be_visible()
+            viewport.evaluate("element=>element.scrollLeft=element.scrollWidth")
+            last_action = last_contact.get_by_role("button",name=f"Acciones de {last_name}")
+            last_action.click()
+            expect(page.get_by_role("menuitem",name="Ver ficha",exact=True)).to_be_visible()
+            page.get_by_role("menuitem",name="Ver ficha",exact=True).press("Escape")
+            expect(last_action).to_be_focused()
+            check_agenda_layout(frame)
             if captures and width in (1440,820):
-                page.screenshot(path=captures/f"agenda-ultimo-lote-{width}.png", animations="disabled")
+                page.screenshot(path=captures/f"agenda-ultimo-lote-{width}.png", animations="disabled", scale="css")
 
             if width==1440:
                 last_contact.get_by_role("checkbox").check()
@@ -395,8 +424,14 @@ try:
             expect(loaded).to_have_attribute("data-agenda-loaded","1")
             expect(last_contact).to_be_visible()
             assert viewport.evaluate("element=>element.scrollTop") == 0
+            check_agenda_layout(frame, overflowing=False)
+            search.fill("Contacto inexistente para prueba")
+            expect(grid.get_by_text("Ningún contacto coincide con la búsqueda")).to_be_visible()
+            check_agenda_layout(frame, overflowing=False)
+            if captures and width in (1440,820):
+                page.screenshot(path=captures/f"agenda-sin-resultados-{width}.png", animations="disabled", scale="css")
             search.fill("")
-            expect(loaded).to_have_attribute("data-agenda-loaded","40")
+            expect(loaded).to_have_attribute("data-agenda-loaded",initial_batch)
             assert viewport.evaluate("element=>element.scrollTop") == 0
 
             if width==1440:
@@ -431,7 +466,7 @@ try:
 
             assert not errors,errors
             assert not writes,writes
-            print(width,"PASS: Agenda a página completa, cuatro lotes sin duplicados, búsqueda, filtros y operaciones",flush=True)
+            print(width,"PASS: Agenda a página completa, carga por lotes sin duplicados, búsqueda, filtros y operaciones",flush=True)
             page.close()
 
         page=browser.new_page()

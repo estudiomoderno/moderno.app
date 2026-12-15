@@ -64,7 +64,7 @@ export async function verifyPublication({fetchResource=fetch,readResource=name=>
   const providerLogos=(await readdir(new URL('../app/brand/integraciones/',import.meta.url)))
     .filter(name=>name.endsWith('.svg')).sort().map(name=>'brand/integraciones/'+name);
   const entries=[...files,...documentChunks,...noteChunks,...driveAssets,...driveChunks,...projectToolAssets,...projectToolChunks,...providerLogos].map(name=>[name,name==='index.html'?'/':'/'+name]);
-  entries.push(['index.html','/es/oficina'],['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos'],['index.html','/es/presupuestos']);
+  entries.push(['index.html','/es/oficina'],['index.html','/es/agenda'],['index.html','/es/documentos'],['index.html','/es/informes'],['index.html','/es/proyectos'],['index.html','/es/presupuestos']);
   for(const section of ['preferencias','cuenta','integraciones','estudio','equipo','facturacion','impuestos'])entries.push(['index.html','/es/ajustes/'+section]);
   for(const [name,publicPath] of entries){
     const label=name==='index.html'&&publicPath!=='/'?publicPath:name;

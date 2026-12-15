@@ -8,10 +8,21 @@
  body.reui-shell-live .main > .topbar {display:none!important}
  #moderno-reui-shell {width:100%;height:100%;min-width:0}
  #moderno-reui-shell [data-slot=sidebar-wrapper] {height:100%;min-height:0}
+ #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-container] {height:100dvh}
+ #moderno-reui-shell [data-slot=sidebar-inset] {
+  /* Match the outer padding of ReUI's floating Sidebar. */
+  --workspace-frame-inset:calc(var(--spacing,.25rem) * 2);
+  min-height:0;
+  padding-block:var(--workspace-frame-inset);
+  padding-inline-end:var(--workspace-frame-inset);
+ }
+ @media (max-width:767px) {
+  #moderno-reui-shell [data-slot=sidebar-inset] {padding-inline-start:var(--workspace-frame-inset)}
+ }
  #moderno-reui-shell [data-reui-workspace] {
   --workspace-content-end:1rem;
+  margin:0;
   min-height:0;
-  padding-inline-end:0;
  }
  html body.reui-shell-live:not(.portalmode) #moderno-reui-shell .project-tabs.project-dock {
   left:var(--shell-content-center,50%);
@@ -25,7 +36,8 @@
   border-color:var(--shell-input);box-shadow:none
  }
  [data-workspace-screen] {min-width:0}
- [data-workspace-screen=home], [data-workspace-screen=calendario] {height:max(26rem,calc(100dvh - 72px))}
+ #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) > #view {height:100%}
+ #moderno-reui-shell [data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario]) {height:100%;min-height:26rem}
  html body.reui-shell-live #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) {padding-bottom:0}
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
