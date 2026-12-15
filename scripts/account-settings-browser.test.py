@@ -93,6 +93,7 @@ FIXTURE = """() => {
 PAGES = [('preferencias', 'Preferencias'), ('cuenta', 'Mi cuenta'), ('estudio', 'Estudio'),
          ('equipo', 'Equipo'), ('facturacion', 'Plan'), ('impuestos', 'Impuestos')]
 ACCOUNT_LABELS = ['Perfil', 'Preferencias', 'Estudio', 'Ajustes', 'Plan', 'Team', 'Integraciones']
+PROFILE_LABELS = ['Perfil', 'Preferencias', 'Integraciones', 'Notificaciones', 'Cerrar sesión']
 
 
 def menu(page, name):
@@ -217,7 +218,7 @@ try:
             assert page.evaluate('accountFixture.saves') == 2
             expect(profile.get_by_text('Perfil guardado', exact=True)).to_have_count(0)
 
-            menu(page, 'Plan')
+            open_settings(page, origin, 'facturacion', 'Plan')
             billing = page.locator('[data-account-view=facturacion]')
             expect(billing.get_by_role('heading', name='Plan', exact=True, level=1)).to_be_visible()
             expect(billing.get_by_text('Los datos del plan de tu estudio todavía no están disponibles.')).to_be_visible()
@@ -229,15 +230,13 @@ try:
             avatar = page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]')
             avatar.click()
             commands = page.locator('#moderno-shell-popups').get_by_role('menuitem')
-            expect(commands).to_have_text(ACCOUNT_LABELS + ['Notificaciones', 'Cerrar sesión'])
+            expect(commands).to_have_text(PROFILE_LABELS)
             capture(page, 'menu-usuario', width)
-            commands.filter(has_text=re.compile(r'^Ajustes$')).click()
-            expect(page).to_have_url(origin + '/es/ajustes/impuestos')
-            menu(page, 'Team')
-            expect(page).to_have_url(origin + '/es/ajustes/equipo')
+            page.keyboard.press('Escape')
+            open_settings(page, origin, 'impuestos', 'Impuestos')
+            open_settings(page, origin, 'equipo', 'Equipo')
             expect(page.locator('[data-team-upgrade]')).to_have_count(0)
-            menu(page, 'Estudio')
-            expect(page).to_have_url(origin + '/es/ajustes/estudio')
+            open_settings(page, origin, 'estudio', 'Estudio')
             menu(page, 'Perfil')
             menu(page, 'Integraciones')
             expect(page).to_have_url(origin + '/es/ajustes/integraciones')
@@ -488,8 +487,7 @@ try:
             expect(page.locator('[data-settings-page=preferencias]')).to_be_visible()
             expect(settings_links(page)).to_have_text(['Perfil', 'Preferencias', 'Integraciones'])
             page.locator('button[aria-label="Perfil"][aria-haspopup="menu"]').click()
-            expect(page.get_by_role('menuitem', name='Plan', exact=True)).to_have_count(0)
-            expect(page.get_by_role('menuitem', name='Team', exact=True)).to_have_count(0)
+            expect(page.locator('#moderno-shell-popups').get_by_role('menuitem')).to_have_text(PROFILE_LABELS)
             page.get_by_role('menuitem', name='Integraciones', exact=True).click()
             expect(gmail).to_be_visible()
             expect(connection_badges).to_have_count(0)
@@ -525,7 +523,8 @@ try:
                     return Promise.resolve({data:{checkout_available:body.action === 'details'}});
                 }};
             }''')
-            menu(sandbox, 'Team')
+            menu(sandbox, 'Perfil')
+            open_settings(sandbox, origin, 'equipo', 'Equipo')
             upgrade = sandbox.locator('[data-team-upgrade]')
             expect(upgrade.get_by_role('heading', name='Trabajo en equipo')).to_be_visible()
             assert sandbox.evaluate('teamPlanFixture.edge') == []
@@ -537,7 +536,7 @@ try:
             assert sandbox.evaluate('teamPlanFixture.edge') == [['billing-portal', 'details']]
             sandbox.keyboard.press('Escape')
             sandbox.evaluate("Object.assign(teamPlanFixture,{state:'paid',plan:'estudio',collaboration:true})")
-            menu(sandbox, 'Team')
+            open_settings(sandbox, origin, 'equipo', 'Equipo')
             sandbox.wait_for_function('teamPlanFixture.reads === 3')
             expect(upgrade).to_have_count(0)
             expect(sandbox.get_by_text('Mateo Prueba', exact=True)).to_be_visible()
