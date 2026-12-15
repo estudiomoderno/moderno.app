@@ -37,9 +37,11 @@ La evidencia de navegador usa el servidor oficial y datos ficticios. Las dimensi
 
 El CSV conserva las 1.673 referencias estáticas del inventario y muestra su correspondencia con el código actual. Una coincidencia de código indica procedencia, no una prueba del botón. Los resultados interactivos figuran por recorrido, rol y anchos en los registros de comprobación. Las variantes de rol, de datos y de fallos que aún no se han ejecutado se mantienen pendientes de aceptación.
 
-La prueba general de navegación abrió 34 de 36 entradas con el fixture de administrador. Mail y Equipo requieren datos de cuenta adicionales que sí proporciona su batería dedicada. La suite integral anterior del Secretario se detiene durante la inicialización de su fixture tanto en la referencia como en el candidato. El recorrido de ocultar y volver a mostrar el lanzador al abrir un panel sí se verificó en Compras y Calendario.
+La prueba general de navegación abrió 34 de 36 entradas con el fixture de administrador. Mail y Equipo también se abrieron con sus datos de cuenta ficticios en las pruebas específicas. El recorrido de ocultar y volver a mostrar el lanzador al abrir un panel se verificó en Compras y Calendario. La suite del Secretario se detuvo al inicializar el fixture local tanto en la referencia como en el candidato y pasó en GitHub Actions.
 
 Quedan por verificar el recorrido completo en una instancia navegable de Moderno Prueba, Auth, Storage, permisos remotos, proveedores externos y las acciones de lote u opciones antiguas que figuran en el inventario. Safari en iPad, Apple Pencil y gestos de tablets Android requieren hardware físico. Las comprobaciones parciales de Planos, Obra, Diario y Notas se describen junto a sus capturas. El servidor local responde en `4174`, configurado con el proyecto Supabase de Moderno Prueba. Cloud carece de vista previa HTTP para ese puerto y su política bloquea el acceso del navegador a Auth en el proyecto aislado.
+
+El compositor y el buscador de Mail conectado, los formularios especializados de elementos de Presentaciones, el alta de un contacto desde otras herramientas y algunas acciones secundarias de Finanzas conservan partes de la implementación anterior. La exportación PDF de Presentaciones sigue siendo una función provisional del editor y el detalle de Calendario conserva algunas cadenas en inglés. Los PDF adjuntos se abren en su visor especializado.
 
 ## Reversión
 
