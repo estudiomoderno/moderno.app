@@ -1,5 +1,7 @@
+import {Buffer} from 'node:buffer';
 import {safeFetch,publicURL,verifyImage,CaptureError} from './network.mjs';
 import {extractProduct} from './extract.mjs';
+import {cancelQuickCapture,confirmQuickCapture} from './cover.mjs';
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const recordId=s=>typeof s==='string'&&/^[a-z0-9_-]{1,120}$/i.test(s);
 const unique=(rows,id)=>{
@@ -19,6 +21,18 @@ async function readProductPage(url,fetchPage,signal){
   capture.fields.price={value:null,status:'not_found',source:null};capture.warnings.push('redirect_lost_variant');capture.missing.push('price');
  }
  return capture;
+}
+
+async function previewImage(candidate,capture,fetchPage,signal){
+ for(const url of [candidate.url,...(candidate.alternatives||[])].slice(0,3)){
+  if(signal.aborted)break;
+  try{
+   const {bytes,headers}=await fetchPage(url,{maxBytes:4*1024*1024,timeoutMs:4000,signal,referer:capture.url});
+   const {contentType}=verifyImage(bytes,headers['content-type']);
+   return `data:${contentType};base64,${Buffer.from(bytes).toString('base64')}`;
+  }catch{/* Another resolution can still be available. */}
+ }
+ throw new CaptureError('image_unavailable','La imagen no está disponible.');
 }
 
 const fieldValue=(capture,key)=>capture?.fields?.[key]?.value??null;
@@ -68,7 +82,9 @@ async function listPrices(actor,body,loadProjects,fetchPage,signal){
  }));
 }
 
-export function createHandler({authenticate,start,finish,read,upload,sign,file,suggest,loadProjects,fetchPage=safeFetch,allowedOrigins=['https://app.moderno.app']}){
+export function createHandler({authenticate,start,finish,read,upload,sign,file,suggest,claimClassification,loadProjects,
+ reserveCover,stageCover,releaseCover,absorb,cancel,saveCover,removeCover,
+ fetchPage=safeFetch,allowedOrigins=['https://app.moderno.app']}){
  return async req=>{
   const origin=req.headers.get('origin'),headers={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
   if(origin&&allowedOrigins.includes(origin))headers['Access-Control-Allow-Origin']=origin;
@@ -104,18 +120,59 @@ export function createHandler({authenticate,start,finish,read,upload,sign,file,s
     const url=await file(actor,path);return response({url,expiresIn:60});
    }
    id=body.id;if(!uuid(id))throw new CaptureError('invalid_id','Identificador de solicitud no válido.');
+   if(body.action==='confirm'){
+    const result=await confirmQuickCapture({actor,id,revision:body.revision,read,reserve:reserveCover,stage:stageCover,release:releaseCover,
+     absorb,saveFile:saveCover,removeFile:removeCover,fetchPage,signal:AbortSignal.timeout(10000)});
+    return response(result);
+   }
+   if(body.action==='cancel'){
+    return response(await cancelQuickCapture({actor,id,cancel,removeFile:removeCover}));
+   }
+   if(body.action==='preview'||body.action==='classification'){
+    if(body.action==='preview'&&!uuid(body.imageId))throw new CaptureError('invalid_image','Imagen no válida.');
+    const row=await read(actor,id),capture=row?.captura;
+    if(!row||row.actor!==actor.id||!['listo','incompleto'].includes(row.estado)||!(Date.parse(row.expires_at)>Date.now())||capture?.mode!=='cover-only'){
+     return response({error:'Captura no disponible'},404);
+    }
+    if(body.action==='classification'){
+     if(!suggest||!claimClassification)return response({suggestions:null});
+     try{
+      if(!await claimClassification(actor,row))return response({suggestions:null});
+      return response({suggestions:await suggest(capture,AbortSignal.any([req.signal,AbortSignal.timeout(2500)]))});
+     }
+     catch{return response({suggestions:null});}
+    }
+    const candidate=unique(capture.images,body.imageId);
+    if(!candidate)return response({error:'Imagen no disponible'},404);
+    const src=await previewImage(candidate,capture,fetchPage,AbortSignal.any([req.signal,AbortSignal.timeout(6500)]));
+    return response({src});
+   }
    if(body.action==='read'){
     const row=await read(actor,id);if(!row)return response({error:'Captura no disponible'},404);
-    const data=structuredClone(row);if(data.captura)for(const image of data.captura.images||[])if(image.storagePath)image.previewUrl=await sign(actor,image.storagePath);
+    const data=structuredClone(row);
+    if(data.captura?.mode==='cover-only'&&data.estado!=='absorbido')data.captura.images=(data.captura.images||[]).map(({id})=>({id}));
+    else if(data.captura)await Promise.all((data.captura.images||[]).map(async image=>{
+     if(image.storagePath)try{image.previewUrl=await sign(actor,image.storagePath);}catch{/* One unavailable preview must not hide a recovered capture. */}
+    }));
     return response(data);
    }
    if(body.action!=='capture'||!uuid(body.studyId))throw new CaptureError('invalid_request','Solicitud no válida.');
    const url=publicURL(body.url).href;
-   const initiated=await start(actor,{id,studyId:body.studyId,url,destination:body.destination});
+   const coverOnly=body.mode==='cover-only';
+   const initiated=await start(actor,{id,studyId:body.studyId,url,destination:body.destination,...(coverOnly?{mode:'cover-only'}:{})});
    if(!initiated.start)return response(initiated,200);
    const signal=AbortSignal.timeout(65000);let capture;
    try{
     capture=await readProductPage(url,fetchPage,signal);
+    if(coverOnly){
+     capture.mode='cover-only';
+     capture.images=capture.images.map(candidate=>({...candidate,id:crypto.randomUUID()}));
+     capture.gallery.stored=0;
+     if(capture.warnings.length&&!capture.missing.includes('review'))capture.missing.push('review');
+     capture.status=capture.missing.length?'incomplete':'ready';
+     await finish(actor,id,capture,null);
+     return response({id,mode:capture.mode,estado:capture.missing.length?'incompleto':'listo',classificationAvailable:Boolean(suggest&&claimClassification)});
+    }
     const images=[],digests=new Set();let totalBytes=0;
     for(const candidate of capture.images){
      if(totalBytes>=20*1024*1024){capture.warnings.push('image_total_limit');break;}
@@ -146,8 +203,8 @@ export function createHandler({authenticate,start,finish,read,upload,sign,file,s
     return response({id,estado:capture.missing.length?'incompleto':'listo'});
    }catch(error){await finish(actor,id,null,error.code||'capture_failed');throw error;}
   }catch(error){
-   const status=error.code==='42501'?403:error.code==='PT429'?429:error.code==='PT409'?409:400;
-   return response({id,error:error instanceof CaptureError?error.message:status===429?'Límite de capturas alcanzado. Espera y vuelve a intentarlo.':status===403?'No tienes permiso para este destino.':'No se pudo completar la captura. Puedes revisar el estado o añadir el producto manualmente.',code:error.code||'capture_failed'},status);
+   const status=error.code==='42501'?403:error.code==='PT429'?429:error.code==='PT409'?409:error.code==='cover_unavailable'?422:400;
+   return response({id,error:error instanceof CaptureError?error.message:status===429?'Límite de capturas alcanzado. Espera y vuelve a intentarlo.':status===403?'No tienes permiso para este destino.':status===409&&error.message==='La portada se está guardando'?'La portada se está guardando. Espera un momento y vuelve a intentarlo.':'No se pudo completar la captura. Puedes revisar el estado o añadir el producto manualmente.',code:error.code||'capture_failed'},status);
   }
  };
 }

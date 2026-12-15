@@ -195,7 +195,7 @@ def check_shop(page, width):
             }
             return {ok:true,status:200,json:async()=>row};
           };
-          const client={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio'}}})},
+          const client={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:state.sessionUser}}})},
             rpc:async(name,args)=>{
               if(name!=='clipper_absorber')throw Error('RPC inesperada');
               const destination=row.destino;

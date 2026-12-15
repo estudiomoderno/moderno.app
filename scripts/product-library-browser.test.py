@@ -193,6 +193,9 @@ try:
             url = "https://tienda.example.invalid/banqueta"
             capture.get_by_label("Enlace del producto", exact=True).fill(url)
             capture.get_by_role("button", name="Obtener datos", exact=True).click()
+            expect(capture.get_by_label("Nombre", exact=True)).to_have_value("Banqueta ficticia capturada")
+            assert page.evaluate("state.library.length===5&&libraryCaptureWrites.length===0")
+            capture.get_by_role("button", name="Guardar en Biblioteca", exact=True).click()
             expect(capture.get_by_role("alert").last).to_contain_text("Error ficticio de confirmación")
             expect(capture.get_by_label("Enlace del producto", exact=True)).to_have_value(url)
             expect(capture.get_by_label("Nombre", exact=True)).to_have_value("Banqueta ficticia capturada")
@@ -200,7 +203,7 @@ try:
             if captures:
                 page.screenshot(path=str(captures / f"capturar-biblioteca-{width}.png"), animations="disabled")
             page.evaluate("libraryCaptureFail=false")
-            capture.get_by_role("button", name="Añadir a la biblioteca", exact=True).click()
+            capture.get_by_role("button", name="Guardar en Biblioteca", exact=True).click()
             expect(capture).to_have_count(0)
             expect(editor.get_by_label("Nombre", exact=True)).to_have_value("Banqueta ficticia capturada")
             editor.get_by_label("Proveedor", exact=True).fill("Proveedor revisado")

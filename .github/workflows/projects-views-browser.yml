@@ -45,6 +45,7 @@ on:
       - scripts/project-shopping-browser.test.py
       - scripts/shopping-product-editor-browser.test.py
       - scripts/shopping-list-capture-browser.test.py
+      - scripts/product-clipper-progressive-browser.test.py
       - scripts/shopping-room-order-browser.test.py
       - scripts/shopping-product-sources-browser.test.py
       - scripts/product-clipper-sql.mjs
@@ -300,6 +301,13 @@ jobs:
             python scripts/shopping-list-capture-browser.test.py
             python scripts/shopping-room-order-browser.test.py
             python scripts/shopping-product-sources-browser.test.py
+          fi
+
+      - name: Validar captura progresiva, portada y reintentos con una tienda ficticia
+        if: matrix.area == 'herramientas'
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- app/product-clipper.js app/profile-component.js ui/team-profile/project-shopping-form.tsx supabase/functions/product-clipper scripts/product-clipper-progressive-browser.test.py; then
+            python scripts/product-clipper-progressive-browser.test.py
           fi
 
       - name: Validar captura y guardado transaccional en PostgreSQL aislado

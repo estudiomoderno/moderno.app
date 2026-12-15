@@ -16,6 +16,18 @@ function setup({kind='biblioteca',missing='',rpcError=false,readError=false,loca
  vm.createContext(c);vm.runInContext(source,c);c.clipper.activate(ctx);
  return {c,ctx,nodes,messages,state,save:()=>c.clipper.save(ctx),read:()=>c.clipper.read(ctx),recover:()=>failRead=false,revision:()=>lastRevision,status:()=>({closed,calls,removed,focus,confirmed})};
 }
+test('a missing Sheet does not fall back to the old capture in either destination',()=>{
+ const f=setup(),messages=[];
+ f.ctx.dialog.isConnected=false;
+ Object.assign(f.c,{
+  document:{getElementById:()=>null},window:{ModernoProjectShopping:{present:()=>null}},wsOrder:['cm'],
+  getRoom:()=>({p:f.state.projects[0],r:f.state.projects[0].rooms[0]}),toast:message=>messages.push(message),
+  fetch:()=>assert.fail('The import must not start without its Sheet'),
+ });
+ assert.equal(f.c.clipper.open('biblioteca'),false);
+ assert.equal(f.c.clipper.open('lista',0),false);
+ assert.equal(messages.length,2);
+});
 test('missing category and unit focus the exact field and show the error beside Save',async()=>{
  for(const missing of ['#clip-category','#clip-unit','#clip-name']){const f=setup({missing});await f.save();assert.equal(f.status().calls,0);assert.equal(f.status().focus,missing);assert.equal(f.nodes[missing]['aria-invalid'],'true');assert.ok(f.messages[1].textContent);assert.equal(f.status().closed,false);}
 });

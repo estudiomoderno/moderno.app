@@ -160,7 +160,7 @@ try:
      }
      return {ok:true,status:200,json:async()=>fakeCapture};
     };
-    window.mockClipperSb={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio'}}})},rpc:async(name,args)=>{
+    window.mockClipperSb={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:state.sessionUser}}})},rpc:async(name,args)=>{
      if(name!=='clipper_absorber')throw Error('Unexpected RPC');coverRevisions.push(args.p_revision);
      if(failCoverSave)return {error:{message:'Error ficticio de guardado'}};
      coverServer=structuredClone(CLOUD_BLOCKS.proyectos.get());const dest=fakeCapture.destino;
@@ -199,7 +199,7 @@ try:
    assert page.evaluate("state.projects[0].rooms[0].sections[0].items.filter(x=>x.id==='producto-importado-ficticio').length===1")
    editor.get_by_role('button',name='Cancelar',exact=True).click()
    page.evaluate("""source=>{
-    const fixtureAuth={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:{id:'fixture'}}}})}};
+    const fixtureAuth={auth:{getSession:async()=>({data:{session:{access_token:'token-ficticio',user:state.sessionUser}}})}};
     window.priceRequests=[];window.priceSaves=[];window.priceServer=null;
     const items=getRoom().r.sections[0].items,current=items.find(x=>x.id==='producto-importado-ficticio');
     const url='https://shop.example.com/lampara';

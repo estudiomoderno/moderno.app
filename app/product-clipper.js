@@ -16,6 +16,36 @@ const ProductClipper=(()=>{
   else ctx.dialog.querySelectorAll('[data-message]').forEach(el=>el.textContent=value);
  }
  function loading(ctx,busy){if(ctx.panel&&valid(ctx))ctx.panel.update({busy});}
+ function stopPreviews(ctx){ctx.preview?.controller.abort();ctx.preview=null;}
+ const imageData=/^data:image\/(?:jpeg|png|webp|avif);base64,[A-Za-z0-9+/]+=*$/;
+ function preparePreviews(ctx,result){
+  if(ctx.preview?.id===result.id)return;
+  stopPreviews(ctx);
+  const controller=new AbortController(),images=result.images.slice();
+  const preview={id:result.id,controller};ctx.preview=preview;
+  let next=0;
+  const working=()=>valid(ctx)&&ctx.preview===preview&&!controller.signal.aborted;
+  const refresh=()=>{if(working())ctx.panel.update({result:{...result,...preview.classification,images:images.slice()}});};
+  async function load(){
+   while(working()&&next<images.length){
+    const index=next++,image=images[index];
+    try{
+     const body=await invoke({action:'preview',id:result.id,imageId:image.id},{signal:controller.signal,user:ctx.user});
+     if(typeof body?.src!=='string'||body.src.length>5600000||!imageData.test(body.src))throw Error('Imagen no disponible');
+     images[index]={id:image.id,previewUrl:body.src};
+    }catch{images[index]={id:image.id,failed:true};}
+    refresh();
+   }
+  }
+  for(let i=0;i<Math.min(3,images.length);i++)void load();
+  if(ctx.classifyId===result.id)void invoke({action:'classification',id:result.id},{signal:controller.signal,user:ctx.user}).then(response=>{
+   const suggestions=response?.suggestions;
+   if(!working()||!suggestions)return;
+   const category=typeof suggestions.category==='string'&&suggestions.category.trim()&&suggestions.category.length<=150?suggestions.category:result.category;
+   const room=typeof suggestions.room==='string'&&suggestions.room.length<=150?suggestions.room:result.room;
+   preview.classification={category,room,categories:[...new Set([...result.categories,category])]};refresh();
+  }).catch(()=>{});
+ }
  function sameDestination(a,b){return !!b&&['kind','brand','projectId','roomId','sectionId'].every(key=>String(a[key])===String(b[key]));}
  function invalid(ctx,selector,text){const el=ctx.dialog.querySelector(selector);message(ctx,text);el.setAttribute('aria-invalid','true');el.focus();el.scrollIntoView({block:'center'});}
  const atId=(rows,id)=>Array.isArray(rows)?rows.find(row=>String(row.id)===id):null;
@@ -108,26 +138,17 @@ const ProductClipper=(()=>{
    destination={kind:'lista',projectId:String(p.id),roomId:String(r.id),sectionId:s.id==null?'':String(s.id)};list=r;section=s;
    url=document.getElementById('itUrl')?.value||'';
   }
-  {
-   const ctx={destination,section,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null,showEditor};active=ctx;
-   ctx.panel=window.ModernoProjectShopping?.present('capture',{
-    url,roomName:list?.name||'Lista',library:kind==='biblioteca',inContext,onCancel,
-    hasPrevious:Boolean(localStorage.getItem(cacheKey())),loadImage:(element,src)=>{element.src=src;},
-    onCapture:entered=>capture(ctx,undefined,entered),onRead:()=>{if(!ctx.busy)read(ctx);},
-    onAdd:revision=>save(ctx,revision),onDispose:()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);if(active===ctx)active=null;},
-   });
-   if(ctx.panel)return true;
-   active=null;
-   if(kind==='lista'){toast('No se pudo abrir el importador en esta lista.');return false;}
-  }
-  const dialog=document.createElement('dialog');dialog.className='clipper-panel';dialog.setAttribute('aria-label','Importar producto desde una tienda');
-  dialog.innerHTML=`<header><div><h2>Añadir producto desde URL <span class="clipper-ai-badge">✦ IA</span></h2><p>${kind==='biblioteca'?'Pega el enlace de la ficha del producto para importar sus datos. Podrás ajustarlos en la ficha.':'Pega el enlace de la ficha del producto. Podrás revisar sus datos y elegir la imagen de portada antes de añadirlo.'}</p></div><button type="button" class="btn btn-ghost" data-close aria-label="Cerrar importador">×</button></header>
-   <label for="clip-url">Enlace del producto</label><div class="clipper-url"><input id="clip-url" type="url" value="${escape(url)}" placeholder="https://…"><button type="button" class="btn btn-dark" data-capture>Obtener datos</button></div>
-   <p data-message role="status" aria-live="polite"></p><div data-result></div><footer><button type="button" class="btn btn-ghost" data-status>Consultar última captura</button><button type="button" class="btn btn-ghost" data-close>Volver</button></footer>`;
-  document.body.appendChild(dialog);const ctx={dialog,destination,owner:identity(),study:ESTUDIO_ID,id:null,busy:false,row:null};active=ctx;
-  dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());dialog.addEventListener('close',()=>{clearTimeout(ctx.poll);clearTimeout(ctx.retry);dialog.remove();if(active===ctx)active=null;if(!ctx.savedId)onCancel?.();});
-  dialog.querySelector('[data-capture]').onclick=()=>capture(ctx);dialog.querySelector('[data-status]').onclick=()=>{if(!ctx.busy)read(ctx);};
-  dialog.showModal();dialog.querySelector('input').focus();return true;
+  const ctx={destination,section,owner:identity(),user:state.sessionUser?.id,study:ESTUDIO_ID,id:null,busy:false,row:null,panel:null,showEditor};active=ctx;
+  ctx.panel=window.ModernoProjectShopping?.present('capture',{
+   url,roomName:list?.name||'Lista',library:kind==='biblioteca',inContext,onCancel:()=>{cancelCapture(ctx);onCancel?.();},
+   hasPrevious:Boolean(localStorage.getItem(cacheKey())),
+   onCapture:entered=>capture(ctx,undefined,entered),onRead:()=>{if(!ctx.busy)read(ctx);},
+   onAdd:revision=>save(ctx,revision),onDispose:()=>{stopPreviews(ctx);clearTimeout(ctx.poll);clearTimeout(ctx.retry);if(active===ctx)active=null;},
+  });
+  if(ctx.panel)return true;
+  active=null;
+  toast('No se pudo abrir el importador. Vuelve a intentarlo.');
+  return false;
  }
  async function capture(ctx,pending,entered){
   if(!valid(ctx)||ctx.busy)return;const raw=pending?.url||String(entered??ctx.dialog?.querySelector('#clip-url').value??'').trim();
@@ -141,22 +162,27 @@ const ProductClipper=(()=>{
   const request=pending||{id:crypto.randomUUID(),url:raw,destination:draft?{...ctx.destination,draftRoom:draft}:ctx.destination},previousId=ctx.id,previousCache=localStorage.getItem(cacheKey());
   let queued=false;
   ctx.busy=true;loading(ctx,true);clearTimeout(ctx.poll);
-  if(ctx.panel&&valid(ctx)&&!pending){ctx.row=null;ctx.panel.update({result:null});}
+  if(ctx.panel&&valid(ctx)&&!pending){stopPreviews(ctx);ctx.row=null;ctx.panel.update({result:null});}
   const controls=['[data-capture]','#clip-url','[data-status]','[data-save]'].map(s=>ctx.dialog?.querySelector(s)).filter(Boolean);
   controls.forEach(el=>el.disabled=true);
   const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=false;
   try{
    await syncDestination(ctx,request.destination);if(!valid(ctx))return;
    ctx.id=request.id;localStorage.setItem(cacheKey(),ctx.id);if(ctx.panel)ctx.panel.update({hasPrevious:true});message(ctx,'Buscando la información del producto…');
-   const payload={action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:request.destination};
-   try{await invoke(payload);}
+   const payload={action:'capture',id:ctx.id,studyId:ctx.study,url:request.url,destination:request.destination,...(ctx.panel?{mode:'cover-only'}:{})};
+   let response;
+   try{response=await invoke(payload,{user:ctx.user});}
    catch(error){
     // Older servers can reject an unsaved destination before staging anything.
     if(!valid(ctx)||error.status!==409||error.code!=='PT409'||!onlyDraftPending(request.destination))throw error;
     await syncDestination(ctx,ctx.destination);if(!valid(ctx))return;
-    await invoke({...payload,destination:ctx.destination});
+    response=await invoke({...payload,destination:ctx.destination},{user:ctx.user});
    }
-   if(valid(ctx)){ctx.busy=false;await read(ctx);}
+   if(valid(ctx)){
+    ctx.protocol=response?.mode==='cover-only'?'cover-only':null;
+    ctx.classifyId=ctx.protocol&&response?.classificationAvailable?ctx.id:null;
+    ctx.busy=false;await read(ctx);
+   }
   }catch(e){
    // PT429 is returned before staging when the three active slots are occupied.
    // Unknown/network failures may have staged the request: never auto-repeat those.
@@ -175,35 +201,40 @@ const ProductClipper=(()=>{
   if(ctx.panel){ctx.busy=true;loading(ctx,true);}
   let processing=false;
   try{
-   const row=await invoke({action:'read',id});if(!valid(ctx))return;
+   const row=await invoke({action:'read',id},{user:ctx.user});if(!valid(ctx))return;
    if(ctx.panel&&!sameDestination(ctx.destination,row.destino)){
     message(ctx,'La última captura pertenece a otra sección. Abre esa sección para continuar.',true);return;
    }
-   ctx.id=id;ctx.row=row;const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=row.estado!=='procesando';
+   ctx.id=id;ctx.row=row;ctx.protocol=row.captura?.mode==='cover-only'?'cover-only':null;
+   const analysis=ctx.dialog?.querySelector('[data-analysis]');if(analysis)analysis.hidden=row.estado!=='procesando';
    if(row.estado==='procesando'){processing=true;message(ctx,'Estamos leyendo el producto…');clearTimeout(ctx.poll);ctx.poll=setTimeout(()=>{if(valid(ctx))read(ctx)},2500);return;}
    if(row.estado==='error'){message(ctx,'La tienda no se pudo leer ('+(row.error_code||'error')+'). Puedes probar otra ficha o añadir el producto manualmente.',true);return;}
    if(row.estado==='absorbido'){ctx.savedId=row.item_id;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);return;}
-   const review=show(ctx,row);
-   if(ctx.destination?.kind==='biblioteca'){ctx.busy=false;await save(ctx,review);}
+   show(ctx,row);
   }catch(e){message(ctx,e.message,true);}
   finally{if(ctx.panel){ctx.busy=processing;loading(ctx,processing);}}
  }
  function show(ctx,row){
   const c=row.captura,fields=c.fields,compatible=fields.currency?.value==='EUR'&&c.tax?.status==='included'&&c.variant?.verified&&fields.price?.value!=null;
   const destination=row.destino_snapshot,where=destination.kind==='biblioteca'?'Biblioteca':`${destination.projectName} · ${destination.roomName} · ${destination.sectionName}`;
-  message(ctx,'Revisa los datos y elige una imagen de portada. La galería puede estar incompleta.');
+  message(ctx,'');
   const cat=c.suggestions?.category||'Otros',categories=[...new Set([...allCats(),cat].filter(Boolean))];
   if(ctx.panel){
    const details=Object.entries(labels).filter(([key])=>key!=='name'&&key!=='description'&&fields[key]&&!['dimensions','tax'].includes(key))
     .map(([key,label])=>[label,displayField(key,fields[key].value)]);
    const dimensions=(c.dimensions||[]).map(x=>`${axes[x.axis]||x.axis}: ${x.value} ${x.unit}${x.cm!=null?' → '+x.cm+' cm':''}`).join(' · ');
-   const images=(c.images||[]).filter(image=>{
-    try{return typeof image.storagePath==='string'&&['http:','https:'].includes(new URL(image.previewUrl,location.origin).protocol);}catch{return false;}
-   }).map(({storagePath,previewUrl})=>({storagePath,previewUrl}));
-   ctx.panel.update({result:{id:ctx.id,name:String(fields.name?.value||''),category:cat,categories,unit:String(fields.unit?.value||'ud'),images,where,compatible,
+   const images=ctx.protocol==='cover-only'?(c.images||[]).filter(image=>typeof image.id==='string'&&image.id).map(({id})=>({id})):
+    (c.images||[]).filter(image=>typeof image.storagePath==='string').map(({storagePath:id,previewUrl})=>{
+     try{if(previewUrl&&['http:','https:'].includes(new URL(previewUrl,location.origin).protocol))return {id,previewUrl};}catch{}
+     return {id,failed:true};
+    });
+   const result={id:ctx.id,name:String(fields.name?.value||''),category:cat,categories,unit:String(fields.unit?.value||'ud'),images,where,compatible,
     room:c.suggestions?.room||'',details,dimensions,variant:c.variant?.verified,description:fields.description?.value||'',domain:c.domain||'',capturedAt:c.capturedAt,
-    tax:c.tax?.status==='included'?'Incluido, indicado por la tienda':c.tax?.status==='excluded'?'No incluido':'Sin confirmar'}});
-   return {name:fields.name?.value||'',category:cat,unit:String(fields.unit?.value||'ud'),useSourcePrice:compatible,primaryImage:images[0]?.storagePath??null};
+    tax:c.tax?.status==='included'?'Incluido, indicado por la tienda':c.tax?.status==='excluded'?'No incluido':'Sin confirmar'};
+   if(ctx.protocol==='cover-only'&&ctx.preview?.id===ctx.id)return;
+   ctx.panel.update({result});
+   if(ctx.protocol==='cover-only')preparePreviews(ctx,result);
+   return;
   }
   ctx.dialog.querySelector('[data-result]').innerHTML=`<p><strong>Destino:</strong> ${escape(where)}</p><fieldset class="clipper-images"><legend>Imágenes del producto <small>Selecciona la portada</small></legend><div class="clipper-gallery">${(c.images||[]).map((im,i)=>`<label><input type="radio" name="clip-primary" aria-label="Usar imagen ${i+1} como portada" value="${escape(im.storagePath)}" ${i===0?'checked':''}><img src="${escape(im.previewUrl)}" alt="" loading="lazy"><span class="clipper-image-caption"><span class="clipper-cover-selected">✓ Portada</span><span class="clipper-cover-choose">Elegir portada</span></span></label>`).join('')||'<p>No se encontraron imágenes descargables. Podrás añadirlas después.</p>'}</div></fieldset>
    <label for="clip-name">Nombre · obligatorio</label><input id="clip-name" value="${escape(fields.name?.value)}" maxlength="500" required>
@@ -215,10 +246,20 @@ const ProductClipper=(()=>{
    <p class="clipper-note">El precio de origen se conserva con su moneda y precisión. ${compatible?'Puedes usarlo como precio cliente en euros.':'No se incorporará a los importes en euros; podrás completarlo después de comprobar moneda e impuestos.'}</p>
    ${compatible?'<label class="clipper-check"><input id="clip-use-price" type="checkbox" checked> Usar el precio de origen como precio cliente (€), con IVA incluido</label>':''}
 
-   <p data-message role="status" aria-live="polite">${ctx.destination?.kind==='lista'?'Revisa la ficha y pulsa Añadir producto.':'Añadiendo el producto automáticamente…'}</p>
-   <button type="button" class="btn btn-dark" data-save>${ctx.destination?.kind==='lista'?'Añadir producto':'Reintentar guardado'}</button>`;
+   <p data-message role="status" aria-live="polite">Revisa la ficha antes de guardar.</p>
+   <button type="button" class="btn btn-dark" data-save>${ctx.destination?.kind==='lista'?'Añadir producto':'Guardar en Biblioteca'}</button>`;
   ctx.dialog.querySelectorAll('#clip-name,#clip-category,#clip-unit').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
   ctx.dialog.querySelector('[data-save]').onclick=()=>save(ctx);
+ }
+ function cancelCapture(ctx){
+  const id=ctx.id;
+  if(!id||ctx.busy||ctx.savedId||ctx.protocol!=='cover-only'||ctx.row?.id!==id)return;
+  const key=cacheKey();
+  void invoke({action:'cancel',id},{user:ctx.user}).then(result=>{
+   if(result?.status==='cancelled'&&localStorage.getItem(key)===id)localStorage.removeItem(key);
+  }).catch(()=>{
+   if(ctx.owner===identity())toast('No se pudo confirmar la cancelación. Puedes volver a consultar la captura.');
+  });
  }
  async function save(ctx,revision){
   if(!valid(ctx)||ctx.busy||!ctx.row)return;const d=ctx.dialog;
@@ -232,7 +273,15 @@ const ProductClipper=(()=>{
   ctx.busy=true;loading(ctx,true);const saveButton=d?.querySelector('[data-save]');if(saveButton)saveButton.disabled=true;
   try{await syncDestination(ctx,ctx.row.destino);if(!valid(ctx))return;
    message(ctx,'');
-   const {data,error}=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:{confirmed:true,name,category,unit,useSourcePrice,primaryImage}});if(error)throw Error(error.message);
+   const review={confirmed:true,name,category,unit,useSourcePrice,primaryImage};
+   let data;
+   if(ctx.row.captura?.mode==='cover-only'){
+    data=await invoke({action:'confirm',id:ctx.id,revision:review},{user:ctx.user});
+   }else{
+    const saved=await sb.rpc('clipper_absorber',{p_id:ctx.id,p_revision:review});
+    if(saved.error)throw Error(saved.error.message);
+    data=saved.data;
+   }
    if(!valid(ctx))return;if(!data?.itemId||!['absorbed','already_absorbed'].includes(data.status))throw Error('No se pudo confirmar el guardado. Pulsa Consultar última captura antes de repetir.');
    ctx.savedId=data.itemId;if(await confirmSaved(ctx,ctx.savedId))finishSaved(ctx);
   }catch(e){message(ctx,e.message||'No se pudo confirmar el guardado. Consulta el estado antes de repetir.',true);}

@@ -5,6 +5,17 @@ function proxy_check($ok){global $tests;$tests++;if(!$ok)throw new RuntimeExcept
 function proxy_denied(callable $fn,int $status){try{$fn();proxy_check(false);}catch(ProductClipperProxyError $e){proxy_check($e->getCode()===$status);}}
 $server=['REQUEST_METHOD'=>'POST','HTTP_ORIGIN'=>'https://app.moderno.app','HTTP_AUTHORIZATION'=>'Bearer '.str_repeat('x',30)];
 $read=json_encode(['action'=>'read','id'=>'11111111-1111-4111-8111-111111111111']);
+$preview=['action'=>'preview','id'=>'11111111-1111-4111-8111-111111111111','imageId'=>'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'];
+$previewRequest=product_clipper_proxy_request($server,json_encode($preview));proxy_check(json_decode($previewRequest['raw'],true)===$preview);
+proxy_denied(fn()=>product_clipper_proxy_request($server,json_encode(array_replace($preview,['imageId'=>'https://shop.example.invalid/image.jpg']))),400);
+$classification=['action'=>'classification','id'=>$preview['id']];
+$confirm=['action'=>'confirm','id'=>$preview['id'],'revision'=>['confirmed'=>true,'primaryImage'=>$preview['imageId']]];
+proxy_check(json_decode(product_clipper_proxy_request($server,json_encode($confirm))['raw'],true)===$confirm);
+proxy_denied(fn()=>product_clipper_proxy_request($server,json_encode(array_replace($confirm,['revision'=>['confirmed'=>true,'primaryImage'=>'https://shop.example.invalid/image.jpg']]))),400);
+proxy_denied(fn()=>product_clipper_proxy_request($server,json_encode(array_replace($confirm,['revision'=>['confirmed'=>false]]))),400);
+$cancel=['action'=>'cancel','id'=>$preview['id']];
+proxy_check(json_decode(product_clipper_proxy_request($server,json_encode($cancel))['raw'],true)===$cancel);
+$classificationRequest=product_clipper_proxy_request($server,json_encode($classification));proxy_check(json_decode($classificationRequest['raw'],true)===$classification);
 $capture=json_encode(['action'=>'capture','id'=>'11111111-1111-4111-8111-111111111111','studyId'=>'22222222-2222-4222-8222-222222222222','url'=>'https://shop.example.invalid/product','destination'=>['kind'=>'biblioteca','brand'=>'cm']]);
 $file=json_encode(['action'=>'file','path'=>'22222222-2222-4222-8222-222222222222/clipper/11111111-1111-4111-8111-111111111111/image.jpg']);
 $request=product_clipper_proxy_request($server,$capture);proxy_check($request['token']===str_repeat('x',30));
