@@ -39,7 +39,7 @@ window.ModernoProjectStudio=(()=>{
  function rayonPdfRows(p,collections=['files','obraPlanos']){
   return collections.flatMap(collection=>(p[collection]||[]).flatMap((file,index)=>
    file&&!file.subiendo&&!file.docRef&&!file.docKind&&fileSrc(file)&&ModernoProjectDocuments.type(file)==='application/pdf'?
-    [{collection,index,file,key:collection+':'+index,type:'application/pdf'}]:[]));
+    [{collection,index,file,key:collection+':'+index,type:'application/pdf',available:true}]:[]));
  }
  async function rayonPdfRef(p,row){
   const {collection,file}=row;
@@ -581,6 +581,13 @@ window.ModernoProjectStudio=(()=>{
    if(row.file.id!=null&&row.file.id!==''&&value.fileId!=='id:'+row.file.id)continue;
    const ref=await ModernoProjectTaskDetail.reference(p.id,row.collection,row.file);
    if(ModernoProjectTaskDetail.matches(value,ref))return row;
+  }
+  const pdf={collection:value.collection,id:value.fileId};
+  const rayon=ModernoRayonPlans.list(p).find(link=>samePdf(link.pdf,pdf));
+  if(rayon){
+   const row=await resolveRayonPdf(p,pdf);
+   const ref=row&&await ModernoProjectTaskDetail.reference(p.id,row.collection,row.file);
+   if(ModernoProjectTaskDetail.matches(value,ref))return {...row,key:rayonKey(rayon.id)};
   }
   return null;
  }
