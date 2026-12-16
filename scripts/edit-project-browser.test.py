@@ -7,6 +7,38 @@ output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
 parsed=ast.parse((repo/'scripts/shopping-loading-browser.test.py').read_text())
 setup=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='fixture_setup' for t in n.targets))
+urbanization='Urbanización Mirador Zambrana'
+urbanization_label=f'{urbanization}, Churriana, Alhaurín de la Torre, España'
+urbanization_sdk="""({name, label}) => {
+ const calls=window.urbanizationFixture={queries:[], details:[]};
+ const text=value=>({text:value,toString:()=>value});
+ const component=(longText,...types)=>({longText,types});
+ const place={
+  id:'fixture-urbanization',
+  async fetchFields({fields}) {
+   calls.details.push(fields);
+   this.addressComponents=[
+    component('Churriana','sublocality','sublocality_level_1','political'),
+    component('Alhaurín de la Torre','administrative_area_level_3','political'),
+    component('Málaga','administrative_area_level_2','political'),
+    component('España','country','political'),
+   ];
+   return {place:this};
+  },
+ };
+ window.google={maps:{async importLibrary(library) {
+  if(library!=='places')throw Error('Librería inesperada en la prueba de direcciones');
+  return {
+   AutocompleteSessionToken:class {},
+   AutocompleteSuggestion:{async fetchAutocompleteSuggestions({input}) {
+    calls.queries.push(input);
+    return {suggestions:[{placePrediction:{text:text(label),mainText:text(name),toPlace:()=>place}}]};
+   }},
+  };
+ }}};
+ window.ModernoPlaces=window.originalPlacesAdapter;
+ customizeModal(9001,'data');
+}"""
 with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://edit-project-fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -26,8 +58,11 @@ try:
    def route(r):
     if not r.request.url.startswith(origin+'/'):r.abort();return
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
+    if width==1440 and r.request.url==origin+'/places-config.json':
+     r.fulfill(json={'browserKey':'AIza'+'x'*35,'locationPersistenceReady':False});return
     r.continue_()
    page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
+   if width==1440:page.evaluate('window.originalPlacesAdapter=window.ModernoPlaces')
    page.evaluate("Object.assign(state.projects[0],{addr:'Calle ficticia 12, Portal B 2º A, Ciudad, Provincia, 00123, España',cp:'00123',city:'Ciudad',country:'España',tags:['Reforma'],color:'#abcabc'});state.clients.push({name:'Cliente alternativo ficticio',type:'Cliente'});window.editBaseline=JSON.stringify(state.projects[0]);newProject()")
    create=page.locator('[data-project-form="create"]');expect(create).to_be_visible();input_style=create.get_by_label('Nombre del proyecto',exact=True).evaluate('e=>({radius:getComputedStyle(e).borderRadius,font:getComputedStyle(e).fontFamily})')
    dialog=page.locator('.project-edit-panel')
@@ -80,6 +115,31 @@ try:
    for label,value in [('Calle','Calle sugerida'),('Número','27'),('Dirección 2','Portal C, 3º B'),('Ciudad','Ciudad de prueba'),('Provincia','Provincia de prueba'),('Código postal','00123'),('País','España')]:expect(dialog.get_by_label(label,exact=True)).to_have_value(value)
    dialog.get_by_label('Dirección 2',exact=True).fill('Portal D, 4º A');dialog.get_by_role('button',name='Guardar cambios',exact=True).click();expect(dialog).to_have_count(0)
    page.evaluate("customizeModal(9001,'data')");expect(dialog).to_be_visible();expect(dialog.get_by_label('Dirección 2',exact=True)).to_have_value('Portal D, 4º A');dialog.get_by_role('button',name='Cancelar',exact=True).click();expect(dialog).to_have_count(0)
+   if width==1440:
+    # Exercise the shipped adapter with a Google SDK fixture, including Place Details.
+    page.evaluate(urbanization_sdk,{'name':urbanization,'label':urbanization_label})
+    search=dialog.get_by_label('Buscar dirección',exact=True)
+    search.fill('Urbanización Zambrana alh')
+    dialog.get_by_role('option',name=urbanization_label,exact=True).click()
+    expect(dialog.get_by_role('status')).to_contain_text('Dirección seleccionada')
+    expect(search).to_have_value(urbanization_label)
+    expected_address={
+     'Calle':urbanization,'Número':'','Dirección 2':'Portal D, 4º A',
+     'Ciudad':'Alhaurín de la Torre','Provincia':'Málaga','Código postal':'','País':'España',
+    }
+    for label,value in expected_address.items():
+     expect(dialog.get_by_label(label,exact=True)).to_have_value(value)
+    assert page.evaluate('urbanizationFixture')=={
+     'queries':['Urbanización Zambrana alh'],'details':[['id','addressComponents']],
+    }
+    dialog.get_by_role('button',name='Guardar cambios',exact=True).click()
+    expect(dialog).to_have_count(0)
+    page.evaluate("customizeModal(9001,'data')")
+    expect(dialog).to_be_visible()
+    for label,value in expected_address.items():
+     expect(dialog.get_by_label(label,exact=True)).to_have_value(value)
+    dialog.get_by_role('button',name='Cancelar',exact=True).click()
+    expect(dialog).to_have_count(0)
    # Address-only change schedules persistence, and an unchanged historical client remains valid.
    page.evaluate("state.projects[0].client='Cliente histórico ficticio';window.oldPersist=persistEditorCopy;window.editPersistCount=0;persistEditorCopy=async()=>{editPersistCount++;await oldPersist()};customizeModal(9001,'data')")
    expect(dialog).to_be_visible();fill_address('Solo cambia la dirección')

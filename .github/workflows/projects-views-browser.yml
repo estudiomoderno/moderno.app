@@ -138,6 +138,7 @@ on:
       - scripts/projects-minimal-browser.test.py
       - scripts/project-management-browser.test.py
       - scripts/edit-project-browser.test.py
+      - app/places.js
       - scripts/notification-center-browser.test.py
       - app/notification-center.js
       - app/brand/notification-center.css
@@ -259,7 +260,7 @@ jobs:
       - name: Validar la edición lateral de proyectos
         if: matrix.area == 'navegacion'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/new-project.js app/unsaved-changes.js ui/team-profile/new-project.tsx ui/team-profile/install-relay-sheet.mjs scripts/edit-project-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-ui.js app/new-project.js app/places.js app/unsaved-changes.js ui/team-profile/new-project.tsx ui/team-profile/install-relay-sheet.mjs scripts/edit-project-browser.test.py; then
             python scripts/edit-project-browser.test.py
           fi
 
