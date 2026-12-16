@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import test from 'node:test';
 
 const require=createRequire(import.meta.url);
-const {prepare,read,list}=require('../app/rayon-plans.js');
+const {prepare,read,list,withPdf}=require('../app/rayon-plans.js');
 const first='https://app.rayon.design/model/ficticio-001';
 const second='https://app.rayon.design/model/ficticio-002';
 const shared='https://www.rayon.design/app/model/ficticio-001';
@@ -56,4 +56,20 @@ test('a shared model keeps its original URL and uses the same duplicate key on b
  assert.match(prepare(project,{url:first+suffix},null,'duplicate').message,/Plano compartido/);
  assert.equal(prepare(project,{url:first+suffix,name:'Editar'},read(record),'unused').record.id,record.id);
  assert.equal(prepare(project,{url:first+'?source=compartir#otra-planta'},null,'another-view').record.id,'another-view');
+});
+
+test('a PDF view stores a project file reference and keeps it across edits to the same link',()=>{
+ const {record}=prepare({}, {url:shared},null,'rayon-legacy');
+ const ref={collection:'files',id:'id:document-a'};
+ const linked=withPdf(record,ref);
+ assert.deepEqual(linked.description,{...record.description,src:'files',id:'id:document-a'});
+ assert.equal(read(record).pdf,undefined);
+ assert.deepEqual(read(linked).pdf,ref);
+ const project={files:[linked]};
+ assert.deepEqual(read(prepare(project,{url:first,name:'Cambiar nombre'},read(linked)).record).pdf,ref);
+ assert.equal(read(prepare(project,{url:second},read(linked)).record).pdf,undefined);
+ const legacy={collection:'obraPlanos',id:'legacy:'+'a'.repeat(64)};
+ assert.deepEqual(read(withPdf(linked,legacy)).pdf,legacy);
+ assert.equal(withPdf(linked,{collection:'accounting',id:'id:document-a'}),null);
+ assert.equal(withPdf(linked,{collection:'files',id:'https://example.invalid/document-a'}),null);
 });

@@ -1,5 +1,6 @@
-"""Rayon references in isolated Moderno Prueba. Provider responses are simulated."""
+"""Rayon references and local PDF views in isolated Moderno Prueba."""
 import ast
+import base64
 import os
 from pathlib import Path
 import shutil
@@ -22,6 +23,192 @@ if output:
 public_url = 'https://app.rayon.design/model/ficticio-publico'
 private_url = 'https://www.rayon.design/app/model/ficticio-privado?source=compartir'
 revised_url = 'https://app.rayon.design/model/ficticio-revision/view/vista-ficticia'
+stored_url = 'https://app.rayon.design/model/ficticio-guardado'
+dwg = (repo / 'scripts/fixtures/plano-ficticio-2018.dwg').read_bytes()
+
+
+def build_pdf(page, colors):
+    return page.evaluate("""async colors => {
+      const sheets = [];
+      for (const color of colors) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 700;
+        canvas.height = 420;
+        const drawing = canvas.getContext('2d');
+        drawing.fillStyle = '#fff';
+        drawing.fillRect(0, 0, canvas.width, canvas.height);
+        drawing.strokeStyle = '#28333a';
+        drawing.lineWidth = 5;
+        drawing.strokeRect(90, 75, 520, 265);
+        drawing.beginPath();
+        drawing.moveTo(250, 75); drawing.lineTo(250, 208);
+        drawing.moveTo(90, 208); drawing.lineTo(250, 208);
+        drawing.moveTo(480, 340); drawing.lineTo(480, 208); drawing.lineTo(610, 208);
+        drawing.stroke();
+        drawing.fillStyle = '#28333a';
+        drawing.font = '18px sans-serif';
+        drawing.fillText('Plano ficticio de prueba', 90, 50);
+        drawing.font = '13px sans-serif';
+        drawing.fillText('Salón', 315, 160);
+        drawing.fillText('Dormitorio', 124, 141);
+        drawing.fillText('Cocina', 518, 272);
+        drawing.fillStyle = color;
+        drawing.fillRect(330, 190, 40, 40);
+        const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+        sheets.push({width: canvas.width, height: canvas.height, jpeg: new Uint8Array(await image.arrayBuffer())});
+      }
+      return _readDataURL(ModernoPlanEditor.pdf(sheets));
+    }""", colors)
+
+
+def expect_pdf(page, color, current_page, total_pages):
+    viewer = page.locator('.studio-plan-display')
+    expect(viewer.locator('.plan-paper canvas').first).to_be_visible(timeout=12000)
+    if total_pages > 1:
+        expect(viewer.locator('.studio-plan-navigation')).to_contain_text(f'{current_page} de {total_pages}')
+    page.wait_for_function("""expected => {
+      const canvas = document.querySelector('.studio-plan-display .plan-paper canvas');
+      if (!canvas || canvas.width < 10 || canvas.height < 10) return false;
+      const pixel = canvas.getContext('2d').getImageData(
+        Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1
+      ).data;
+      return pixel[3] === 255 && expected.every((value, index) => Math.abs(pixel[index] - value) < 15);
+    }""", arg=color)
+
+
+def check_rayon_pdf(page, reload_project, width):
+    linked_name = 'Plano Rayon guardado'
+    page.evaluate("""url => {
+      const project = state.projects.find(item => item.id === 9002);
+      project.files = [{id:'rayon-stored', cat:'rayon-link', description:{name:'Plano Rayon guardado', url}}];
+      projectOpen(project.id);
+      projTab('planos');
+      persistNow({sync:false});
+    }""", stored_url)
+    reload_project()
+
+    sidebar = page.locator('.studio-plan-sidebar')
+    resource = sidebar.locator('[data-rayon-resource="rayon-stored"]')
+    select_resource = resource.get_by_role('button', name=linked_name, exact=True)
+    placeholder = page.locator('[data-rayon-placeholder]')
+    select_resource.click()
+    expect(select_resource).to_have_attribute('aria-current', 'true')
+    expect(placeholder.get_by_role('heading', name=linked_name, exact=True)).to_be_visible()
+    expect(placeholder.get_by_role('link', name='Abrir en Rayon', exact=True)).to_have_attribute('href', stored_url)
+    expect(page.locator('.studio-plan-display .plan-paper')).to_have_count(0)
+    if output:
+        page.screenshot(path=str(output / f'rayon-visor-sin-pdf-{width}.png'))
+
+    uploaded_pdf = build_pdf(page, ['#0f526b', '#a31759'])
+    uploaded_bytes = base64.b64decode(uploaded_pdf.split(',', 1)[1])
+    page.evaluate("""() => {
+      const save = persistEditorCopy;
+      persistEditorCopy = async () => {
+        persistEditorCopy = save;
+        throw Error('Fallo ficticio al guardar la vista en PDF.');
+      };
+      const prepare = ModernoProjectTaskDetail.prepareFiles;
+      window.rayonPdfPrepares = 0;
+      ModernoProjectTaskDetail.prepareFiles = (...args) => {
+        rayonPdfPrepares++;
+        return prepare(...args);
+      };
+    }""")
+    placeholder.get_by_role('button', name='Añadir vista en PDF', exact=True).click()
+    sheet = page.get_by_role('dialog', name='Añadir vista en PDF', exact=True)
+    uploaded_name = 'Vista de Rayon de prueba.pdf'
+    upload = sheet.locator('input[type=file]')
+    expect(upload).to_have_attribute('accept', '.pdf,application/pdf')
+    upload.set_input_files({'name': uploaded_name, 'mimeType': 'application/pdf', 'buffer': uploaded_bytes})
+    sheet.get_by_role('button', name='Añadir vista en PDF', exact=True).click()
+    expect(sheet.get_by_role('alert')).to_contain_text('Fallo ficticio al guardar la vista en PDF.')
+    assert upload.evaluate('input => input.files[0].name') == uploaded_name
+    assert page.evaluate("""() => {
+      const files = state.projects.find(item => item.id === 9002).files;
+      return files.length === 1 && files[0].description.src === undefined && rayonPdfPrepares === 1;
+    }""")
+    sheet.get_by_role('button', name='Reintentar', exact=True).click()
+    expect(sheet).to_have_count(0)
+    assert page.evaluate('rayonPdfPrepares') == 1
+    expect(placeholder).to_have_count(0)
+    actions = page.locator('[data-rayon-actions]')
+    expect(actions.get_by_role('link', name='Abrir en Rayon', exact=True)).to_have_attribute('href', stored_url)
+    expect_pdf(page, [15, 82, 107], 1, 2)
+
+    def association():
+        return page.evaluate("""() => {
+          const project = state.projects.find(item => item.id === 9002);
+          const link = project.files.find(item => item.id === 'rayon-stored');
+          const {url, src, id} = link.description;
+          const file = project[src]?.find(item => 'id:' + String(item.id) === id);
+          return {url, reference:{collection:src,id}, fileName:file?.name, category:file?.cat,
+                  fileCount:project.files.length, portal:file?.cli};
+        }""")
+
+    uploaded = association()
+    assert uploaded['url'] == stored_url and uploaded['fileName'] == uploaded_name
+    assert uploaded['reference']['collection'] == 'files' and uploaded['fileCount'] == 2
+    assert uploaded['category'] == 'documento' and uploaded['portal'] is False
+    if output:
+        page.mouse.move(0, 0)
+        expect(page.get_by_role('tooltip')).to_have_count(0)
+        page.screenshot(path=str(output / f'rayon-visor-pdf-{width}.png'))
+    page.locator('.studio-plan-navigation').get_by_role('button', name='Página siguiente', exact=True).click()
+    expect_pdf(page, [163, 23, 89], 2, 2)
+
+    reload_project()
+    expect(select_resource).to_be_visible()
+    select_resource.click()
+    expect(actions.get_by_role('button', name='Sustituir PDF', exact=True)).to_be_visible()
+    assert association() == uploaded
+
+    regular_pdf = build_pdf(page, ['#3d921d'])
+    regular_dwg = 'data:application/vnd.dwg;base64,' + base64.b64encode(dwg).decode()
+    existing_document = build_pdf(page, ['#b86800'])
+    page.evaluate("""([pdf,dwg,document]) => {
+      const project = state.projects.find(item => item.id === 9002);
+      project.files.push(
+        {id:'regular-pdf',cat:'plano',name:'Plano PDF del proyecto.pdf',type:'application/pdf',data:pdf,cli:false},
+        {id:'regular-dwg',cat:'plano',name:'Plano DWG del proyecto.dwg',type:'application/vnd.dwg',data:dwg,cli:false},
+        {id:'document-pdf',cat:'documento',name:'PDF disponible en Documentos.pdf',type:'application/pdf',data:document,cli:false}
+      );
+      render();
+    }""", [regular_pdf, regular_dwg, existing_document])
+
+    sidebar.get_by_role('button', name='Plano PDF del proyecto.pdf', exact=True).click()
+    expect_pdf(page, [61, 146, 29], 1, 1)
+    expect(actions).to_have_count(0)
+    sidebar.get_by_role('button', name='Plano DWG del proyecto.dwg', exact=True).click()
+    expect(sidebar.get_by_role('button', name='Capas DWG', exact=True)).to_be_visible(timeout=15000)
+    expect(actions).to_have_count(0)
+    select_resource.click()
+    expect(actions.get_by_role('link', name='Abrir en Rayon', exact=True)).to_be_visible()
+    expect(sidebar.get_by_role('button', name='Capas DWG', exact=True)).to_have_count(0)
+
+    actions.get_by_role('button', name='Sustituir PDF', exact=True).click()
+    replacement = page.get_by_role('dialog', name='Sustituir PDF', exact=True)
+    replacement.get_by_role('combobox', name='Elegir PDF del proyecto', exact=True).click()
+    page.get_by_role('option', name='PDF disponible en Documentos.pdf', exact=True).click()
+    replacement.get_by_role('button', name='Sustituir PDF', exact=True).click()
+    expect(replacement).to_have_count(0)
+    expect_pdf(page, [184, 104, 0], 1, 1)
+    assert association() == {
+        'url': stored_url,
+        'reference': {'collection': 'files', 'id': 'id:document-pdf'},
+        'fileName': 'PDF disponible en Documentos.pdf',
+        'category': 'documento',
+        'fileCount': 5,
+        'portal': False,
+    }
+    assert page.evaluate("""name => state.projects.find(item => item.id === 9002).files.some(
+      file => file.name === name && file.cat === 'documento' && file.cli === false
+    )""", uploaded_name)
+
+    reload_project()
+    expect(select_resource).to_have_attribute('aria-current', 'true')
+    expect_pdf(page, [184, 104, 0], 1, 1)
+    expect(actions.get_by_role('link', name='Abrir en Rayon', exact=True)).to_have_attribute('href', stored_url)
+    assert association()['reference']['id'] == 'id:document-pdf'
 
 with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
@@ -47,12 +234,15 @@ try:
         for width, height in [(1440, 900), (820, 1024)]:
             context = browser.new_context(viewport={'width': width, 'height': height}, locale='es-ES')
             external = []
+            rayon_requests = []
             writes = []
             responses = {public_url: (200, 'Modelo público ficticio'),
                          private_url: (200, 'Vista privada ficticia autorizada')}
 
             def route(request):
                 url = request.request.url
+                if url in {public_url, private_url, revised_url, stored_url}:
+                    rayon_requests.append(url)
                 if request.request.method not in ['GET', 'HEAD']:
                     writes.append((request.request.method, url))
                     request.abort()
@@ -187,10 +377,12 @@ try:
             reload_project()
             expect(generic).to_be_visible()
             expect(changed).to_have_count(0)
+            check_rayon_pdf(page, reload_project, width)
             assert external == [(public_url, 200), (private_url, 200), (private_url, 403), (private_url, 404)]
+            assert rayon_requests == [public_url, private_url, private_url, private_url]
             assert not writes and not errors, (writes, errors)
             context.close()
-            print(f'PASS Rayon {width} px: alta, error, reintento, duplicado, recarga, edición, desvinculación y permisos simulados.')
+            print(f'PASS Rayon {width} px: enlaces, permisos simulados, visor PDF, cambio PDF/DWG, reemplazo y recarga.', flush=True)
         browser.close()
 finally:
     server.terminate()

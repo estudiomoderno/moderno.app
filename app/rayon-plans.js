@@ -23,12 +23,24 @@ var ModernoRayonPlans=(()=>{
 
  function isRecord(file){return file?.cat===category;}
 
+ function pdfReference(collection,id){
+  return ['files','obraPlanos'].includes(collection)&&typeof id==='string'&&id.length<=512&&/^(id:.+|legacy:[a-f0-9]{64})$/.test(id)?{collection,id}:null;
+ }
+
  function read(file){
   if(!isRecord(file)||typeof file.id!=='string')return null;
   const parsed=parse(file.description?.url);
   if(!parsed)return null;
   const name=typeof file.description.name==='string'?file.description.name.trim().slice(0,120):'';
-  return {...parsed,id:file.id,name:name||'Plano de Rayon'};
+  const pdf=pdfReference(file.description.src,file.description.id);
+  return {...parsed,id:file.id,name:name||'Plano de Rayon',...(pdf?{pdf}:{})};
+ }
+
+ function withPdf(file,pdf){
+  const ref=pdfReference(pdf?.collection,pdf?.id);
+  if(!read(file)||!ref)return null;
+  // These existing description fields survive collaborator projection without exposing the PDF URL.
+  return {...file,description:{...file.description,src:ref.collection,id:ref.id}};
  }
 
  function list(project){return (project.files||[]).map(read).filter(Boolean);}
@@ -41,9 +53,10 @@ var ModernoRayonPlans=(()=>{
   const name=typeof value.name==='string'?value.name.trim():'';
   if(name.length>120)return {field:'name',message:'Escribe un nombre de 120 caracteres como máximo.'};
   // `description` survives the collaborator projection and is excluded from the portal projection.
-  return {record:{id:previous?.id||id,cat:category,description:{name,url:parsed.url}}};
+  const record={id:previous?.id||id,cat:category,description:{name,url:parsed.url}};
+  return {record:previous?.key===parsed.key&&previous.pdf?withPdf(record,previous.pdf):record};
  }
 
- return {isRecord,read,list,prepare};
+ return {isRecord,read,list,prepare,withPdf};
 })();
 if(typeof module!=='undefined')module.exports=ModernoRayonPlans;

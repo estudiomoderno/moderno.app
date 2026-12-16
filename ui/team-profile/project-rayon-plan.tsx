@@ -1,46 +1,65 @@
 import { useId, useRef, useState } from "react"
-import { EllipsisVerticalIcon, ExternalLinkIcon, LinkIcon, PencilIcon, UnlinkIcon } from "lucide-react"
+import { EllipsisVerticalIcon, ExternalLinkIcon, FileTextIcon, LinkIcon, PencilIcon, UnlinkIcon } from "lucide-react"
 import { RelaySheet, RelaySheetRow } from "./licensed/relay-sheet"
 import { SaveFailureAlert } from "./save-failure-alert"
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./vendor/reui/alert-dialog"
 import { Button, buttonVariants } from "./vendor/reui/button"
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "./vendor/reui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "./vendor/reui/dropdown-menu"
 import { FieldError } from "./vendor/reui/field"
 import { Input } from "./vendor/reui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "./vendor/reui/input-group"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "./vendor/reui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup } from "./vendor/reui/item"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./vendor/reui/select"
 
 type Fields = { url: string; name: string }
-type RayonLink = Fields & { id: string }
+type RayonLink = Fields & { id: string; hasPdf?: boolean }
 type FieldErrorResult = {field: keyof Fields; message: string}
 
 export type RayonResourcesProps = {
   links: RayonLink[];
+  activeId?: string | null;
+  onSelect: (id: string) => void;
+  onPdf: (id: string) => void;
   onEdit: (id: string) => void;
   onRemove: (id: string) => void;
   container: HTMLElement;
 }
 
-export function RayonResources({ links, onEdit, onRemove, container }: RayonResourcesProps) {
+function RayonExternalLink({ url, size = "sm" }: { url: string; size?: "xs" | "sm" }) {
+  return <a data-slot="button" className={buttonVariants({ variant: "outline", size })} href={url} target="_blank" rel="noopener noreferrer">
+    <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />Abrir en Rayon
+  </a>
+}
+
+export function RayonResources({ links, activeId, onSelect, onPdf, onEdit, onRemove, container }: RayonResourcesProps) {
   if (!links.length) return null
   return (
     <ItemGroup aria-label="Planos de Rayon">
       {links.map(link => (
-        <Item key={link.id} variant="outline" size="xs" className="min-w-0 flex-col items-stretch gap-1" data-rayon-resource={link.id}>
+        <Item key={link.id} variant="outline" size="xs" className="min-w-0 cursor-pointer flex-col items-stretch gap-1" data-rayon-resource={link.id}
+          onClick={event => {
+            if (event.target instanceof Element && event.currentTarget.contains(event.target) && !event.target.closest('button, a')) onSelect(link.id)
+          }}>
           <ItemContent className="min-w-0">
-            <ItemTitle title={link.name} className="max-w-full truncate">{link.name}</ItemTitle>
+            <Button type="button" variant={activeId === link.id ? "secondary" : "ghost"} size="xs"
+              aria-current={activeId === link.id ? "true" : undefined} title={link.name}
+              className="w-full min-w-0 justify-start" onClick={() => onSelect(link.id)}>
+              <span className="truncate">{link.name}</span>
+            </Button>
             <ItemDescription>Rayon</ItemDescription>
           </ItemContent>
           <ItemActions className="justify-between">
-            <a data-slot="button" className={buttonVariants({ variant: "outline", size: "xs" })} href={link.url} target="_blank" rel="noopener noreferrer">
-              <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />Abrir en Rayon
-            </a>
+            <RayonExternalLink url={link.url} size="xs" />
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={"Opciones de " + link.name} />}>
                 <EllipsisVerticalIcon aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent container={container} align="end">
                 <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => onPdf(link.id)}>
+                    <FileTextIcon aria-hidden="true" />{link.hasPdf ? "Sustituir PDF" : "Añadir vista en PDF"}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onEdit(link.id)}><PencilIcon aria-hidden="true" />Editar enlace</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onRemove(link.id)}><UnlinkIcon aria-hidden="true" />Desvincular</DropdownMenuItem>
                 </DropdownMenuGroup>
@@ -54,6 +73,95 @@ export function RayonResources({ links, onEdit, onRemove, container }: RayonReso
 }
 
 type DialogProps = { container: HTMLElement; onClose: () => void }
+
+export function RayonPlanPlaceholder({ link, onPdf }: { link: RayonLink; onPdf: () => void }) {
+  return <div data-rayon-placeholder className="flex h-full w-full items-center justify-center p-4">
+    <Card className="w-full max-w-md">
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2} className="break-words">{link.name}</CardTitle>
+        <CardDescription>Visualiza una copia del plano en PDF o abre el modelo en Rayon.</CardDescription>
+      </CardHeader>
+      <CardFooter className="flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={onPdf}><FileTextIcon data-icon="inline-start" aria-hidden="true" />Añadir vista en PDF</Button>
+        <RayonExternalLink url={link.url} />
+      </CardFooter>
+    </Card>
+  </div>
+}
+
+export function RayonPlanActions({ link, onPdf }: { link: RayonLink; onPdf: () => void }) {
+  return <div data-rayon-actions className="flex flex-wrap items-center gap-2" role="group" aria-label="Acciones del plano de Rayon">
+    <RayonExternalLink url={link.url} size="xs" />
+    <Button type="button" variant="outline" size="xs" onClick={onPdf}>
+      <FileTextIcon data-icon="inline-start" aria-hidden="true" />Sustituir PDF
+    </Button>
+  </div>
+}
+
+export function RayonPlanPdfSheet({ link, choices, currentKey, canUpload, onSave, onClose, container }: DialogProps & {
+  link: RayonLink;
+  choices: { key: string; name: string }[];
+  currentKey?: string | null;
+  canUpload: boolean;
+  onSave: (input: { key?: string; file?: File }) => Promise<void>;
+}) {
+  const formId = useId()
+  const selectId = formId + "-document"
+  const fileId = formId + "-file"
+  const fileInput = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
+  const [key, setKey] = useState<string | null>(null)
+  const [file, setFile] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const available = choices.filter(choice => choice.key !== currentKey)
+  const selectedKey = available.find(choice => choice.key === key)?.key
+  const selection = file ? { file } : selectedKey ? { key: selectedKey } : undefined
+  const title = currentKey ? "Sustituir PDF" : "Añadir vista en PDF"
+
+  async function submit() {
+    if (!selection || submitting.current) return
+    submitting.current = true
+    setBusy(true)
+    setError("")
+    try {
+      await onSave(selection)
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : "No se pudo asociar el PDF. Vuelve a intentarlo.")
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
+  }
+
+  return <RelaySheet title={title} description={link.name} formId={formId} container={container}
+    submitLabel={title} onClose={onClose} onSubmit={() => void submit()} busy={busy} disabled={!selection} fullScreenMobile>
+    {available.length > 0 && <RelaySheetRow title="Elegir PDF del proyecto" htmlFor={selectId}>
+      <Select value={selectedKey ?? null} items={available.map(choice => ({ value: choice.key, label: choice.name }))}
+        disabled={busy} onValueChange={value => {
+          setKey(value)
+          setFile(undefined)
+          if (fileInput.current) fileInput.current.value = ""
+          setError("")
+        }}>
+        <SelectTrigger id={selectId} className="w-full"><SelectValue placeholder="Seleccionar PDF" /></SelectTrigger>
+        <SelectContent container={container} alignItemWithTrigger={false}>
+          {available.map(choice => <SelectItem key={choice.key} value={choice.key}>{choice.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </RelaySheetRow>}
+    {canUpload && <RelaySheetRow title="Subir PDF" htmlFor={fileId}>
+      <Input id={fileId} ref={fileInput} type="file" accept=".pdf,application/pdf" disabled={busy} onChange={event => {
+        const selected = event.currentTarget.files?.[0]
+        setFile(selected)
+        if (selected) setKey(null)
+        setError("")
+      }} />
+    </RelaySheetRow>}
+    {!canUpload && !available.length && <p className="text-sm text-muted-foreground">Pide a un administrador que suba el PDF del plano al proyecto.</p>}
+    {error && <SaveFailureAlert detail={error} retry={() => void submit()} retrying={busy} />}
+  </RelaySheet>
+}
 
 export function RayonPlanSheet({ initial, onSave, onClose, container }: DialogProps & {
   initial: Fields | null;
