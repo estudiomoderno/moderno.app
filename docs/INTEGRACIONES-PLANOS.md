@@ -2,7 +2,7 @@
 
 ## Referencias de Rayon en Recursos
 
-En Proyecto → Planos → Recursos, «Vincular plano de Rayon» abre el panel lateral Sheet 8. El formulario acepta un enlace HTTPS de modelo o vista en `app.rayon.design` con las rutas `/model/`, `/view/`, `/share/` y `/model/…/view/…`. Un enlace guardado muestra su nombre y origen, y abre en otra pestaña con los permisos que aplique Rayon. Dentro del mismo proyecto se detectan las referencias duplicadas. También se puede editar el enlace o desvincularlo. Para ver una lámina en el lienzo, se mantiene la subida de su PDF. [ReUI Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [ReUI Input Group 4](https://reui.io/components/input-group/c-input-group-4)
+En Proyecto → Planos → Recursos, «Vincular plano de Rayon» abre el panel lateral Sheet 8. El formulario acepta el enlace HTTPS de Compartir `www.rayon.design/app/model/<id>` y las rutas `/model/`, `/view/`, `/share/` y `/model/…/view/…` en `app.rayon.design`. Un enlace guardado muestra su nombre y origen, y abre en otra pestaña con los permisos que aplique Rayon. Dentro del mismo proyecto se detectan las referencias duplicadas. También se puede editar el enlace o desvincularlo. Para ver una lámina en el lienzo, se mantiene la subida de su PDF. [ReUI Sheet 8](https://reui.io/blocks/application/sheet/sheet-8) · [ReUI Input Group 4](https://reui.io/components/input-group/c-input-group-4)
 
 La ficha de Catálogo → Rayon Design identifica la modalidad «Vincular enlace» y dirige al listado de Proyectos. Los enlaces se consultan en Recursos de Planos. «Mis conexiones» queda reservado a cuentas y servicios autorizados.
 
