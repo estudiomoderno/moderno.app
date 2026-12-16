@@ -20,8 +20,8 @@ if output:
     output.mkdir(parents=True, exist_ok=True)
 
 public_url = 'https://app.rayon.design/model/ficticio-publico'
-private_url = 'https://app.rayon.design/model/ficticio-privado/view/vista-ficticia'
-revised_url = 'https://app.rayon.design/model/ficticio-revision'
+private_url = 'https://www.rayon.design/app/model/ficticio-privado?source=compartir'
+revised_url = 'https://app.rayon.design/model/ficticio-revision/view/vista-ficticia'
 
 with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
@@ -127,7 +127,7 @@ try:
             open_rayon(public_link, public_url, 200, 'Modelo público ficticio')
             add = page.locator('.studio-plan-sidebar').get_by_role('button', name='Vincular plano de Rayon', exact=True)
             add.click()
-            field.fill(public_url + '/')
+            field.fill('https://www.rayon.design/app/model/ficticio-publico/')
             submit.click()
             expect(sheet.get_by_role('alert')).to_contain_text('Planta de prueba')
             field.fill(private_url)
@@ -135,6 +135,7 @@ try:
             expect(sheet).to_have_count(0)
             generic = resources.locator('[data-rayon-resource]').filter(has_text='Plano de Rayon')
             private_link = generic.get_by_role('link', name='Abrir en Rayon', exact=True)
+            expect(private_link).to_have_attribute('href', private_url)
             open_rayon(private_link, private_url, 200, 'Vista privada ficticia autorizada')
             responses[private_url] = (403, 'Vista privada ficticia sin acceso')
             open_rayon(private_link, private_url, 403, 'Vista privada ficticia sin acceso')
@@ -159,6 +160,7 @@ try:
 
             reload_project()
             expect(public).to_be_visible()
+            expect(private_link).to_have_attribute('href', private_url)
             original_id = public.get_attribute('data-rayon-resource')
             public.get_by_role('button', name='Opciones de Planta de prueba', exact=True).click()
             page.get_by_role('menuitem', name='Editar enlace', exact=True).click()

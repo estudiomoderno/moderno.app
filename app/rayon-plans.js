@@ -9,8 +9,12 @@ var ModernoRayonPlans=(()=>{
   if(!raw.startsWith('https://')||raw.length>2048||/[\s\\]/u.test(raw))return null;
   let url;
   try{url=new URL(raw);}catch{return null;}
-  if(url.hostname!=='app.rayon.design'||url.port||url.username||url.password)return null;
+  if(url.port||url.username||url.password)return null;
   const parts=url.pathname.replace(/\/$/,'').slice(1).split('/');
+  if(url.hostname==='www.rayon.design'){
+   if(parts.length!==3||parts[0]!=='app'||parts[1]!=='model')return null;
+   parts.shift();
+  }else if(url.hostname!=='app.rayon.design')return null;
   const [route,id,child,childId]=parts;
   if(!['model','view','share'].includes(route)||!identity.test(id||''))return null;
   if(parts.length!==2&&!(parts.length===4&&route==='model'&&child==='view'&&identity.test(childId||'')))return null;
