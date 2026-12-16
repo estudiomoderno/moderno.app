@@ -63,6 +63,10 @@ body.project-studio-active #project-tab-panel>[hidden]{display:none!important}
 .studio-layout.is-adjustable{display:block}
 .studio-split-host{display:block;height:100%;min-width:0}
 .studio-split-host>.studio-canvas{height:100%}
+.studio-rayon-actions{position:absolute;inset:8px 8px auto auto;z-index:12;max-width:calc(100% - 16px)}
+.studio-canvas:has([data-rayon-placeholder],>.studio-split-host){background:var(--app-surface,#fff)}
+.studio-canvas:has(>.studio-rayon-actions) .plan-status{top:48px}
+.studio-canvas:has(.plan-task-placement)>.studio-rayon-actions{visibility:hidden}
 .studio-layout.is-adjustable .studio-shopping{border:0;max-height:none}
 .studio-shopping :is(.shopping-room-header,.shopping-room-tools,.shopping-list-header){flex-wrap:wrap}
 .studio-notes-host{display:block;width:100%;min-width:0}

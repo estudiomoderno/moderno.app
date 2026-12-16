@@ -2,6 +2,7 @@
 window.ModernoProjectStudio=(()=>{
  'use strict';
  const contexts=new Map(),components=new Map();let owner='',current=null,notes=null,retained=null,toolsHost=null,toolsResize=null,toolsMain=null,toolView=null,ganttModule,notesTimer,rayonDialog=null,presentationSheet=null;
+ const workspaceClosures=new WeakMap();
  const identity=()=>JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.sessionUser?.mail,_accessRole,state.brandFilter]);
  const eligible=()=>!_accessLoading&&!state.portalAnon&&['admin','miembro','colaborador'].includes(_accessRole)&&Boolean(state.sessionUser?.id||state.sessionUser?.mail)&&canView('proyecto');
  const project=()=>eligible()?byBrand(state.projects||[]).find(p=>String(p.id)===String(state.currentProject)):null;
@@ -33,6 +34,31 @@ window.ModernoProjectStudio=(()=>{
   if(ctx){ctx.planPanel=null;ctx.taskPlacement=null;ctx.taskFocus=null;}
  }
  function plans(p){return ['files','obraPlanos'].flatMap(collection=>(p[collection]||[]).map((file,index)=>({key:collection+':'+String(file.id??index),collection,index,file,type:ModernoProjectDocuments.type(file),available:!file.subiendo&&Boolean(fileSrc(file))})).filter(item=>collection==='obraPlanos'||ModernoProjectDocuments.category(item.file)==='planos'));}
+ const rayonKey=id=>'rayon:'+id;
+ const samePdf=(a,b)=>a?.collection===b?.collection&&a?.id===b?.id;
+ function rayonPdfRows(p,collections=['files','obraPlanos']){
+  return collections.flatMap(collection=>(p[collection]||[]).flatMap((file,index)=>
+   file&&!file.subiendo&&!file.docRef&&!file.docKind&&fileSrc(file)&&ModernoProjectDocuments.type(file)==='application/pdf'?
+    [{collection,index,file,key:collection+':'+index,type:'application/pdf'}]:[]));
+ }
+ async function rayonPdfRef(p,row){
+  const {collection,file}=row;
+  if(file.id!=null&&file.id!=='')return {collection,id:'id:'+file.id};
+  const ref=await ModernoProjectTaskDetail.reference(p.id,collection,file);
+  return ref&&{collection,id:ref.fileId};
+ }
+ async function resolveRayonPdf(p,ref){
+  if(!ref)return null;
+  let match=null;
+  for(const row of rayonPdfRows(p,[ref.collection])){
+   const legacy=row.file.id==null||row.file.id==='';
+   if(legacy!==ref.id.startsWith('legacy:'))continue;
+   if(!samePdf(await rayonPdfRef(p,row),ref))continue;
+   if(match)return null;
+   match=row;
+  }
+  return match;
+ }
  const allowedPlanFile=file=>/\.(pdf|dwg|dxf)$/i.test(file.name);
  const planFormatMessage='Selecciona un archivo PDF, DWG o DXF.';
  const layerLabels={obra:'Obra',productos:'Productos',tareas:'Tareas'};
@@ -123,6 +149,7 @@ window.ModernoProjectStudio=(()=>{
  function closeRayon(dialog){
   if(dialog!==rayonDialog)return;
   rayonDialog=null;
+  if(!dialog.busy)discardRayonUpload(dialog);
   dialog.host.remove();
   const component=components.get(dialog.host);
   components.delete(dialog.host);
@@ -130,6 +157,12 @@ window.ModernoProjectStudio=(()=>{
    component?.unmount();
    if(dialog.focus?.isConnected)dialog.focus.focus();
   });
+ }
+ function discardRayonUpload(dialog){
+  const upload=dialog.upload;
+  dialog.upload=null;
+  // Once a save has seen the reference, an in-flight cloud sync may also have seen it.
+  if(upload&&!upload.exposed)void upload.discard();
  }
  async function commitRayon(dialog,values){
   const p=rayonProject(dialog);
@@ -139,7 +172,7 @@ window.ModernoProjectStudio=(()=>{
   const index=dialog.initial?files.findIndex(file=>ModernoRayonPlans.isRecord(file)&&file.id===dialog.initial.id):-1;
   if(dialog.initial){
    const current=ModernoRayonPlans.read(files[index]);
-   if(current?.url!==dialog.initial.url||current?.name!==dialog.initial.name)throw Error('El enlace cambió en otra sesión. Vuelve a abrir sus opciones.');
+   if(current?.url!==dialog.initial.url||current?.name!==dialog.initial.name||!samePdf(current?.pdf,dialog.initial.pdf))throw Error('El enlace cambió en otra sesión. Vuelve a abrir sus opciones.');
   }
   const next=files.slice();
   let replacement;
@@ -169,23 +202,149 @@ window.ModernoProjectStudio=(()=>{
   if(dialog.owner!==identity())return;
   cloudDirty();
   if(rayonProject(dialog)){
-   if(!dialog.initial)context().planPanel=true;
    closeRayon(dialog);
-   render();
+   if(!dialog.initial)selectRayon(replacement.id);
+   else render();
   }
  }
- function openRayon(p,id,remove=false){
+ function beginRayon(p,initial){
   if(rayonDialog||inProject()!==p||section()!=='planos')return;
-  const initial=id?ModernoRayonPlans.list(p).find(link=>link.id===id):null;
-  if(id&&!initial)return;
   const focus=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
   const target=host(document.body,'studio-rayon-host');
-  const dialog={projectId:p.id,owner:identity(),host:target,focus,initial,remove,recordId:initial?.id||crypto.randomUUID(),busy:false};
+  const dialog={projectId:p.id,owner:identity(),host:target,focus,initial,busy:false};
   rayonDialog=dialog;
+  return dialog;
+ }
+ function openRayon(p,id,remove=false){
+  const initial=id?ModernoRayonPlans.list(p).find(link=>link.id===id):null;
+  if(id&&!initial)return;
+  const dialog=beginRayon(p,initial);
+  if(!dialog)return;
+  dialog.remove=remove;
+  dialog.recordId=initial?.id||crypto.randomUUID();
   const onClose=()=>{if(!dialog.busy)closeRayon(dialog);};
   const props=remove?{kind:'plan-rayon-unlink',name:initial.name,onRemove:()=>commitRayon(dialog),onClose}:
    {kind:'plan-rayon-editor',initial,onSave:values=>commitRayon(dialog,values),onClose};
-  mount(target,props);
+  mount(dialog.host,props);
+ }
+ const canUploadRayonPdf=()=>_accessRole!=='colaborador';
+ function openRayonPdf(p,id){
+  const link=ModernoRayonPlans.list(p).find(item=>item.id===id);
+  if(!link)return;
+  const dialog=beginRayon(p,link);
+  if(!dialog)return;
+  const rows=rayonPdfRows(p);
+  dialog.choices=new Map(rows.map(row=>[row.key,row]));
+  mount(dialog.host,{kind:'plan-rayon-pdf',link,canUpload:canUploadRayonPdf(),
+   choices:rows.map(row=>({key:row.key,name:row.file.name||'PDF del proyecto'})),
+   currentKey:link.pdf&&(rows.find(row=>row.collection===link.pdf.collection&&'id:'+row.file.id===link.pdf.id)?.key||'current'),
+   onClose:()=>{if(!dialog.busy)closeRayon(dialog);},onSave:input=>commitRayonPdf(dialog,input),
+  });
+ }
+ async function commitRayonPdf(dialog,{key,file}){
+  const p=rayonProject(dialog);
+  if(!p)throw Error('El proyecto activo ha cambiado.');
+  if(dialog.busy)return;
+  dialog.busy=true;
+  let uploaded,ref,row;
+  try{
+   if(file){
+    if(!canUploadRayonPdf())throw Error('Elige un PDF que ya esté en el proyecto.');
+    if(file.size>50*1024*1024)throw Error('El PDF no puede superar los 50 MB.');
+    if(!/\.pdf$/i.test(file.name)||!(await file.slice(0,1024).text()).includes('%PDF-'))throw Error('Selecciona un archivo PDF válido.');
+    if(rayonProject(dialog)!==p)throw Error('El proyecto activo ha cambiado.');
+    if(dialog.upload?.input!==file){
+     discardRayonUpload(dialog);
+     const pdf=new File([file],file.name,{type:'application/pdf'});
+     const {files:[stored],discard}=await ModernoProjectTaskDetail.prepareFiles([pdf],()=>rayonProject(dialog)===p);
+     dialog.upload={input:file,record:{...stored,id:crypto.randomUUID(),cat:'documento',cli:false},discard};
+    }
+    uploaded=dialog.upload.record;
+    ref=await rayonPdfRef(p,{collection:'files',file:uploaded});
+   }else{
+    const choice=dialog.choices.get(key);
+    row=choice&&rayonPdfRows(p,[choice.collection]).find(item=>item.file===choice.file);
+    if(!row)throw Error('El PDF seleccionado ya no está disponible en este proyecto.');
+    ref=await rayonPdfRef(p,row);
+    if((await resolveRayonPdf(p,ref))?.file!==row.file)throw Error('El PDF seleccionado coincide con otro archivo del proyecto. Sube el archivo para asociarlo a este plano.');
+   }
+   if(rayonProject(dialog)!==p)throw Error('El proyecto activo ha cambiado.');
+   if(row&&!p[row.collection]?.includes(row.file))throw Error('El PDF seleccionado ya no está disponible en este proyecto.');
+   const files=p.files||[],index=files.findIndex(item=>item?.id===dialog.initial.id&&ModernoRayonPlans.isRecord(item));
+   const previous=files[index],link=ModernoRayonPlans.read(previous);
+   if(link?.url!==dialog.initial.url||!samePdf(link?.pdf,dialog.initial.pdf))throw Error('El plano de Rayon cambió en otra sesión. Vuelve a abrir sus opciones.');
+   const replacement=ModernoRayonPlans.withPdf(previous,ref);
+   if(!replacement)throw Error('No se pudo asociar el PDF.');
+   if(samePdf(link.pdf,ref))throw Error('Elige un PDF distinto de la vista actual.');
+   const next=files.slice();next[index]=replacement;
+   if(uploaded){dialog.upload.exposed=true;next.push(uploaded);}
+   p.files=next;
+   try{await persistEditorCopy();}catch(error){
+    if(p.files===next){
+     const replaced=next.indexOf(replacement);
+     if(replaced>=0)next[replaced]=previous;
+     const added=next.indexOf(uploaded);
+     if(added>=0)next.splice(added,1);
+    }
+    throw error;
+   }
+   if(uploaded)dialog.upload=null;
+   else discardRayonUpload(dialog);
+   if(dialog.owner!==identity())return;
+   cloudDirty();
+   if(rayonProject(dialog)!==p)return;
+   const selectedKey=rayonKey(link.id);
+   if(context().selected===selectedKey)await closeWorkspacePlan();
+   if(rayonProject(dialog)!==p)return;
+   context().views.delete(selectedKey);
+   closeRayon(dialog);
+   selectRayon(link.id);
+  }finally{dialog.busy=false;if(dialog!==rayonDialog)discardRayonUpload(dialog);}
+ }
+ function selectRayon(id){
+  if(matchMedia('(max-width:767px)').matches)context().planPanel=false;
+  select(rayonKey(id));
+ }
+ function paintRayonActions(session){
+  if(!session.rayon)return;
+  mount(host(session.canvas,'studio-rayon-actions'),{kind:'plan-rayon-actions',link:session.rayon,
+   onPdf:()=>{if(current===session)openRayonPdf(session.p,session.rayon.id);}});
+ }
+ function closeWorkspacePlan(){
+  const viewer=projectPlanDialog;
+  if(!viewer?.workspace)return;
+  if(!workspaceClosures.has(viewer))workspaceClosures.set(viewer,viewer.dismiss(true,false));
+  return workspaceClosures.get(viewer);
+ }
+ async function showSelectedPlan(session,normalPlan){
+  const {p,context:ctx,canvas,rayon,presentation}=session,key=ctx.selected;
+  const active=()=>current===session&&canvas.isConnected&&identity()===owner&&inProject()===p&&section()==='planos'&&ctx.selected===key;
+  let chosen=normalPlan;
+  if(rayon){
+   try{chosen=await resolveRayonPdf(p,rayon.pdf);}catch{chosen=null;}
+  }
+  if(!active())return;
+  if(projectPlanDialog?.workspace)await closeWorkspacePlan();
+  if(!active()||projectPlanDialog)return;
+  if(chosen){
+   const index=p[chosen.collection]?.indexOf(chosen.file)??-1;
+   chosen=index>=0?{...chosen,index}:null;
+  }
+  if(!chosen&&rayon){
+   mount(host(canvas,'studio-split-host'),{kind:'plan-rayon-placeholder',link:rayon,
+    onPdf:()=>{if(active())openRayonPdf(p,rayon.id);}});
+   return;
+  }
+  if(!chosen?.type){canvas.textContent='El formato de este plano no es compatible con el visor.';return;}
+  session.chosen={...chosen,key};
+  projectPlanOpen(p.id,chosen.index,chosen.collection,{
+   host:canvas,presentation,context:ctx.views.get(key),visibility:planVisibility(ctx,key),
+   onReady:()=>{paintPlanSidebar();finishTaskFocus(ctx);},
+   taskPlan:ref=>taskPlan(p,ctx,session.chosen,ref),
+   onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(key)}),
+   onContext:value=>ctx.views.set(key,value),onClose:()=>render(),
+  });
+  paintRayonActions(session);
  }
  function paintPlanSidebar(){
   if(!current?.sidebar?.isConnected)return;
@@ -199,7 +358,9 @@ window.ModernoProjectStudio=(()=>{
   const version=row=>({key:row.key,name:row.file.name||'Plano',version:row.file.planVersion||1,available:row.available});
   mount(sidebar,{kind:'plan-sidebar',
    plans:groups.map(([latest,...history])=>({...version(latest),active:[latest,...history].some(row=>row.key===ctx.selected),history:history.map(version)})),
-   rayon:{links:ModernoRayonPlans.list(p),onLink:()=>{if(valid())openRayon(p);},onEdit:id=>{if(valid())openRayon(p,id);},onRemove:id=>{if(valid())openRayon(p,id,true);}},
+   rayon:{links:ModernoRayonPlans.list(p).map(link=>({...link,hasPdf:Boolean(link.pdf)})),activeId:session.rayon?.id,
+    onSelect:id=>{if(valid())selectRayon(id);},onPdf:id=>{if(valid())openRayonPdf(p,id);},
+    onLink:()=>{if(valid())openRayon(p);},onEdit:id=>{if(valid())openRayon(p,id);},onRemove:id=>{if(valid())openRayon(p,id,true);}},
    busy:ctx.uploading,
    cadLayers:details?.nativeDwg?details.layers.map(layer=>({...layer,visible:Object.hasOwn(cadState,layer.name)?cadState[layer.name]:layer.visible})):[],
    projectLayers:Object.entries(layerLabels).map(([key,name])=>({name,visible:ctx.projectLayers[key]})),
@@ -355,7 +516,7 @@ window.ModernoProjectStudio=(()=>{
   return false;
  }
  function select(key){
-  if(!inProject())return;const ctx=context();if(ctx.selected===key&&projectPlanDialog?.details?.())return;
+  if(!inProject())return;const ctx=context();if(ctx.selected===key&&projectPlanDialog?.details?.()){savePlanContext(ctx);paintPlanSidebar();return;}
   if(guard(()=>select(key)))return;ctx.selected=key;savePlanContext(ctx);render();
  }
  function remember(){if(current&&projectPlanDialog?.workspace&&projectPlanDialog.context){current.context.views.set(current.context.selected,projectPlanDialog.context());}}
@@ -766,38 +927,32 @@ window.ModernoProjectStudio=(()=>{
   if(sec!=='planos')return;
   panel.classList.add('studio-panel-canvas');
   panel.replaceChildren();
-  const rows=plans(p);
-  const empty=!rows.length,presentation=!empty||ModernoRayonPlans.list(p).length>0;
-  if(ctx.selected&&!rows.some(item=>item.key===ctx.selected&&item.available))ctx.selected=null;
+  const rows=plans(p),links=ModernoRayonPlans.list(p);
+  const empty=!rows.length&&!links.length,presentation=!empty;
+  if(ctx.selected&&!rows.some(item=>item.key===ctx.selected&&item.available)&&!links.some(link=>rayonKey(link.id)===ctx.selected))ctx.selected=null;
   if(!ctx.selected&&presentation){
    const latest=planGroups(rows).map(([row])=>row);
-   ctx.selected=(latest.find(item=>item.available&&item.type)||latest.find(item=>item.available))?.key??null;
+   ctx.selected=latest.find(item=>item.available&&item.type)?.key??(links.length?rayonKey(links[0].id):latest.find(item=>item.available)?.key??null);
   }
   if(presentation&&ctx.planPanel===null)ctx.planPanel=true;
   savePlanContext(ctx);
   const chosen=rows.find(item=>item.key===ctx.selected);
+  const rayon=links.find(link=>rayonKey(link.id)===ctx.selected);
   const layout=host(panel,'studio-layout'+(presentation?' is-plans-workspace':''));
   const sidebar=presentation?host(layout,'studio-plan-sidebar'):null;
   if(sidebar)sidebar.id='studio-plan-sidebar';
   const canvas=host(layout,'studio-canvas'+(empty?' studio-plans-empty':''));
   canvas.setAttribute('aria-label','Plano del proyecto');
-  current={p,context:ctx,layout,canvas,sidebar,presentation,chosen};
+  const session=current={p,context:ctx,layout,canvas,sidebar,presentation,chosen,rayon};
   if(sidebar)paintPlanSidebar();
   else paintTools(p,ctx);
   sizeLayout();
-  if(retained&&projectPlanDialog?.workspace){canvas.append(retained);retained=null;projectPlanDialog.refreshTasks();finishTaskFocus(ctx);return;}
-  if(chosen){
-   const own=owner;
-   queueMicrotask(()=>{if(!canvas.isConnected||identity()!==own||project()?.id!==p.id||projectPlanDialog)return;
-    if(!chosen.type){canvas.textContent='El formato de este plano no es compatible con el visor.';return;}
-    projectPlanOpen(p.id,chosen.index,chosen.collection,{
-     host:canvas,presentation,context:ctx.views.get(chosen.key),visibility:planVisibility(ctx,chosen.key),
-     onReady:()=>{paintPlanSidebar();finishTaskFocus(ctx);},
-     taskPlan:ref=>taskPlan(p,ctx,chosen,ref),
-     onError:(root,error)=>mount(root,{kind:'error',message:error.message,onRetry:()=>select(chosen.key)}),
-     onContext:value=>ctx.views.set(chosen.key,value),onClose:()=>render(),
-    });
-   });
+  if(retained&&projectPlanDialog?.workspace){
+   canvas.append(retained.node);session.chosen=retained.chosen;retained=null;
+   paintRayonActions(session);projectPlanDialog.refreshTasks();finishTaskFocus(ctx);return;
+  }
+  if(chosen||rayon){
+   queueMicrotask(()=>showSelectedPlan(session,chosen));
   }else if(empty){
    mount(canvas,{kind:'plans-empty',onUpload:files=>uploadPlans(p,canvas,files),
     onRayon:()=>{if(current?.canvas===canvas)openRayon(p);},showIntegrations:!presentation});
@@ -851,8 +1006,13 @@ window.ModernoProjectStudio=(()=>{
   if(toolView)toolView.ctx.toolScroll.set(toolView.section,document.querySelector('.main')?.scrollTop||0);
   retained=null;remember();const p=inProject(),ctx=p&&context(),same=current?.p.id===p?.id&&owner===identity();
   const hasCanvas=p&&section()==='planos';
-  const unchanged=same&&current?.chosen&&plans(p).some(row=>row.key===ctx.selected&&row.file===current.chosen.file&&row.available);
-  if(unchanged&&hasCanvas&&current.presentation===(section()==='planos')&&projectPlanDialog?.workspace){retained=current.canvas?.querySelector('.project-plan-dialog');retained?.remove();}
+  if(!same||!hasCanvas||!current.chosen||!projectPlanDialog?.workspace)return;
+  const chosen=current.chosen;
+  const rayon=current.rayon&&ModernoRayonPlans.list(p).find(link=>rayonKey(link.id)===ctx.selected);
+  const unchanged=rayon?Boolean(rayon.pdf)&&samePdf(rayon.pdf,current.rayon.pdf)&&p[chosen.collection]?.[chosen.index]===chosen.file:
+   plans(p).some(row=>row.key===ctx.selected&&row.file===chosen.file&&row.available);
+  const node=unchanged&&current.canvas.querySelector('.project-plan-dialog');
+  if(node){retained={node,chosen};node.remove();}
  }
  const originalRender=render;render=function(){beforeRender();const result=originalRender.apply(this,arguments);refresh();return result;};
  window.addEventListener('beforeunload',event=>{ModernoProjectNotes.capture();if(dirty()||ModernoProjectNotes.dirty()||ModernoProjectDiary.dirty()){event.preventDefault();event.returnValue='';}});

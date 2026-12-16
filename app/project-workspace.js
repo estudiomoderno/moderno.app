@@ -26,7 +26,7 @@ var ModernoProjectWorkspace=(()=>{
    if(!Array.isArray(saved))return;
    for(const row of saved){
     if(!row||!ids.has(row.id)||windows.has(row.id))continue;
-    const selected=typeof row.selected==='string'&&/^(files|obraPlanos):/.test(row.selected)?row.selected:null;
+    const selected=typeof row.selected==='string'&&/^(files|obraPlanos|rayon):/.test(row.selected)?row.selected:null;
     const panel=typeof row.panel==='boolean'?row.panel:null;
     windows.set(row.id,{...windowState(),section:projectSections.has(row.section)?row.section:'planos',plan:{selected,panel}});
    }

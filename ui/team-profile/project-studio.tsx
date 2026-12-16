@@ -1,6 +1,6 @@
 import { ProjectPlanSidebar } from "./project-plan-sidebar";
 import { ProjectPlansStart } from "./project-plan-integrations";
-import { RayonPlanSheet, RayonPlanUnlink } from './project-rayon-plan';
+import { RayonPlanActions, RayonPlanPdfSheet, RayonPlanPlaceholder, RayonPlanSheet, RayonPlanUnlink } from './project-rayon-plan';
 import { ProjectToolsDock } from "./project-tools-dock";
 import { createPortal } from 'react-dom';
 import { Button } from './vendor/reui/button';
@@ -68,6 +68,9 @@ export function ProjectStudioControls(p:any){
  if(p.kind==='plans-empty')return <ProjectPlansStart onUpload={p.onUpload} onRayon={p.onRayon} showIntegrations={p.showIntegrations}/>;
  if(p.kind==='plan-rayon-editor')return <RayonPlanSheet {...p}/>;
  if(p.kind==='plan-rayon-unlink')return <RayonPlanUnlink {...p}/>;
+ if(p.kind==='plan-rayon-placeholder')return <RayonPlanPlaceholder {...p}/>;
+ if(p.kind==='plan-rayon-actions')return <RayonPlanActions {...p}/>;
+ if(p.kind==='plan-rayon-pdf')return <RayonPlanPdfSheet key={p.link.id} {...p}/>;
  if(p.kind==='plan-options')return <ProjectPlanOptions {...p}/>;
  if(p.kind==='empty')return <div className="flex items-center justify-center p-4">
   <Card className="w-full max-w-md">
