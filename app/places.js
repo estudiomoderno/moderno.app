@@ -32,18 +32,24 @@
     return result.suggestions.filter(s=>s.placePrediction).map(s=>({label:s.placePrediction.text.toString(),prediction:s.placePrediction}));
    },
    async select(item){const seq=++revision;const place=item.prediction.toPlace();
-    try{await bounded(place.fetchFields({fields:['id','addressComponents']}));if(closed||seq!==revision)return null;return address(place);}
+    try{await bounded(place.fetchFields({fields:['id','addressComponents']}));if(closed||seq!==revision)return null;return address(place,item.prediction);}
     finally{if(!closed)token=new api.AutocompleteSessionToken();}
    },
    invalidate(){revision++;},close(){closed=true;revision++;token=null;}
   };
  }
- function address(place){
+ function address(place,prediction){
   const components=place.addressComponents||[];
-  const part=(type,short=false)=>{const c=components.find(c=>(c.types||[]).includes(type));return String(c?.[short?'shortText':'longText']||'');};
-  // Stable Place IDs are retained; coordinates will be resolved when rendering a
- // future map. Do not persist a permanent cache of restricted Google content.
-  return {street:part('route')||part('premise'),number:part('street_number'),city:part('locality')||part('postal_town')||part('administrative_area_level_3'),province:part('administrative_area_level_2')||part('administrative_area_level_1'),cp:[part('postal_code'),part('postal_code_suffix')].filter(Boolean).join('-'),country:part('country'),placeId:String(place.id||'')};
+  const part=type=>String(components.find(component=>component.types?.includes(type))?.longText||'').trim();
+  const city=part('locality')||part('postal_town')||part('administrative_area_level_3');
+  const province=part('administrative_area_level_2')||part('administrative_area_level_1');
+  const cp=[part('postal_code'),part('postal_code_suffix')].filter(Boolean).join('-');
+  const country=part('country');
+  const title=String(prediction?.mainText?.text||'').trim();
+  // An urbanization can have a name in Autocomplete and no route in Place Details.
+  const areaName=[city,province,cp,country].includes(title)?'':title;
+  const street=part('route')||part('premise')||areaName||part('neighborhood')||part('sublocality_level_1')||part('sublocality');
+  return {street,number:part('street_number'),city,province,cp,country,placeId:String(place.id||prediction?.placeId||'')};
  }
  // Map lookups are read-only and transient; no coordinate cache is persisted.
  async function locate(textQuery){
