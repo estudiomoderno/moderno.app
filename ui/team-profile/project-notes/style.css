@@ -35,6 +35,10 @@ body:has([data-project-notes-expanded]){--project-tool-scroll-clearance:0px}
  padding-block-end:var(--project-tool-scroll-clearance,0px);
  scroll-padding-block-end:var(--project-tool-scroll-clearance,0px);
 }
+:root:not(.dark) [data-project-notes-folders] :is(button[aria-current=page]:not([data-slot=tree-item]), [data-slot=tree-item][aria-current=page] > [data-slot=tree-item-label]){
+ background-color:var(--moderno-selection);
+ color:var(--moderno-selection-text);
+}
 [data-project-notes-board],
 [data-project-notes-document-footer]{padding-block-end:var(--project-tool-scroll-clearance,0px)}
 [data-project-notes-legacy]{padding-block-end:calc(1rem + var(--project-tool-scroll-clearance,0px))}

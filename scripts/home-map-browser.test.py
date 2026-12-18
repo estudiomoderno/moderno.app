@@ -61,7 +61,15 @@ try:
    expect(home.locator('.hm-footer,.hm-count')).to_have_count(0)
    assert 'Ubicaciones según la dirección del proyecto' not in home.inner_text()
    assert page.evaluate("mapFixture.options.gestureHandling==='greedy'&&mapFixture.options.scrollwheel===true")
-   assert home.get_by_role('button',name='Nuevo proyecto',exact=True).evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(76, 97, 233)'
+   assert home.get_by_role('button',name='Nuevo proyecto',exact=True).evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(13, 109, 255)'
+   search=home.get_by_label('Buscar proyecto en el mapa')
+   search_field=home.locator('.hm-search')
+   field_style="e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.borderColor,s.outlineStyle]}"
+   assert search_field.evaluate(field_style)==['rgb(245, 245, 245)','rgba(0, 0, 0, 0)','none']
+   search.click()
+   assert search_field.evaluate(field_style)==['rgb(245, 245, 245)','rgb(212, 212, 212)','none']
+   page.keyboard.press('Tab')
+   assert search_field.evaluate(field_style)==['rgb(245, 245, 245)','rgba(0, 0, 0, 0)','none']
    assert page.evaluate('mapFixture.calls.length')==4
    assert not page.evaluate("mapFixture.calls.some(q=>q.includes('No enviar'))")
    assert page.evaluate('mapFixture.maxActive')<=2

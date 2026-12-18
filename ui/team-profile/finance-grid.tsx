@@ -136,19 +136,21 @@ function FinanceStatus({item, statuses, onStatus}: {
   onStatus?: FinanceGridProps["onStatus"]
 }) {
   const tone = statusTones[item.statusTone]
-  const badge = <><Dot className={tone.dot} />{item.statusLabel}</>
-  if (!onStatus) return <Badge variant={tone.badge} className="gap-1.5">{badge}</Badge>
+  const quote = Boolean(statuses)
+  const ordinary = quote || item.statusTone !== "overdue"
+  const badge = <><Dot className={statusDotClass(item.statusTone, quote)} />{item.statusLabel}</>
+  if (!onStatus) return <Badge variant={tone.badge} data-finance-status-ordinary={ordinary || undefined} className="gap-1.5">{badge}</Badge>
   return <div className="flex min-w-0 flex-col items-start gap-0.5">
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
-        data-finance-status-tone={item.statusTone}
+        data-finance-status-tone={item.statusTone} data-finance-status-ordinary={ordinary || undefined}
         aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
         {badge}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-36">
         {statuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
           onClick={() => onStatus(item.id, status.key)}>
-          <Dot className={statusTones[status.tone].dot} />{status.label}
+          <Dot className={statusDotClass(status.tone, quote)} />{status.label}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -377,6 +379,10 @@ const statusTones = {
   overdue: {badge: "destructive-light", dot: "bg-(--moderno-danger-text)"},
   pending: {badge: "secondary", dot: "bg-(--moderno-muted)"},
 } as const
+
+function statusDotClass(tone: FinanceGridRow["statusTone"], quote: boolean) {
+  return cn(statusTones[tone].dot, (quote || tone !== "overdue") && "finance-status-dot-ordinary")
+}
 
 function Dot({ className }: { className: string }) {
   return <span className={cn("size-2 shrink-0 rounded-full", className)} aria-hidden="true" />
@@ -660,7 +666,7 @@ function FinanceGrid({
   const fields = useMemo<FilterField[]>(() => {
     const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
       .map(row => ({ key: row.status, label: row.statusLabel, tone: row.statusTone }))
-    const tones = new Map(statuses.map(status => [status.key, statusTones[status.tone].dot]))
+    const tones = new Map(statuses.map(status => [status.key, statusDotClass(status.tone, quotes)]))
     const reach = (path: string[], context: FilterValueDisplayContext) => {
       const test = TESTS[context.operator.value]
       if (!test || isIncomplete(context.operator.value, context.value)) return null
@@ -702,7 +708,7 @@ function FinanceGrid({
       options: statuses.map((row) => ({
         value: row.key,
         label: row.label,
-        icon: <Dot className={statusTones[row.tone].dot} />,
+        icon: <Dot className={statusDotClass(row.tone, quotes)} />,
       })),
       renderValue: ({ options }) => (
         <StackedTones options={options} empty="cualquier estado" tones={tones} />
@@ -913,6 +919,7 @@ function FinanceGrid({
         {book === "sales" ? <div className="shrink-0 px-4 pb-3">
           <InvoiceTiles cards={cards.map(({title, value, note, count}, index) => ({
             title, total: value, note, count, tone: index === 1 ? "due" : index === 2 ? "paid" : undefined,
+            overdue: index === 1 && overdueCount > 0,
           }))} />
         </div> : <InvoiceOverview cards={cards} highlightTotal={!quotes} />}
         <CardContent className="finance-ledger-records relative min-h-0 flex-1 border-y p-0">

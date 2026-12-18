@@ -33,7 +33,7 @@ const grid = original('card-grid.tsx', 'b8c6968e3aa151874e0e3e3758f598996578b54f
 
 const item = original('card-item.tsx', '0681de108e29c1b9c3e681b8cc589cbf8985dab3553caf07ac3778fb53f2391b')
   .replace('import { ICard } from "./data"', `export type InvoiceTile = {
-  title: string; total: string; note: string; count?: string; tone?: "due" | "paid"
+  title: string; total: string; note: string; count?: string; tone?: "due" | "paid"; overdue?: boolean
 }`)
   .replace('card: ICard', 'card: InvoiceTile')
   .replace('<FramePanel className="relative isolate flex flex-col gap-3">', '<FramePanel role="region" aria-label={card.title} className="relative isolate flex min-w-0 flex-col gap-3">')
@@ -43,7 +43,7 @@ const item = original('card-item.tsx', '0681de108e29c1b9c3e681b8cc589cbf8985dab3
           {card.count && <span aria-label={card.count + " documentos"} className="text-muted-foreground shrink-0 text-xs tabular-nums">{card.count}</span>}
         </div>`)
   .replace('className="text-foreground text-xl leading-tight font-semibold"', 'data-finance-invoice-tile-amount data-tone={card.tone} className="invoice-tile-amount text-foreground text-xl leading-tight font-semibold wrap-anywhere tabular-nums"')
-  .replace('{card.total}\n        </span>', '{card.total}\n        </span>\n        <span className="text-muted-foreground text-xs">{card.note}</span>');
+  .replace('{card.total}\n        </span>', '{card.total}\n        </span>\n        <span data-finance-overdue-note={card.overdue || undefined} className="text-muted-foreground text-xs">{card.note}</span>');
 
 const local = code => code.replace('@/components/reui/frame', '../../vendor/reui/frame');
 const folder = new URL('./licensed/finance-invoice-tiles/', import.meta.url);

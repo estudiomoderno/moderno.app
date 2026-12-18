@@ -60,7 +60,7 @@ function ShoppingFilters({ filters, onFilters, labels, suppliers, statuses, cont
   const [draft, setDraft] = useState(filters);
   const count = Object.values(filters).filter(Boolean).length;
   return <Popover open={open} onOpenChange={next => { if (next) setDraft(filters); setOpen(next); }}>
-    <PopoverTrigger render={<Button type="button" variant="outline" aria-label="Filtrar productos" />}>
+    <PopoverTrigger render={<Button type="button" variant="outline" aria-label="Filtrar productos" data-filtered={count > 0 || undefined} />}>
       <SlidersHorizontalIcon aria-hidden="true" /> Filtros {count > 0 && <Badge variant="secondary">{count}</Badge>}
     </PopoverTrigger>
     <PopoverContent container={container} align="start" className="w-72 max-w-[calc(100vw-2rem)]">

@@ -33,9 +33,9 @@ export function InvoiceOverview({cards, highlightTotal}: {
     {cards.map(({title, value, note, count, tone}) => <section key={title} aria-label={title}
       className="bg-card flex min-w-0 flex-col gap-2 rounded-lg border p-3 pt-2">
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", bookTones[tone].dot)} />
+        <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", bookTones[tone].dot, tone !== "warning" && "finance-status-dot-ordinary")} />
         <h3 className="text-foreground text-sm font-medium">{title}</h3>
-        {count && <Badge variant={bookTones[tone].badge} className="ms-auto shrink-0 tabular-nums">{count}</Badge>}
+        {count && <Badge variant={bookTones[tone].badge} data-finance-status-ordinary={tone !== "warning" || undefined} className="ms-auto shrink-0 tabular-nums">{count}</Badge>}
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-foreground text-xl font-semibold tracking-tight tabular-nums">{value}</span>

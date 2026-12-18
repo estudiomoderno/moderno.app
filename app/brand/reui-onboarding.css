@@ -92,4 +92,36 @@
     outline: 2px solid var(--moderno-action);
     outline-offset: 2px;
   }
+
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="combobox-input"], [data-slot="input-group"]:not([class~="border-0"])):not([aria-invalid="true"], [data-invalid], :has([aria-invalid="true"], [data-invalid])):where(:not(:is(html, body).dark *), #loginScreen *) {
+    border-color: var(--moderno-field-border);
+  }
+
+  :is(input[data-slot="input"], textarea[data-slot="textarea"], input[data-slot="combobox-input"]):not([data-slot="input-group-control"]):focus:where(:not(:is(html, body).dark *), #loginScreen *), [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):where(:not(:is(html, body).dark *), #loginScreen *) {
+    outline: none;
+    box-shadow: none !important;
+  }
+
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="combobox-input"]):not([aria-invalid="true"], [data-invalid]):focus:where(:not(:is(html, body).dark *), #loginScreen *), [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):not([data-invalid], :has([aria-invalid="true"], [data-invalid])):where(:not(:is(html, body).dark *), #loginScreen *) {
+    /* The generated Base Nova Input Group focus utility has higher specificity. */
+    border-color: var(--moderno-field-focus-border) !important;
+  }
+
+  :is([data-slot="select-trigger"], [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]):where(:not(:is(html, body).dark *), #loginScreen *) {
+    background-color: var(--moderno-field);
+    color: var(--moderno-text);
+  }
+
+  :is([data-slot="select-trigger"], [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover:where(:not(:is(html, body).dark *), #loginScreen *) {
+    background-color: var(--moderno-hover);
+  }
+
+  [data-slot="tabs-trigger"]:is([data-active], [data-selected], [data-state="active"], [aria-selected="true"]):where(:not(:is(html, body).dark *)), [data-slot="button"]:is([aria-pressed="true"], [data-filtered]):not(:disabled, [data-disabled], [aria-disabled="true"]):where(:not(:is(html, body).dark *)) {
+    background-color: var(--moderno-selection);
+    color: var(--moderno-selection-text);
+  }
+
+  :is([data-slot="tabs-trigger"], [data-slot="button"]:is([aria-pressed="true"], [data-filtered])):where(:not(:is(html, body).dark *)) svg {
+    color: inherit;
+  }
 }

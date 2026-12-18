@@ -47,6 +47,10 @@
  html body:not(.portalmode) .sidebar {background:var(--bg);color:var(--ink)}
  html body:not(.portalmode) .sidebar :is(.nav-item,.nav-head,.settings-nav,.settings-nav button) {color:var(--ink)}
  html body:not(.portalmode) .sidebar :is(.nav-item,.settings-nav button):is(:hover,.active,[aria-current=page]) {background:var(--app-hover,var(--app-control));color:var(--ink)}
+ html:not(.dark) body:not(.dark,.portalmode) .sidebar :is(.nav-item,.settings-nav button):is(.active,[aria-current=page]) {
+  background:var(--moderno-selection);
+  color:var(--moderno-selection-text);
+ }
  html body.dark:not(.portalmode) .sidebar .nav-item.active * {color:var(--ink)!important}
  html body:not(.portalmode) .sidebar .sb-toggle {background:var(--app-surface);color:var(--ink)}
  html body:not(.portalmode) :is(.study-dropdown,.sidebar-study .settings-switch) summary {background:var(--app-control);color:var(--ink)}
@@ -77,6 +81,14 @@
  html body:not(.portalmode) .main .ws-full :is(.ws-search input,.ws-task-link,.ws-type-icon) {color:var(--ink)}
  html body:not(.portalmode) .main .ws-full .ws-search {border-color:var(--app-outline)}
  html body:not(.portalmode) .main .ws-full .ws-search:focus-within {outline-color:var(--moderno-action,var(--app-outline))}
+ html:not(.dark) body:not(.dark,.portalmode) .main .ws-full .ws-search {
+  background-color:var(--moderno-field)!important;
+  border-color:var(--moderno-field-border);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) .main .ws-full .ws-search:focus-within {
+  border-color:var(--moderno-field-focus-border);
+  outline:none;
+ }
  html body:not(.portalmode) .main .ws-full .kanban .task:not(.is-important) {background:var(--card)!important;color:var(--ink)}
  html body:not(.portalmode) .main .ws-full .kanban .task.is-important {color:#202020}
  html body:not(.portalmode) .main .ws-full .task.is-important :is(.tm,.ws-participants,.ws-type-icon) {color:#444}

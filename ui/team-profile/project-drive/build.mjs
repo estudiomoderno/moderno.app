@@ -30,8 +30,6 @@ await build({entryPoints:{index:path.join(dir,'index.tsx')},outdir:output,bundle
   define:{'process.env.NODE_ENV':'"production"'}});
 const css=spawnSync(process.execPath,[path.join(parent,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',path.join(dir,'style.css'),'-o',path.join(output,'style.css'),'--minify'],{cwd:parent,encoding:'utf8'});
 if(css.status!==0)throw Error(css.stderr||css.stdout);
-const cssFile=path.join(output,'style.css');
-await writeFile(cssFile,(await readFile(cssFile,'utf8')).replaceAll(':host(.dark)',':root.dark').replaceAll(':host',':root'));
 const checks={};
 for(const file of (await readdir(output,{recursive:true,withFileTypes:true})).filter(file=>file.isFile()).sort((a,b)=>a.parentPath.localeCompare(b.parentPath)||a.name.localeCompare(b.name))){
   const absolute=path.join(file.parentPath,file.name);

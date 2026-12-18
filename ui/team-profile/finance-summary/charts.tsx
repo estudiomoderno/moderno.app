@@ -31,7 +31,7 @@ const trends = {
   expenseTotal: { label: 'Gastos acumulados', color: flows.expense.color },
 } satisfies ChartConfig;
 const receivables = {
-  paid: { label: 'Cobrados', color: 'var(--moderno-success-text)' },
+  paid: { label: 'Cobrados', color: 'var(--finance-chart-collected)' },
   pending: { label: 'Pendientes', color: 'var(--moderno-warning-text)' },
 } satisfies ChartConfig;
 const billed = { amount: { label: 'Facturado sin IVA', color: flows.income.color } } satisfies ChartConfig;

@@ -14,3 +14,10 @@ html body:not(.portalmode) #view .home-map .hm-toolbar .hm-search input[type=sea
 .home-map :is(.hm-new,.hm-open):active {background:var(--moderno-action-active)}
 .home-map .hm-search:has(input:focus-visible) {outline:2px solid var(--moderno-action);outline-offset:2px}
 html body:not(.portalmode) #view .home-map .hm-search input:focus-visible {outline:none}
+@media screen {
+  html:not(.dark) body:not(.dark,.portalmode) .home-map .hm-search {border-color:var(--moderno-field-border)}
+  html:not(.dark) body:not(.dark,.portalmode) .home-map .hm-search:focus-within {
+    border-color:var(--moderno-field-focus-border);
+    outline:none;
+  }
+}

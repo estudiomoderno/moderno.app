@@ -30,6 +30,7 @@ def expect_independent_project_tabs(page, count):
  expect(windows.locator('[role=tab][data-project]')).to_have_count(count)
  expect(windows.get_by_role('tab',name='Inicio',exact=True)).to_be_visible()
  expect(windows.locator('.pw-folder-track, [data-folder-raised]')).to_have_count(0)
+ page.mouse.move(0,page.viewport_size['height']-1)
  for dark in [False,True]:
   page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
   expect_project_bar_separator(page)
@@ -39,12 +40,15 @@ def expect_independent_project_tabs(page, count):
    const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger][data-project]')||[]];
    const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
    if(tabs.length!==count||!active||host.classList.contains('dark')!==dark)return false;
-   const reference=active.appendChild(document.createElement('span'));
-   reference.style.backgroundColor='var(--muted)';
-   const inactiveColor=getComputedStyle(reference).backgroundColor;
-   reference.style.backgroundColor=dark?'color-mix(in oklab, var(--input) 30%, transparent)':'var(--background)';
-   const activeColor=getComputedStyle(reference).backgroundColor;
-   reference.remove();
+   let inactiveColor='rgb(255, 255, 255)', activeColor='rgb(240, 245, 252)';
+   if(dark){
+    const reference=active.appendChild(document.createElement('span'));
+    reference.style.backgroundColor='var(--muted)';
+    inactiveColor=getComputedStyle(reference).backgroundColor;
+    reference.style.backgroundColor='color-mix(in oklab, var(--input) 30%, transparent)';
+    activeColor=getComputedStyle(reference).backgroundColor;
+    reference.remove();
+   }
    if(activeColor===inactiveColor||getComputedStyle(active).backgroundColor!==activeColor)return false;
    const header=document.querySelector('#desktop-header');
    const separator=header.querySelector('.pw-bar-separator').getBoundingClientRect();
@@ -65,6 +69,7 @@ def expect_independent_project_tabs(page, count):
     const previous=tabs[index-1]?.getBoundingClientRect();
     const title=tab.querySelector('.truncate'), close=tab.nextElementSibling;
     return style.backgroundColor===(tab===active?activeColor:inactiveColor)
+     && (dark||style.color===(tab===active?'rgb(0, 102, 255)':'rgb(74, 74, 74)'))
      && parseFloat(style.borderTopLeftRadius)>0 && rect.height===32
      && rect.top>=header.getBoundingClientRect().top+3 && rect.bottom<=separator.top-3
      && (!previous||rect.left-previous.right>=3)

@@ -29,6 +29,10 @@
 @layer base{*{@apply border-border outline-ring/50;}}
 html,body,#drive-root{height:100%;margin:0;overflow:hidden}
 body{font-family:"Moderno ReUI Inter",sans-serif;background:var(--background);color:var(--foreground)}
+:root:not(.dark) [data-project-drive-folders] [data-slot=tree-item][data-selected=true] > [data-slot=tree-item-label]{
+ background-color:var(--moderno-selection);
+ color:var(--moderno-selection-text);
+}
 [data-project-drive-files] > [data-slot="scroll-area-viewport"]{
  padding-block-end:var(--project-tool-scroll-clearance,0px);
  scroll-padding-block-end:var(--project-tool-scroll-clearance,0px);

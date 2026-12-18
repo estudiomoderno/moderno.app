@@ -8,7 +8,7 @@
  let summary=null;
  let focusSummaryPeriod=false;
  let forecastFocus='';
- const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2110');
+ const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2111');
 
  function clear(){
   if(!mounted)return;

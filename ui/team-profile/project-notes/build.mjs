@@ -72,8 +72,6 @@ licenses.push('Liberation Sans 2.1.5\n'+await readFile(path.join(repo,'app/brand
 await writeFile(path.join(output,'LICENSES.txt'),licenses.map(notice=>notice.split(/\r?\n/).map(line=>line.trimEnd()).join('\n').trimEnd()).join('\n\n--------------------\n\n')+'\n');
 const css=spawnSync(process.execPath,[path.join(parent,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',path.join(dir,'style.css'),'-o',path.join(output,'style.css'),'--minify'],{cwd:parent,encoding:'utf8'});
 if(css.status!==0)throw Error(css.stderr||css.stdout);
-const style=path.join(output,'style.css');
-await writeFile(style,(await readFile(style,'utf8')).replaceAll(':host(.dark)',':root.dark').replaceAll(':host',':root'));
 const checks={};
 for(const file of (await readdir(output,{recursive:true,withFileTypes:true})).filter(file=>file.isFile()).sort((a,b)=>a.parentPath.localeCompare(b.parentPath)||a.name.localeCompare(b.name))){
  const absolute=path.join(file.parentPath,file.name),relative=path.relative(output,absolute);

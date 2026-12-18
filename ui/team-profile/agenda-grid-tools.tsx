@@ -81,7 +81,7 @@ const tones={
   Cliente:"warning-light",Proveedor:"info-light",Contratista:"destructive-light",Técnico:"focus-light",Team:"success-light",
 } as const
 export function ContactType({value}: {value:string}) {
-  return <Badge variant={tones[value as keyof typeof tones]??"outline"}>{spanishType(value)||"—"}</Badge>
+  return <Badge variant={tones[value as keyof typeof tones]??"outline"} data-agenda-contact-type>{spanishType(value)||"—"}</Badge>
 }
 export function ContactValue({value,review}: {value:string;review?:boolean}) {
   return <span className="flex min-w-0 items-center gap-1.5 tabular-nums">
@@ -155,7 +155,7 @@ export function AgendaToolbar({container,search,searchInput,category,categories,
 }
 
 export function AgendaSelectionBar({count,onExport,onClear}: {count:number;onExport:()=>void;onClear:()=>void}) {
-  return <div role="region" aria-label="Contactos seleccionados" className={cn(agendaToolbarClass,"bg-muted/40 justify-between")}>
+  return <div role="region" aria-label="Contactos seleccionados" data-agenda-selection-bar className={cn(agendaToolbarClass,"bg-muted/40 justify-between")}>
     <p className="flex h-5 min-w-0 items-center gap-2 text-sm font-medium tabular-nums" aria-live="polite">
       {count} {count===1?"contacto seleccionado":"contactos seleccionados"}
     </p>

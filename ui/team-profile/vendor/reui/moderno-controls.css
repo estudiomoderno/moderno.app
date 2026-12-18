@@ -153,3 +153,49 @@
   background-color: var(--moderno-field);
   color: var(--moderno-muted);
 }
+
+/* The light theme uses the field border as its focus indicator. */
+:where(:host(:not(.dark)), :root:not(.dark, :has(> body.dark))) {
+  :is(.cn-input, .cn-input-group, [data-slot="textarea"], [data-slot="combobox-input"]):not([data-slot="input-group-control"], [aria-invalid="true"], [data-invalid], :has([aria-invalid="true"], [data-invalid])) {
+    border-color: var(--moderno-field-border);
+  }
+
+  :is(.cn-input, [data-slot="textarea"], [data-slot="combobox-input"]):not([data-slot="input-group-control"]):focus,
+  .cn-input-group:has([data-slot="input-group-control"]:focus) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  :is(.cn-input, [data-slot="textarea"], [data-slot="combobox-input"]):not([data-slot="input-group-control"], [aria-invalid="true"], [data-invalid]):focus,
+  .cn-input-group:has([data-slot="input-group-control"]:focus):not([data-invalid], :has([aria-invalid="true"], [data-invalid])) {
+    border-color: var(--moderno-field-focus-border);
+  }
+
+  :is(.cn-select-trigger, [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]) {
+    background-color: var(--moderno-field);
+    color: var(--moderno-text);
+  }
+
+  :is(.cn-select-trigger, [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover {
+    background-color: var(--moderno-hover);
+  }
+
+  :is([data-slot="tabs-trigger"], .cn-toggle):not([data-active], [data-selected], [data-state="active"], [data-state="on"], [aria-selected="true"], [aria-pressed="true"], :disabled, [data-disabled], [aria-disabled="true"]) {
+    background-color: var(--moderno-surface);
+    color: var(--moderno-text);
+  }
+
+  :is([data-slot="tabs-trigger"], .cn-toggle):not([data-active], [data-selected], [data-state="active"], [data-state="on"], [aria-selected="true"], [aria-pressed="true"], :disabled, [data-disabled], [aria-disabled="true"]):hover {
+    background-color: var(--moderno-hover);
+  }
+
+  .cn-button:is([aria-pressed="true"], [data-filtered]):not(:disabled, [data-disabled], [aria-disabled="true"]),
+  [data-slot="tabs-trigger"]:is([data-active], [data-selected], [data-state="active"], [aria-selected="true"]) {
+    background-color: var(--moderno-selection);
+    color: var(--moderno-selection-text);
+  }
+
+  :is([data-slot="tabs-trigger"], .cn-toggle, .cn-button:is([aria-pressed="true"], [data-filtered])) svg {
+    color: inherit;
+  }
+}

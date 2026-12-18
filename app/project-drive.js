@@ -287,7 +287,7 @@ var ModernoProjectDrive = (() => {
       connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=2110';
+    frame.src = '/brand/project-drive/frame.html?v=2111';
     document.body.append(frame);
     position(entry);
   }

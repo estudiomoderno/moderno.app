@@ -230,7 +230,12 @@ try:
             supplier_row = grid.get_by_role("row").filter(has_text="Nórdica Materiales")
             expect(angela.locator("[data-slot=avatar-image]")).to_have_count(1)
             expect(supplier_row.locator("[data-slot=avatar-fallback]")).to_have_text("NM")
-            expect(grid.get_by_role("row").filter(has_text="Contratista ficticio").get_by_text("Revisar",exact=True)).to_have_count(2)
+            contractor = grid.get_by_role("row").filter(has_text="Contratista ficticio")
+            review = contractor.get_by_text("Revisar",exact=True)
+            expect(review).to_have_count(2)
+            expect(contractor.locator("[data-agenda-contact-type]")).to_have_css("color", "rgb(74, 74, 74)")
+            expect(contractor.locator("[data-agenda-contact-type]")).to_have_css("background-color", "rgb(245, 245, 245)")
+            assert review.first.evaluate("node=>getComputedStyle(node).color") != "rgb(74, 74, 74)"
             angela.get_by_role("checkbox").check()
             expect(grid.get_by_role("checkbox",name="Seleccionar todos los contactos cargados")).to_have_attribute("aria-checked","mixed")
             selection = page.get_by_role("region",name="Contactos seleccionados",exact=True)
@@ -349,8 +354,8 @@ try:
             loaded = frame.locator("[data-agenda-loaded]")
             row_list = grid.locator("tbody tr[data-row-id]")
             total = page.evaluate("agendaContactList().shown.length")
-            # ReUI can prefetch one batch on tablet and phone as the viewport measures the new rows.
-            initial_batch = re.compile(r"^(40|80)$") if width < 1024 else "40"
+            # ReUI can prefetch one additional batch while measuring the viewport at any width.
+            initial_batch = re.compile(r"^(40|80)$")
             expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_count(0)
             expect(frame.get_by_role("button",name="Página siguiente",exact=True)).to_have_count(0)
             expect(frame.locator("[data-slot=frame-panel-description]")).to_contain_text(f"{total} contactos")
@@ -382,7 +387,7 @@ try:
 
             expected_names = set(page.evaluate("agendaContactList().shown.map(contact=>contact.name)"))
             start_header = check_agenda_layout(frame)["headerTop"]
-            minimum_batches = 3 if width < 1024 and loaded.get_attribute("data-agenda-loaded") == "80" else 4
+            minimum_batches = 3 if loaded.get_attribute("data-agenda-loaded") == "80" else 4
             assert read_contact_window(viewport,loaded,total,minimum_batches) == expected_names
             expect(loaded).to_have_attribute("data-agenda-loaded",str(total))
             assert row_list.count() < total
@@ -448,6 +453,9 @@ try:
                 last_contact.hover()
                 last_contact.get_by_role("button",name="Fijar contacto",exact=True).click()
                 expect(last_contact).to_have_attribute("data-row-pinned","top")
+                last_contact.get_by_role("checkbox").check()
+                expect(last_contact.locator("td[data-pinned]").first).to_have_css("background-color", "rgb(240, 245, 252)")
+                last_contact.get_by_role("checkbox").uncheck()
                 search.fill("Contactos que no existen")
                 expect(last_contact).to_have_count(0)
                 search.fill("")

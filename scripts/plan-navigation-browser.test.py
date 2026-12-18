@@ -58,7 +58,11 @@ with sync_playwright() as p:
     page.evaluate("window.navigated=false;projectPlanOpen(1,0,'files')")
     page.wait_for_selector('.plan-paper canvas')
     page.wait_for_function("document.querySelector('.plan-paper canvas').width>0")
-    expect(page.get_by_role('button', name='Guardar', exact=True)).to_have_css('background-color','rgb(76, 97, 233)')
+    save=page.get_by_role('button', name='Guardar', exact=True)
+    expect(save).to_have_css('background-color','rgb(13, 109, 255)')
+    save.hover()
+    expect(save).to_have_css('background-color','rgb(13, 92, 255)')
+    page.mouse.move(0,0)
     assert page.get_by_role('button', name='Guardar como copia', exact=True).evaluate("el=>getComputedStyle(el).borderRadius")=='8px'
     header_buttons=page.locator('.plan-dialog-actions>button');assert header_buttons.count()==5
     boxes=[button.bounding_box() for button in header_buttons.all()];assert len({round(box['y']+box['height']/2) for box in boxes})==1
