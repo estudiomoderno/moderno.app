@@ -58,7 +58,7 @@ export function ProjectDiary({ container, visits, onEdit, onPhoto, onTask, onOpe
       extraParticipants: visit.attendees.slice(3), onEdit: () => onEdit(visit.id),
       relatedTasks: related.length ? <div className="flex flex-wrap gap-1.5" aria-label="Incidencias y tareas de la visita">{related.map(task =>
         <Button type="button" size="sm" variant="outline" key={task.id} onClick={() => onOpenTask(task.id)}>
-          {task.incident ? <TriangleAlertIcon aria-label="Incidencia" /> : <ListChecksIcon aria-hidden="true" />}<span className="truncate">{task.title}</span>
+          {task.incident ? <TriangleAlertIcon className="text-(--moderno-warning-text)" aria-label="Incidencia" /> : <ListChecksIcon aria-hidden="true" />}<span className="truncate">{task.title}</span>
         </Button>)}</div> : undefined,
       attachments: visit.photos.map((photo, index) => {
         const onOpen = () => onPhoto(visit.id, index);

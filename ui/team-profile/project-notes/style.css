@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../vendor/reui/theme.css";
 @import "../vendor/reui/style-nova.css" layer(base);
+@import "../vendor/reui/moderno-controls.css";
 @source "./*.tsx";
 @source "../save-failure-alert.tsx";
 @source "../licensed/project-notes/**/*.tsx";
@@ -39,7 +40,10 @@ body:has([data-project-notes-expanded]){--project-tool-scroll-clearance:0px}
 [data-project-notes-legacy]{padding-block-end:calc(1rem + var(--project-tool-scroll-clearance,0px))}
 .tiptap img{max-width:100%;object-fit:contain;display:block}
 .tiptap{overflow-wrap:anywhere}
-.note-paper{position:absolute;top:0;left:0;pointer-events:none;--note-gap:20px;--note-line:color-mix(in srgb,var(--foreground) 15%,transparent);background-color:var(--background);background-size:var(--note-gap) var(--note-gap);background-position:var(--note-x,0) var(--note-y,0)}
+.note-drawing{--note-paper-color:white;--note-line:oklch(0.145 0 0 / 15%)}
+.dark .note-drawing{--note-paper-color:oklch(0.145 0 0);--note-line:oklch(0.985 0 0 / 15%)}
+.note-drawing > [role=region],.note-paper{background-color:var(--note-paper-color)}
+.note-paper{position:absolute;top:0;left:0;pointer-events:none;--note-gap:20px;background-size:var(--note-gap) var(--note-gap);background-position:var(--note-x,0) var(--note-y,0)}
 .note-paper[data-format=infinite]{inset:0}
 .note-paper:not([data-format=infinite]){box-shadow:0 0 0 1px var(--border)}
 .note-paper[data-pattern=grid]{background-image:linear-gradient(to right,var(--note-line) 1px,transparent 1px),linear-gradient(to bottom,var(--note-line) 1px,transparent 1px)}

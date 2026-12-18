@@ -95,13 +95,13 @@ export function AgendaContactSheet({ options, container, onClose }: {
     headerActions={options.editing && <Button type="button" size="icon-sm" variant="ghost" title="Eliminar contacto"
       aria-label="Eliminar contacto" onClick={() => setConfirmDelete(true)}><Trash2Icon aria-hidden="true" /></Button>}>
     <div className="grid grid-cols-2 items-start gap-4">
-      <Field>
+      <Field data-invalid={Boolean(taken) || undefined}>
         <FieldLabel htmlFor="clNum">ID</FieldLabel>
         <InputGroup><InputGroupAddon><InputGroupText>{options.prefix(draft.type)} -</InputGroupText></InputGroupAddon>
           <InputGroupInput id="clNum" ref={numberInput} type="number" min="1" step="1" value={draft.number}
-            aria-invalid={Boolean(taken)} aria-describedby="clNumWarn" onChange={event => update("number", event.currentTarget.value)} />
+            aria-invalid={Boolean(taken) || undefined} aria-describedby={taken ? "clNumWarn" : undefined} onChange={event => update("number", event.currentTarget.value)} />
         </InputGroup>
-        <span id="clNumWarn" role="status" className="text-destructive text-xs">{taken ? `Ocupado por ${taken}` : ""}</span>
+        <span id="clNumWarn" role="status" className="text-(color:--moderno-danger-text) text-xs">{taken ? `Ocupado por ${taken}` : ""}</span>
       </Field>
       {select("type", "Tipo", options.types.map(value => ({ value, label: value })), pickType)}
     </div>

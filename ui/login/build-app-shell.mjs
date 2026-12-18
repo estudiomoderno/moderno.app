@@ -53,7 +53,12 @@ try {
     },
     plugins: [{
       name: 'workspace-popup-container',
-      setup({ onLoad }) {
+      setup({ onLoad, onResolve, resolve: resolveImport }) {
+        // The shared Frame belongs to the shell's runtime even when both UI packages are installed.
+        onResolve({ filter: /^(cn|react(?:\/jsx(?:-dev)?-runtime)?)$/ }, args => {
+          if (!args.importer.endsWith('/team-profile/vendor/reui/frame.tsx')) return;
+          return resolveImport(args.path, { resolveDir: cwd, kind: args.kind });
+        });
         if (workspace) onLoad({ filter: /\/components\/reui\/kanban\.tsx$/ }, async ({ path }) => {
           const source = await readFile(path,'utf8');
           return {
@@ -102,6 +107,7 @@ ${dark}
   await writeFile(temp + '/input.css',css);
   execFileSync(process.execPath, ['node_modules/@tailwindcss/cli/dist/index.mjs','-i',temp+'/input.css','-o',temp+'/output.css','--minify'],{cwd});
   const stylesheet = postcss.parse(await readFile(temp+'/output.css','utf8'));
+  stylesheet.append(postcss.parse(await readFile(new URL('reui-palette.css', import.meta.url), 'utf8')));
   const scope = postcss.atRule({ name:'scope', params:workspace ? '( .reui-workspace-ui )' :
     '(.reui-shell-ui) to ([data-reui-workspace] > .main, [data-reui-app-actions] > *, [data-reui-project-actions] > *)' });
   // Do not inherit Live app variables such as --card or --radius from the template.

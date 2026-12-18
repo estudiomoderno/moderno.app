@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useTable, type ColumnDef } from '@tanstack/react-table'
 import { BoardMetric, CompletionCell, ObraChapterBand, ObraFollowupFrame, ObraFollowupToolbar } from './licensed/project-work-followup/layout'
@@ -21,8 +21,9 @@ export type RecordActions = (action:RecordAction,key:string)=>void
 
 export function WorkState({work}: {work:Work}) {
   return <div className="flex items-center gap-1.5">
-    <Badge variant={work.done?'success-light':work.status==='active'?'info-light':'outline'} radius="full">{workStatuses[work.status]}</Badge>
-    {work.late&&<Badge variant="warning-light" radius="full">Retrasado</Badge>}
+    <Badge variant={work.done?'success':work.status==='active'?'info':'secondary'} radius="full"
+      className={work.status==='pending'?'bg-(--moderno-field) text-(--moderno-muted)':undefined}>{workStatuses[work.status]}</Badge>
+    {work.late&&<Badge variant="destructive" radius="full">Retrasado</Badge>}
   </div>
 }
 export function WorkSelect({label,value,items,onChange,container,id,disabled=false}: {label:string;value:string;items:{value:string;label:string}[];
@@ -58,14 +59,19 @@ const dateColumn = (id:'start'|'end',title:string):ColumnDef<DataGridFeatures,Wo
   id,header:title,size:105,cell:({row})=><span className="text-muted-foreground whitespace-nowrap tabular-nums">{formatDate(row.original[id])}</span>,
 })
 
-function ChapterTable({chapter,visible,closed,controls,columns}: {chapter:Chapter;visible:Work[];closed:boolean;controls:ReactNode;columns:ColumnDef<DataGridFeatures,Work>[]}) {
-  const table=useTable({features:dataGridFeatures,manualPagination:true,enableSorting:false,data:visible,columns,getRowId:row=>row.key})
+function ChapterTable({chapter,visible,closed,controls,columns,selectedWork}: {chapter:Chapter;visible:Work[];closed:boolean;controls:ReactNode;columns:ColumnDef<DataGridFeatures,Work>[];selectedWork:string}) {
+  const rowSelection=useMemo(()=>selectedWork?{[selectedWork]:true}:{},[selectedWork])
+  const table=useTable({features:dataGridFeatures,manualPagination:true,enableSorting:false,data:visible,columns,getRowId:row=>row.key,
+    enableRowSelection:true,state:{rowSelection}})
   const headingId='obra-seguimiento-'+chapter.key
   return <section aria-labelledby={headingId}>
     <ObraChapterBand headingId={headingId} title={chapter.title} tint={chapter.color} count={chapter.works.length} average={chapter.progress} controls={controls}/>
     {!closed&&(visible.length?<DataGrid table={table} recordCount={visible.length}
       tableLayout={{dense:true,rowBorder:true,headerBorder:true,headerBackground:false,columnsVisibility:false,columnsResizable:false,width:'fixed'}}
-      tableClassNames={{bodyRow:'[&>td]:h-12',edgeCell:'first:ps-3 last:pe-3 lg:first:ps-4 lg:last:pe-4'}}>
+      tableClassNames={{
+        bodyRow:'[&>td]:h-12 data-[state=selected]:bg-(--moderno-selection) data-[state=selected]:hover:bg-(--moderno-selection) data-[state=selected]:text-(--moderno-selection-text) data-[state=selected]:[&_[data-obra-work-title]]:text-(--moderno-selection-text)',
+        edgeCell:'first:ps-3 last:pe-3 lg:first:ps-4 lg:last:pe-4',
+      }}>
       <DataGridContainer className="overflow-x-auto"><div className="min-w-[795px]"><DataGridTable/></div></DataGridContainer>
     </DataGrid>:<p className="text-muted-foreground px-4 py-4 text-sm">Este capítulo todavía no tiene trabajos.</p>)}
   </section>
@@ -74,6 +80,11 @@ export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,ed
  chapters:Chapter[];closed:string[];onFold:(key:string)=>void;onAction:RecordActions;onToggle:(key:string,done:boolean)=>void;editable:boolean;container:HTMLElement;emptyAction?:ReactNode
 }) {
   const [query,search]=useState(''),[chapter,filterChapter]=useState(''),[person,filterPerson]=useState(''),[state,filterState]=useState(''),[late,filterLate]=useState(false)
+  const [selectedWork,selectWork]=useState('')
+  const workAction=useCallback<RecordActions>((action,key)=>{
+    if(action==='edit'&&key.startsWith('work:'))selectWork(key)
+    onAction(action,key)
+  },[onAction])
   const works=chapters.flatMap(entry=>entry.works)
   const assignees=[...new Set(works.map(work=>work.assignee).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'))
   const activeFilters=Boolean(query.trim()||chapter||person||state||late)
@@ -85,14 +96,14 @@ export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,ed
   const columns=useMemo<ColumnDef<DataGridFeatures,Work>[]>(()=>[
     {id:'done',size:54,header:()=> <span className="sr-only">Terminado</span>,cell:({row})=><Checkbox checked={row.original.done} disabled={!editable}
       aria-label={'Marcar como terminado '+row.original.title} onCheckedChange={done=>onToggle(row.original.key,done===true)}/>},
-    {id:'name',header:'Trabajo',size:200,cell:({row})=><Button variant="link" size="sm" className="h-auto max-w-full justify-start p-0 text-start" onClick={()=>onAction('edit',row.original.key)}>
+    {id:'name',header:'Trabajo',size:200,cell:({row})=><Button variant="link" size="sm" className="h-auto max-w-full justify-start p-0 text-start" data-obra-work-title onClick={()=>workAction('edit',row.original.key)}>
       <span className="truncate" title={row.original.title}>{row.original.title}</span></Button>},
     {id:'assignee',header:'Responsable o industrial',size:155,cell:({row})=><span className="block truncate" title={row.original.assignee}>{row.original.assignee||'—'}</span>},
     {id:'state',header:'Estado',size:160,cell:({row})=><WorkState work={row.original}/>},
     dateColumn('start','Inicio'),dateColumn('end','Fin'),
     {id:'progress',header:'Ejecución',size:147,cell:({row})=><CompletionCell completion={row.original.progress}/>},
-    {id:'actions',header:'Acciones',size:74,cell:({row})=><WorkActions row={row.original} {...{onAction,editable,container}}/>},
-  ],[onAction,onToggle,editable,container])
+    {id:'actions',header:'Acciones',size:74,cell:({row})=><WorkActions row={row.original} onAction={workAction} {...{editable,container}}/>},
+  ],[workAction,onToggle,editable,container])
   const toolbarContent=<ObraFollowupToolbar searchQuery={query} setSearchQuery={search}>
     <WorkSelect label="Filtrar por capítulo" value={chapter} items={[{value:'',label:'Capítulos'},...chapters.map(entry=>({value:entry.key,label:entry.title}))]} onChange={filterChapter} container={container}/>
     <WorkSelect label="Filtrar por responsable" value={person} items={[{value:'',label:'Responsables'},...assignees.map(entry=>({value:entry,label:entry}))]} onChange={filterPerson} container={container}/>
@@ -102,13 +113,13 @@ export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,ed
   </ObraFollowupToolbar>
   return <ObraFollowupFrame toolbarContent={toolbarContent} metrics={<>
     <BoardMetric label="Trabajos" value={String(works.length)}/>
-    <BoardMetric label="Avance de ejecución" value={progress===null?'—':progress+'%'} variant="success-light"/>
+    <BoardMetric label="Avance de ejecución" value={progress===null?'—':progress+'%'} variant={progress===100?'success':progress===null?'secondary':'info'}/>
   </>}>
     {!visible.length?<Empty className="border-t"><EmptyHeader><EmptyTitle>{activeFilters?'No hay trabajos que coincidan':'Todavía no hay capítulos de obra'}</EmptyTitle></EmptyHeader>
       {!chapters.length&&emptyAction&&<EmptyContent>{emptyAction}</EmptyContent>}</Empty>:
       visible.map(entry=>{
         const row=entry.chapter,isClosed=closed.includes(row.key)
-        return <ChapterTable key={row.key} chapter={row} visible={entry.works} closed={isClosed} columns={columns} controls={<>
+        return <ChapterTable key={row.key} chapter={row} visible={entry.works} closed={isClosed} columns={columns} selectedWork={selectedWork} controls={<>
           <Button size="icon-xs" type="button" variant="ghost" aria-expanded={!isClosed} aria-label={(isClosed?'Desplegar ':'Contraer ')+row.title} onClick={()=>onFold(row.key)}>
             {isClosed?<ChevronRightIcon/>:<ChevronDownIcon/>}</Button>
           <WorkActions row={row} index={chapters.indexOf(row)} total={chapters.length} {...{onAction,editable,container}}/>

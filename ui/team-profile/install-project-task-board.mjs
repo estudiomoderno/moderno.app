@@ -46,7 +46,11 @@ const columns = data.slice(data.indexOf('export const SUPPORT_COLUMNS'), data.in
   .replace('id: "engineeringEscalation"', 'id: "rev"').replace('title: "Engineering"', 'title: "En revisión"')
   .replace('description: "Escalated handoff"', 'description: "Tareas en revisión"').replace('Add engineering ticket', 'Añadir tarea en revisión')
   .replace('id: "resolved"', 'id: "listo"').replace('title: "Resolved"', 'title: "Listo"')
-  .replace('description: "Verified close"', 'description: "Tareas completadas"').replace('Add resolved ticket', 'Añadir tarea completada');
+  .replace('description: "Verified close"', 'description: "Tareas completadas"').replace('Add resolved ticket', 'Añadir tarea completada')
+  .replace('text-sky-600 dark:text-sky-300', 'text-(--moderno-muted)')
+  .replace('text-indigo-600 dark:text-indigo-300', 'text-(--moderno-info-text)')
+  .replace('text-violet-600 dark:text-violet-300', 'text-(--moderno-info-text)')
+  .replace('text-emerald-600 dark:text-emerald-300', 'text-(--moderno-success-text)');
 await save('data.tsx', data.slice(0, data.indexOf('export type SupportPriority'))
   + data.slice(data.indexOf('export type SupportColumn'), data.indexOf('export type SupportAssignee'))
   + 'export const BOARD_TITLE = "Tareas"\n\n' + columns);
@@ -64,15 +68,41 @@ type SupportAssignee = SupportTicket["assignee"]`)
   .replace(/const SUPPORT_ASSIGNEE_BY_ID[\s\S]*?(?=const PRIORITY_LABEL)/, '')
   .replace('low: "Low"', 'low: "Baja"').replace('high: "High"', 'high: "Importante"').replace('urgent: "Urgent"', 'urgent: "Urgente"')
   .replace(/const SLA_STATE_LABEL[\s\S]*?(?=const CARD_STATE_CLASSNAME)/, '')
+  .replace(/const PRIORITY_DOT_CLASSNAME[\s\S]*?(?=const COLUMN_CARD_CLASSNAME)/, `const PRIORITY_VARIANT = {
+  low: "secondary",
+  normal: "secondary",
+  high: "warning",
+  urgent: "destructive",
+} as const
+
+const SLA_STATE_CLASSNAME: Record<SupportSlaState, string> = {
+  normal: "border-(--moderno-line) bg-(--moderno-info) text-(--moderno-info-text)",
+  watch: "border-(--moderno-line) bg-(--moderno-warning) text-(--moderno-warning-text)",
+  risk: "border-(--moderno-line) bg-(--moderno-danger) text-(--moderno-danger-text)",
+  paused: "border-(--moderno-line) bg-(--moderno-field) text-(--moderno-muted)",
+  cleared: "border-(--moderno-line) bg-(--moderno-success) text-(--moderno-success-text)",
+}
+
+`)
+  .replace('<Badge variant="outline" size="sm">', '<Badge variant={PRIORITY_VARIANT[priority]} size="sm">')
+  .replace(/className=\{cn\(\n          "size-1\.5 shrink-0 rounded-full",\n          PRIORITY_DOT_CLASSNAME\[priority\]\n        \)\}/,
+    'className="size-1.5 shrink-0 rounded-full bg-current"')
+  .replace('        CARD_STATE_CLASSNAME[ticket.slaState],\n', '')
+  .replace('bg-card hover:border-foreground/20 items-stretch gap-3 transition-[border-color,box-shadow] hover:shadow-sm',
+    'bg-card hover:bg-(--moderno-hover) items-stretch gap-3 transition-colors')
   .replace('function BoardToolbar() {', 'function BoardToolbar({ filter, setFilter, ...props }: ProjectTaskBoardProps & { filter: ProjectTaskBoardProps["initialFilter"]; setFilter: ProjectTaskBoardProps["onFilter"] }) {')
   .replace('Support escalation toolbar', 'Barra de tareas').replace('Board actions', 'Acciones del tablero')
   .replace('flex flex-col gap-3 md:flex-row md:items-center md:justify-between', 'flex min-w-0 items-center justify-between gap-3')
   .replace('flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end', 'ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2')
   .replace('          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="FilterIcon"', '          <BoardFilters {...props} value={filter} onValueChange={setFilter}>\n          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="FilterIcon"')
   .replace('            Filters\n          </Button>', '            Filtros\n          </Button>\n          </BoardFilters>')
-  .replace('          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="PlusIcon"', '          <Button type="button" variant="outline" size="sm" onClick={() => props.onNew()}>\n            <IconPlaceholder\n              lucide="PlusIcon"')
+  .replace('          <Button type="button" variant="outline" size="sm">\n            <IconPlaceholder\n              lucide="PlusIcon"', '          <Button type="button" size="sm" onClick={() => props.onNew()}>\n            <IconPlaceholder\n              lucide="PlusIcon"')
   .replace('            Ticket\n', '            Nueva tarea\n')
   .replaceAll('${SLA_STATE_LABEL[ticket.slaState]} in ${ticket.slaTimer}', '${ticket.deadline}')
+  .replace('        {ticket.slaTimer}\n', `        {ticket.slaState === "risk" && "Vencida · "}
+        {ticket.slaState === "watch" && "Hoy · "}
+        {ticket.slaTimer}
+`)
   .replace('<AvatarImage src={assignee.avatar} alt={assignee.name} />', '{assignee.avatar && <AvatarImage src={assignee.avatar} alt={assignee.name} />}')
   .replace('${ticket.requester} at ${ticket.company}', '${ticket.detail}')
   .replace('{ticket.requester} at {ticket.company}', '{ticket.project}')

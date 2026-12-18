@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../vendor/reui/theme.css";
 @import "../vendor/reui/style-nova.css" layer(base);
+@import "../vendor/reui/moderno-controls.css";
 @source "./";
 @source "../licensed/finance-dashboard";
 @source "../licensed/finance-forecast";
@@ -47,5 +48,5 @@
 .style-nova { font: inherit; color: inherit; }
 
 .finance-chart-surface { aspect-ratio: auto; min-width: 0; }
-.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 6px; }
+.finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .finance-chart-surface .recharts-tooltip-wrapper { z-index: 3; }

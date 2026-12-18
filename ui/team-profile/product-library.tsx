@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import {
   EllipsisIcon, FolderIcon, GripVerticalIcon, ImageIcon, LinkIcon, PackageIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon,
 } from "lucide-react"
@@ -38,6 +38,7 @@ type Props = {
 const defaultFilters: Filters = { cat: "", sup: "", min: "", max: "" }
 
 function LibraryFilters({ container, filters, categories, suppliers, currency, onFilter }: Props) {
+  const rangeErrorId = useId()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(filters)
   const count = Object.values(filters).filter(Boolean).length
@@ -63,11 +64,12 @@ function LibraryFilters({ container, filters, categories, suppliers, currency, o
             <Input type="number" step="any" min={0} value={draft.min} onChange={event => setDraft({ ...draft, min: event.target.value })} />
           </label>
           <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">Hasta ({currency})
-            <Input type="number" step="any" min={0} value={draft.max} aria-invalid={badRange}
+            <Input type="number" step="any" min={0} value={draft.max} aria-invalid={badRange || undefined}
+              aria-describedby={badRange ? rangeErrorId : undefined}
               onChange={event => setDraft({ ...draft, max: event.target.value })} />
           </label>
         </div>
-        {badRange && <p role="alert" className="text-destructive text-sm">El máximo debe ser igual o mayor que el mínimo.</p>}
+        {badRange && <p id={rangeErrorId} role="alert" className="text-(color:--moderno-danger-text) text-sm">El máximo debe ser igual o mayor que el mínimo.</p>}
         <div className="flex justify-between gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => { onFilter(defaultFilters); setOpen(false) }}>Restablecer</Button>
           <Button type="submit" size="sm" disabled={badRange}>Aplicar</Button>

@@ -223,12 +223,15 @@ try:
    assert page.locator('#loginScreen .verTag').count()==0
    expect(screen).to_have_attribute('lang','es')
    light=screen.evaluate('e=>getComputedStyle(e).backgroundColor')
+   assert light=='rgb(255, 255, 255)'
    expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    page.emulate_media(color_scheme='dark')
    page.evaluate("document.body.classList.add('dark');localStorage.setItem('moderno.settings.theme','dark')")
    expect(screen).to_have_class('studio-login')
    assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')==light
    assert screen.evaluate('e=>getComputedStyle(e).colorScheme')=='light'
+   expect(screen.locator('#lgEmail')).to_have_css('background-color','rgb(245, 244, 247)')
+   expect(screen.locator('#lg-mail')).to_have_css('background-color','rgb(76, 97, 233)')
    expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    if width==1440:
     grid=screen.locator('#login-grid svg svg rect')
@@ -373,6 +376,7 @@ try:
     expect(wizard.get_by_text('Paso 2 de 6',exact=True)).to_be_visible()
    expect(page.locator('#register-status')).to_have_text('')
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
+   expect(wizard).to_have_css('background-color','rgb(255, 255, 255)')
    assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
    expect(wizard.locator('header img')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    preview_selector='img[src*="/brand/reui-onboarding-"]'

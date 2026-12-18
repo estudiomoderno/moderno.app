@@ -48,17 +48,17 @@ export const SUMMARY_CHIPS: SummaryChip[] = [
   { id: "forecast", label: "Previsto sin facturar", detail: "Hitos del contrato sin IVA", icon: <TrendingUpIcon /> },
 ]
 export const ROYALTY_CHART_CONFIG = {
-  receipts: { label: "Ingresos", color: "var(--success)" },
-  held: { label: "Gastos", color: "var(--info)" },
+  receipts: { label: "Ingresos", color: "var(--chart-1)" },
+  held: { label: "Gastos", color: "var(--chart-2)" },
 }
 export const STATUS_BADGES: Record<LedgerStatus, { variant: BadgeProps["variant"]; dotClassName: string }> = {
-  Cobrado: { variant: "success-light", dotClassName: "bg-success" },
-  Pagado: { variant: "success-light", dotClassName: "bg-success" },
-  Pendiente: { variant: "warning-light", dotClassName: "bg-warning" },
-  Facturado: { variant: "info-light", dotClassName: "bg-info" },
-  Parcial: { variant: "warning-light", dotClassName: "bg-warning" },
-  Vencido: { variant: "destructive-light", dotClassName: "bg-destructive" },
-  Registrado: { variant: "secondary", dotClassName: "bg-muted-foreground" },
+  Cobrado: { variant: "success-light", dotClassName: "bg-(--moderno-success-text)" },
+  Pagado: { variant: "success-light", dotClassName: "bg-(--moderno-success-text)" },
+  Pendiente: { variant: "secondary", dotClassName: "bg-(--moderno-muted)" },
+  Facturado: { variant: "info-light", dotClassName: "bg-(--moderno-info-text)" },
+  Parcial: { variant: "warning-light", dotClassName: "bg-(--moderno-warning-text)" },
+  Vencido: { variant: "destructive-light", dotClassName: "bg-(--moderno-danger-text)" },
+  Registrado: { variant: "secondary", dotClassName: "bg-(--moderno-muted)" },
 }
 export const formatPostedDate = (date: string) => date ? date.split("-").reverse().join("/") : "—"
 export const getLedgerSearchBlob = (entry: LedgerEntry) =>

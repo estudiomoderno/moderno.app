@@ -75,6 +75,7 @@ ${theme.slice(theme.indexOf('@custom-variant dark'))}
 `);
   execFileSync(process.execPath, ['node_modules/@tailwindcss/cli/dist/index.mjs', '-i', temporary + '/input.css', '-o', temporary + '/output.css', '--minify'], { cwd });
   const stylesheet = postcss.parse(await readFile(temporary + '/output.css', 'utf8'));
+  stylesheet.append(postcss.parse(await readFile(new URL('reui-palette.css', import.meta.url), 'utf8')));
   // Tailwind's HTML variables and property defaults belong to the shadow host.
   stylesheet.walkRules(rule => {
     rule.selectors = rule.selectors.map(selector => [':root', 'html', 'body'].includes(selector) ? ':host' : selector);

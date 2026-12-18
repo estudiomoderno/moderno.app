@@ -7,18 +7,31 @@
  body.reui-shell-live .app > :is(aside.sidebar,#mHeader,#sbBackdrop),
  body.reui-shell-live .main > .topbar {display:none!important}
  #moderno-reui-shell {width:100%;height:100%;min-width:0}
- #moderno-reui-shell [data-slot=sidebar-wrapper] {height:100%;min-height:0}
+ #moderno-reui-shell [data-slot=sidebar-wrapper] {height:100%;min-height:0;background-color:var(--moderno-canvas)}
  #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-container] {height:100dvh}
+ #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-inner] {
+  box-shadow:0 0 0 1px var(--moderno-line)
+ }
+ :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active],
+ #moderno-shell-popups [data-slot=dropdown-menu-item][aria-current=page] {
+  background-color:var(--moderno-hover)!important;color:var(--moderno-text);font-weight:600
+ }
+ :is(#moderno-reui-shell,#moderno-shell-popups) [data-slot=sidebar-group-label] {color:var(--moderno-muted)}
+ :is(#moderno-reui-shell,#moderno-shell-popups) button[aria-label="Buscar proyecto"]:not(:hover) {
+  background-color:var(--moderno-field)
+ }
  #moderno-reui-shell [data-slot=sidebar-inset] {
   /* Match the outer padding of ReUI's floating Sidebar. */
   --workspace-frame-inset:calc(var(--spacing,.25rem) * 2);
   min-height:0;
+  background-color:var(--moderno-canvas);
   padding-block:var(--workspace-frame-inset);
   padding-inline-end:var(--workspace-frame-inset);
  }
  @media (max-width:767px) {
   #moderno-reui-shell [data-slot=sidebar-inset] {padding-inline-start:var(--workspace-frame-inset)}
  }
+ #moderno-reui-shell [data-reui-workspace-frame] {background-color:var(--moderno-surface)}
  #moderno-reui-shell [data-reui-workspace] {
   --workspace-content-inset:calc(var(--spacing,.25rem) * 4);
   margin:0;
@@ -41,11 +54,6 @@
  #moderno-secretario-corner[data-base-ui-inert] {display:none}
  .reui-shell-ui {font-family:"Geist Variable",sans-serif}
  .reui-workspace-ui {font-family:"Geist Variable",sans-serif}
- .reui-workspace-ui :is(input,textarea)[data-slot]:focus:not([aria-invalid="true"]) {outline:none;box-shadow:none}
- .reui-workspace-ui :is([data-slot="input"],[data-slot="textarea"]):focus:not([aria-invalid="true"]),
- .reui-workspace-ui [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):not(:has([aria-invalid="true"])) {
-  border-color:var(--shell-input);box-shadow:none
- }
  [data-workspace-screen] {min-width:0}
  #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) > #view {height:100%}
  #moderno-reui-shell [data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario]) {height:100%;min-height:26rem}
@@ -74,7 +82,7 @@
  html body.reui-shell-live #desktop-header #project-window-bar .pw-window-host {max-width:100%}
  #desktop-header:has(#project-window-picker:not([hidden])) {position:relative;z-index:80}
  @media (max-width:1099px) {
-  #desktop-header #project-window-picker {position:absolute;inset-block-start:100%;inset-inline-end:0;width:min(24rem,calc(100vw - 3.5rem));padding:12px;border:1px solid var(--ui-line);border-radius:var(--shell-radius-md,8px);background:var(--app-surface);box-shadow:var(--shadow)}
+  #desktop-header #project-window-picker {position:absolute;inset-block-start:100%;inset-inline-end:0;width:min(24rem,calc(100vw - 3.5rem));padding:12px;border:1px solid var(--moderno-line);border-radius:var(--shell-radius-md,8px);background:var(--moderno-surface);box-shadow:var(--moderno-menu-shadow)}
   #desktop-header #project-window-picker input {width:100%}
   #desktop-header #project-window-picker .pw-results {display:grid;max-height:50dvh;overflow:auto}
   #desktop-header #project-window-picker .pw-project-choice {display:grid;text-align:start;padding:8px;white-space:normal}

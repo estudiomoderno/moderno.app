@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../vendor/reui/theme.css";
 @import "../vendor/reui/style-nova.css" layer(base);
+@import "../vendor/reui/moderno-controls.css";
 @source "./*.tsx";
 @source "../licensed/project-finance-chat/**/*.tsx";
 @source "../licensed/project-finance-chat/**/*.ts";

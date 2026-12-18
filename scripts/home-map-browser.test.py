@@ -37,7 +37,11 @@ try:
     if r.request.method not in ['GET','HEAD']:writes.append(r.request.method);r.abort();return
     if '/places-config.json' in r.request.url:r.fulfill(status=200,content_type='application/json',body=json.dumps({'browserKey':'AIza'+'x'*35,'locationPersistenceReady':False}));return
     r.continue_()
-   page.route('**/*',route);page.goto(origin,wait_until='networkidle');page.evaluate(setup);page.evaluate(mock)
+   page.route('**/*',route);page.goto(origin,wait_until='networkidle')
+   page.wait_for_function('!!window.ModernoWorkspaceViews?.home && !!window.ModernoHomeMap')
+   # Exercise the classic map in the home outlet instead of the default Secretary view.
+   page.evaluate("ModernoWorkspaceViews.home=()=>vHome()")
+   page.evaluate(setup);page.evaluate(mock)
    page.evaluate("""()=>{const base=structuredClone(state.projects[0]);state.projects=[
     {...structuredClone(base),id:9001,num:'PR-1',name:'Ático ficticio',addr:'Calle Norte 1',city:'Ciudad',status:'En progreso',tasks:[{id:701,title:'Pendiente',col:'pend',due:'2020-01-01',assignees:[],assignee:''},{id:702,title:'Completada',col:'listo',assignees:[],assignee:''}]},
     {...structuredClone(base),id:9002,num:'PR-2',name:'Casa ficticia',addr:'Calle Sur 2',status:'En revisión',tasks:[]},
@@ -57,7 +61,7 @@ try:
    expect(home.locator('.hm-footer,.hm-count')).to_have_count(0)
    assert 'Ubicaciones según la dirección del proyecto' not in home.inner_text()
    assert page.evaluate("mapFixture.options.gestureHandling==='greedy'&&mapFixture.options.scrollwheel===true")
-   assert home.get_by_role('button',name='Nuevo proyecto',exact=True).evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(6, 102, 255)'
+   assert home.get_by_role('button',name='Nuevo proyecto',exact=True).evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(76, 97, 233)'
    assert page.evaluate('mapFixture.calls.length')==4
    assert not page.evaluate("mapFixture.calls.some(q=>q.includes('No enviar'))")
    assert page.evaluate('mapFixture.maxActive')<=2

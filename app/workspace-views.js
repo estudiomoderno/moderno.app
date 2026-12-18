@@ -263,8 +263,8 @@ var ModernoWorkspaceViews=(()=>{
  }
  function load(){
   assets??=Promise.all([
-   ['link','href','/brand/reui-workspace.css?v=2101'],
-   ['script','src','/reui-workspace.js?v=2101'],
+   ['link','href','/brand/reui-workspace.css?v=2110'],
+   ['script','src','/reui-workspace.js?v=2110'],
   ].map(([tag,attr,url])=>new Promise((resolve,reject)=>{
    const element=document.createElement(tag);
    if(tag==='link')element.rel='stylesheet';

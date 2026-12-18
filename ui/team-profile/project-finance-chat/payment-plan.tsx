@@ -120,7 +120,7 @@ export function PaymentPlanScreen({session, back}: {session: FinanceSession; bac
       { id: 'concept', accessorKey: 'concept', header: 'Concepto', size: 160 },
       money('amount', 'Importe previsto'),
       { id: 'date', header: 'Fecha prevista', size: 114, cell: ({row}) => formatPostedDate(row.original.date) },
-      { id: 'status', header: 'Estado', size: 156, cell: ({row}) => <div className="flex flex-wrap gap-1"><Badge variant={options[row.original.status]}>{row.original.status}</Badge>{row.original.late && <Badge variant="warning-light">Vencido</Badge>}</div> },
+      { id: 'status', header: 'Estado', size: 156, cell: ({row}) => <div className="flex flex-wrap gap-1"><Badge variant={options[row.original.status]}>{row.original.status}</Badge>{row.original.late && <Badge variant="destructive-light">Vencido</Badge>}</div> },
       { id: 'invoice', header: 'Factura vinculada', size: 140, cell: ({row}) => row.original.hasDocument ? <Button variant="link" size="xs" className="p-0" onClick={() => session.milestone(row.original.id, 'view')}>{row.original.invoice}</Button> : row.original.invoice || '—' },
       money('received', 'Importe cobrado'),
       money('pending', 'Importe pendiente'),

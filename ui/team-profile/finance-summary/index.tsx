@@ -8,7 +8,7 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/finance-summary/style.css?v=2087';
+  sheet.href = '/brand/finance-summary/style.css?v=2110';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');

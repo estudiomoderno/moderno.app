@@ -38,7 +38,11 @@ const columns = source(block, 'columns.tsx', '20e7feff59202b0207decd40a9c77f0d91
 const board = source(block, 'data-grid-view.tsx', '07f3e4f5a29d420c61422e5125a4a838740744fca3eb73f2df2a36e026c13a0c');
 const group = source(block, 'group-section.tsx', '43e980c5e0ad8f7bccfddef7e138a6f006ab740d95593581b084f7ec44178853');
 const toggle = source(example,'c-toggle-group-8.tsx','121c00e6b62f7f1c1970c6c342e8398e9f7cd529c7b5729221fc5022d4d3287f');
-const progress = between(columns,'type ProgressTone','function ClientCell') + between(columns,'function CompletionCell','function CrewCell')
+const progress = between(columns,'type ProgressTone','function ClientCell')
+  .replace('bg-emerald-500', 'bg-(--moderno-success-text)')
+  .replace('bg-amber-500', 'bg-(--moderno-warning-text)')
+  .replace('bg-sky-500', 'bg-(--moderno-info-text)')
+  + between(columns,'function CompletionCell','function CrewCell')
   .replace('function CompletionCell({ row }: { row: DeliveryRow })', 'export function CompletionCell({ completion }: { completion: number | null })')
   .replaceAll('row.completion','completion').replace('% complete','% de ejecución').replace('aria-label={`${completion}% de ejecución`}', 'role="progressbar" aria-label="Avance de ejecución" aria-valuenow={completion}');
 const metric = between(board,'function BoardMetric','export function DeliveryBoardDataGridView').replace('function BoardMetric','export function BoardMetric');

@@ -7,17 +7,12 @@ body.project-studio-active {
  --project-dock-surface:var(--app-surface);
  --project-dock-line:var(--ui-line);
  --project-dock-ink:var(--ink-soft);
- --project-dock-hover:var(--app-control);
- --project-dock-active:#edf1ff;
- --project-dock-active-ink:#314caf;
+ --project-dock-hover:var(--moderno-hover);
+ --project-dock-active:var(--moderno-selection);
+ --project-dock-active-ink:var(--moderno-selection-text);
  --project-dock-tooltip:var(--ink);
  --project-dock-tooltip-ink:var(--app-surface);
- --project-dock-shadow:0 2px 8px #00000014;
-}
-body.project-studio-active.dark {
- --project-dock-active:#303b59;
- --project-dock-active-ink:#c1cdff;
- --project-dock-shadow:0 2px 8px #00000040;
+ --project-dock-shadow:var(--moderno-menu-shadow);
 }
 @media(max-width:520px),(pointer:coarse){
  body.project-studio-active{--project-dock-tile:clamp(28px,calc((var(--shell-content-width,100vw) - 56px) / 9),44px)}

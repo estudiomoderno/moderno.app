@@ -147,3 +147,80 @@ body.secretary-corner-visible .mail-pagination{
   .mail-inbox-panel{padding:12px 10px 0}
   .mail-inbox-toolbar{gap:8px;padding-bottom:10px}
 }
+
+@media screen {
+  html body:not(.portalmode) :is(.mail-connect-button--primary,.mail-compose-button,.mail-composer-send) {
+    background:var(--moderno-action);
+    border-color:var(--moderno-action);
+    color:var(--moderno-action-text);
+  }
+  html body:not(.portalmode) :is(.mail-connect-button--primary,.mail-compose-button,.mail-composer-send):hover:not(:disabled) {
+    background:var(--moderno-action-hover);
+    border-color:var(--moderno-action-hover);
+  }
+  html body:not(.portalmode) :is(.mail-connect-button--primary,.mail-compose-button,.mail-composer-send):active:not(:disabled) {
+    background:var(--moderno-action-active);
+    border-color:var(--moderno-action-active);
+  }
+  html body:not(.portalmode) :is(.mail-connect-button--primary,.mail-compose-button,.mail-composer-send,.mail-pagination-link):disabled {
+    opacity:1;
+    background:var(--moderno-disabled);
+    border-color:var(--moderno-line);
+    color:var(--moderno-disabled-text);
+    box-shadow:none;
+  }
+  html body.dark:not(.portalmode) .mail-composer-send img {filter:none}
+  html body:not(.portalmode) :is(.mail-setup-grid input,.mail-setup-grid select,.mail-inbox-search,.mail-native-select select) {
+    background:var(--moderno-field);
+    border-color:var(--moderno-control-border);
+  }
+  html body:not(.portalmode) #view .mail-search-combobox .mail-search-field input[type="search"] {
+    background:var(--moderno-field)!important;
+    border-color:var(--moderno-control-border)!important;
+    box-shadow:none!important;
+  }
+  html body:not(.portalmode) #view .mail-search-combobox .mail-search-field input[type="search"]:focus {
+    outline:2px solid var(--moderno-action)!important;
+    outline-offset:2px;
+    box-shadow:none!important;
+  }
+  html body:not(.portalmode) :is(.mail-connect-page,.mail-workspace,.mail-composer) :is(button,input,select,[tabindex]):focus-visible,
+  html body:not(.portalmode) .mail-message-select input:focus-visible+span {
+    outline:2px solid var(--moderno-action);
+    outline-offset:2px;
+    box-shadow:none;
+  }
+  html body:not(.portalmode) .mail-setup-grid input::placeholder {color:var(--moderno-muted)}
+  html body:not(.portalmode) .mail-message-select span {border-color:var(--moderno-control-border)}
+  html body:not(.portalmode) .mail-message-select input:checked+span {
+    background:var(--moderno-action);
+    border-color:var(--moderno-action);
+  }
+  html body:not(.portalmode) .mail-message-select input:checked+span:after {border-color:var(--moderno-action-text)}
+  html body:not(.portalmode) .mail-message-row:has(.mail-message-select input:checked),
+  html body:not(.portalmode) :is(.mail-pagination-link.is-active,.mail-composer-tool.is-active) {
+    background:var(--moderno-selection);
+    border-color:var(--moderno-line);
+    color:var(--moderno-selection-text);
+  }
+  html body:not(.portalmode) :is(.mail-folder-button.is-active,.mail-folder-button:hover,.mail-icon-button:hover,.mail-pagination-link:hover:not(:disabled,.is-active)) {
+    background:var(--moderno-hover);
+    border-color:var(--moderno-line);
+  }
+  html body:not(.portalmode) :is(.mail-search-options,.mail-composer-tool-panel) {box-shadow:var(--moderno-menu-shadow)}
+  html body:not(.portalmode) :is(.mail-search-options button,.mail-account-option):hover {background:var(--moderno-hover)}
+  html body:not(.portalmode) :is(.mail-setup-error,.mail-status--error) {
+    background:var(--moderno-danger);
+    border-color:var(--moderno-line);
+    color:var(--moderno-danger-text);
+  }
+  html body:not(.portalmode) .mail-status--connected {background:var(--moderno-success);color:var(--moderno-success-text)}
+  html body:not(.portalmode) :is(.mail-composer-backdrop,.mail-composer-picker-backdrop) {
+    background:var(--moderno-backdrop);
+    backdrop-filter:none;
+  }
+  html body:not(.portalmode) :is(.mail-composer-project-picker,.mail-composer--floating) {
+    border-color:var(--moderno-line);
+    box-shadow:var(--moderno-sheet-shadow);
+  }
+}

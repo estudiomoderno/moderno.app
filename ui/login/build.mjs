@@ -162,6 +162,7 @@ index=index.replace(/<!-- ReUI auth-1: generated[^\n]*\n/,'').replace(oldLogin,m
 await writeFile(path.join(repo,'app/index.html'),index);
 run(process.execPath,['node_modules/@tailwindcss/cli/dist/index.mjs','-i','theme.css','-o','.compiled.css','--minify']);
 const css=postcss.parse(await readFile(path.join(dir,'.compiled.css'),'utf8'));
+css.append(postcss.parse(await readFile(path.join(dir,'reui-palette.css'),'utf8')));
 // Flatten layers so the island outranks the legacy unlayered app stylesheet.
 css.walkAtRules('layer',rule=>{if(rule.nodes)rule.replaceWith(...rule.nodes);else rule.remove();});
 css.walkRules(rule=>{

@@ -39,7 +39,7 @@ const item = original('card-item.tsx', '0681de108e29c1b9c3e681b8cc589cbf8985dab3
   .replace('<FramePanel className="relative isolate flex flex-col gap-3">', '<FramePanel role="region" aria-label={card.title} className="relative isolate flex min-w-0 flex-col gap-3">')
   .replace('<div className="relative z-10 flex flex-col gap-3">', '<div className="relative z-10 flex min-w-0 flex-col gap-1">')
   .replace('<span className="text-muted-foreground text-relaxed text-sm">\n          {card.title}\n        </span>', `<div className="flex items-start justify-between gap-1 @min-[26rem]:min-h-10 @min-[44rem]:min-h-5">
-          <span data-finance-invoice-tile-label className="text-muted-foreground text-relaxed text-sm">{card.title}</span>
+          <span data-finance-invoice-tile-label data-tone={card.tone} className="text-muted-foreground text-relaxed text-sm">{card.title}</span>
           {card.count && <span aria-label={card.count + " documentos"} className="text-muted-foreground shrink-0 text-xs tabular-nums">{card.count}</span>}
         </div>`)
   .replace('className="text-foreground text-xl leading-tight font-semibold"', 'data-finance-invoice-tile-amount data-tone={card.tone} className="invoice-tile-amount text-foreground text-xl leading-tight font-semibold wrap-anywhere tabular-nums"')
