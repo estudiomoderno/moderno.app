@@ -1,0 +1,10 @@
+body { background:var(--moderno-canvas); color:var(--foreground) }
+#shell, #shell [data-slot="sidebar-wrapper"] { height:100dvh; min-height:0; overflow:hidden }
+#shell [data-reui-workspace] {overflow:hidden}
+#desktop-header {justify-content:space-between;padding-inline-end:1rem}
+#moderno-shell-popups {position:relative;z-index:51}
+#moderno-shell-popups:empty {display:none}
+[data-reui-workspace]>.main {overflow:auto;min-width:0;flex:1}
+[data-reui-workspace-frame] {min-width:0}
+.style-nova .cn-button {cursor:pointer}
+@media print{[data-slot=sidebar],header,nav,button {display:none!important} #shell, #shell *, [data-reui-workspace]>.main {overflow:visible!important;height:auto!important} }
