@@ -10,10 +10,7 @@ tls=ssl.create_default_context()
 def report():
     try:
         index=http('')
-        import re
-        title=re.search(rb'<title[^>]*>([^<]{0,80})</title>',index,re.I)
-        print('Elementos de acceso:',len(re.findall(b'<form',index)),b'password' in index, b'supabase' in index.lower(),b'localStorage' in index)
-        print('Título público:',title[1].decode('utf8','ignore') if title else 'sin título')
+        print('Indicadores públicos de la versión anterior:',[item for item in ('supabase.co','signInWithPassword','auth.getSession','is_admin','usuarios','suscripciones','stripe','demo','localStorage','fetch(','location.href','location.replace','type="password"') if item in index.decode("utf8","ignore")])
         print('Entrada de admin:', 'propia' if b'moderno-staff' in index else 'inicio del proveedor' if any(k in index.lower() for k in (b'hostinger',b'ionos',b'default.htm',b'default page',b'hosting',b'parking')) else 'sin identificar',len(index),'bytes',hashlib.sha256(index).hexdigest())
     except Exception as exc:
         print('Entrada sin identificar:',type(exc).__name__,getattr(exc,'code',''))
@@ -30,11 +27,20 @@ def addresses(name):
 def connect():
     fqdn=addresses(host)
     print('Coincide con DNS admin:',bool(fqdn & addresses("admin.moderno.app")))
-    for name in dict.fromkeys([host,*aliases]):
-        if name!=host and not (addresses(name) & fqdn): continue
+    names=[host]
+    try:
+        # The provider serves FTPS behind an alias. Require verified reverse & forward DNS and a trusted provider certificate.
+        for ip in fqdn:
+            ptr=socket.gethostbyaddr(ip)[0].lower()
+            if ptr.endswith('.dondominio.net') and ip in addresses(ptr):
+                names.extend([ptr[:-3]+'com','ftp.dondominio.com'])
+    except OSError: pass
+    for name in dict.fromkeys(names):
         ftp=ftplib.FTP_TLS(context=tls, timeout=16)
         try:
-            ftp.connect(name)
+            ftp.connect(host)
+            if name!=host and ftp.sock.getpeername()[0] not in fqdn: raise ValueError()
+            ftp.host=name
             ftp.auth()
         except ssl.SSLCertVerificationError as exc:
             print("Verificación TLS:",exc.verify_code)
@@ -48,22 +54,6 @@ def connect():
         ftp.prot_p()
         return ftp
     sys.exit('FTPS requiere el nombre certificado del servidor de alojamiento.')
-import subprocess, re
-# Read certificate metadata only (no login or passwords). Show provider suffixes, never account IDs.
-cmd=['openssl','s_client','-starttls','ftp','-connect',host+':21','-servername',host,'-showcerts']
-raw=subprocess.run(cmd,input=b'',capture_output=True,timeout=10)
-cert=subprocess.run(['openssl','x509','-noout','-ext','subjectAltName'],input=raw.stdout,capture_output=True)
-def suffix(name): return '.'.join(name.split('.')[-2:]) if re.fullmatch(r'[*.a-zA-Z0-9-]+',name) and not name[-1].isdigit() else 'IP'
-print('Proveedor FTPS:',suffix(host))
-print('Dominios del certificado:',sorted(set(suffix(n) for n in re.findall(r'DNS:([^,\s]+)',cert.stdout.decode()))))
-try: print("Resolución inversa del alojamiento:",suffix(socket.gethostbyaddr(host)[0]))
-except OSError: pass
-aliases=[n for n in re.findall(r'DNS:([^,\s]+)',cert.stdout.decode()) if re.fullmatch(r'[.a-zA-Z0-9-]+\.dondominio\.com',n)]
-try:
-    ptr=socket.gethostbyaddr(host)[0].lower()
-    if ptr.endswith('.dondominio.net'): aliases.extend([ptr[:-3]+'com','ftp.'+ptr[:-3]+'com'])
-except OSError: pass
-print("Nombres del servicio:",[n for n in aliases if n.endswith(".dondominio.com")])
 ftp=connect()
 def select_admin():
     alias=os.getenv('ADMIN_DIR','').strip()
@@ -84,7 +74,7 @@ def select_admin():
         except ftplib.error_perm:
             continue
     ftp.cwd(origin)
-    print("Visibles en el inicio FTPS:",[n for n in ('admin','public_html','app','www','index.html','index.php','htdocs','web','webs') if n in [posixpath.basename(x) for x in ftp.nlst()]])
+    print("Visibles en el inicio FTPS:",[n for n in ('admin','public_html','app','www','index.html','index.php','htdocs','web','webs','brand','api') if n in [posixpath.basename(x) for x in ftp.nlst()]])
     sys.exit('El acceso FTPS no encuentra una carpeta admin. Se necesita ADMIN_FTP_DIR o un usuario con permisos.')
 names=select_admin()
 ftp.quit()
