@@ -7,7 +7,7 @@ insert into moderno_admin.rules values
 ('tasks','01234567','01234567'),
 ('calendar','01234567','01234567'),
 ('chat','01234567','01234567'),
-('clients','012347','012'),
+('clients','01234','012'),
 ('users','01234','014'),
 ('leads','0126','012'),
 ('plans','01234','013'),
@@ -77,6 +77,7 @@ begin
  if op in ('read','open') then
    select jsonb_build_object(
     'me',me.data||jsonb_build_object('id',me.id),
+    'studios',case when rank='5' then coalesce((select jsonb_agg(jsonb_build_object('id',id,'title',data->>'title')) from moderno_admin.entries where kind='clients' and not archived),'[]') else '[]'::jsonb end,
     'staff',coalesce((select jsonb_agg(jsonb_build_object('id',id,'title',data->>'title','status',data->>'status')) from moderno_admin.entries where kind='team' and not archived),'[]'),
     'rows',coalesce((select jsonb_agg(e.data||jsonb_build_object('id',e.id,'kind',e.kind,'rev',e.rev,'created',e.created,'updated',e.updated,'archived',e.archived) order by e.updated desc)
      from moderno_admin.entries e join moderno_admin.rules r using(kind) where strpos(r.readers,rank)>0),'[]'),
@@ -101,7 +102,7 @@ begin
      refkind:=case relation when 'owner' then 'team' when 'client' then 'clients' when 'ticket' then 'support' end;
      if payload ? relation and (rec.data->>relation is distinct from payload->>relation)
        and not exists(select 1 from moderno_admin.entries a join moderno_admin.rules b using(kind) where a.id=(payload->>relation)::uuid and a.kind=refkind and not a.archived
-       and (relation='owner' and a.data->>'status'='Activo' or relation<>'owner' and strpos(b.readers,rank)>0) for share of a)
+       and (relation='owner' and a.data->>'status'='Activo' or relation<>'owner' and (strpos(b.readers,rank)>0 or (rank='5' and k='ai' and relation='client'))) for share of a)
        then raise exception 'invalid_relation'; end if;
    end loop;
    if target is null then

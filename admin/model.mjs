@@ -21,7 +21,7 @@ export const defs={
  tasks:config(0,'Mis tareas','tarea','Tarea',work,[owner,date('Vencimiento'),priority,f('client','Estudio','@clients'),note],'01234567'),
  calendar:config(0,'Calendario','evento','Asunto','Programado|Realizado|Cancelado',[date(),f('time','Hora de Madrid','time',true),owner,f('category','Tipo',['Reunión','Demostración','Llamada','Seguimiento'],true),link('Videollamada'),note],'01234567'),
  chat:config(0,'Conversaciones','conversación','Asunto','Abierta|Cerrada',[f('channel','Canal',['General','Comercial','Operaciones','Producto','Formación'],true),f('body','Mensaje inicial','area',true)],'01234567'),
- clients:config(1,'Clientes','estudio','Nombre del estudio',active,[mail,phone,countries,city,f('contact','Contacto'),f('storage','Almacenamiento (GB)','money'),f('lastSeen','Última actividad','date'),note],'012347','012'),
+ clients:config(1,'Clientes','estudio','Nombre del estudio',active,[mail,phone,countries,city,f('contact','Contacto'),f('storage','Almacenamiento (GB)','money'),f('lastSeen','Última actividad','date'),note],'01234','012'),
  users:config(1,'Usuarios','usuario','Nombre',active,[client,mail,f('access','Acceso',['Propietario','Administrador','Miembro','Invitado'],true),f('lastSeen','Última conexión','date'),note],'01234','014'),
  leads:config(1,'CRM comercial','oportunidad','Empresa o contacto','Nuevo|Contactado|Demostración|Propuesta|Ganado|Perdido',[owner,date('Próximo contacto'),mail,phone,f('amount','Previsión (€)','money'),f('source','Origen'),note],'0126','012'),
  plans:config(1,'Suscripciones','suscripción','Plan','Prueba|Activa|Impagada|Cancelada',[client,price('Cuota mensual (€)'),date('Próxima renovación'),f('extras','Complementos'),f('seats','Licencias','integer',true),note],'01234','013'),
