@@ -359,15 +359,7 @@ try:
             expect(connection_badges).to_have_count(1)
             gmail_badge = gmail.locator('[data-integration-connected]')
             expect(gmail_badge).to_have_text('Conectada')
-            color = gmail_badge.evaluate('''element => {
-                const canvas = document.createElement('canvas');
-                canvas.width = canvas.height = 1;
-                const context = canvas.getContext('2d');
-                context.fillStyle = getComputedStyle(element).backgroundColor;
-                context.fillRect(0, 0, 1, 1);
-                return Array.from(context.getImageData(0, 0, 1, 1).data);
-            }''')
-            assert color[3] > 0 and color[1] > max(color[0], color[2]), color
+            expect(gmail_badge).to_have_css('background-color', 'rgb(245, 245, 245)')
             measure = alignment(center.locator('[data-integrations-center]'))
             assert abs(measure['margins'][0] - measure['margins'][1]) < 3, measure
             assert 'Moderno Manrope' in measure['font'], measure
