@@ -10,6 +10,9 @@ tls=ssl.create_default_context()
 def report():
     try:
         index=http('')
+        import re
+        title=re.search(rb'<title[^>]*>([^<]{0,80})</title>',index,re.I)
+        print('Título público:',title[1].decode('utf8','ignore') if title else 'sin título')
         print('Entrada de admin:', 'propia' if b'moderno-staff' in index else 'inicio del proveedor' if any(k in index.lower() for k in (b'hostinger',b'ionos',b'default.htm',b'default page',b'hosting',b'parking')) else 'sin identificar',len(index),'bytes',hashlib.sha256(index).hexdigest())
     except Exception as exc:
         print('Entrada sin identificar:',type(exc).__name__,getattr(exc,'code',''))
@@ -44,6 +47,16 @@ def connect():
         ftp.prot_p()
         return ftp
     sys.exit('FTPS requiere el nombre certificado del servidor de alojamiento.')
+import subprocess, re
+# Read certificate metadata only (no login or passwords). Show provider suffixes, never account IDs.
+cmd=['openssl','s_client','-starttls','ftp','-connect',host+':21','-servername',host,'-showcerts']
+raw=subprocess.run(cmd,input=b'',capture_output=True,timeout=10)
+cert=subprocess.run(['openssl','x509','-noout','-ext','subjectAltName'],input=raw.stdout,capture_output=True)
+def suffix(name): return '.'.join(name.split('.')[-2:]) if re.fullmatch(r'[*.a-zA-Z0-9-]+',name) and not name[-1].isdigit() else 'IP'
+print('Proveedor FTPS:',suffix(host))
+print('Dominios del certificado:',sorted(set(suffix(n) for n in re.findall(r'DNS:([^,\s]+)',cert.stdout.decode()))))
+try: print("Resolución inversa del alojamiento:",suffix(socket.gethostbyaddr(host)[0]))
+except OSError: pass
 ftp=connect()
 def select_admin():
     alias=os.getenv('ADMIN_DIR','').strip()
