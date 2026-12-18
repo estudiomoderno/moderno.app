@@ -179,7 +179,10 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,i
           enforceCanDropEvent canDropEvent={update=>Boolean(proposal(update))}
           onEventUpdate={update=>{const value=proposal(update);if(value)run({type:'dates',key:String(update.event.id),value});return false}}
           onSelectSlot={slot=>{if(canEdit&&slot.resourceId)edit(slot.resourceId,slotDates(slot))}}
-          onEventClick={occurrence=>edit(String(occurrence.event.id))}
+          onEventClick={(occurrence,event)=>{
+            if(event.target instanceof Element&&event.target.closest('[data-slot=gantt-resize-handle]'))return
+            edit(String(occurrence.event.id))
+          }}
           renderResourceLabel={({resource})=>{
             const node=nodes.get(resource.id)
             if(!node)return null

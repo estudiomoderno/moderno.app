@@ -120,6 +120,9 @@ body.dark .mail-account-card{box-shadow:none}body.dark .mail-add-account{backgro
 .mail-message-row[hidden]{display:none}
 .mail-list-scroll{container-type:inline-size}
 .mail-inbox-panel{container:mail-inbox / inline-size}
+body.secretary-corner-visible .mail-pagination{
+  padding-block-end:calc(2.5rem + env(safe-area-inset-bottom));
+}
 @container mail-inbox (max-width:31rem){
   .mail-pagination-content{justify-content:flex-start;flex-wrap:wrap;gap:6px 12px}
   .mail-pagination-summary{min-width:0}

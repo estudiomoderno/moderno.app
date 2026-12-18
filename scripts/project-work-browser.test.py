@@ -316,6 +316,7 @@ try:
                 x, y = edge['x'] + edge['width'] / 2, edge['y'] + edge['height'] / 2
                 page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x - 58, y, steps=12); page.mouse.up()
                 page.wait_for_function("date=>state.projects[0].obraF[0].items[1].end!==date", arg=moved['end'])
+                expect(studio.get_by_role('dialog', name='Editar trabajo', exact=True)).to_have_count(0)
                 assert page.evaluate("state.projects[0].obraF[0].items[1].start") == moved['start']
                 end = page.evaluate('state.projects[0].obraF[0].items[1].end')
                 handle = bar.locator('[data-slot=gantt-resize-handle][data-edge=start]')
