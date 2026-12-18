@@ -2,7 +2,7 @@
 import ftplib, io, os, posixpath, ssl, secrets, urllib.request, hashlib, pathlib, sys
 url = 'https://admin.moderno.app/'
 def http(path):
-    with urllib.request.urlopen(url + path, timeout=15) as response:
+    with urllib.request.urlopen(urllib.request.Request(url + path,headers={"User-Agent":"Mozilla/5.0 (compatible; ModernoAdminCheck/1.0)"}), timeout=15) as response:
         if response.geturl() != url + path or response.status != 200:
             raise RuntimeError('Destino HTTPS incorrecto')
         return response.read(10_000_000)
@@ -12,18 +12,39 @@ def report():
         index=http('')
         print('Entrada de admin:', 'propia' if b'moderno-staff' in index else 'inicio del proveedor' if any(k in index.lower() for k in (b'hostinger',b'ionos',b'default.htm',b'default page',b'hosting',b'parking')) else 'sin identificar',len(index),'bytes',hashlib.sha256(index).hexdigest())
     except Exception as exc:
-        print('Entrada sin identificar:',type(exc).__name__)
+        print('Entrada sin identificar:',type(exc).__name__,getattr(exc,'code',''))
 report()
 host,user,password=[os.getenv(k,'') for k in ('HOST','USER_FTP','PASS_FTP')]
 if not all((host,user,password)):
     sys.exit('Falta el acceso FTPS del repositorio')
-ftp=ftplib.FTP_TLS(context=tls, timeout=30)
-try:
-    ftp.connect(host)
-    ftp.login(user,password)
-    ftp.prot_p()
-except Exception as exc:
-    sys.exit('Error al establecer FTPS: '+type(exc).__name__)
+import socket
+def addresses(name):
+    try:
+        return {r[4][0] for r in socket.getaddrinfo(name,21)}
+    except OSError:
+        return set()
+def connect():
+    fqdn=addresses(host)
+    print('Coincide con DNS admin:',bool(fqdn & addresses("admin.moderno.app")))
+    for name in dict.fromkeys([host,"ftp.moderno.app","admin.moderno.app","moderno.app","app.moderno.app"]):
+        if name!=host and not addresses(name).issubset(fqdn): continue
+        ftp=ftplib.FTP_TLS(context=tls, timeout=16)
+        try:
+            ftp.connect(name)
+            ftp.auth()
+        except ssl.SSLCertVerificationError as exc:
+            print("Verificación TLS:",exc.verify_code)
+            ftp.close()
+            continue
+        except Exception as exc:
+            print("FTPS no disponible:",type(exc).__name__)
+            ftp.close()
+            continue
+        ftp.login(user,password)
+        ftp.prot_p()
+        return ftp
+    sys.exit('FTPS requiere el nombre certificado del servidor de alojamiento.')
+ftp=connect()
 def select_admin():
     alias=os.getenv('ADMIN_DIR','').strip()
     app=os.getenv('APP_DIR','').rstrip('/')

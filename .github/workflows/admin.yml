@@ -19,7 +19,6 @@ jobs:
           node-version: '24'
       - name: Comprobar dominio sin sesión
         run: curl --silent --show-error --head --max-time 10 --output /dev/null --write-out 'HTTPS %{http_code}' https://admin.moderno.app/ || echo 'Revisar DNS o TLS de admin'
-      - run: npm ci --prefix ui/team-profile --no-fund --no-audit
       - run: test -f ui/team-profile/vendor/reui/button.tsx
       - name: Verificar directorio admin (solo lectura)
         env:
@@ -29,3 +28,6 @@ jobs:
           APP_DIR: ${{ secrets.FTP_SERVER_DIR }}
           ADMIN_DIR: ${{ secrets.ADMIN_FTP_DIR }}
         run: python3 admin/hosting.py
+      - name: Validar el modelo
+        if: always()
+        run: node --check admin/model.mjs
