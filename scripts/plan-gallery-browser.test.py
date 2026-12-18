@@ -57,7 +57,7 @@ try:
    primary=card_actions.get_by_role('button',name='Ver y anotar',exact=True)
    move=card_actions.get_by_role('button',name='Mover a Documentos',exact=True)
    more=card_actions.get_by_role('button',name='Opciones de Distribución.png',exact=True)
-   expect(primary).to_have_css('background-color','rgb(76, 97, 233)');expect(primary).to_have_css('border-radius','8px')
+   expect(primary).to_have_css('background-color','rgb(6, 102, 255)');expect(primary).to_have_css('border-radius','8px')
    expect(move).to_have_css('background-color','rgb(255, 255, 255)');expect(move).to_have_css('border-radius','8px')
    expect(more.locator('svg')).to_have_count(1);expect(more).to_have_css('border-radius','8px')
    primary_box=primary.bounding_box();actions_box=card_actions.bounding_box();move_box=move.bounding_box();more_box=more.bounding_box()
@@ -107,7 +107,7 @@ try:
     panel=page.locator('.plan-options-editor')
     expect(panel).to_be_visible()
     assert 'shopping-product-editor' in (panel.get_attribute('class') or '')
-    expect(panel.get_by_role('button',name='Guardar',exact=True)).to_have_css('background-color','rgb(76, 97, 233)')
+    assert panel.get_by_role('button',name='Guardar',exact=True).evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(6, 102, 255)'
     assert page.get_by_label('Nombre del plano',exact=True).evaluate("e=>getComputedStyle(e).borderRadius")=='8px'
     assert panel.locator('.product-editor-footer>.btn').evaluate_all("nodes=>nodes.every(el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return r.left>=p.left&&r.right<=p.right})")
     page.locator('#modalBox').evaluate('(el)=>Promise.all(el.getAnimations().map(a=>a.finished))')

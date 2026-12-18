@@ -114,7 +114,7 @@ try:
             expect(project.locator('img')).to_have_count(1)
             expect(project.locator('img')).to_have_attribute('src', '/brand/illustrations/nuevo-producto.webp')
             page.evaluate("document.body.classList.add('dark')")
-            expect(project).to_have_css('background-color', 'oklch(0.269 0 0)')
+            expect(project).to_have_css('background-color', 'rgb(34, 35, 40)')
             project.get_by_role('checkbox', name='Seleccionar Puertas dobles').click()
             project.get_by_role('combobox', name=re.compile('IVA de los precios')).click()
             page.get_by_role('option', name='IVA incluido', exact=True).click()

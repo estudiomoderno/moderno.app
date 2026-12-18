@@ -105,7 +105,7 @@ const FALLBACK_ASSIGNEE`)
     .replace('                isOverlay={isOverlay}', '                isOverlay={isOverlay} onOpen={onOpen}')
     .replace('<EmptyColumn column={column} />','<EmptyColumn column={column} onAdd={() => onAdd?.(column.id)} />')
     .replace('watch: "Response due",', 'watch: "Vence hoy",')
-    .replace('{ticket.slaTimer}', '{["cleared", "risk", "watch"].includes(ticket.slaState) ? SLA_STATE_LABEL[ticket.slaState] : ticket.slaTimer}')
+    .replace('        {ticket.slaTimer}\n', '        {["cleared", "risk", "watch"].includes(ticket.slaState) ? SLA_STATE_LABEL[ticket.slaState] : ticket.slaTimer}\n')
     .replace('columns: Record<string, SupportTicket[]>', 'columns: Record<string, BoardTask[]>')
     .replace('<BoardToolbar />', `<BoardToolbar expanded={filter} onFilter={() => { setFilter(!filter); setQuery("") }} onAdd={() => onNew("pend")} />
       {filter && <InputGroup>

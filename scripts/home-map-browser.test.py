@@ -98,7 +98,9 @@ try:
    # Retry is visible in map mode; retain the selected scope.
    home.get_by_role('button',name='Mapa',exact=True).click();page.evaluate('()=>{ModernoPlaces.createMap=originalMapCreate;}');home.get_by_role('button',name='Reintentar mapa',exact=True).click();expect_locations(3,5)
    # New project action and retained activity remain functional.
-   home.get_by_role('button',name='Nuevo proyecto',exact=True).click();expect(page.locator('[data-slot=sheet-content]')).to_be_visible();page.evaluate('closeModal()')
+   home.get_by_role('button',name='Nuevo proyecto',exact=True).click()
+   create=page.get_by_role('dialog',name='Nuevo proyecto',exact=True);expect(create).to_be_visible()
+   create.get_by_role('button',name='Cancelar',exact=True).click()
    page.locator('.home-activity>summary').click();expect(page.locator('.home-welcome')).to_be_visible()
    # Session/role changes discard a pending lookup, prevent new lookups and clear the map.
    page.evaluate("mapFixture.hold=true;state.projects[0].addr='Pendiente ficticia';render()");page.wait_for_function('mapFixture.pending.length>0');before=page.evaluate('mapFixture.calls.length')
