@@ -183,7 +183,7 @@ function Workspace({config,state,onValue,registry}:{config:NotesConnection;state
      retry={state.status.error?save:()=>void config.saveLegacy().catch(()=>{})}/></div>}
     {message&&message!==saveError&&<div className="flex shrink-0 items-center gap-2 px-2 py-1 text-sm"><p role="alert" className="text-destructive">{message}</p>
      {state.status.recovery&&<Button type="button" size="sm" variant="outline" onClick={()=>void import('./note-export').then(module=>module.downloadNote(new Blob([state.status.recovery!],{type:'text/plain'}),'borrador-notas.txt'))}>Descargar borrador</Button>}</div>}
-    {legacySelected ? <section className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+    {legacySelected ? <section data-project-notes-legacy className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
      <h2 className="text-sm font-semibold">Notas anteriores</h2>
      <Textarea className="min-h-[10rem] flex-1 resize-none text-base leading-relaxed" aria-label="Notas internas del proyecto" value={legacy.value} readOnly={legacy.readOnly} onChange={event=>config.editLegacy(event.target.value)} placeholder="Escribe tus notas…"/>
      {legacy.readOnly&&<p className="text-muted-foreground text-sm">Se conserva el contenido original en solo lectura.</p>}

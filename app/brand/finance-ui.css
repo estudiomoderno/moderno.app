@@ -264,6 +264,9 @@
 
 @media screen {
   .finance-page.finance-ledger-page {width:100%;padding-bottom:0}
+  body.secretary-corner-visible .finance-ledger-page {
+    --finance-filtered-total-inset:calc(7rem + env(safe-area-inset-right));
+  }
 }
 
 @media print {

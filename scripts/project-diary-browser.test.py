@@ -26,6 +26,14 @@ server = subprocess.Popen(['node', 'scripts/dev-server.mjs'], cwd=repo,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 photo = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jzS0AAAAASUVORK5CYII=')
 
+def expect_diary_frame(timeline):
+    frame = timeline.locator('[data-project-diary-frame]')
+    expect(frame).to_be_visible()
+    assert frame.evaluate('''element => {
+        const main = element.getRootNode().host.closest('.main').getBoundingClientRect();
+        return Math.abs(element.getBoundingClientRect().bottom - Math.min(innerHeight, main.bottom)) < 2;
+    }''')
+
 try:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for _ in range(120):
@@ -48,6 +56,8 @@ try:
             page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(('blob:', 'data:')) or
                        (route.request.url.startswith(origin + '/') and route.request.method in ('GET', 'HEAD')) else route.abort())
             page.goto(origin, wait_until='networkidle')
+            page.wait_for_function("""!!window.ModernoProjectStudio && !!window.ModernoProfileComponent?.mountProjectStudio
+                && !document.documentElement.classList.contains('app-boot')""")
             page.evaluate(fixture)
             page.evaluate('''async () => {
               if (sb !== null) throw Error('Base de pruebas aislada requerida');
@@ -66,6 +76,8 @@ try:
             if width == 768:
                 page.evaluate("document.body.classList.add('dark')")
             timeline = page.locator('.studio-diary-host')
+            expect(timeline.get_by_text('Todavía no hay visitas registradas', exact=True)).to_be_visible()
+            expect_diary_frame(timeline)
             timeline.get_by_role('button', name='Nueva visita', exact=True).click()
             sheet = page.get_by_role('dialog', name='Nueva visita', exact=True)
             expect(sheet).to_be_visible()
@@ -128,6 +140,7 @@ try:
             expect(sheet).to_have_count(0)
             expect(timeline.get_by_text('Incidencia ficticia de humedad', exact=True)).to_be_visible()
             expect(timeline.get_by_text('Tarea ficticia sin fotografía', exact=True)).to_be_visible()
+            expect_diary_frame(timeline)
             assert page.evaluate('''() => {
                 const project=state.projects[0], visit=project.events[0], [incident,task]=project.tasks;
                 return project.events.length===1 && project.tasks.length===2 && visit.items.length===2 && visit.files.length===1 &&

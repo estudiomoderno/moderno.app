@@ -24,7 +24,7 @@ body.project-studio-active.dark {
 }
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
-html body.project-studio-active #moderno-reui-shell .main:not(:has(.studio-panel-canvas)){padding-bottom:var(--project-dock-clearance)!important;scroll-padding-bottom:var(--project-dock-clearance)}
+html body.project-studio-active #moderno-reui-shell .main:not(:has(.studio-panel-canvas,.studio-panel-drive,.studio-panel-notes,.studio-panel-work,.studio-panel-diary)){padding-bottom:var(--project-dock-clearance)!important;scroll-padding-bottom:var(--project-dock-clearance)}
 /* A conversation opened in the central area shares the workspace with the dock. */
 html body.project-studio-active.secretary-home #moderno-reui-shell .main{
  padding-bottom:calc(var(--project-dock-clearance) + var(--project-chat-clearance,52px))!important;
@@ -131,6 +131,7 @@ body:has(dialog[open],.overlay.open) .studio-project-tools{visibility:hidden}
 .studio-rayon-host{position:relative;width:0;height:0;z-index:10000}
 .plan-editor[data-task-placement] .plan-sheet canvas+canvas{cursor:crosshair}
 body.project-studio-active #project-tab-panel.studio-panel-tasks{padding:0!important;margin:0}
+.studio-task-board{display:block;width:100%;min-width:0}
 .studio-plan-display>header[hidden],.studio-plan-display .plan-viewer-bar{display:none!important}
 .studio-plan-display .plan-viewport{inset:0!important}
 .studio-plan-display .plan-status{top:8px}
@@ -159,11 +160,12 @@ body.project-studio-active:has(.is-plans-workspace) #moderno-secretario-corner{-
 body.project-studio-active #project-tab-panel.studio-panel-shopping{margin:0;padding:0!important}
 .studio-project-shopping{display:block;min-width:0}
 
-body.project-studio-active #project-tab-panel.studio-panel-work{margin:0;padding:0!important}
-.studio-work-gantt{display:block;min-width:0}
+body.project-studio-active #project-tab-panel:is(.studio-panel-work,.studio-panel-diary){margin:0;padding:0!important}
+:is(.studio-work-gantt,.studio-diary-host){display:block;width:100%;min-width:0}
 .studio-work-message{padding:1rem}
 body.project-studio-active #project-tab-panel.studio-panel-notes{margin:0;padding:0!important}
 .project-notes-frame{position:fixed;z-index:45;border:0;background:var(--app-surface)}
+.project-notes-frame:not([data-notes-expanded],:fullscreen){border-end-start-radius:var(--project-notes-start-radius,0px);border-end-end-radius:var(--project-notes-end-radius,0px)}
 .project-notes-frame[data-notes-expanded]{inset:0!important;width:100dvw!important;height:100dvh!important;z-index:170}
 
 body.project-studio-active #project-tab-panel.studio-panel-drive{margin:0;padding:0!important}

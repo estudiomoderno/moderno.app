@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
 import {HouseIcon,PlusIcon,XIcon} from 'lucide-react';
-import {useEffect,useRef} from 'react';
+import {useLayoutEffect,useRef} from 'react';
 
 type ProjectTab = {id:string;title:string;selected:boolean;color:string|null;icon:string};
 type ProjectWindowsProps = {
@@ -22,47 +22,53 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
  const viewport=useRef<HTMLDivElement>(null);
  const activeIndex=tabs.findIndex(tab=>tab.selected);
  const selected=homeSelected?'home':tabs[activeIndex]?.id;
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const scrollport=viewport.current;
   const track=scrollport?.firstElementChild;
   if(!scrollport||!track)return;
   const reveal=()=>{
-   const active=scrollport.querySelector('[aria-selected=true]');
-   if(!active||!scrollport.clientWidth)return;
+   if(!selected||!scrollport.clientWidth)return;
+   if(selected==='home'){scrollport.scrollLeft=0;return;}
+   const active=scrollport.querySelector('#'+CSS.escape('project-window-'+selected));
+   if(!active)return;
    const bounds=scrollport.getBoundingClientRect();
    const tab=active.getBoundingClientRect();
-   if(active.hasAttribute('data-home')){scrollport.scrollLeft=0;return;}
-   const pinned=scrollport.querySelector('[data-home]')?.getBoundingClientRect().width??0;
    if(tab.right>bounds.right)scrollport.scrollLeft+=tab.right-bounds.right;
-   else if(tab.left<bounds.left+pinned)scrollport.scrollLeft+=tab.left-bounds.left-pinned;
+   else if(tab.left<bounds.left)scrollport.scrollLeft+=tab.left-bounds.left;
   };
+  reveal();
+  const frame=requestAnimationFrame(reveal);
   const observer=new ResizeObserver(reveal);
   observer.observe(track);
   observer.observe(scrollport);
-  return ()=>observer.disconnect();
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[activeIndex,selected,tabs.length]);
  if(!tabs.length)return null;
- return <Tabs ref={viewport} value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!(value==='home'?onHome():onOpen(value)))event.cancel();}}
-  className="pw-tabs">
-  <TabsList aria-label="Proyectos abiertos" className="h-auto! w-max justify-start gap-1 bg-transparent px-0 py-1">
+ return <Tabs value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!(value==='home'?onHome():onOpen(value)))event.cancel();}}
+  className="min-w-0">
+  <TabsList aria-label="Proyectos abiertos" className="h-auto! w-full min-w-0 justify-start gap-1 bg-transparent p-0">
    <TabsTrigger value="home" id="project-window-home" data-home="" aria-controls="view"
-    aria-label="Inicio" title="Inicio" className="sticky start-0 z-10 h-8 w-8 shrink-0 bg-muted data-active:border-border dark:data-active:border-input">
+    aria-label="Inicio" title="Inicio" className="h-8 w-8 flex-none bg-muted data-active:border-border dark:data-active:border-input">
     <HouseIcon aria-hidden="true"/>
    </TabsTrigger>
-   {tabs.map(tab=><div key={tab.id} role="presentation" className="pw-tab relative w-36 flex-none sm:w-48">
-    <TabsTrigger value={tab.id} id={'project-window-'+tab.id} data-project={tab.id} aria-controls="view"
-     title={tab.title} aria-label={tab.title}
-     className="h-8 w-full justify-start bg-muted ps-3 pe-8 data-active:border-border dark:data-active:border-input"
-     onClick={()=>{if(tab.selected)onOpen(tab.id);}}>
-     {(tab.color||tab.icon)&&<span className="size-3 shrink-0 rounded-sm text-[10px] leading-3" style={{backgroundColor:tab.color||undefined}} aria-hidden="true">{tab.icon}</span>}
-     <span className="truncate">{tab.title}</span>
-    </TabsTrigger>
-    <Button type="button" variant="ghost" size="icon-xs" className="pw-close"
-     data-project={tab.id} aria-label={'Cerrar pestaña de '+tab.title} title={'Cerrar pestaña de '+tab.title}
-     onClick={()=>onClose(tab.id)}>
-     <XIcon aria-hidden="true"/>
-    </Button>
-   </div>)}
+   <div ref={viewport} className="pw-tabs">
+    <div className="flex items-center gap-1 py-1">
+     {tabs.map(tab=><div key={tab.id} role="presentation" className="pw-tab relative flex w-36 max-w-full flex-none items-center sm:w-48">
+      <TabsTrigger value={tab.id} id={'project-window-'+tab.id} data-project={tab.id} aria-controls="view"
+       title={tab.title} aria-label={tab.title}
+       className="h-8 w-full min-w-0 justify-start bg-muted ps-3 pe-8 data-active:border-border dark:data-active:border-input"
+       onClick={()=>{if(tab.selected)onOpen(tab.id);}}>
+       {(tab.color||tab.icon)&&<span className="size-3 shrink-0 rounded-sm text-[10px] leading-3" style={{backgroundColor:tab.color||undefined}} aria-hidden="true">{tab.icon}</span>}
+       <span className="truncate">{tab.title}</span>
+      </TabsTrigger>
+      <Button type="button" variant="ghost" size="icon-xs" className="pw-close"
+       data-project={tab.id} aria-label={'Cerrar pestaña de '+tab.title} title={'Cerrar pestaña de '+tab.title}
+       onClick={()=>onClose(tab.id)}>
+       <XIcon aria-hidden="true"/>
+      </Button>
+     </div>)}
+    </div>
+   </div>
   </TabsList>
  </Tabs>;
 }

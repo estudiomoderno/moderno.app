@@ -44,7 +44,7 @@
     "dropdown-menu.tsx": {
       "path": "registry/bases/base/ui/dropdown-menu.tsx",
       "git_blob": "4c4543e2954441c012d3a7dc1d850e99613f5651",
-      "adaptation": "Add optional portal container for CSS isolation."
+      "adaptation": "Add an optional portal container and give the original Dropdown Menu 3 icon-and-label rows room on one line. The default width fits the options within the available viewport."
     },
     "separator.tsx": {
       "path": "registry/bases/base/ui/separator.tsx",

@@ -19,7 +19,15 @@ test('the original ReUI components retain their upstream source identity',async(
    assert.ok(text.includes(orientationProp),name+' must pass the orientation to Base UI for keyboard navigation');
    text=text.replace(orientationProp,'');
   }
-  if(name==='dropdown-menu.tsx')text=text.replace('  className,\n  container,\n  ...props\n}: MenuPrimitive.Popup.Props & {container?: HTMLElement}','  className,\n  ...props\n}: MenuPrimitive.Popup.Props').replace('<MenuPrimitive.Portal container={container}>','<MenuPrimitive.Portal>');
+  if(name==='dropdown-menu.tsx'){
+   assert.match(text,/w-max max-w-\(--available-width\)/);
+   assert.ok(text.includes('has-[>svg]:whitespace-nowrap'));
+   text=text.replace('  className,\n  container,\n  ...props\n}: MenuPrimitive.Popup.Props & {container?: HTMLElement}','  className,\n  ...props\n}: MenuPrimitive.Popup.Props')
+    .replace('<MenuPrimitive.Portal container={container}>','<MenuPrimitive.Portal>')
+    .replace('w-max max-w-(--available-width)','w-(--anchor-width)')
+    .replace('overflow-x-auto overflow-y-auto','overflow-x-hidden overflow-y-auto')
+    .replaceAll(' has-[>svg]:whitespace-nowrap','');
+  }
   if(name==='sheet.tsx')text=text.replace('  showCloseButton = true,\n  container,','  showCloseButton = true,').replace('  container?: HTMLElement\n','').replace('<SheetPortal container={container}>','<SheetPortal>');
   if(name==='alert-dialog.tsx')text=text.replace('  size = \"default\",\n  container,\n  ...props','  size = \"default\",\n  ...props').replace('  container?: HTMLElement\n','').replace('<AlertDialogPortal container={container}>','<AlertDialogPortal>');
   if(name==='autocomplete.tsx')text=text.replace('  showBackdrop?: boolean\n  container?: HTMLElement\n','  showBackdrop?: boolean\n').replace('  anchor,\n  container,\n  ...props','  anchor,\n  ...props').replace('<AutocompletePortal container={container}>','<AutocompletePortal>');
@@ -103,5 +111,5 @@ test('the published profile artifacts match the checked-in sources and local fon
  const profileBundle=await readFile(new URL('app/profile-component.js',root),'utf8');assert.match(profileBundle,/mountMailDelete/);assert.match(profileBundle,/mountMailEmoji/);assert.match(profileBundle,/mountMailProjectPicker/);assert.match(profileBundle,/mountMailSettings/);assert.match(profileBundle,/mountMailSignature/);assert.match(profileBundle,/mountFinanceToolbar/);assert.match(profileBundle,/mountFinanceGrid/);
  assert.match(profileBundle,/mountProjectFinanceGrid/);
  assert.match(profileBundle,/mountAgenda/);
- assert.match(html,/profile-component\.js\?v=2108/);assert.match(html,/finance-grid\.js\?v=2087/);
+ assert.match(html,/profile-component\.js\?v=2109/);assert.match(html,/finance-grid\.js\?v=2087/);
 });

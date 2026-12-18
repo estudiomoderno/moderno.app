@@ -48,16 +48,29 @@ def expect_independent_project_tabs(page, count):
    if(activeColor===inactiveColor||getComputedStyle(active).backgroundColor!==activeColor)return false;
    const header=document.querySelector('#desktop-header');
    const separator=header.querySelector('.pw-bar-separator').getBoundingClientRect();
+   const home=root.querySelector('[data-home]'), plus=root.querySelector('.pw-add');
+   const viewport=root.querySelector('.pw-tabs').getBoundingClientRect();
+   const homeBounds=home.getBoundingClientRect(), plusBounds=plus.getBoundingClientRect();
+   const activeBounds=active.getBoundingClientRect();
+   const center=homeBounds.top+homeBounds.height/2;
+   const aligned=node=>{
+    const bounds=node.getBoundingClientRect();
+    return Math.abs(bounds.top+bounds.height/2-center)<.5;
+   };
+   if(Math.abs(viewport.left-homeBounds.right-4)>.5||Math.abs(plusBounds.left-viewport.right-4)>.5
+    ||activeBounds.left<viewport.left-.5||activeBounds.right>viewport.right+.5
+    ||!aligned(home.querySelector('svg'))||!aligned(plus)||!aligned(plus.querySelector('svg')))return false;
    return tabs.every((tab,index)=>{
     const style=getComputedStyle(tab),rect=tab.getBoundingClientRect();
     const previous=tabs[index-1]?.getBoundingClientRect();
-    const title=tab.firstElementChild.getBoundingClientRect();
-    const close=tab.nextElementSibling.getBoundingClientRect();
+    const title=tab.querySelector('.truncate'), close=tab.nextElementSibling;
     return style.backgroundColor===(tab===active?activeColor:inactiveColor)
      && parseFloat(style.borderTopLeftRadius)>0 && rect.height===32
      && rect.top>=header.getBoundingClientRect().top+3 && rect.bottom<=separator.top-3
      && (!previous||rect.left-previous.right>=3)
-     && title.left<close.left && close.right<=rect.right;
+     && aligned(tab)&&aligned(title)&&aligned(close)&&aligned(close.querySelector('svg'))
+     && title.getBoundingClientRect().right<=close.getBoundingClientRect().left
+     && close.getBoundingClientRect().right<=rect.right;
    });
   }""",arg={'count':count,'dark':dark},timeout=5000)
  page.evaluate("document.body.classList.remove('dark')")
@@ -172,7 +185,7 @@ try:
    assert page.evaluate("getComputedStyle(document.querySelector('.main')).paddingBottom")== '0px'
    for selector in ['.project-dock','#view .project-options-control','.studio-resources']:
     expect(page.locator(selector)).to_have_count(0)
-   if width in [1440,390]:expect_independent_project_tabs(page,1)
+   expect_independent_project_tabs(page,1)
    assert not errors,errors
    if output:page.screenshot(path=str(output/f'empty-{width}.png'))
    page.evaluate("""data=>{state.projects[0].files=[{id:'plan-one',name:'Plano de prueba.png',cat:'plano',type:'image/png',data}];render();}""",data)
@@ -350,7 +363,7 @@ try:
    active.press('ArrowLeft')
    page.wait_for_function('state.currentProject===9013')
    expect(active).to_have_attribute('data-project','9013')
-   if width in [1440,390]:expect_independent_project_tabs(page,14)
+   expect_independent_project_tabs(page,14)
    active.press('End')
    page.wait_for_function('state.currentProject===9002')
    if width in [1440,390]:expect_independent_project_tabs(page,14)
@@ -379,7 +392,8 @@ try:
    expect(columns).to_have_count(4)
    expect(board.locator('[data-slot=kanban-item]')).to_have_count(2)
    widths=columns.evaluate_all('nodes=>nodes.map(node=>node.getBoundingClientRect().width)')
-   assert min(widths)>=256 and max(widths)-min(widths)<1, (width,widths)
+   minimum_width=223 if width>=1024 else 256
+   assert min(widths)>=minimum_width and max(widths)-min(widths)<1, (width,widths)
    assert board.locator('[data-slot=kanban-board]').evaluate('node=>getComputedStyle(node).gap')=='20px'
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    task=board.get_by_role('button',name='Revisión ficticia',exact=True)

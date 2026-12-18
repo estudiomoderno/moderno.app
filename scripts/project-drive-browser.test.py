@@ -97,7 +97,16 @@ try:
                 frame.get_by_role('textbox', name='Buscar archivos').fill(name)
 
             iframe = page.locator('.project-drive-frame')
-            assert iframe.bounding_box()['y']+iframe.bounding_box()['height'] <= dock.bounding_box()['y']-7
+            assert iframe.evaluate("""frame=>{
+                const bottom=frame.getBoundingClientRect().bottom;
+                return Math.abs(bottom-document.querySelector('.main').getBoundingClientRect().bottom)<2 &&
+                    bottom>document.querySelector('.studio-project-tools').getBoundingClientRect().top;
+            }""")
+            files=frame.locator('[data-project-drive-files] > [data-slot=scroll-area-viewport]')
+            assert files.evaluate("""viewport=>{
+                const style=getComputedStyle(viewport);
+                return parseFloat(style.paddingBlockEnd)>0 && style.paddingBlockEnd===style.scrollPaddingBlockEnd;
+            }""")
             expect(item('Vista')).to_be_visible()
             if width==1440:
                 rail=frame.locator('[data-project-drive-rail]')
@@ -105,6 +114,10 @@ try:
                 storage=frame.locator('[data-project-drive-storage]')
                 assert abs(rail.bounding_box()['y']+rail.bounding_box()['height']-browse.bounding_box()['y']-browse.bounding_box()['height']) < 2
                 assert abs(rail.bounding_box()['y']+rail.bounding_box()['height']-storage.bounding_box()['y']-storage.bounding_box()['height']) < 2
+                assert rail.evaluate("""element=>{
+                    const style=getComputedStyle(element);
+                    return style.borderInlineEndWidth==='1px' && style.backgroundColor!=='rgba(0, 0, 0, 0)';
+                }""")
                 expect(storage.get_by_text('8 archivos del proyecto')).to_be_visible()
                 expect(storage.get_by_text('64 B en archivos con tamaño registrado')).to_be_visible()
 

@@ -29,6 +29,14 @@
 @layer base{*{@apply border-border outline-ring/50;}}
 html,body,#notes-root{height:100%;margin:0;overflow:hidden}
 body{font-family:"Moderno ReUI Inter",sans-serif;background:var(--background);color:var(--foreground)}
+body:has([data-project-notes-expanded]){--project-tool-scroll-clearance:0px}
+[data-project-notes-folders]{
+ padding-block-end:var(--project-tool-scroll-clearance,0px);
+ scroll-padding-block-end:var(--project-tool-scroll-clearance,0px);
+}
+[data-project-notes-board],
+[data-project-notes-document-footer]{padding-block-end:var(--project-tool-scroll-clearance,0px)}
+[data-project-notes-legacy]{padding-block-end:calc(1rem + var(--project-tool-scroll-clearance,0px))}
 .tiptap img{max-width:100%;object-fit:contain;display:block}
 .tiptap{overflow-wrap:anywhere}
 .note-paper{position:absolute;top:0;left:0;pointer-events:none;--note-gap:20px;--note-line:color-mix(in srgb,var(--foreground) 15%,transparent);background-color:var(--background);background-size:var(--note-gap) var(--note-gap);background-position:var(--note-x,0) var(--note-y,0)}

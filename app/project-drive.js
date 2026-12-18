@@ -270,6 +270,8 @@ var ModernoProjectDrive = (() => {
     active = entry;
     entry.resize = new ResizeObserver(() => position(entry));
     entry.resize.observe(document.querySelector('.main') || document.body);
+    const dock = document.querySelector('.studio-project-tools');
+    if (dock) entry.resize.observe(dock);
     const theme = () => entry.api?.theme(document.body.classList.contains('dark'));
     entry.theme = new MutationObserver(theme);
     entry.theme.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -277,13 +279,15 @@ var ModernoProjectDrive = (() => {
     window.addEventListener('resize', () => position(entry), options);
     window.addEventListener('scroll', () => position(entry), { ...options, capture: true });
     window.visualViewport?.addEventListener('resize', () => position(entry), options);
+    window.visualViewport?.addEventListener('scroll', () => position(entry), options);
     document.addEventListener('moderno:sync-feedback', () => position(entry), options);
     frame.addEventListener('load', () => {
       entry.loaded = true;
+      position(entry);
       connect(entry);
       publish(entry);
     }, { ...options, once: true });
-    frame.src = '/brand/project-drive/frame.html?v=5';
+    frame.src = '/brand/project-drive/frame.html?v=6';
     document.body.append(frame);
     position(entry);
   }
@@ -292,12 +296,15 @@ var ModernoProjectDrive = (() => {
     if (!entry.anchor?.isConnected) return;
     const box = entry.anchor.getBoundingClientRect();
     const area = entry.anchor.closest('.main')?.getBoundingClientRect();
-    const top = Math.max(box.top, area?.top || 0);
-    const bottom = Math.min(innerHeight, area?.bottom ?? innerHeight);
-    const end = window.ModernoProjectStudio?.toolContentBottom?.(bottom) ?? bottom;
-    const height = Math.max(0, end - top);
+    const viewport = window.visualViewport;
+    const top = Math.max(box.top, area?.top ?? 0, viewport?.offsetTop ?? 0);
+    const bottom = Math.min(innerHeight, area?.bottom ?? innerHeight, viewport ? viewport.offsetTop + viewport.height : innerHeight);
+    const height = Math.max(0, bottom - top);
     Object.assign(entry.frame.style, { top: top + 'px', left: box.left + 'px', width: box.width + 'px', height: height + 'px' });
     entry.anchor.style.minHeight = height + 'px';
+    const end = window.ModernoProjectStudio?.toolContentBottom?.(bottom, box) ?? bottom;
+    const clearance = Math.max(0, bottom - Math.max(top, end));
+    entry.frame.contentDocument?.documentElement?.style.setProperty('--project-tool-scroll-clearance', clearance + 'px');
   }
   const valid = entry => active === entry && entry.anchor?.isConnected === true && entry.config.valid() && !entry.abort.signal.aborted;
   function current(entry) {

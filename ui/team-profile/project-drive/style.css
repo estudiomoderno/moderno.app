@@ -28,3 +28,9 @@
 @layer base{*{@apply border-border outline-ring/50;}}
 html,body,#drive-root{height:100%;margin:0;overflow:hidden}
 body{font-family:"Moderno ReUI Inter",sans-serif;background:var(--background);color:var(--foreground)}
+[data-project-drive-files] > [data-slot="scroll-area-viewport"]{
+ padding-block-end:var(--project-tool-scroll-clearance,0px);
+ scroll-padding-block-end:var(--project-tool-scroll-clearance,0px);
+}
+[data-project-drive-folder-sheet]{padding-block-end:var(--project-tool-scroll-clearance,0px)}
+[data-project-drive-uploads]{inset-block-end:calc(1rem + var(--project-tool-scroll-clearance,0px))}

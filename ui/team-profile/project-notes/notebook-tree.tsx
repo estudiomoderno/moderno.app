@@ -40,12 +40,12 @@ export function NotebookTree({books,children,header,legacy,open,onSelect,selecti
   tree.rebuildTree();
   for(const node of nodes.values())if(node.id!==ROOT&&node.book&&(needle||node.children.includes(selection)))tree.getItemInstance(node.id).expand();
  },[nodes,needle,selection,tree]);
- return <SidebarProvider className="h-dvh min-h-0 w-full overflow-hidden">
-  <Sidebar collapsible="none" className={open?'flex w-full md:w-(--sidebar-width) md:border-e':'hidden'}>
+ return <SidebarProvider className="h-full min-h-0 w-full overflow-hidden">
+  <Sidebar data-project-notes-rail collapsible="none" className={open?'flex w-full shrink-0 md:w-(--sidebar-width) md:border-e md:border-sidebar-border':'hidden'}>
    <SidebarHeader>{header}
     <SidebarInput type="search" value={query} onChange={event=>search(event.target.value)} aria-label="Buscar cuadernos o páginas" placeholder="Buscar cuadernos o páginas"/>
    </SidebarHeader>
-   <SidebarContent role="navigation" aria-label="Cuadernos y páginas">
+   <SidebarContent data-project-notes-folders role="navigation" aria-label="Cuadernos y páginas">
     {legacy}
     <Tree tree={tree} toggleIconType="chevron" indent={12} className="px-2" aria-label="Árbol de cuadernos">
      {tree.getItems().map(item=>{
@@ -67,6 +67,6 @@ export function NotebookTree({books,children,header,legacy,open,onSelect,selecti
     {!nodes.get(ROOT)?.children.length&&<p className="text-muted-foreground px-3 py-5 text-sm">{needle?'No se encontraron cuadernos ni páginas.':'Crea un cuaderno para empezar.'}</p>}
    </SidebarContent>
   </Sidebar>
-  <SidebarInset className={open?'hidden min-h-0 min-w-0 overflow-hidden md:flex':'min-h-0 min-w-0 overflow-hidden'}>{children}</SidebarInset>
+  <SidebarInset data-project-notes-editor className={open?'hidden min-h-0 min-w-0 overflow-hidden md:flex':'min-h-0 min-w-0 overflow-hidden'}>{children}</SidebarInset>
  </SidebarProvider>;
 }

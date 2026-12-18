@@ -226,11 +226,18 @@ const ModernoProjectNotes=(()=>{
   const viewport=window.visualViewport;
   const top=Math.max(bounds.top,scroll?.top??0,viewport?.offsetTop??0);
   const bottom=Math.min(innerHeight,scroll?.bottom??innerHeight,viewport?viewport.offsetTop+viewport.height:innerHeight);
-  const end=window.ModernoProjectStudio?.toolContentBottom?.(bottom)??bottom;
-  const height=Math.max(0,end-top);
+  const height=Math.max(0,bottom-top);
   Object.assign(entry.frame.style,{top:top+'px',left:bounds.left+'px',width:bounds.width+'px',height:height+'px'});
-  const minSpace=height;
-  if(anchor.style.minHeight!==minSpace+'px')anchor.style.minHeight=minSpace+'px';
+  const shell=anchor.closest('[data-reui-workspace-frame]');
+  if(shell){
+   const style=getComputedStyle(shell);
+   entry.frame.style.setProperty('--project-notes-start-radius',`max(0px, ${style.borderEndStartRadius} - ${style.borderInlineStartWidth})`);
+   entry.frame.style.setProperty('--project-notes-end-radius',`max(0px, ${style.borderEndEndRadius} - ${style.borderInlineEndWidth})`);
+  }
+  if(anchor.style.minHeight!==height+'px')anchor.style.minHeight=height+'px';
+  const end=window.ModernoProjectStudio?.toolContentBottom?.(bottom,bounds)??bottom;
+  const clearance=Math.max(0,bottom-Math.max(top,end));
+  entry.frame.contentDocument?.documentElement?.style.setProperty('--project-tool-scroll-clearance',clearance+'px');
  }
  function stop(){
   const entry=current;if(!entry)return;
@@ -273,6 +280,7 @@ const ModernoProjectNotes=(()=>{
   },{signal:entry.signal.signal});
   frame.addEventListener('load',()=>{
    if(current!==entry||!entry.config.valid())return;
+   position(entry);
    const connect=frame.contentWindow?.ModernoNotesFrame?.connect;
    if(!connect){stop();entry.config.onFailure();return;}
    const runUpload=file=>{
@@ -300,7 +308,7 @@ const ModernoProjectNotes=(()=>{
    });
    theme();status(entry);void restoreDraft(entry);
   },{once:true,signal:entry.signal.signal});
-  frame.src='/brand/project-notes/frame.html?v=3';document.body.append(frame);observe(entry);
+  frame.src='/brand/project-notes/frame.html?v=4';document.body.append(frame);observe(entry);
  }
  function observe(entry){
   entry.observer.disconnect();entry.observer.observe(entry.anchor);

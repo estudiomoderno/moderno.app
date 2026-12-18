@@ -301,7 +301,16 @@ try:
                     expect(page.locator(target)).to_be_visible()
                     expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
                     bounds = check_geometry(page)
-                    if 'frame' in target:
+                    if name in ('Notas', 'Documentos'):
+                        frame = page.locator(target)
+                        layout = frame.evaluate("""frame => ({
+                            bottom: frame.getBoundingClientRect().bottom,
+                            workspaceBottom: document.querySelector('.main').getBoundingClientRect().bottom,
+                            clearance: parseFloat(frame.contentDocument.documentElement.style.getPropertyValue('--project-tool-scroll-clearance'))
+                        })""")
+                        assert abs(layout['bottom'] - layout['workspaceBottom']) <= 1, (name, layout)
+                        assert layout['bottom'] - layout['clearance'] <= bounds['y'], (name, layout, bounds)
+                    elif 'frame' in target:
                         assert disjoint(bounds, page.locator(target).bounding_box()), target
                     if name == 'Tareas':
                         page.locator(target).get_by_role('button', name='Tarea de prueba', exact=True).click()

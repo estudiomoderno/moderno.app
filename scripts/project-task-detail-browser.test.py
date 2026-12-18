@@ -45,7 +45,23 @@ def exercise(page, width):
     columns = board.locator('[data-slot=kanban-column]')
     expect(columns).to_have_count(4)
     sizes = columns.evaluate_all('nodes=>nodes.map(node=>node.getBoundingClientRect().width)')
-    assert min(sizes) >= 256 and max(sizes)-min(sizes) < 1, (width, sizes)
+    minimum_width = 223 if width >= 1024 else 256
+    assert min(sizes) >= minimum_width and max(sizes)-min(sizes) < 1, (width, sizes)
+    last_column = columns.last
+    measures = last_column.evaluate('''column=>{
+      const root=column.getRootNode();
+      const viewport=column.closest('[data-slot=scroll-area-viewport]');
+      const toolbar=root.querySelector('[aria-label="Acciones del tablero"]');
+      const overflow=viewport.scrollWidth-viewport.clientWidth;
+      viewport.scrollLeft=overflow;
+      const right=column.getBoundingClientRect().right;
+      const toolbarRight=toolbar.getBoundingClientRect().right;
+      viewport.scrollLeft=0;
+      return {overflow,right,toolbarRight};
+    }''')
+    assert abs(measures['right']-measures['toolbarRight']) < 1, (width, measures)
+    assert measures['toolbarRight'] <= width, (width, measures)
+    assert (measures['overflow'] <= 1 if width >= 1280 else measures['overflow'] > 0), (width, measures)
     if width == 1600:
         assert min(sizes) > 256, sizes
         toggle = page.get_by_role('button', name='Comprimir menú lateral')
@@ -145,7 +161,7 @@ try:
         raise AssertionError('No se pudo iniciar el entorno ficticio')
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
-        for width, height in [(1600, 980), (768, 1024), (390, 844)]:
+        for width, height in [(1600, 980), (1280, 900), (768, 1024), (390, 844)]:
             page = browser.new_page(viewport={'width': width, 'height': height}, locale='es-ES')
             page.set_default_timeout(12000)
             errors = []

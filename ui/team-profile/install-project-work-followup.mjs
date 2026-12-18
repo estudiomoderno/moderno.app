@@ -43,8 +43,10 @@ const progress = between(columns,'type ProgressTone','function ClientCell') + be
   .replaceAll('row.completion','completion').replace('% complete','% de ejecución').replace('aria-label={`${completion}% de ejecución`}', 'role="progressbar" aria-label="Avance de ejecución" aria-valuenow={completion}');
 const metric = between(board,'function BoardMetric','export function DeliveryBoardDataGridView').replace('function BoardMetric','export function BoardMetric');
 const header = between(board,'<FrameHeader className=', '\n          <div className="flex min-w-0 flex-col">');
-const panel = between(board,'<FramePanel className=', '\n          {/* Toolbar.');
-const toolbar = between(board,'<div className="flex flex-col gap-3 px-3 py-3 lg:flex-row', '\n            <InputGroup className=');
+const panel = between(board,'<FramePanel className=', '\n          {/* Toolbar.')
+  .replace('className="', 'className="flex min-h-0 flex-col ');
+const toolbar = between(board,'<div className="flex flex-col gap-3 px-3 py-3 lg:flex-row', '\n            <InputGroup className=')
+  .replace('className="flex', 'className="flex shrink-0');
 const search = between(board,'<InputGroup className=', '\n\n            {/* View controls */')
   .replace('Search engagements...','Buscar trabajos…').replace('Search engagements','Buscar trabajos').replace('Clear search','Limpiar búsqueda');
 const band = between(group,'<div className="bg-muted/50', '\n        <span id={headingId}');
@@ -63,14 +65,19 @@ import { IconPlaceholder } from "../../icon-placeholder"
 ${progress}
 ${metric}
 export function ObraFollowupFrame({ toolbarContent, metrics, children }: { toolbarContent: ReactNode; metrics: ReactNode; children: ReactNode }) {
-  return <section className="flex w-full min-w-0 flex-col px-4 py-4 sm:px-6 lg:px-8" aria-label="Seguimiento de obra">
-    <Frame>
+  return <section className="flex w-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Seguimiento de obra">
+    <Frame className="min-h-0 flex-1" data-obra-followup-frame>
       ${header}
         <div className="flex min-w-0 flex-col"><FrameTitle>Seguimiento de obra</FrameTitle>
           <FrameDescription>Capítulos y trabajos de ejecución</FrameDescription></div>
         <div className="flex min-w-0 flex-wrap items-center gap-3">{metrics}</div>
       </FrameHeader>
-      ${panel}{toolbarContent}{children}</FramePanel>
+      ${panel}
+        {toolbarContent}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[var(--studio-tool-clearance,0px)]" data-obra-followup-body>
+          {children}
+        </div>
+      </FramePanel>
     </Frame>
   </section>
 }
