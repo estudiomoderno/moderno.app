@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
       - name: Preparar navegador de prueba
         run: |
           npm install --prefix admin/tests --no-fund --no-audit --no-save playwright@1.56.0
-          admin/tests/node_modules/.bin/playwright install chromium --only-shell
+          google-chrome --version
       - run: node admin/tests/browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()

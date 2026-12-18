@@ -3,7 +3,7 @@ import {defs} from '../model.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir} from 'node:fs/promises'
 import path from 'node:path'
-const browser=await chromium.launch()
+const browser=await chromium.launch({channel:'chrome'})
 const errors=[]
 const me={id:crypto.randomUUID(),title:'Equipo de pruebas',role:'Superadministrador',email:'test@example.invalid'}
 const state={me,rows:[],studios:[],staff:[{...me,status:'Activo'}],events:[],comments:[]}
