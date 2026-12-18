@@ -30,6 +30,7 @@ def expect_independent_project_tabs(page, count):
  expect(windows.locator('[role=tab][data-project]')).to_have_count(count)
  expect(windows.get_by_role('tab',name='Inicio',exact=True)).to_be_visible()
  expect(windows.locator('.pw-folder-track, [data-folder-raised]')).to_have_count(0)
+ page.mouse.move(0,page.viewport_size['height']-1)
  for dark in [False,True]:
   page.evaluate("(dark)=>document.body.classList.toggle('dark',dark)",dark)
   expect_project_bar_separator(page)

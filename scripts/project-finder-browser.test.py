@@ -105,11 +105,14 @@ try:
             region = finder.get_by_role('region', name='Proyectos encontrados', exact=True)
             expect(field).to_be_focused()
             expect(field).to_have_value('')
-            assert field.evaluate("""field=>{
-              const group=field.closest('[data-slot=input-group]');
-              const fieldStyle=getComputedStyle(field),groupStyle=getComputedStyle(group);
-              return !!group.querySelector('[data-align=inline-start] svg')&&fieldStyle.borderTopWidth==='0px'&&fieldStyle.outlineStyle==='none'&&groupStyle.boxShadow.includes('0px 0px 0px 3px');
-            }""")
+            group = field.locator('xpath=ancestor::*[@data-slot="input-group"][1]')
+            expect(group.locator('[data-align=inline-start] svg')).to_be_visible()
+            expect(field).to_have_css('border-top-width', '0px')
+            expect(field).to_have_css('outline-style', 'none')
+            expect(group).to_have_css('background-color', 'rgb(245, 245, 245)')
+            expect(group).to_have_css('border-color', 'rgb(212, 212, 212)')
+            expect(group).to_have_css('outline-style', 'none')
+            expect(group).to_have_css('box-shadow', 'none')
             expect(finder.get_by_text('2 proyectos activos', exact=True)).to_be_visible()
             expect(region.locator('[data-project-id]')).to_have_count(2)
             assert finder.bounding_box()['width'] > (590 if width >= 768 else 330)
