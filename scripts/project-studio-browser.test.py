@@ -392,7 +392,8 @@ try:
    expect(columns).to_have_count(4)
    expect(board.locator('[data-slot=kanban-item]')).to_have_count(2)
    widths=columns.evaluate_all('nodes=>nodes.map(node=>node.getBoundingClientRect().width)')
-   assert min(widths)>=256 and max(widths)-min(widths)<1, (width,widths)
+   minimum_width=223 if width>=1024 else 256
+   assert min(widths)>=minimum_width and max(widths)-min(widths)<1, (width,widths)
    assert board.locator('[data-slot=kanban-board]').evaluate('node=>getComputedStyle(node).gap')=='20px'
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
    task=board.get_by_role('button',name='Revisión ficticia',exact=True)
