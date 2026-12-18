@@ -350,11 +350,11 @@ try:
             title_style = page.locator('[data-slot="card-title"]').evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
             )
-            assert "Moderno ReUI Inter" in title_style["family"], title_style
-            assert title_style["size"] == "14px", title_style
+            assert "Moderno Manrope" in title_style["family"], title_style
+            assert title_style["size"] == "13px", title_style
             assert title_style["weight"] == "500", title_style
             assert title_style["fontStyle"] == "normal", title_style
-            assert title_style["lineHeight"] == "19.25px", title_style
+            assert title_style["lineHeight"] == "17.875px", title_style
             description_style = page.locator('[data-slot="card-description"]').evaluate(
                 "element=>{const style=getComputedStyle(element);return {size:style.fontSize,weight:style.fontWeight,lineHeight:style.lineHeight}}"
             )

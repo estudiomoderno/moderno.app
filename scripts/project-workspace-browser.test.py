@@ -54,8 +54,8 @@ try:
    assert menu.locator('[data-slot=dropdown-menu-label]').inner_text()=='Acciones'
    assert menu.get_by_role('menuitem',name='Eliminar proyecto').get_attribute('data-variant')=='destructive'
    assert menu.locator('[data-slot=dropdown-menu-shortcut],[data-slot=dropdown-menu-sub-trigger]').count()==0
-   assert menu.get_by_role('menuitem').first.evaluate('(e)=>getComputedStyle(e).fontSize')=='14px'
-   assert 'Moderno ReUI Inter' in menu.evaluate('(e)=>getComputedStyle(e).fontFamily')
+   assert menu.get_by_role('menuitem').first.evaluate('(e)=>getComputedStyle(e).fontSize')=='13px'
+   assert 'Moderno Manrope' in menu.evaluate('(e)=>getComputedStyle(e).fontFamily')
    rect=menu.bounding_box();assert rect['x']>=0 and rect['x']+rect['width']<=width,rect
    if output:page.screenshot(path=str(output/f'project-settings-{width}.png'),full_page=True)
    page.keyboard.press('Escape');menu.wait_for(state='hidden')
@@ -126,7 +126,7 @@ try:
    panel.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
    assert panel.evaluate('(e)=>getComputedStyle(e).transitionProperty').startswith('width')
    assert search.evaluate('(e)=>getComputedStyle(e).height')=='32px'
-   assert search.evaluate('(e)=>getComputedStyle(e).fontSize')=='14px'
+   assert search.evaluate('(e)=>getComputedStyle(e).fontSize')=='13px'
    add=page.get_by_role('button',name='Abrir otro proyecto',exact=True).bounding_box();field=search.bounding_box()
    assert field['x']>=add['x']+add['width'] and abs(field['y']-add['y'])<1,(add,field)
    assert field['x']+field['width']<trigger.bounding_box()['x'],field

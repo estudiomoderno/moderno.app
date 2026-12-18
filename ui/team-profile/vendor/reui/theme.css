@@ -1,7 +1,7 @@
 :host,
 :root {
-  --font-sans: "Moderno ReUI Inter", sans-serif;
-  --font-heading: "Moderno ReUI Inter", sans-serif;
+  --font-sans: var(--moderno-font-sans);
+  --font-heading: var(--moderno-font-sans);
   --font-mono:
     ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;

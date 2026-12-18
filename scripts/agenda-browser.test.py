@@ -262,7 +262,7 @@ try:
                 const style=getComputedStyle(group);
                 return input.matches(':focus') && group.getBoundingClientRect().height===32 &&
                     style.borderRadius!=='0px' && style.borderTopWidth==='1px' &&
-                    getComputedStyle(input).fontFamily.includes('Moderno ReUI Inter') &&
+                    getComputedStyle(input).fontFamily.includes('Moderno Manrope') &&
                     group.querySelector('[data-align=inline-start] svg')!==null;
             }""")
             search.fill("angela diseño")
@@ -360,7 +360,13 @@ try:
             expect(frame.get_by_role("button",name="Página siguiente",exact=True)).to_have_count(0)
             expect(frame.locator("[data-slot=frame-panel-description]")).to_contain_text(f"{total} contactos")
             expect(loaded).to_have_attribute("data-agenda-loaded",initial_batch)
-            assert row_list.count() < 40
+            expect(row_list.first).to_be_visible()
+            # At full height, the viewport and overscan can render the entire first batch.
+            initial_rows = loaded.evaluate("""element=>({
+                loaded:Number(element.dataset.agendaLoaded),
+                rendered:element.querySelectorAll('tbody tr[data-row-id]').length
+            })""")
+            assert initial_rows["loaded"] in (40,80) and 0 < initial_rows["rendered"] <= initial_rows["loaded"], initial_rows
             full = check_agenda_layout(frame)
             if captures and width in (1440,820):
                 expect(page.locator("[data-sonner-toast]")).to_have_count(0, timeout=10000)
@@ -373,6 +379,10 @@ try:
             short = check_agenda_layout(frame)
             assert short["height"] < full["height"] and short["bottom"] < full["bottom"]
             assert short["xOverflow"] == (width < 1440), short
+            page.wait_for_function("""element=>{
+                const rendered=element.querySelectorAll('tbody tr[data-row-id]').length;
+                return rendered>0 && rendered<Number(element.dataset.agendaLoaded);
+            }""", arg=loaded.element_handle())
             page.set_viewport_size({"width":width,"height":900})
 
             if width>=820:

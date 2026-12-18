@@ -3,8 +3,10 @@ import {Separator} from './vendor/reui/separator';
 import {createPortal} from 'react-dom';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
-import {HouseIcon,PlusIcon,XIcon} from 'lucide-react';
-import {useLayoutEffect,useRef} from 'react';
+import {PlusIcon,XIcon} from 'lucide-react';
+import {useLayoutEffect,useRef,type CSSProperties} from 'react';
+
+const homeIcon = '/brand/project-window-icons/house.svg';
 
 type ProjectTab = {id:string;title:string;selected:boolean;color:string|null;icon:string};
 type ProjectWindowsProps = {
@@ -49,7 +51,9 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
   <TabsList aria-label="Proyectos abiertos" className="h-auto! w-full min-w-0 justify-start gap-1 bg-transparent p-0">
    <TabsTrigger value="home" id="project-window-home" data-home="" aria-controls="view"
     aria-label="Inicio" title="Inicio" className="h-8 w-8 flex-none bg-muted data-active:border-border dark:data-active:border-input">
-    <HouseIcon aria-hidden="true"/>
+    <span className="pw-home-icon" aria-hidden="true" style={{'--pw-home-icon': `url("${homeIcon}")`} as CSSProperties}>
+     <img src={homeIcon} width={16} height={16} alt="" draggable={false}/>
+    </span>
    </TabsTrigger>
    <div ref={viewport} className="pw-tabs">
     <div className="flex items-center gap-1 py-1">

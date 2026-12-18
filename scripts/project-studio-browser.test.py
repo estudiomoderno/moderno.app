@@ -40,7 +40,7 @@ def expect_independent_project_tabs(page, count):
    const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger][data-project]')||[]];
    const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
    if(tabs.length!==count||!active||host.classList.contains('dark')!==dark)return false;
-   let inactiveColor='rgb(255, 255, 255)', activeColor='rgb(240, 245, 252)';
+   let inactiveColor='rgb(244, 244, 244)', activeColor='rgb(204, 204, 204)';
    if(dark){
     const reference=active.appendChild(document.createElement('span'));
     reference.style.backgroundColor='var(--muted)';
@@ -63,13 +63,13 @@ def expect_independent_project_tabs(page, count):
    };
    if(Math.abs(viewport.left-homeBounds.right-4)>.5||Math.abs(plusBounds.left-viewport.right-4)>.5
     ||activeBounds.left<viewport.left-.5||activeBounds.right>viewport.right+.5
-    ||!aligned(home.querySelector('svg'))||!aligned(plus)||!aligned(plus.querySelector('svg')))return false;
+    ||!aligned(home.querySelector('img'))||!aligned(plus)||!aligned(plus.querySelector('svg')))return false;
    return tabs.every((tab,index)=>{
     const style=getComputedStyle(tab),rect=tab.getBoundingClientRect();
     const previous=tabs[index-1]?.getBoundingClientRect();
     const title=tab.querySelector('.truncate'), close=tab.nextElementSibling;
     return style.backgroundColor===(tab===active?activeColor:inactiveColor)
-     && (dark||style.color===(tab===active?'rgb(0, 102, 255)':'rgb(74, 74, 74)'))
+     && (dark||style.color===(tab===active?'rgb(0, 102, 255)':'rgb(204, 204, 204)'))
      && parseFloat(style.borderTopLeftRadius)>0 && rect.height===32
      && rect.top>=header.getBoundingClientRect().top+3 && rect.bottom<=separator.top-3
      && (!previous||rect.left-previous.right>=3)
@@ -167,7 +167,7 @@ try:
       const style=getComputedStyle(element);
       const workspace=host.closest('.main').getBoundingClientRect();
       return host.classList.contains('dark')===dark && style.borderTopStyle==='dashed'
-        && style.fontFamily.includes('Moderno ReUI Inter') && style.paddingBlock==='48px'
+        && style.fontFamily.includes('Moderno Manrope') && style.paddingBlock==='48px'
         && card.width<=448 && Math.abs(card.x+card.width/2-canvas.x-canvas.width/2)<2
         && Math.abs(start.y+start.height/2-canvas.y-canvas.height/2)<2
         && Math.abs(canvas.bottom-workspace.bottom)<2;
@@ -362,7 +362,7 @@ try:
     return active.getBoundingClientRect().right<=tabs.getBoundingClientRect().right+1;
    }""")
    active=windows.get_by_role('tab',selected=True)
-   assert active.evaluate('e=>getComputedStyle(e).fontFamily.includes("Moderno ReUI Inter")')
+   assert active.evaluate('e=>getComputedStyle(e).fontFamily.includes("Moderno Manrope")')
    expect(active).to_have_css('font-weight','500')
    assert round(active.bounding_box()['height'])==32
    active.press('ArrowLeft')

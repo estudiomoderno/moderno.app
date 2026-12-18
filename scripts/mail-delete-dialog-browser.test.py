@@ -25,7 +25,7 @@ try:
   assert dialog.get_attribute('data-size')=='sm'
   assert abs(dialog.bounding_box()['width']-320)<1
   title=dialog.locator('[data-slot=alert-dialog-title]');assert title.evaluate('(e)=>getComputedStyle(e).fontSize')=='16px'
-  assert 'Moderno ReUI Inter' in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
+  assert 'Moderno Manrope' in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
   media=dialog.locator('[data-slot=alert-dialog-media]');assert media.bounding_box()['width']==40 and media.locator('svg').bounding_box()['width']==24
   cancel=dialog.get_by_role('button',name='Cancelar',exact=True);confirm=dialog.get_by_role('button',name='Mover a la papelera',exact=True);expect(cancel).to_be_focused()
   cancel.press('Tab');expect(confirm).to_be_focused();confirm.press('Tab');expect(cancel).to_be_focused()

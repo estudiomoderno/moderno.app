@@ -102,6 +102,7 @@ ${light}
 ${dark}
 @layer base {
   * { @apply border-border outline-ring/50; }
+  :root { font-family: var(--moderno-font-sans); font-size: var(--moderno-font-size); }
 }
 `;
   await writeFile(temp + '/input.css',css);
@@ -112,7 +113,7 @@ ${dark}
     '(.reui-shell-ui) to ([data-reui-workspace] > .main, [data-reui-app-actions] > *, [data-reui-project-actions] > *)' });
   // Do not inherit Live app variables such as --card or --radius from the template.
   const tokens = new Set([...light.matchAll(/^    (--[a-z0-9-]+):/gm)].map(match=>match[1]));
-  tokens.delete('--font-sans');
+  for (const token of ['--font-sans','--text-sm','--text-sm--line-height']) tokens.delete(token);
   const rename = (value) => value.replace(/--[a-z][a-z0-9-]*/g,token=>tokens.has(token)?'--shell-'+token.slice(2):token);
   stylesheet.walkDecls(decl=>{decl.prop=rename(decl.prop);decl.value=rename(decl.value);});
   stylesheet.walkAtRules('layer',rule=>{if(rule.nodes)rule.replaceWith(...rule.nodes);else rule.remove();});

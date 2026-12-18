@@ -148,7 +148,6 @@ lucide-react/dist/esm/icons/grip.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
 lucide-react/dist/esm/icons/history.mjs:
-lucide-react/dist/esm/icons/house.mjs:
 lucide-react/dist/esm/icons/image.mjs:
 lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/italic.mjs:

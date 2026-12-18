@@ -1,7 +1,7 @@
 """Original ReUI calendar against the isolated server; fictitious records, remote/write requests blocked."""
 from pathlib import Path
 import os,socket,subprocess,time,urllib.request,sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect,sync_playwright
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
 if output:output.mkdir(parents=True,exist_ok=True)
@@ -96,7 +96,9 @@ try:
     boxes=[tab.bounding_box() for tab in tabs]
     assert max(b['y'] for b in boxes)-min(b['y'] for b in boxes)<1,boxes
     assert all(20<=b['height']<=32 for b in boxes),boxes
-    assert all(tab.evaluate('(e)=>getComputedStyle(e).fontSize')=='14px' for tab in tabs)
+    for tab in tabs:
+     expect(tab).to_have_css('font-size','13px')
+     assert 'Moderno Manrope' in tab.evaluate('(e)=>getComputedStyle(e).fontFamily')
     for switch in panel_locator.get_by_role('switch').all():
      assert switch.evaluate('(e)=>{const label=e.parentElement.querySelector("label"),a=label.getBoundingClientRect(),b=e.getBoundingClientRect();return a.right<=b.left-4&&a.height<=32;}')
    panel_locator=settings.get_by_role('tabpanel')

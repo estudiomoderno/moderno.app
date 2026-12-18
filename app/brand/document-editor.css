@@ -1,3 +1,6 @@
+/* Preserve the source metrics of paginated financial documents. */
+@font-face{font-family:"Moderno ReUI Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("/brand/reui/inter-latin-wght-normal.woff2") format("woff2")}
+
 [data-document-editor], .document-editor-host { display: block; min-width: 0; width: 100%; }
 .document-action-sheet-host { position: relative; display: block; width: 0; height: 0; z-index: 10000; }
 body:has([data-document-line-editor][data-reui-modal-open]) #moderno-action-toasts {

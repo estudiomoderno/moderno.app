@@ -69,8 +69,8 @@
  #modalBox.reui-confirm-fallback {visibility:hidden;pointer-events:none}
  body:has([data-reui-modal-open],#overlay.open,dialog[open]) #moderno-secretario-corner,
  #moderno-secretario-corner[data-base-ui-inert] {display:none}
- .reui-shell-ui {font-family:"Geist Variable",sans-serif}
- .reui-workspace-ui {font-family:"Geist Variable",sans-serif}
+ .reui-shell-ui {font-family:var(--moderno-font-sans)}
+ .reui-workspace-ui {font-family:var(--moderno-font-sans)}
  [data-workspace-screen] {min-width:0}
  #moderno-reui-shell .main:has([data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario])) > #view {height:100%}
  #moderno-reui-shell [data-workspace-screen]:is([data-workspace-screen=home],[data-workspace-screen=calendario]) {height:100%;min-height:26rem}
@@ -78,7 +78,7 @@
  html body.reui-shell-live #moderno-reui-shell .main {
   position:relative;inset:auto;flex:1;width:100%;height:auto;min-width:0;min-height:0;
   margin:0!important;padding:8px 0 40px;padding-top:8px!important;overflow:auto;border:0;border-radius:0;
-  overscroll-behavior:contain;scrollbar-gutter:auto;scroll-padding-top:16px;color:var(--ink);font-family:Inter,Arial,sans-serif;
+  overscroll-behavior:contain;scrollbar-gutter:auto;scroll-padding-top:16px;color:var(--ink);font-family:var(--moderno-font-sans);
  }
  html body.reui-shell-live:not(.project-studio-active) #moderno-reui-shell .main {
   padding-inline:var(--workspace-content-inset)!important;
@@ -87,7 +87,7 @@
  html body.reui-shell-live #moderno-reui-shell .main:has(.finance-ledger-page) {
   padding-bottom:0;
  }
- html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:"Moderno ReUI Inter",Inter,Arial,sans-serif}
+ html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:var(--moderno-font-sans)}
  #desktop-header [data-reui-project-actions] {min-width:min-content}
  @media (min-width:768px) {
    #desktop-header:not([data-office-header],[data-project-sidebar]):not(:has([data-reui-project-actions]>*)) {display:none}

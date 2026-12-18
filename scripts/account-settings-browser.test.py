@@ -359,18 +359,10 @@ try:
             expect(connection_badges).to_have_count(1)
             gmail_badge = gmail.locator('[data-integration-connected]')
             expect(gmail_badge).to_have_text('Conectada')
-            color = gmail_badge.evaluate('''element => {
-                const canvas = document.createElement('canvas');
-                canvas.width = canvas.height = 1;
-                const context = canvas.getContext('2d');
-                context.fillStyle = getComputedStyle(element).backgroundColor;
-                context.fillRect(0, 0, 1, 1);
-                return Array.from(context.getImageData(0, 0, 1, 1).data);
-            }''')
-            assert color[3] > 0 and color[1] > max(color[0], color[2]), color
+            expect(gmail_badge).to_have_css('background-color', 'rgb(245, 245, 245)')
             measure = alignment(center.locator('[data-integrations-center]'))
             assert abs(measure['margins'][0] - measure['margins'][1]) < 3, measure
-            assert 'Moderno ReUI Inter' in measure['font'], measure
+            assert 'Moderno Manrope' in measure['font'], measure
             geometry = grid.evaluate('''element => {
                 const bounds = element.getBoundingClientRect();
                 const cards = [...element.querySelectorAll('[data-integration]')].map(card => card.getBoundingClientRect());
@@ -515,7 +507,7 @@ try:
                     expect(section.get_by_text('Mateo Prueba', exact=True)).to_be_visible()
                 measure = alignment(section)
                 assert abs(measure['margins'][0] - measure['margins'][1]) < 3, (key, measure)
-                assert measure['aligned'] and 'Moderno ReUI Inter' in measure['font'], (key, measure)
+                assert measure['aligned'] and 'Moderno Manrope' in measure['font'], (key, measure)
                 measurements.append(measure)
                 capture(page, key, width)
             for measure in measurements[1:]:
@@ -561,11 +553,11 @@ try:
                 expect(page.locator('#reui-account-settings')).to_have_class(re.compile(r'\bdark\b'))
                 measure = alignment(dark_section)
                 assert measure['aligned'] and abs(measure['margins'][0] - measure['margins'][1]) < 3, (key, measure)
-                assert 'Moderno ReUI Inter' in measure['font'], (key, measure)
+                assert 'Moderno Manrope' in measure['font'], (key, measure)
             tax.locator('#settings-country').click()
             popup = page.locator('#reui-account-settings').get_by_role('listbox')
             expect(popup).to_be_visible()
-            assert 'Moderno ReUI Inter' in popup.evaluate('(element) => getComputedStyle(element).fontFamily')
+            assert 'Moderno Manrope' in popup.evaluate('(element) => getComputedStyle(element).fontFamily')
             page.keyboard.press('Escape')
             capture(page, 'impuestos-oscuro', width)
             if width >= 1100:

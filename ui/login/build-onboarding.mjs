@@ -60,7 +60,7 @@ ${theme.slice(theme.indexOf('@custom-variant dark'))}
 :host {
   display: block;
   color-scheme: light;
-  font: 400 1rem/1.5 'Geist Variable', sans-serif;
+  font: 400 var(--moderno-font-size)/1.5 var(--moderno-font-sans);
   background: var(--background);
   color: var(--foreground);
 }

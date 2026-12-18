@@ -365,7 +365,17 @@ try:
                 assert page.evaluate('state.cal.events.length') == 0
                 assert page.evaluate('state.projects[0].tasks.map(({id,title,col})=>({id,title,col}))') == page.evaluate('originalTasks')
                 page.evaluate("go('calendario')")
-                expect(page.locator('#moderno-workspace-view').get_by_text('Montaje ficticio de puertas',exact=True).first).to_be_visible()
+                calendar = page.locator('#moderno-workspace-view')
+                event = calendar.get_by_text('Montaje ficticio de puertas', exact=True).first
+                day = calendar.get_by_role('gridcell', name=re.compile(r'11 de diciembre de 2026$'))
+                more = day.get_by_role('button', name=re.compile(r'^\+\d+ (?:more|más)$'))
+                expect(event.or_(more).first).to_be_visible()
+                if event.is_visible():
+                    expect(event).to_be_visible()
+                else:
+                    more.click()
+                    expect(page.get_by_text('Montaje ficticio de puertas', exact=True).first).to_be_visible()
+                    page.keyboard.press('Escape')
                 page.evaluate('projectOpen(9001);projTab("obra")')
 
             studio.get_by_role('button', name='Seguimiento', exact=True).click()

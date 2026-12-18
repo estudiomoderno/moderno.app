@@ -5,14 +5,14 @@ from playwright.sync_api import sync_playwright,expect
 
 repo=Path(__file__).resolve().parents[1]
 
-def check_geist(locator,size,weight,line_height):
+def check_manrope(locator,size,weight,line_height):
  style=locator.evaluate("""async e=>{
   await document.fonts.ready;
   const s=getComputedStyle(e);
-  const loaded=[...document.fonts].some(face=>face.family.replaceAll('"','')==='Geist Variable'&&face.status==='loaded');
+  const loaded=[...document.fonts].some(face=>face.family.replaceAll('"','')==='Moderno Manrope'&&face.status==='loaded');
   return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,loaded];
  }""")
- assert style==['"Geist Variable", sans-serif',size,weight,line_height,True],style
+ assert style==['"Moderno Manrope", system-ui, sans-serif',size,weight,line_height,True],style
 
 def check_light_navigation(entry, selected=False):
  expect(entry).to_have_css('background-color','rgb(240, 245, 252)' if selected else 'rgb(255, 255, 255)')
@@ -106,7 +106,7 @@ try:
    else:assert header.bounding_box()['height']==48
    welcome=page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')
    expect(welcome).to_be_visible()
-   check_geist(welcome,'24px','600','32px')
+   check_manrope(welcome,'24px','600','32px')
    expect(page.get_by_text('Escribe un mensaje para el Secretario',exact=False)).to_have_count(0)
    assert page.url==origin+'/es/'
    check_workspace_frame(page,width)
@@ -152,7 +152,7 @@ try:
     expect(tasks).to_have_css('background-color','rgb(245, 245, 245)')
     check_light_navigation(active,selected=True)
    assert tasks.bounding_box()['height']==32
-   assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='14px'
+   assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='13px'
    profile=menu.locator('[data-slot=sidebar-footer]').get_by_role('button',name='Perfil')
    assert profile.bounding_box()['height']==48
    assert profile.bounding_box()['y']>tasks.bounding_box()['y']
@@ -183,7 +183,7 @@ try:
    page.keyboard.press('Escape')
    expect(center.get_by_role('menu')).to_be_hidden()
    expect(header.locator('[data-slot=breadcrumb-link]')).to_have_count(0)
-   assert 'Geist Variable' in header.evaluate('e=>getComputedStyle(e).fontFamily')
+   assert 'Moderno Manrope' in header.evaluate('e=>getComputedStyle(e).fontFamily')
    assert page.evaluate("document.querySelector('.main')===originalMain")
    assert header.locator('.ha-team-group,.ha-component-host,[data-profile-trigger]').count()==0
    expect(header.locator('#moderno-notifications')).to_have_count(0 if width>=768 else 1)
@@ -323,8 +323,8 @@ try:
    board=page.locator('[data-workspace-screen=workspace]')
    expect(board.locator('[data-slot=kanban-board]')).to_be_visible()
    expect(board.get_by_text('Tarea ficticia',exact=True).first).to_be_visible()
-   check_geist(board.get_by_role('heading',name='Tareas',exact=True),'16px','600','24px')
-   check_geist(board.locator('[data-slot=item-title]').first,'14px','600','20px')
+   check_manrope(board.get_by_role('heading',name='Tareas',exact=True),'16px','600','24px')
+   check_manrope(board.locator('[data-slot=item-title]').first,'13px','600','20px')
    card=board.locator('[data-slot=kanban-item-handle]').filter(has_text='PR-9001')
    photo=card.locator('[data-slot=avatar] img')
    expect(photo).to_have_attribute('src',page.evaluate('profilePhoto'))

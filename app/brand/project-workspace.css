@@ -54,5 +54,7 @@
 
 /* The shell header sits outside the scrolling workspace. Anchor the ReUI
    separator to the full header, outside the scrolling tab track. */
+#desktop-header:has(#project-window-bar .pw-window-host){padding-block:0}
+#desktop-header:has(#project-window-bar .pw-window-host):has(>.pw-bar-separator){padding-block-end:1px}
 #desktop-header:has(>.pw-bar-separator){position:relative}
 #desktop-header>.pw-bar-separator{position:absolute;inset:auto 0 0;z-index:1;pointer-events:none}

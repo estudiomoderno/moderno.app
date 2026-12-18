@@ -231,9 +231,9 @@ function ProjectChart({ projects, range, locale, format, animate, canOpen, onOpe
             return <g aria-label={projectLabel(row)}>
               <title>{projectLabel(row)}</title>
               {row.code && <Text x={x} y={row.name ? y - 2 : y} textAnchor="end" verticalAnchor={row.name ? 'end' : 'middle'}
-                width={axisWidth - 10} maxLines={1} style={{ fontSize: 12, fontWeight: 600, fontFamily: 'Moderno ReUI Inter, sans-serif' }}>{row.code}</Text>}
+                width={axisWidth - 10} maxLines={1} style={{ fontSize: 12, fontWeight: 600, fontFamily: 'var(--moderno-font-sans)' }}>{row.code}</Text>}
               {row.name && <Text x={x} y={row.code ? y + 5 : y} textAnchor="end" verticalAnchor={row.code ? 'start' : 'middle'}
-                width={axisWidth - 10} maxLines={1} style={{ fontSize: 11, fontFamily: 'Moderno ReUI Inter, sans-serif' }}>{row.name}</Text>}
+                width={axisWidth - 10} maxLines={1} style={{ fontSize: 11, fontFamily: 'var(--moderno-font-sans)' }}>{row.name}</Text>}
             </g>;
           }} />
         <XAxis type="number" tickLine={false} tickMargin={10} axisLine={false} tickCount={3} minTickGap={12}
