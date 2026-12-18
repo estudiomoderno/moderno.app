@@ -71,7 +71,7 @@ try:
    expect(toggle).to_have_attribute('aria-expanded','false');expect(form.locator('#rmIcons')).to_be_hidden()
    toggle.click();expect(toggle).to_have_attribute('aria-expanded','true')
    hover=form.get_by_title('bulb',exact=True);hover.hover()
-   expect(hover).to_have_css('background-color','rgb(212, 212, 212)')
+   expect(hover).to_have_css('background-color','rgb(245, 245, 245)')
    assert page.evaluate('JSON.stringify(getRoom().r)===roomBefore')
    if output:page.screenshot(path=str(output/f'list-icons-hover-{width}.png'),full_page=True)
    hover.focus();page.keyboard.press('Enter');expect(hover).to_be_focused();expect(hover).to_have_attribute('aria-pressed','true')

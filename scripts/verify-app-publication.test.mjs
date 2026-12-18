@@ -59,7 +59,9 @@ test('publication checks every public entry/module with no credentials and a fix
  const providerLogos=(await readdir(new URL('../app/brand/integraciones/',import.meta.url))).filter(name=>name.endsWith('.svg'));
  assert.ok(['google-drive.svg','dropbox.svg','onedrive.svg'].every(name=>providerLogos.includes(name)));
  assert.ok(providerLogos.every(name=>seen.includes('/brand/integraciones/'+name)));
- assert.equal(seen.length,233+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length);
+ const projectIcons=['planos','obra','diario','tareas','listas','notas','conversaciones','archivos'];
+ assert.ok(projectIcons.every(tool=>seen.includes('/brand/project-tool-icons/'+tool+'.svg')));
+ assert.equal(seen.length,233+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length+projectIcons.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));

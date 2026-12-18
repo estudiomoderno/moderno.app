@@ -293,7 +293,7 @@ var ModernoProjectFinanceChat = (() => {
       });
       frame.focus();
     }, { once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=2111';
+    frame.src = '/brand/project-finance-chat/frame.html?v=2112';
     document.body.append(frame);
     return true;
   }
@@ -518,7 +518,7 @@ var ModernoProjectFinanceChat = (() => {
       attach(entry);
       publish(entry);
     }, { ...listeners, once: true });
-    frame.src = '/brand/project-finance-chat/frame.html?v=2111';
+    frame.src = '/brand/project-finance-chat/frame.html?v=2112';
     document.body.append(frame);
     position(entry);
   }

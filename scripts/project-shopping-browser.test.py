@@ -120,7 +120,7 @@ def check_shop(page, width):
     provider = shop.get_by_role("combobox", name="Proveedor", exact=True)
     expect(provider).to_have_css("background-color", "rgb(245, 245, 245)")
     provider.hover()
-    expect(provider).to_have_css("background-color", "rgb(212, 212, 212)")
+    expect(provider).to_have_css("background-color", "rgb(245, 245, 245)")
     provider.click()
     shop.get_by_role("option", name="Taller ficticio", exact=True).click()
     shop.get_by_role("button", name="Aplicar", exact=True).click()

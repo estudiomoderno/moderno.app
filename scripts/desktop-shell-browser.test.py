@@ -149,7 +149,7 @@ try:
    expect(tasks.locator('svg').first).to_have_css('color','rgb(74, 74, 74)')
    if width==1440:
     tasks.hover()
-    expect(tasks).to_have_css('background-color','rgb(212, 212, 212)')
+    expect(tasks).to_have_css('background-color','rgb(245, 245, 245)')
     check_light_navigation(active,selected=True)
    assert tasks.bounding_box()['height']==32
    assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='14px'

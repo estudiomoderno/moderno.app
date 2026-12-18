@@ -224,7 +224,7 @@ try:
     page.screenshot(path=str(output/f'shopping-budget-{width}.png'),full_page=True)
    buttons.first.hover()
    buttons.first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
-   assert buttons.first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(212, 212, 212)'
+   assert buttons.first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(245, 245, 245)'
    assert buttons.first.locator('.shopping-action-icon').evaluate('(e)=>getComputedStyle(e).color')=='rgb(74, 74, 74)'
    for button in buttons.all():
     page.mouse.move(0,0);button.hover()
