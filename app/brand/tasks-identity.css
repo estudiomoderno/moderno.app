@@ -6,7 +6,7 @@
 @font-face{font-family:Acorn;src:url('/brand/acorn/acorn-4.ttf') format('truetype');font-style:normal;font-weight:200;font-display:swap}
 @media screen {
  #mHeader .mlogo svg{display:block;width:100%;height:100%;font-synthesis:none}
- body:not(.portalmode) .main :is(h1,h2,h3,h4):not(:where(.reui-workspace-ui *)),body:not(.portalmode) #modalBox :is(h1,h2,h3,h4),html body:not(.portalmode) .main .ws-full h1.big{font-family:Acorn,Georgia,serif;font-weight:600;font-synthesis:none}
+ body:not(.portalmode) .main :is(h1,h2,h3,h4):not(:where(.reui-workspace-ui *)),body:not(.portalmode) #modalBox :is(h1,h2,h3,h4),html body:not(.portalmode) .main .ws-full h1.big{font-family:var(--moderno-font-sans);font-weight:600;font-synthesis:none}
  body:not(.portalmode) .sidebar .new-brand{margin:0;flex-shrink:0;line-height:0}
  body:not(.portalmode) .sidebar .logo.new-brand{display:block;width:170px;max-width:100%}
  body:not(.portalmode) .sidebar .logo-mini.new-brand{display:none;width:30px}
@@ -25,7 +25,7 @@
  .study-dropdown summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px;border-radius:13px;background:#eeece3;color:#171714;cursor:pointer;min-height:44px}
  .study-dropdown summary::-webkit-details-marker{display:none}
  .study-dropdown summary::after{display:none!important}
- .study-avatar{width:32px;height:32px;display:grid;place-items:center;flex-shrink:0;font:600 24px Acorn,serif}
+ .study-avatar{width:32px;height:32px;display:grid;place-items:center;flex-shrink:0;font:600 24px var(--moderno-font-sans)}
  .study-avatar img{width:100%;height:100%;object-fit:contain;border-radius:6px}
  .study-name{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .study-chevron{margin-left:auto;font-size:13px;line-height:7px}
@@ -190,7 +190,7 @@
 }
 
 @media screen {
- html body:not(.portalmode) .main .ws-full :is(.kcol h4 .n,.ws-mobile-statuses button span,.ws-subtitle strong){background:transparent!important;background-image:none!important;box-shadow:none!important;color:inherit;font-family:Acorn,Georgia,serif!important;font-weight:700!important}
+ html body:not(.portalmode) .main .ws-full :is(.kcol h4 .n,.ws-mobile-statuses button span,.ws-subtitle strong){background:transparent!important;background-image:none!important;box-shadow:none!important;color:inherit;font-family:var(--moderno-font-sans)!important;font-weight:700!important}
 }
 
 @media screen {
@@ -206,7 +206,7 @@
  html body:not(.portalmode) .main .projects-identity #projQBox{border:1px solid #949185;border-radius:18px;min-height:48px;box-shadow:none!important;outline-color:#858174;background:transparent!important}
  html body:not(.dark):not(.portalmode) .main .projects-identity :is(.counter-box,.list,.list th,.list td,.list tr){background:transparent;color:#20201e}
  .projects-identity .counter-box{border:0;font-size:12px}
- .projects-identity .counter-box b{font-family:Acorn,Georgia,serif;font-weight:700}
+ .projects-identity .counter-box b{font-family:var(--moderno-font-sans);font-weight:700}
  html body:not(.dark):not(.portalmode) .main .projects-identity .folder.add{background:#e4dfce;border:1px dashed #aaa492;color:#57564e;border-radius:24px}
  @media(max-width:700px){.projects-toolbar>.flt{flex:1 1 100%;min-width:0}.projects-toolbar #projQBox{min-width:0!important;width:100%}.projects-toolbar>.btn{flex:1;justify-content:center}.projects-identity{min-height:calc(100vh - 120px)}}
 }
@@ -221,7 +221,7 @@
  .projects-next{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
  html body:not(.portalmode) .main .projects-identity .counter-box{display:inline-flex;align-items:baseline;gap:6px;padding:0;margin:0;line-height:1.5;background:transparent;border:0}
  .projects-count{margin-left:auto;text-align:right;font-size:13px;white-space:nowrap}
- .projects-count strong{font:700 20px Acorn,Georgia,serif}
+ .projects-count strong{font:700 20px var(--moderno-font-sans)}
  .projects-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
  .projects-toolbar>.flt{flex:1 1 320px;min-width:0}
  html body:not(.portalmode) .main .projects-identity #projQBox{width:100%;min-width:0!important;box-sizing:border-box}

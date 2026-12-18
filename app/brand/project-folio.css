@@ -16,10 +16,10 @@
 .folio-sheet img {width:100%;height:100%;object-fit:cover;}
 .folio-sheet-lines {display:block;margin:22px 18px;height:60px;background:repeating-linear-gradient(transparent 0 14px,#18181812 14px 16px);}
 .folio-flap {position:absolute;inset:50px 0 0;display:flex;align-items:flex-end;justify-content:space-between;padding:18px 20px;border-radius:14px 22px 18px 18px;background:var(--folio-front);transform-origin:50% 100%;transition:transform 220ms ease;box-shadow:inset 0 1px 0 #ffffff66,0 8px 16px #18181808;}
-.folio-flap>span {font-family:Acorn,Georgia,serif;font-weight:600;font-size:20px;}
+.folio-flap>span {font-family:var(--moderno-font-sans);font-weight:600;font-size:20px;}
 .folio-flap svg {width:24px;height:24px;}
 .folio-caption {display:flex;flex-direction:column;gap:7px;padding:4px 8px;}
-.folio-caption strong {font-family:Acorn,Georgia,serif;font-size:19px;line-height:1.25;overflow-wrap:anywhere;}
+.folio-caption strong {font-family:var(--moderno-font-sans);font-size:19px;line-height:1.25;overflow-wrap:anywhere;}
 .folio-client {font-size:11px;color:var(--ink-soft);overflow-wrap:anywhere;}
 .folio-state {font-size:10px;border-radius:18px;background:#e8dfb4;color:#26251f;padding:4px 9px;align-self:flex-start;}
 .project-folio[open] .folio-flap {transform:rotateX(-28deg);}
@@ -52,7 +52,7 @@ body.dark .folio-sheet-0 {background:#69623e;}body.dark .folio-sheet-1 {backgrou
 
 @media screen {html body .main .folio-controls>.btn {padding:9px 10px;font-size:11px;} .folio-controls {padding:12px 8px;gap:6px;} }
 
-@media screen {.folio-scene {height:auto;min-height:190px;padding-top:50px;box-sizing:border-box;} .folio-flap {position:relative;inset:auto;min-height:140px;box-sizing:border-box;gap:10px;} .folio-name {font-family:Acorn,Georgia,serif;font-size:18px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;min-width:0;} .folio-flap>span {flex-shrink:0;} }
+@media screen {.folio-scene {height:auto;min-height:190px;padding-top:50px;box-sizing:border-box;} .folio-flap {position:relative;inset:auto;min-height:140px;box-sizing:border-box;gap:10px;} .folio-name {font-family:var(--moderno-font-sans);font-size:18px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;min-width:0;} .folio-flap>span {flex-shrink:0;} }
 
 @media screen {.folio-flap {color:var(--folio-ink,var(--ink));} .folio-plus {width:24px;height:24px;background:currentColor;mask:url("/brand/project-plus.svg") center/contain no-repeat;} }
 

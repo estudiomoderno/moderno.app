@@ -1,4 +1,27 @@
-@font-face{font-family:"Moderno ReUI Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("/brand/reui/inter-latin-wght-normal.woff2") format("woff2")}
+@font-face {
+  font-family: "Moderno Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/brand/reui/manrope-variable.woff2") format("woff2");
+}
+
+:root {
+  --moderno-font-sans: "Moderno Manrope", system-ui, sans-serif;
+  --moderno-font-size: 13px;
+  font-family: var(--moderno-font-sans);
+  font-synthesis-weight: none;
+}
+
+:where(body) {
+  font-family: var(--moderno-font-sans);
+  font-size: var(--moderno-font-size);
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
 @property --tw-animation-delay{syntax:"*";inherits:false;initial-value:0s}
 @property --tw-animation-direction{syntax:"*";inherits:false;initial-value:normal}
 @property --tw-animation-duration{syntax:"*";inherits:false}

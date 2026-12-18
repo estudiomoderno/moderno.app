@@ -216,9 +216,9 @@ try:
    expect(screen.locator('#login-language,#login-theme,.studio-login-footer')).to_have_count(0)
    expect(screen.get_by_role('button',name='Regístrate Gratis',exact=True)).to_be_visible()
    expect(page.get_by_role('heading',name='Iniciar sesión',exact=True)).to_be_visible()
-   assert 'Geist Variable' in screen.evaluate('e=>getComputedStyle(e).fontFamily')
-   assert 'Geist Variable' in page.locator('#login-step h1').evaluate('e=>getComputedStyle(e).fontFamily')
-   assert page.locator('#lgEmail').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)>=14')
+   assert 'Moderno Manrope' in screen.evaluate('e=>getComputedStyle(e).fontFamily')
+   assert 'Moderno Manrope' in page.locator('#login-step h1').evaluate('e=>getComputedStyle(e).fontFamily')
+   expect(page.locator('#lgEmail')).to_have_css('font-size', '13px' if width >= 768 else '16px')
    assert page.locator('#lg-mail').evaluate('e=>e.getBoundingClientRect().height>=32')
    assert page.locator('#loginScreen .verTag').count()==0
    expect(screen).to_have_attribute('lang','es')
@@ -377,7 +377,7 @@ try:
    expect(page.locator('#register-status')).to_have_text('')
    assert wizard.evaluate("e=>getComputedStyle(e).colorScheme==='light'&&e.scrollWidth<=e.clientWidth")
    expect(wizard).to_have_css('background-color','rgb(255, 255, 255)')
-   assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Geist Variable')")
+   assert wizard.get_by_role('heading',name='Configuración del estudio').evaluate("e=>getComputedStyle(e).fontFamily.includes('Moderno Manrope')")
    expect(wizard.locator('header img')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    preview_selector='img[src*="/brand/reui-onboarding-"]'
    page.wait_for_function('''selector => {

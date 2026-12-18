@@ -174,7 +174,7 @@
  .projects-toolbar .projects-archive.is-active{background:var(--red-ink,#ad302d);color:var(--white,#fffdf5)}
  html body .main .projects-identity .proj-grid{row-gap:8px!important}
  .folio-title-stack{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0}
- .project-client-avatar{position:relative;display:inline-grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--app-surface,#f8f6ef);color:var(--ink);box-shadow:0 0 0 1px #18181814;font:600 10px sans-serif;flex-shrink:0}
+ .project-client-avatar{position:relative;display:inline-grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--app-surface,#f8f6ef);color:var(--ink);box-shadow:0 0 0 1px #18181814;font:600 10px var(--moderno-font-sans);flex-shrink:0}
  .project-avatar-tooltip{display:none;position:absolute;bottom:calc(100% + 9px);left:0;padding:8px 11px;min-width:100px;max-width:220px;border-radius:12px;background:var(--ink);color:var(--app-surface);box-shadow:0 6px 20px #0002;font-size:11px;line-height:1.4;z-index:12;white-space:normal;overflow-wrap:anywhere}
  .project-client-avatar:hover .project-avatar-tooltip,.project-client-avatar:focus .project-avatar-tooltip{display:block}
  .project-client-avatar:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -277,10 +277,10 @@
 /* Shopping product Sheet: retain the existing draft controls and modal focus trap. */
 @media screen {
  #overlay:has(#modalBox>.shopping-product-editor){place-items:stretch end;padding:0}
- html body:not(.portalmode) #modalBox:has(>.shopping-product-editor){width:min(480px,100%);max-width:100%;height:100dvh;max-height:100dvh;padding:0;overflow:hidden;box-sizing:border-box;border-radius:0;border:0;border-left:1px solid var(--ui-line);background:var(--app-surface,#fff);animation:productSheetIn 180ms ease-out;font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif}
+ html body:not(.portalmode) #modalBox:has(>.shopping-product-editor){width:min(480px,100%);max-width:100%;height:100dvh;max-height:100dvh;padding:0;overflow:hidden;box-sizing:border-box;border-radius:0;border:0;border-left:1px solid var(--ui-line);background:var(--app-surface,#fff);animation:productSheetIn 180ms ease-out;font-family:var(--moderno-font-sans)}
  #modalBox>.shopping-product-editor{display:flex;flex-direction:column;height:100%;min-height:0;color:var(--ink)}
  .shopping-product-editor .product-editor-header{position:relative;flex:none;padding:24px;border-bottom:1px solid var(--ui-line)}
- html body #modalBox .shopping-product-editor :is(h3,h4){font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif!important;line-height:1.4;font-weight:600}
+ html body #modalBox .shopping-product-editor :is(h3,h4){font-family:var(--moderno-font-sans)!important;line-height:1.4;font-weight:600}
  html body #modalBox .product-editor-header h3{margin:0 32px 6px 0;font-size:16px}
  .shopping-product-editor .product-editor-header p{margin:0;padding-right:24px;color:var(--ink-faint);font-size:13px}
  html body #modalBox .product-editor-close{position:absolute;top:20px;right:20px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--ink);padding:0;cursor:pointer;font-size:20px}
@@ -468,7 +468,7 @@ html body .projects-identity .proj-grid>.folder.add{width:calc(100% - 20px);heig
 .projects-page-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .projects-primary-actions,.ha-project-actions{display:flex;align-items:center;gap:8px;flex:none}
 .ha-project-actions{margin-right:8px}
-html body .projects-primary-actions>.btn,html body .ha-project-actions>.btn{box-sizing:border-box;height:32px;min-height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--ui-line,#ddd);border-radius:8px;background:var(--app-surface,#fff);color:var(--ink);font:500 13px/1.4 Inter,Segoe UI,sans-serif;white-space:nowrap;box-shadow:0 1px 2px #00000005}
+html body .projects-primary-actions>.btn,html body .ha-project-actions>.btn{box-sizing:border-box;height:32px;min-height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--ui-line,#ddd);border-radius:8px;background:var(--app-surface,#fff);color:var(--ink);font:500 13px/1.4 var(--moderno-font-sans);white-space:nowrap;box-shadow:0 1px 2px #00000005}
 html body :is(.projects-primary-actions,.ha-project-actions)>.projects-archive{width:32px;min-width:32px;padding:0}
 html body :is(.projects-primary-actions,.ha-project-actions)>.projects-new{background:var(--moderno-action);color:var(--moderno-action-text);border-color:transparent}
 html body :is(.projects-primary-actions,.ha-project-actions)>.btn svg{width:16px;height:16px;flex:none}
@@ -496,21 +496,21 @@ html body .main .projects-identity .proj-grid.project-cards-grid{grid-template-c
 .project-card-open:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 .project-card-reference-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:30px;margin-bottom:20px}
 .project-card-folder-symbol{width:25px;height:25px;flex:none;color:var(--ink,#20201e)}
-.project-card-status-label{display:inline-flex;align-items:center;gap:7px;max-width:62%;min-height:27px;padding:5px 11px;box-sizing:border-box;border-radius:999px;background:#f3f3f3;color:#4c4b49;font:500 11px/1.35 Inter,Segoe UI,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-card-status-label{display:inline-flex;align-items:center;gap:7px;max-width:62%;min-height:27px;padding:5px 11px;box-sizing:border-box;border-radius:999px;background:#f3f3f3;color:#4c4b49;font:500 11px/1.35 var(--moderno-font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .project-card-status-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .project-card-status-label[data-tone=active]{background:#edf8f5;color:#0b7567}
 .project-card-status-label[data-tone=finished]{background:#edf2ff;color:#315bb3}
 .project-card-status-label[data-tone=archived]{background:#f4f2ef;color:#66635f}
 .project-card-identity{display:block;min-width:0;margin:0;padding:0}
-html body .projects-identity .project-card-identity h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 20px/1.26 Acorn,Georgia,serif;letter-spacing:-.2px;margin:0;overflow-wrap:anywhere}
-.project-card-client{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:9px 0 0;color:var(--ink-soft);font:400 12px/1.5 Inter,Segoe UI,sans-serif}
+html body .projects-identity .project-card-identity h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 20px/1.26 var(--moderno-font-sans);letter-spacing:-.2px;margin:0;overflow-wrap:anywhere}
+.project-card-client{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:9px 0 0;color:var(--ink-soft);font:400 12px/1.5 var(--moderno-font-sans)}
 .project-card-reference-person{display:inline-block;vertical-align:-3px;width:15px;height:15px;flex:none;margin-right:7px;color:var(--ink-soft)}
-.project-card-reference-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px 13px;min-height:19px;margin:14px 0 16px;color:var(--ink-soft);font:400 11px/1.45 Inter,Segoe UI,sans-serif}
+.project-card-reference-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px 13px;min-height:19px;margin:14px 0 16px;color:var(--ink-soft);font:400 11px/1.45 var(--moderno-font-sans)}
 .project-card-reference-code{white-space:nowrap}
 .project-card-due{display:inline-flex;align-items:center;gap:5px;min-width:0}
 .project-card-due svg{width:14px;height:14px;flex:none}
 .project-card-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:31px;margin:auto 0 0;padding:14px 0 0;border-top:1px solid var(--ui-line,#e5e4e2);min-width:0}
-.project-card-reference-progress{display:inline-flex;align-items:center;gap:7px;min-width:0;margin-right:auto;color:var(--ink-soft);font:500 11px/1.4 Inter,Segoe UI,sans-serif}
+.project-card-reference-progress{display:inline-flex;align-items:center;gap:7px;min-width:0;margin-right:auto;color:var(--ink-soft);font:500 11px/1.4 var(--moderno-font-sans)}
 .project-card-reference-ring{display:inline-block;position:relative;width:22px;height:22px;flex:none;border:1px solid #3e403c;border-radius:50%;box-sizing:border-box;background:conic-gradient(#ef5b22 var(--project-progress,0%),#eef0ed 0)}
 .project-card-reference-ring::after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--app-surface,#fff)}
 .project-card-reference-percent{white-space:nowrap}
@@ -524,7 +524,7 @@ html body .projects-identity .project-card-identity h2{display:-webkit-box;-webk
 .project-overview-card:has(.folio-notifications[open]){z-index:4}
 html body .projects-identity .project-card-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:0;min-height:252px;box-sizing:border-box;padding:20px;border:1px dashed var(--ui-line,#dedbd5);border-radius:18px;background:transparent;color:var(--ink-soft);cursor:pointer}
 .project-card-add>span{font-size:26px;font-weight:300;line-height:1}
-.project-card-add>strong{font:500 14px/1.4 Inter,Segoe UI,sans-serif}
+.project-card-add>strong{font:500 14px/1.4 var(--moderno-font-sans)}
 .project-card-add:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 @media(hover:hover){.projects-identity .project-overview-card:hover{border-color:#b9b9b4;box-shadow:0 7px 22px #1818180b}html body .projects-identity .project-card-add:hover{background:var(--card,#f7f7f7)}}
 @container(max-width:480px){.project-overview-card{min-height:230px;padding:18px}.project-card-reference-head{margin-bottom:17px}html body .projects-identity .project-card-identity h2{font-size:19px}.project-card-due{white-space:normal}}
@@ -536,37 +536,37 @@ html body .projects-identity .project-card-add{display:flex;flex-direction:colum
 #modalBox.new-project-enhanced{visibility:hidden;pointer-events:none}
 
 /* Compact task-phase editor and its explicit deletion confirmation. */
-html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm){width:min(460px,calc(100vw - 32px));padding:24px;border-radius:12px;background:var(--moderno-surface);color:var(--moderno-text);box-shadow:var(--moderno-sheet-shadow);font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif}
+html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm){width:min(460px,calc(100vw - 32px));padding:24px;border-radius:12px;background:var(--moderno-surface);color:var(--moderno-text);box-shadow:var(--moderno-sheet-shadow);font-family:var(--moderno-font-sans)}
 .task-phase-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.task-phase-header h3{margin:0!important;font-family:inherit;font-size:16px!important;font-weight:600;line-height:1.4}.task-phase-header h3 span{font-size:12px;font-weight:400;color:var(--moderno-muted)}.task-phase-close{display:grid;place-items:center;width:28px;height:28px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:var(--moderno-muted)}.task-phase-close svg{width:16px;height:16px}
 html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-body>label,html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-dates label{display:block;margin:0 0 7px;font-size:12px;font-weight:500;color:var(--moderno-text)}
 html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-body input:not([type=radio]){height:36px;min-height:36px;padding:7px 10px;border:1px solid var(--moderno-control-border);border-radius:8px;background:var(--moderno-field);color:var(--moderno-text);box-shadow:0 1px 2px #00000004;font-size:13px}
 .task-phase-colors{border:0;padding:0;margin:20px 0}.task-phase-colors legend{font-size:12px;font-weight:500;padding:0;margin-bottom:10px}.task-phase-colors>div{display:flex;gap:10px;flex-wrap:wrap}.task-phase-color{display:block!important;position:relative;cursor:pointer;margin:0!important;padding:0!important;line-height:0}.task-phase-color>span{display:block;width:28px;height:28px;border-radius:50%;background:var(--phase-color);box-shadow:inset 0 0 0 1px #0000000d}.task-phase-color input:checked+span{outline:2px solid var(--moderno-text);outline-offset:3px}.task-phase-color input:focus-visible+span{outline:2px solid var(--moderno-action);outline-offset:3px}.task-phase-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}.task-phase-dates>div{min-width:0}.task-phase-dates input{width:100%;box-sizing:border-box}#task-phase-error{font-size:12px;color:var(--moderno-danger-text);margin:10px 0 0}#task-phase-error:empty{display:none}
 html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:24px;padding-top:0;border:0}
-html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot>.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:32px;height:32px;padding:0 12px;border:1px solid var(--moderno-line);border-radius:8px;background:var(--moderno-surface);color:var(--moderno-text);font:500 12px/1.3 Inter,'Moderno ReUI Inter',Arial,sans-serif;box-shadow:0 1px 2px #00000005;transform:none}
+html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot>.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:32px;height:32px;padding:0 12px;border:1px solid var(--moderno-line);border-radius:8px;background:var(--moderno-surface);color:var(--moderno-text);font:500 12px/1.3 var(--moderno-font-sans);box-shadow:0 1px 2px #00000005;transform:none}
 html body:not(.portalmode) #modalBox.task-phase-dialog .modal-foot>.task-phase-primary{background:var(--moderno-action)!important;border-color:var(--moderno-action);color:var(--moderno-action-text)!important}html body:not(.portalmode) #modalBox.task-phase-dialog .modal-foot>.task-phase-primary:hover{background:var(--moderno-action-hover)!important}
 html body:not(.portalmode) #modalBox.task-phase-dialog .modal-foot>.task-phase-danger{margin-right:auto;color:var(--moderno-danger-text);border-color:var(--moderno-danger);background:var(--moderno-surface)}
-html body:not(.portalmode) #modalBox.task-phase-confirm h3{font:600 16px/1.4 Inter,'Moderno ReUI Inter',Arial,sans-serif;margin:0 0 12px}
+html body:not(.portalmode) #modalBox.task-phase-confirm h3{font:600 16px/1.4 var(--moderno-font-sans);margin:0 0 12px}
 html body:not(.portalmode) #modalBox.task-phase-confirm .modal-foot>.btn:last-child{background:var(--moderno-danger)!important;border-color:var(--moderno-danger);color:var(--moderno-danger-text)!important}
 @media(pointer:coarse){html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot>.btn{min-height:40px;height:40px}}
 /* Isolate compact controls from the older global pill styles. */
-html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-header h3{font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif!important}
+html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-header h3{font-family:var(--moderno-font-sans)!important}
 html body:not(.portalmode) #modalBox.task-phase-dialog .task-phase-body input:not([type=radio]){min-height:36px!important;height:36px!important;border-radius:8px!important;padding:7px 10px!important}
 .task-phase-color input[type=radio]{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important}
 html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot>.btn{border-radius:8px!important;min-height:32px!important;height:32px!important;padding:0 12px!important;transition:background-color .15s}
 @media(pointer:coarse){html body:not(.portalmode) #modalBox:is(.task-phase-dialog,.task-phase-confirm) .modal-foot>.btn{min-height:40px!important;height:40px!important}}
-html body:not(.portalmode) #modalBox.task-phase-confirm h3{font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif!important}
+html body:not(.portalmode) #modalBox.task-phase-confirm h3{font-family:var(--moderno-font-sans)!important}
 html body:not(.portalmode) #modalBox.task-phase-confirm .modal-foot>.btn:first-child{background:var(--moderno-surface)!important;border:1px solid var(--moderno-line)!important;color:var(--moderno-text)!important}
 /* Shopping lists -> quote: explicit source-price tax interpretation. */
-html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog{width:min(510px,calc(100vw - 28px));padding:24px;border-radius:12px;background:var(--moderno-surface);color:var(--moderno-text);font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif}
+html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog{width:min(510px,calc(100vw - 28px));padding:24px;border-radius:12px;background:var(--moderno-surface);color:var(--moderno-text);font-family:var(--moderno-font-sans)}
 .shopping-quote-tax-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.shopping-quote-tax-header h3{font-size:17px!important;line-height:1.4;margin:0!important;font-weight:600}
-html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog h3{font-family:Inter,'Moderno ReUI Inter',Arial,sans-serif!important}.shopping-quote-tax-header p{font-size:12px;color:var(--moderno-muted);margin:6px 0 0}.shopping-quote-tax-header>button{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--moderno-text);font-size:22px}
+html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog h3{font-family:var(--moderno-font-sans)!important}.shopping-quote-tax-header p{font-size:12px;color:var(--moderno-muted);margin:6px 0 0}.shopping-quote-tax-header>button{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--moderno-text);font-size:22px}
 .shopping-quote-tax-question{font-size:14px;font-weight:500;margin:24px 0 8px}.shopping-quote-tax-country{font-size:12px;color:var(--moderno-muted);line-height:1.5;margin:0 0 18px}.shopping-quote-tax-country strong{font-weight:500;color:var(--moderno-text)}
 .shopping-quote-tax-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:0;padding:0;margin:0}.shopping-quote-sr{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .shopping-quote-tax-options>label{display:flex;align-items:flex-start;gap:10px;padding:15px 12px;margin:0;border:1px solid var(--moderno-line);border-radius:10px;cursor:pointer;text-transform:none;letter-spacing:normal;color:var(--moderno-text);line-height:1.5;background:var(--moderno-surface)}
 .shopping-quote-tax-options>label:has(input:checked){border-color:var(--moderno-action)!important;background:var(--moderno-selection)!important;color:var(--moderno-selection-text)!important}.shopping-quote-tax-options>label:has(input:focus-visible){outline:2px solid var(--moderno-action);outline-offset:2px}.shopping-quote-tax-options input{width:16px;height:16px;margin:2px 0 0;flex-shrink:0;accent-color:var(--moderno-action)}.shopping-quote-tax-options strong{display:block;font-size:13px;font-weight:600}.shopping-quote-tax-options small{display:block;font-size:11px;font-weight:400;color:var(--moderno-muted);margin-top:6px;line-height:1.5}
 #shopping-quote-tax-preview{padding:16px;margin-top:18px;border:1px solid var(--moderno-line);border-radius:10px;background:var(--moderno-field);font-size:12px;color:var(--moderno-muted);line-height:1.5}#shopping-quote-tax-preview>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}#shopping-quote-tax-preview strong{font-size:13px;font-weight:500;color:var(--moderno-text);white-space:nowrap}#shopping-quote-tax-preview>.shopping-quote-tax-total{padding-top:12px;border-top:1px solid var(--moderno-line);margin:0;color:var(--moderno-text)}#shopping-quote-tax-preview .shopping-quote-tax-total strong{font-size:17px;font-weight:600}#shopping-quote-tax-error{font-size:12px;color:var(--moderno-danger-text);line-height:1.5;margin:12px 0 0}#shopping-quote-tax-error:empty{display:none}
 html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:22px;padding-top:0;border:0}
-html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.btn{display:inline-flex;justify-content:center;box-sizing:border-box;min-height:34px!important;height:34px!important;padding:0 12px!important;border:1px solid var(--moderno-line);border-radius:8px!important;background:var(--moderno-surface);color:var(--moderno-text);font:500 13px/1.3 Inter,'Moderno ReUI Inter',Arial,sans-serif;transform:none;transition:background-color .15s}
+html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.btn{display:inline-flex;justify-content:center;box-sizing:border-box;min-height:34px!important;height:34px!important;padding:0 12px!important;border:1px solid var(--moderno-line);border-radius:8px!important;background:var(--moderno-surface);color:var(--moderno-text);font:500 13px/1.3 var(--moderno-font-sans);transform:none;transition:background-color .15s}
 html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.shopping-quote-tax-primary{background:var(--moderno-action)!important;border-color:var(--moderno-action);color:var(--moderno-action-text)!important}
 html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.shopping-quote-tax-primary:not(:disabled):hover{background:var(--moderno-action-hover)!important}
 html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.shopping-quote-tax-primary:not(:disabled):active{background:var(--moderno-action-active)!important}
@@ -578,10 +578,10 @@ html body:not(.portalmode) #modalBox.shopping-quote-tax-dialog .modal-foot>.shop
  .shopping-project-settings-head{position:relative;display:flex;justify-content:flex-end;min-height:36px;margin-bottom:12px}
  .shopping-project-settings-head .project-options-control.has-project-settings{position:relative;top:auto;right:auto;margin:0}
  #overlay:has(#modalBox>.shopping-list-settings){place-items:stretch end;padding:0}
- html body:not(.portalmode) #modalBox:has(>.shopping-list-settings){width:min(480px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0;border-left:1px solid var(--ui-line);padding:0;overflow:hidden;background:var(--app-surface,#fff);font-family:Inter,Arial,sans-serif;animation:productSheetIn 180ms ease-out}
+ html body:not(.portalmode) #modalBox:has(>.shopping-list-settings){width:min(480px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0;border-left:1px solid var(--ui-line);padding:0;overflow:hidden;background:var(--app-surface,#fff);font-family:var(--moderno-font-sans);animation:productSheetIn 180ms ease-out}
  .shopping-list-settings{height:100%;display:flex;flex-direction:column;min-height:0}
  .shopping-list-settings>header{position:relative;padding:24px;border-bottom:1px solid var(--ui-line);flex:none}
- html body #modalBox .shopping-list-settings h3{font:600 16px/1.4 Inter,Arial,sans-serif!important;margin:0 32px 0 0}
+ html body #modalBox .shopping-list-settings h3{font:600 16px/1.4 var(--moderno-font-sans)!important;margin:0 32px 0 0}
  html body #modalBox .shopping-list-settings .product-editor-close{position:absolute;right:20px;top:20px;width:28px;height:28px;border:0;background:transparent;font-size:20px;padding:0}
  .shopping-list-settings-body{flex:1;min-height:0;overflow:auto;padding:24px;display:flex;flex-direction:column}
  html body #modalBox .shopping-list-settings label{margin:0 0 8px;font-size:13px;font-weight:500;letter-spacing:normal;text-transform:none}

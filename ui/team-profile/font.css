@@ -1,0 +1,23 @@
+@font-face {
+  font-family: "Moderno Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/brand/reui/manrope-variable.woff2") format("woff2");
+}
+
+:root {
+  --moderno-font-sans: "Moderno Manrope", system-ui, sans-serif;
+  --moderno-font-size: 13px;
+  font-family: var(--moderno-font-sans);
+  font-synthesis-weight: none;
+}
+
+:where(body) {
+  font-family: var(--moderno-font-sans);
+  font-size: var(--moderno-font-size);
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}

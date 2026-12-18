@@ -262,7 +262,7 @@ try:
                 const style=getComputedStyle(group);
                 return input.matches(':focus') && group.getBoundingClientRect().height===32 &&
                     style.borderRadius!=='0px' && style.borderTopWidth==='1px' &&
-                    getComputedStyle(input).fontFamily.includes('Moderno ReUI Inter') &&
+                    getComputedStyle(input).fontFamily.includes('Moderno Manrope') &&
                     group.querySelector('[data-align=inline-start] svg')!==null;
             }""")
             search.fill("angela diseño")

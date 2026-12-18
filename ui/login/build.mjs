@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -174,7 +174,4 @@ css.walkRules(rule=>{
 });
 const shell=await readFile(path.join(dir,'shell.css'),'utf8');
 await writeFile(path.join(repo,'app/studio-login.css'),'/*! Moderno.app Login · ReUI auth-1, licensed end product. https://reui.io/legal/license */\n'+css.toString()+'\n'+shell);
-const fontDir=path.join(repo,'app/brand/reui');await mkdir(fontDir,{recursive:true});
-await copyFile(path.join(dir,'node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'),path.join(fontDir,'geist-latin-wght-normal.woff2'));
-await copyFile(path.join(dir,'node_modules/@fontsource-variable/geist/LICENSE'),path.join(fontDir,'LICENSE-Geist.txt'));
 console.log('Login generated from installed auth-1; local assets and existing auth bindings.');

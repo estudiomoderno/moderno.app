@@ -1,7 +1,7 @@
 [data-gestoria-fallback][hidden],[data-settings-history-fallback][hidden]{display:none}
 
 @media screen{
- .obra-portal-workspace{min-height:100dvh;background:var(--app-surface,var(--white));color:var(--ink);font-family:"Moderno ReUI Inter",Inter,system-ui,sans-serif}
+ .obra-portal-workspace{min-height:100dvh;background:var(--app-surface,var(--white));color:var(--ink);font-family:var(--moderno-font-sans)}
  .obra-portal-workspace .cliCard{background:var(--app-surface,var(--white));border:1px solid var(--ui-line);box-shadow:none;border-radius:var(--radius-xl,14px)}
  .obra-portal-workspace .obra-portal-plan,.obra-portal-workspace .obra-portal-file{font:inherit;text-align:start;color:inherit;min-width:0;border:1px solid var(--ui-line);background:var(--app-surface,var(--white));border-radius:var(--radius-lg,10px);cursor:pointer}
  .obra-portal-workspace .obra-portal-plan{overflow:hidden;padding:0}
@@ -10,7 +10,7 @@
  .obra-portal-workspace .obra-portal-file small{flex:none;color:var(--ink-faint)}
  .obra-portal-workspace :is(.obra-portal-file,.obra-portal-plan):hover{background:var(--app-control,var(--card))}
  .obra-portal-workspace :is(.obra-portal-file,.obra-portal-plan):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
- .client-site,.client-site :is(.client-hero h1,.client-page-heading h2,.client-overview strong){font-family:"Moderno ReUI Inter",Inter,system-ui,sans-serif!important}
+ .client-site,.client-site :is(.client-hero h1,.client-page-heading h2,.client-overview strong){font-family:var(--moderno-font-sans)!important}
  body.dark.portalmode:has(.client-site){--bg:#141414;--panel:#171717;--white:#181818;--card:#252525;--ink:#f4f4f4;--ink-soft:#d4d4d4;--ink-faint:#a1a1a1;--ui-line:#393939;--line:#393939;--app-surface:#181818;--app-control:#252525;--app-selected:#eee;--app-selected-text:#171717;background:var(--bg)}
  body.dark .client-site{--portal-bg:#141414;--portal-panel:#181818;--portal-line:#393939;--portal-ink:#f4f4f4;--ink:#f4f4f4;--ink-soft:#d4d4d4;--ink-faint:#a1a1a1;--white:#181818;--card:#252525;--gold:#272727;--gold-soft:#272727;--accent:#272727;background:var(--portal-bg)}
  body.dark .client-site :is(.client-sidebar,.client-content,.cliCard,.client-overview>*,.client-shortcuts button,.client-task-card,.client-product-card,.client-shopping-summary,.client-project-links a){background:var(--portal-panel)}

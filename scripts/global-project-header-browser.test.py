@@ -1,6 +1,6 @@
 """Real project tabs against the official isolated server, with fictitious data and no backend."""
 from pathlib import Path
-import os,socket,subprocess,time,urllib.request,sys
+import os,re,socket,subprocess,time,urllib.request,sys
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[1]
 output=Path(sys.argv[1]) if len(sys.argv)>1 else None
@@ -9,6 +9,109 @@ with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[
 origin=f'http://127.0.0.1:{port}'
 server=subprocess.Popen(['node','scripts/dev-server.mjs'],cwd=repo,env=dict(os.environ,PORT=str(port),SUPABASE_URL='https://chsilowzrtumbcofspwv.supabase.co',SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+def expect_manrope(element, size=None):
+ expect(element).to_have_css('font-family',re.compile(r'^"?Moderno Manrope"?(,|$)'))
+ if size:expect(element).to_have_css('font-size',size)
+
+def check_local_font(page, tab):
+ expect(page.locator('html')).to_have_css('font-size','16px')
+ expect_manrope(page.locator('body'),'13px')
+ expect_manrope(tab.locator('.truncate'),'13px')
+ page.wait_for_function("""()=>{
+  const face=[...document.fonts].some(font=>font.family.replaceAll('"','')==='Moderno Manrope'&&font.status==='loaded');
+  const file=performance.getEntriesByType('resource').some(resource=>{
+   const url=new URL(resource.name);
+   return url.origin===location.origin&&url.pathname==='/brand/reui/manrope-variable.woff2';
+  });
+  return face&&file&&document.fonts.check('13px "Moderno Manrope"','Proyecto de ejemplo');
+ }""")
+
+def check_tab_alignment(bar):
+ geometry=bar.evaluate("""bar=>{
+  const header=bar.closest('header'), bounds=header.getBoundingClientRect();
+  const separator=header.querySelector('.pw-bar-separator');
+  const bottom=separator?.getBoundingClientRect().top??bounds.bottom;
+  const root=bar.querySelector('.pw-window-host').shadowRoot;
+  const home=root.querySelector('[data-home]'), add=root.querySelector('.pw-add');
+  const tabs=[...root.querySelectorAll('[role=tab][data-project]')];
+  const rect=home.getBoundingClientRect(), center=rect.top+rect.height/2;
+  const middle=element=>{
+   const bounds=element.getBoundingClientRect();
+   return bounds.top+bounds.height/2;
+  };
+  const items=tabs.flatMap(tab=>[tab,tab.querySelector('.truncate'),tab.querySelector('[aria-hidden]'),
+    tab.nextElementSibling,tab.nextElementSibling.querySelector('svg')]);
+  const aligned=[home.querySelector('.pw-home-icon'),add,add.querySelector('svg'),...items]
+    .every(element=>element&&Math.abs(middle(element)-center)<=.5);
+  const scrollport=root.querySelector('.pw-tabs').getBoundingClientRect();
+  const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.getBoundingClientRect();
+  return {header:bounds.height, home:[rect.width,rect.height], add:add.getBoundingClientRect().height,
+    tabHeights:tabs.map(tab=>tab.getBoundingClientRect().height), aligned,
+    margins:[rect.top-bounds.top,bottom-rect.bottom],
+    selectedVisible:!active||(active.left>=scrollport.left-.5&&active.right<=scrollport.right+.5)};
+ }""")
+ assert geometry['header']==48 and geometry['home']==[32,32] and geometry['add']==32,geometry
+ assert all(height==32 for height in geometry['tabHeights']) and geometry['aligned'],geometry
+ assert min(geometry['margins'])>0 and abs(geometry['margins'][0]-geometry['margins'][1])<=.5,geometry
+ assert geometry['selectedVisible'],geometry
+
+def check_project_tabs(page,bar):
+ page.evaluate('projectOpen(9002)')
+ first=bar.locator('[role=tab][data-project="9001"]')
+ second=bar.locator('[role=tab][data-project="9002"]')
+ home=bar.get_by_role('tab',name='Inicio',exact=True)
+ expect(second).to_have_attribute('aria-selected','true')
+ image=home.locator('.pw-home-icon img')
+ expect(image).to_have_attribute('src','/brand/project-window-icons/house.svg')
+ assert image.evaluate("""async image=>{
+  await image.decode();
+  const {width,height}=image.getBoundingClientRect();
+  return image.naturalWidth>0&&width===16&&height===16;
+ }""")
+ page.mouse.move(0,page.viewport_size['height']-1)
+ for dark in (False,True):
+  page.evaluate("dark=>document.body.classList.toggle('dark',dark)",dark)
+  page.wait_for_function("dark=>document.querySelector('.pw-window-host').classList.contains('dark')===dark",arg=dark)
+  check_tab_alignment(bar)
+  check_local_font(page,second)
+  for tab,tone in [(first,'rgb(242, 198, 167)'),(second,'rgb(183, 210, 189)')]:
+   indicator=tab.locator('span[aria-hidden=true]')
+   expect(indicator).to_have_css('background-color',tone)
+   expect(indicator).to_have_css('width','12px')
+   expect(indicator).to_have_css('height','12px')
+  if dark:
+   assert first.evaluate("e=>getComputedStyle(e).backgroundColor")!=second.evaluate("e=>getComputedStyle(e).backgroundColor")
+   expect(second).to_have_css('color','rgb(243, 243, 246)')
+   expect(home.locator('.pw-home-icon')).to_have_css('mask-image',re.compile(r'/house\.svg'))
+   expect(image).to_have_css('opacity','0')
+  else:
+   expect(first).to_have_css('background-color','rgb(244, 244, 244)')
+   expect(first).to_have_css('color','rgb(204, 204, 204)')
+   expect(second).to_have_css('background-color','rgb(204, 204, 204)')
+   expect(second).to_have_css('color','rgb(0, 102, 255)')
+   expect(home).to_have_css('background-color','rgb(244, 244, 244)')
+   expect(home.locator('.pw-home-icon')).to_have_css('mask-image','none')
+   expect(image).to_have_css('opacity','1')
+ page.evaluate("document.body.classList.remove('dark')")
+ home.click()
+ expect(home).to_have_attribute('aria-selected','true')
+ page.mouse.move(0,page.viewport_size['height']-1)
+ expect(home).to_have_css('background-color','rgb(204, 204, 204)')
+ expect(second).to_have_css('background-color','rgb(244, 244, 244)')
+ expect(second).to_have_css('color','rgb(204, 204, 204)')
+ expect(bar.locator('[role=tab][data-project]')).to_have_count(2)
+ check_tab_alignment(bar)
+ home.press('ArrowRight')
+ expect(first).to_have_attribute('aria-selected','true')
+ page.mouse.move(0,page.viewport_size['height']-1)
+ expect(first).to_have_css('background-color','rgb(204, 204, 204)')
+ expect(second).to_have_css('background-color','rgb(244, 244, 244)')
+ expect(home).to_have_css('background-color','rgb(244, 244, 244)')
+ check_tab_alignment(bar)
+ page.evaluate("projTab('planos');ModernoProjectWorkspace.close(9002)")
+ expect(bar.locator('[role=tab][data-project]')).to_have_count(1)
+
 try:
  for attempt in range(100):
   try:
@@ -19,8 +122,8 @@ try:
  else:raise AssertionError('Official isolated server did not start')
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,headless=True,args=['--no-sandbox'])
-  for width in [1440,1100,900,390]:
-   page=browser.new_page(viewport={'width':width,'height':1000},locale='es-ES');errors=[];writes=[];external=[]
+  for width,height in [(1440,900),(1100,900),(900,900),(768,1024),(390,844)]:
+   page=browser.new_page(viewport={'width':width,'height':height},locale='es-ES');errors=[];writes=[];external=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
    def route(r):
     if not r.request.url.startswith(origin+'/'):external.append(r.request.url);r.abort();return
@@ -33,7 +136,7 @@ try:
     state.sessionUser={name:'Persona ficticia',mail:'persona@example.invalid',id:'fictional-user'};state.onboarded=true;state.myRole='admin';_accessRole='admin';_accessLoading=false;
     state.account.name='Estudio ficticio';state.account.apiToken='';state.account.billContacts=[];BRAND.cm.name='Estudio ficticio';state.brandFilter='all';
     const template=structuredClone(state.projects[0]);
-    state.projects=[9001,9002].map((id,i)=>({...structuredClone(template),id,num:'PR-'+id,name:i?'Proyecto ficticio con un nombre largo para comprobar las pestañas':'Proyecto de ejemplo',client:i?'Cliente Álvaro ficticio':'Cliente ficticio',tpl:false,brand:'cm',tags:['Ejemplo'],tasks:[],files:[{name:'Plano de ejemplo.png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],pres:[{id:id+200,name:'Lámina ficticia',visible:false,orient:'h',foot:{on:false,pos:'auto',logo:true,proj:true,date:true,num:true,txt:'',logoImg:null},pages:[{name:'Página ficticia',els:[]}],comments:[]}],notes:'Nota ficticia conservada',rooms:[{id:id+100,kind:'estancia',name:'Estancia ficticia',sections:[{id:'section-'+id,name:'General',items:[]}]}],links:{drive:'',rayon:''}}));
+    state.projects=[9001,9002].map((id,i)=>({...structuredClone(template),id,num:'PR-'+id,name:i?'Proyecto ficticio con un nombre largo para comprobar las pestañas':'Proyecto de ejemplo',client:i?'Cliente Álvaro ficticio':'Cliente ficticio',tpl:false,brand:'cm',color:i?'#B7D2BD':'#F2C6A7',icon:'',tags:['Ejemplo'],tasks:[],files:[{name:'Plano de ejemplo.png',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='}],pres:[{id:id+200,name:'Lámina ficticia',visible:false,orient:'h',foot:{on:false,pos:'auto',logo:true,proj:true,date:true,num:true,txt:'',logoImg:null},pages:[{name:'Página ficticia',els:[]}],comments:[]}],notes:'Nota ficticia conservada',rooms:[{id:id+100,kind:'estancia',name:'Estancia ficticia',sections:[{id:'section-'+id,name:'General',items:[]}]}],links:{drive:'',rayon:''}}));
     state.clients=[{name:'Cliente ficticio',type:'Cliente',brand:'cm',num:'Cliente - 1',email:'cliente@example.invalid'},{name:'Cliente Álvaro ficticio',type:'Cliente',brand:'cm',num:'Cliente - 2',email:'alvaro@example.invalid'}];state.users=[{name:'Persona ficticia',email:'persona@example.invalid',role:'Administrador'}];
     state.entries=[];state.invoices=[];state.quotes=[];state.library=[];state.catalog=[];state.docs=[];state.notifs=[];
     applySessionUI();drawBrandSwitch();showLogin(false);
@@ -56,8 +159,11 @@ try:
    expect(page.locator('#view .crumbs')).to_have_count(0)
    expect(tools).to_be_visible()
    if width>=768:
-    expect(page.get_by_role('navigation',name='Menú principal',exact=True)).to_be_visible()
+    main_menu=page.get_by_role('navigation',name='Menú principal',exact=True)
+    expect(main_menu).to_be_visible()
+    expect_manrope(main_menu.get_by_role('button',name='Oficina',exact=True),'13px')
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
+   check_project_tabs(page,bar)
 
    office={'informes':['Oficina','Finanzas'],
            'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
@@ -72,7 +178,10 @@ try:
      page.wait_for_function("state.view==='ajustes'&&SettingsUI.currentSection()==='integraciones'")
      expect(page).to_have_url(origin+'/es/ajustes/integraciones')
      integrations=page.locator('[data-integrations-center]')
-     expect(integrations.get_by_role('heading',name='Integraciones',exact=True)).to_be_visible()
+     title=integrations.get_by_role('heading',name='Integraciones',exact=True)
+     expect(title).to_be_visible()
+     expect_manrope(title)
+     assert title.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')>13
      expect(integrations.locator('[data-integration]')).to_have_count(18)
     else:page.wait_for_function('view=>state.view===view',arg=view)
     expect(page).to_have_title('Moderno App')
@@ -93,7 +202,10 @@ try:
    expect(route.get_by_role('link',name='Oficina',exact=True)).to_have_count(0)
    page.evaluate("go('oficina')")
    page.wait_for_function("state.view==='agenda'")
-   expect(page.locator('[data-agenda-grid]').get_by_role('table')).to_be_visible()
+   agenda=page.locator('[data-agenda-grid]')
+   expect(agenda.get_by_role('table')).to_be_visible()
+   title=agenda.get_by_role('heading',name='Agenda',exact=True)
+   expect_manrope(title)
    expect(route).to_have_count(0)
    page.evaluate("document.body.classList.add('dark');go('facturas')")
    expect(trail).to_have_text(['Oficina','Finanzas','Ventas'])
@@ -149,10 +261,11 @@ try:
    page.evaluate("_accessLoading=false;_accessRole='colaborador';state.myRole='colaborador';go('proyectos')")
    expect(bar).to_be_visible()
    expect(tabs).to_have_count(0)
+   expect(bar.get_by_role('tab',name='Inicio',exact=True)).to_have_count(0)
    assert page.evaluate('records()===baseline')
    assert not writes,writes
    assert not errors,errors
-   print(width,'PASS Office hierarchy, compact header, project context, guard and fallback',flush=True)
+   print(width,'PASS Office hierarchy, centered project tabs, local Manrope, project context, guard and fallback',flush=True)
    page.close()
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

@@ -11,7 +11,9 @@
 @custom-variant dark (&:is(.dark *));
 @custom-variant style-nova (&:where(.style-nova *));
 @theme inline {
- --font-sans:"Moderno ReUI Inter",sans-serif;
+ --font-sans:var(--moderno-font-sans);
+ --text-sm:var(--moderno-font-size);
+ --text-sm--line-height:1.25rem;
  --color-background:var(--background);--color-foreground:var(--foreground);
  --color-card:var(--card);--color-card-foreground:var(--card-foreground);
  --color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);
@@ -29,7 +31,7 @@
 }
 @layer base{*{@apply border-border outline-ring/50;}}
 html,body,#notes-root{height:100%;margin:0;overflow:hidden}
-body{font-family:"Moderno ReUI Inter",sans-serif;background:var(--background);color:var(--foreground)}
+body{background:var(--background);color:var(--foreground)}
 body:has([data-project-notes-expanded]){--project-tool-scroll-clearance:0px}
 [data-project-notes-folders]{
  padding-block-end:var(--project-tool-scroll-clearance,0px);
@@ -46,6 +48,9 @@ body:has([data-project-notes-expanded]){--project-tool-scroll-clearance:0px}
 .tiptap{overflow-wrap:anywhere}
 .note-drawing{--note-paper-color:white;--note-line:oklch(0.145 0 0 / 15%)}
 .dark .note-drawing{--note-paper-color:oklch(0.145 0 0);--note-line:oklch(0.985 0 0 / 15%)}
+:root :is(.excalidraw,.excalidraw-tooltip){--ui-font:var(--moderno-font-sans)}
+:root .excalidraw :is(.ExcTextField__label,.ExcTextField__input input,.RadioGroup__choice,.ImageExportModal h3,.ImageExportModal__settings__setting__label,.OverwriteConfirm__Description,.ExportDialog-imageExportButton,.CollabButton-collaborators),
+:root .excalidraw__embeddable-container .excalidraw__embeddable-hint{font-family:var(--moderno-font-sans)}
 .note-drawing > [role=region],.note-paper{background-color:var(--note-paper-color)}
 .note-paper{position:absolute;top:0;left:0;pointer-events:none;--note-gap:20px;background-size:var(--note-gap) var(--note-gap);background-position:var(--note-x,0) var(--note-y,0)}
 .note-paper[data-format=infinite]{inset:0}

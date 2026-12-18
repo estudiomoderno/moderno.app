@@ -125,8 +125,8 @@
 
   .finance-data-card { width: 100%; min-width: 0; overflow: visible; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--app-surface); }
   .finance-data-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; }
-  html body:not(.portalmode) .main .finance-data-header h2 { overflow: hidden; margin: 0; font-family: "Moderno ReUI Inter",Inter,sans-serif !important; font-size: 14px; font-style: normal; font-weight: 500 !important; font-synthesis: none; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
-  .finance-data-header p { overflow: hidden; margin: 2px 0 0; color: var(--ink-faint); font-family: "Moderno ReUI Inter",Inter,sans-serif; font-size: 12px; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html body:not(.portalmode) .main .finance-data-header h2 { overflow: hidden; margin: 0; font-family: var(--moderno-font-sans) !important; font-size: 14px; font-style: normal; font-weight: 500 !important; font-synthesis: none; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  .finance-data-header p { overflow: hidden; margin: 2px 0 0; color: var(--ink-faint); font-family: var(--moderno-font-sans); font-size: 12px; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .finance-data-actions { display: flex; align-items: center; gap: 8px; }
   html body:not(.portalmode) .main .finance-data-actions .btn { min-height: 32px; padding: 6px 10px; border-radius: 8px; font-size: 11px; }
   .finance-data-scroll { width: 100%; min-width: 0; overflow-x: auto; border-block: 1px solid var(--ui-line); }

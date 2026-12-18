@@ -83,7 +83,9 @@
 @custom-variant dark (&:is(.dark *));
 @custom-variant style-nova (&:where(.style-nova *));
 @theme inline {
- --font-sans: "Moderno ReUI Inter", sans-serif;
+ --font-sans: var(--moderno-font-sans);
+ --text-sm: var(--moderno-font-size);
+ --text-sm--line-height: 1.25rem;
  --color-card:var(--card);--color-card-foreground:var(--card-foreground);
  --color-background:var(--background);--color-foreground:var(--foreground);
  --color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);
@@ -100,7 +102,7 @@
 }
 /* The original global base rule, confined here to this component's shadow tree. */
 @layer base {* {@apply border-border outline-ring/50;}}
-:host {display:inline-block;font-family:"Moderno ReUI Inter",sans-serif;font-size:16px;line-height:1.5;color:var(--foreground);text-size-adjust:100%;-webkit-text-size-adjust:100%}
+:host {display:inline-block;font-family:var(--moderno-font-sans);font-size:var(--moderno-font-size);line-height:1.5;color:var(--foreground);text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .style-nova {font:inherit;color:inherit}
 .reui-portals {position:relative;z-index:100}
 :host(#moderno-action-toasts) [data-sonner-toaster] {font-family:inherit;--normal-bg:var(--popover);--normal-border:var(--border);--normal-text:var(--popover-foreground)}
@@ -111,7 +113,7 @@
 :host(.shopping-list-index-host) .shopping-drag-source {opacity:.22}
 :host(.shopping-list-index-host) .shopping-room-gap {display:grid;place-items:center;border:1px dashed var(--border);border-radius:var(--radius);background:var(--muted);color:var(--muted-foreground);font-size:.875rem}
 .finance-grid-pattern{width:100%}
-.service-catalog-frame {width:100%;min-width:0;font-family:"Moderno ReUI Inter",Inter,sans-serif}
+.service-catalog-frame {width:100%;min-width:0;font-family:var(--moderno-font-sans)}
 .catalog-grid-panel {min-height:0;min-width:0}
 .catalog-grid-row:has([data-catalog-chapter]) {background:var(--muted)}
 .catalog-scroll-container tr:has(>td:only-child:empty) {display:none}
@@ -162,6 +164,15 @@
 .mail-signature-editor:empty:before{content:attr(data-placeholder);color:var(--muted-foreground);pointer-events:none}
 .ha-menu-icon {display:inline-block;width:16px;height:16px;flex:0 0 16px;background:currentColor;mask:var(--ha-menu-icon) center/contain no-repeat;-webkit-mask:var(--ha-menu-icon) center/contain no-repeat}
 .pw-window-controls {min-width:0}
+.pw-home-icon {display:block;flex:none;width:16px;height:16px}
+.pw-home-icon>img {display:block;width:100%;height:100%;object-fit:contain}
+@supports (mask-image:url("")) or (-webkit-mask-image:url("")) {
+ :host(.dark) .pw-home-icon {background:currentColor;mask:var(--pw-home-icon) center/contain no-repeat;-webkit-mask:var(--pw-home-icon) center/contain no-repeat}
+ :host(.dark) .pw-home-icon>img {opacity:0}
+}
+:host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false] {background-color:#f4f4f4;color:#ccc}
+:host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false]:hover {background-color:var(--moderno-hover)}
+:host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=true] {background-color:#ccc}
 .pw-tabs {flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pw-tabs::-webkit-scrollbar {display:none}
 .pw-tab .pw-close {position:absolute;inset-inline-end:.25rem;top:50%;translate:0 -50%}
@@ -305,7 +316,7 @@
 .new-project-address-search [role="option"]{display:block;width:100%;text-align:left;padding:10px 12px;font:inherit;font-size:13px;border:0;background:transparent;cursor:pointer}
 .new-project-address-search [role="option"]:hover,.new-project-address-search [aria-selected="true"]{background:var(--accent)}
 .new-project-search-status{font-size:12px;color:var(--muted-foreground)}
-.new-project-google-attribution{display:block;text-align:right;font-family:Arial,sans-serif;font-size:14px;color:#5f6368;letter-spacing:0;white-space:nowrap}
+.new-project-google-attribution{display:block;text-align:right;font-family:var(--moderno-font-sans);font-size:14px;color:#5f6368;letter-spacing:0;white-space:nowrap}
 
 [data-slot=sheet-content].project-edit-panel{top:calc(var(--project-edit-top,0px) + 1rem);bottom:auto;height:calc(var(--project-edit-height,100dvh) - 2rem)}
 @media(max-width:639px){
@@ -315,19 +326,19 @@
 /* Exact project rail reused from the main desktop navigation, without its + action. */
 .mail-project-nav{display:flex;min-height:0;flex-direction:column;gap:2px;padding:8px 10px;border-right:1px solid var(--border);background:#fff;color:#202020}
 .mail-project-nav-header{display:flex;min-height:28px;align-items:center;justify-content:space-between;padding-right:4px}
-.mail-project-nav-header h2{margin:0;padding:7px 8px 5px;color:#737373;font:500 12px/1.35 "Moderno ReUI Inter",Inter,sans-serif;letter-spacing:0}
-.mail-project-nav-link{display:flex;width:100%;height:32px;min-height:32px;align-items:center;gap:10px;padding:6px 8px;box-sizing:border-box;border:0;border-radius:7px;background:transparent;color:#202020;font:400 14px/1.3 "Moderno ReUI Inter",Inter,sans-serif;white-space:nowrap;text-align:left;cursor:pointer}
+.mail-project-nav-header h2{margin:0;padding:7px 8px 5px;color:#737373;font:500 12px/1.35 var(--moderno-font-sans);letter-spacing:0}
+.mail-project-nav-link{display:flex;width:100%;height:32px;min-height:32px;align-items:center;gap:10px;padding:6px 8px;box-sizing:border-box;border:0;border-radius:7px;background:transparent;color:#202020;font:400 14px/1.3 var(--moderno-font-sans);white-space:nowrap;text-align:left;cursor:pointer}
 .mail-project-nav-link:hover,.mail-project-nav-link.is-active{background:#ededed;color:#171717}
 .mail-project-nav-link:focus-visible{outline:2px solid #8b8b8b;outline-offset:-2px}
 .mail-project-nav-link img{width:16px;height:16px;flex:0 0 16px}
 .mail-project-nav-link strong,.mail-project-nav-link span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit}
-.mail-project-nav>h3{margin:7px 0 0;padding:4px 8px 2px;color:#737373;font:500 12px/1.35 "Moderno ReUI Inter",Inter,sans-serif}
+.mail-project-nav>h3{margin:7px 0 0;padding:4px 8px 2px;color:#737373;font:500 12px/1.35 var(--moderno-font-sans)}
 .mail-project-nav-list{display:flex;min-height:0;max-height:134px;flex:0 1 auto;flex-direction:column;gap:2px;overflow:hidden;transition:max-height 320ms cubic-bezier(.4,0,.2,1)}
 .mail-project-nav-list.is-all{max-height:calc(100dvh - 300px);flex:1 1 auto;overflow-y:auto;scrollbar-width:none}
 .mail-project-nav-list.is-all::-webkit-scrollbar{display:none}
 .mail-project-nav-search{position:relative;width:100%;margin-top:7px;box-sizing:border-box;z-index:4}
 .mail-project-nav-search>div:first-child{position:relative;width:100%}
-.mail-project-nav-search input{display:block;width:100%;height:34px;min-height:34px;margin:0;padding:7px 31px 7px 10px;box-sizing:border-box;border:1px solid #dedede;border-radius:8px;background:#fff;color:#202020;font:400 13px/1.3 "Moderno ReUI Inter",Inter,sans-serif;outline:0;box-shadow:0 1px 2px #00000005}
+.mail-project-nav-search input{display:block;width:100%;height:34px;min-height:34px;margin:0;padding:7px 31px 7px 10px;box-sizing:border-box;border:1px solid #dedede;border-radius:8px;background:#fff;color:#202020;font:400 13px/1.3 var(--moderno-font-sans);outline:0;box-shadow:0 1px 2px #00000005}
 .mail-project-nav-search input::placeholder{color:#8a8a8a}
 .mail-project-nav-search input:focus{border-color:#8b8b8b;box-shadow:0 0 0 1px #8b8b8b}
 .mail-project-nav-search>div:first-child>button{position:absolute;top:50%;right:5px;display:grid;width:24px;height:24px;place-items:center;padding:0;transform:translateY(-50%);border:0;border-radius:6px;background:transparent;color:#737373;font-size:18px;line-height:1;cursor:pointer}

@@ -97,7 +97,7 @@ try:
    assert abs(dialog.bounding_box()['width']-320)<1,dialog.bounding_box()
    title=dialog.locator('[data-slot=alert-dialog-title]')
    assert title.evaluate('(e)=>getComputedStyle(e).fontSize')=='16px'
-   assert 'Moderno ReUI Inter' in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
+   assert 'Moderno Manrope' in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
    media=dialog.locator('[data-slot=alert-dialog-media]');assert media.locator('svg').count()==1
    assert media.bounding_box()['width']==40 and media.locator('svg').bounding_box()['width']==24
    cancel.press('Tab');expect(confirm).to_be_focused()

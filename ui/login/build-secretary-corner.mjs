@@ -82,7 +82,7 @@ ${dark}
   z-index: 151;
   pointer-events: none;
   color: var(--foreground);
-  font: 400 1rem/1.5 'Geist Variable', sans-serif;
+  font: 400 var(--moderno-font-size)/1.5 var(--moderno-font-sans);
   color-scheme: light;
 }
 :host(.dark) { color-scheme: dark; }

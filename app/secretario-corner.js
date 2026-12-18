@@ -115,7 +115,7 @@ window.ModernoSecretaryCorner = (() => {
       homeEngaged=false;
     }
     if (!host && view!=='home' && !failed) {
-      asset ??= import('/reui-secretario-corner.js?v=2110');
+      asset ??= import('/reui-secretario-corner.js?v=2114');
       asset.then(async ({mountSecretaryCorner}) => {
         if (owner!==next || identity()!==next || host || failed || state.view==='home') return;
         const element=document.createElement('div');

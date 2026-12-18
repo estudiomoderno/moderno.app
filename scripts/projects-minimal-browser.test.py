@@ -62,7 +62,7 @@ try:
    expect(cards.first.locator('[data-slot=badge]').first).to_have_text('En progreso')
    expect(cards.first).to_contain_text('1/2 tareas')
    expect(cards.nth(1)).not_to_contain_text('Sin tareas')
-   assert cards.first.evaluate("e=>getComputedStyle(e).fontFamily.includes('Moderno ReUI Inter')")
+   assert cards.first.evaluate("e=>getComputedStyle(e).fontFamily.includes('Moderno Manrope')")
    assert search.evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
    assert modes.get_by_role('button',name='Visual').evaluate('e=>Math.round(e.getBoundingClientRect().height)')==32
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
