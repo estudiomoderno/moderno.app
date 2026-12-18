@@ -27,9 +27,9 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
   const track=scrollport?.firstElementChild;
   if(!scrollport||!track)return;
   const reveal=()=>{
-   if(!scrollport.clientWidth)return;
+   if(!selected||!scrollport.clientWidth)return;
    if(selected==='home'){scrollport.scrollLeft=0;return;}
-   const active=scrollport.querySelector('[aria-selected=true]');
+   const active=scrollport.querySelector('#'+CSS.escape('project-window-'+selected));
    if(!active)return;
    const bounds=scrollport.getBoundingClientRect();
    const tab=active.getBoundingClientRect();
@@ -37,10 +37,11 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
    else if(tab.left<bounds.left)scrollport.scrollLeft+=tab.left-bounds.left;
   };
   reveal();
+  const frame=requestAnimationFrame(reveal);
   const observer=new ResizeObserver(reveal);
   observer.observe(track);
   observer.observe(scrollport);
-  return ()=>observer.disconnect();
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[activeIndex,selected,tabs.length]);
  if(!tabs.length)return null;
  return <Tabs value={selected??null} onValueChange={(value,event)=>{if(typeof value==='string'&&!(value==='home'?onHome():onOpen(value)))event.cancel();}}
