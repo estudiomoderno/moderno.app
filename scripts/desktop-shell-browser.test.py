@@ -14,6 +14,10 @@ def check_geist(locator,size,weight,line_height):
  }""")
  assert style==['"Geist Variable", sans-serif',size,weight,line_height,True],style
 
+def check_light_navigation(entry, selected=False):
+ expect(entry).to_have_css('background-color','rgb(240, 245, 252)' if selected else 'rgb(255, 255, 255)')
+ expect(entry).to_have_css('color','rgb(0, 102, 255)' if selected else 'rgb(74, 74, 74)')
+
 def check_workspace_scroll(page):
  geometry=page.locator('#moderno-reui-shell [data-reui-workspace] > .main').evaluate("""main=>{
   const view=main.querySelector('#view');
@@ -107,14 +111,15 @@ try:
    assert page.url==origin+'/es/'
    check_workspace_frame(page,width)
    check_workspace_scroll(page)
-   expect(page.locator('[data-slot=sidebar-inset]')).to_have_css('background-color','rgb(248, 248, 248)')
+   expect(page.locator('[data-slot=sidebar-inset]')).to_have_css('background-color','rgb(255, 255, 255)')
    expect(page.locator('[data-reui-workspace-frame]')).to_have_css('background-color','rgb(255, 255, 255)')
    drawer=page.get_by_role('dialog',name='Navegación')
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    menu=drawer if width<768 else page.locator('#moderno-reui-shell [data-slot=sidebar][data-variant=floating]')
    active=menu.get_by_role('button',name='Secretario')
    expect(active).to_have_attribute('aria-current','page')
-   expect(active).to_have_css('background-color','rgb(238, 238, 242)')
+   check_light_navigation(active,selected=True)
+   expect(active.locator('svg').first).to_have_css('color','rgb(0, 102, 255)')
    expect(active).to_have_css('font-weight','600')
    main=menu.locator('[data-slot=sidebar-content] > [data-slot=sidebar-group]')
    label=main.locator('[data-slot=sidebar-group-label]')
@@ -140,6 +145,12 @@ try:
    assert 'Moderno.app' in first_row.inner_text()
    expect(menu.locator('[data-slot=sidebar-footer] [data-slot=separator]')).to_have_count(1)
    tasks=main.get_by_role('button',name='Tareas',exact=True)
+   check_light_navigation(tasks)
+   expect(tasks.locator('svg').first).to_have_css('color','rgb(74, 74, 74)')
+   if width==1440:
+    tasks.hover()
+    expect(tasks).to_have_css('background-color','rgb(212, 212, 212)')
+    check_light_navigation(active,selected=True)
    assert tasks.bounding_box()['height']==32
    assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='14px'
    profile=menu.locator('[data-slot=sidebar-footer]').get_by_role('button',name='Perfil')
@@ -159,8 +170,11 @@ try:
    expect(bell).to_be_visible()
    expect(bell).to_have_attribute('aria-label',re.compile(r'^Notificaciones \([1-9]\d*\)$'))
    profile.click()
-   expect(page.get_by_role('menuitem',name='Cerrar sesión')).to_be_visible()
+   logout=page.get_by_role('menuitem',name='Cerrar sesión')
+   expect(logout).to_be_visible()
    expect(page.locator('#moderno-shell-popups [role=menu]')).to_have_css('background-color','rgb(255, 255, 255)')
+   check_light_navigation(logout)
+   expect(logout.locator('svg')).to_have_css('color','rgb(74, 74, 74)')
    page.get_by_role('menuitem',name='Notificaciones',exact=True).click()
    expect(center.get_by_role('menu')).to_contain_text('Aviso ficticio')
    center.get_by_role('menuitem',name='Marcar todas como leídas').click()
@@ -275,6 +289,17 @@ try:
    expect(breadcrumb).to_have_count(0)
    expect(page.locator('#project-window-bar')).to_be_visible()
    if width<768:page.get_by_role('button',name='Abrir menú').click()
+   current_projects=menu.get_by_role('button',name='Ver todos los proyectos',exact=True)
+   expect(current_projects).to_have_attribute('aria-current','page')
+   check_light_navigation(current_projects,selected=True)
+   if width==1440:
+    menu.get_by_role('button',name='Comprimir menú lateral').click()
+    projects.press('Enter')
+    current_project_item=page.get_by_role('menuitem',name='Ver todos los proyectos',exact=True)
+    expect(current_project_item).to_have_attribute('aria-current','page')
+    check_light_navigation(current_project_item,selected=True)
+    page.keyboard.press('Escape')
+    menu.get_by_role('button',name='Desplegar menú lateral').click()
    page.get_by_role('button',name='Secretario').click()
    expect(page.locator('[data-workspace-screen=home]').get_by_role('heading',name='¿En qué puedo ayudarte?')).to_be_visible()
    # The three official blocks replace the panels on their normal routes.
@@ -288,7 +313,7 @@ try:
     const input=getComputedStyle(e),group=getComputedStyle(e.closest('[data-slot=input-group]'));
     return input.outlineStyle==='none'&&input.borderTopWidth==='0px'&&input.boxShadow==='none'&&group.boxShadow==='none';
    }""")
-   expect(chat.locator('[data-slot=input-group]').filter(has=page.locator('#ai-chat-1-composer'))).to_have_css('outline-width','2px')
+   expect(chat.locator('[data-slot=input-group]').filter(has=page.locator('#ai-chat-1-composer'))).to_have_css('outline-style','none')
    editor.fill('Mensaje ficticio de la sesión')
    editor.press('Enter')
    expect(chat.get_by_text('Mensaje ficticio de la sesión',exact=True).last).to_be_visible()
@@ -326,8 +351,9 @@ try:
    filter_field.fill('no coincide')
    assert filter_field.evaluate("e=>getComputedStyle(e).boxShadow==='none'&&getComputedStyle(e).outlineStyle==='none'")
    filter_group=board.locator('[data-slot=input-group]').filter(has=page.get_by_role('searchbox',name='Buscar tareas'))
-   expect(filter_group).to_have_css('outline-color','rgb(76, 97, 233)')
-   expect(filter_group).to_have_css('outline-offset','2px')
+   expect(filter_group).to_have_css('border-color','rgb(212, 212, 212)')
+   expect(filter_group).to_have_css('outline-style','none')
+   expect(filter_group).to_have_css('box-shadow','none')
    expect(board.get_by_text('Tarea ficticia',exact=True)).to_have_count(0)
    board.get_by_role('button',name='Filtros',exact=True).click()
    if width==1440:
@@ -355,6 +381,9 @@ try:
     logo_scope=page.locator('#moderno-reui-shell')
    expect(logo_scope.locator('img[src*="moderno_app_simbolo_blanco.svg"]:visible').first).to_be_visible()
    expect(logo_scope.locator('img[src*="moderno_app_simbolo_negro.svg"]:visible')).to_have_count(0)
+   dark_active=menu.get_by_role('button',name='Secretario',exact=True)
+   expect(dark_active).to_have_css('background-color','rgb(52, 54, 63)')
+   expect(dark_active).to_have_css('color','rgb(243, 243, 246)')
    if width==1440:
     page.evaluate("history.pushState({},'','/es/oficina?origen=prueba');window.dispatchEvent(new PopStateEvent('popstate'))")
     expect(page).to_have_url(origin+'/es/agenda?origen=prueba')
@@ -363,6 +392,16 @@ try:
     expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
     expect(page.locator('[data-office-view]')).to_have_count(0)
     check_workspace_frame(page,width)
+    page.evaluate("document.body.classList.remove('dark')")
+    profile.click()
+    profile_item=page.get_by_role('menuitem',name='Perfil',exact=True)
+    profile_item.click()
+    page.wait_for_function("SettingsUI.currentSection()==='cuenta'")
+    profile.click()
+    expect(profile_item).to_have_attribute('aria-current','page')
+    check_light_navigation(profile_item,selected=True)
+    expect(profile_item.locator('svg')).to_have_css('color','rgb(0, 102, 255)')
+    page.keyboard.press('Escape')
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    expect(header).to_have_count(0)
    assert page.evaluate("document.querySelector('.main')===originalMain && originalMain.parentElement.classList.contains('app')")

@@ -230,8 +230,8 @@ try:
    expect(screen).to_have_class('studio-login')
    assert screen.evaluate('e=>getComputedStyle(e).backgroundColor')==light
    assert screen.evaluate('e=>getComputedStyle(e).colorScheme')=='light'
-   expect(screen.locator('#lgEmail')).to_have_css('background-color','rgb(245, 244, 247)')
-   expect(screen.locator('#lg-mail')).to_have_css('background-color','rgb(76, 97, 233)')
+   expect(screen.locator('#lgEmail')).to_have_css('background-color','rgb(245, 245, 245)')
+   expect(screen.locator('#lg-mail')).to_have_css('background-color','rgb(13, 109, 255)')
    expect(screen.locator('.studio-login-symbol:visible')).to_have_attribute('src','/brand/moderno_app_simbolo_negro.svg?v=201')
    if width==1440:
     grid=screen.locator('#login-grid svg svg rect')

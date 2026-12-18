@@ -77,6 +77,7 @@ try:
                     (editorEdge===0 || Math.abs(edge-editorEdge)<2 && style.borderInlineEndWidth==='1px');
             }""")
             folders=frame.get_by_role('navigation',name='Cuadernos y páginas')
+            expect(folders.get_by_role('button',name='Notas anteriores',exact=True)).to_have_css('background-color','rgb(240, 245, 252)')
             assert folders.evaluate("""element=>{
                 const style=getComputedStyle(element);
                 return parseFloat(style.paddingBlockEnd)>0 && style.paddingBlockEnd===style.scrollPaddingBlockEnd;

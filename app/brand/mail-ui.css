@@ -223,4 +223,30 @@ body.secretary-corner-visible .mail-pagination{
     border-color:var(--moderno-line);
     box-shadow:var(--moderno-sheet-shadow);
   }
+
+  html:not(.dark) body:not(.dark,.portalmode) :is(.mail-setup-grid input,.mail-setup-grid select,.mail-inbox-search,.mail-native-select select):not(:disabled,[aria-disabled=true]) {
+    border-color:var(--moderno-field-border);
+  }
+  html:not(.dark) body:not(.dark,.portalmode) :is(.mail-setup-grid input:focus,.mail-setup-grid select:focus,.mail-inbox-search:focus-within,.mail-native-select select:focus) {
+    border-color:var(--moderno-field-focus-border);
+    outline:none;
+    box-shadow:none;
+  }
+  html:not(.dark) body:not(.dark,.portalmode) #view .mail-search-combobox .mail-search-field input[type="search"] {
+    border-color:var(--moderno-field-border)!important;
+  }
+  html:not(.dark) body:not(.dark,.portalmode) #view .mail-search-combobox .mail-search-field input[type="search"]:focus {
+    border-color:var(--moderno-field-focus-border)!important;
+    outline:none!important;
+  }
+  html:not(.dark) body:not(.dark,.portalmode) .mail-composer-fields>:is(div,label) {
+    background-color:var(--moderno-field);
+  }
+  html:not(.dark) body:not(.dark,.portalmode) .mail-composer-fields>:is(div,label):focus-within {
+    border-bottom-color:var(--moderno-field-focus-border);
+  }
+  html:not(.dark) body:not(.dark,.portalmode) :is(.mail-folder-button.is-active,.mail-message-row.is-selected) {
+    background:var(--moderno-selection);
+    color:var(--moderno-selection-text);
+  }
 }

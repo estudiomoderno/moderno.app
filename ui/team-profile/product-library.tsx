@@ -44,7 +44,7 @@ function LibraryFilters({ container, filters, categories, suppliers, currency, o
   const count = Object.values(filters).filter(Boolean).length
   const badRange = draft.min !== "" && draft.max !== "" && Number(draft.min) > Number(draft.max)
   return <Popover open={open} onOpenChange={next => { if (next) setDraft(filters); setOpen(next) }}>
-    <PopoverTrigger render={<Button type="button" variant="outline" aria-label="Filtrar productos" />}>
+    <PopoverTrigger render={<Button type="button" variant="outline" aria-label="Filtrar productos" data-filtered={count > 0 || undefined} />}>
       <SlidersHorizontalIcon aria-hidden="true" /> Filtros {count > 0 && <Badge variant="secondary">{count}</Badge>}
     </PopoverTrigger>
     <PopoverContent container={container} align="start" className="w-72 max-w-[calc(100vw-2rem)]">
@@ -97,7 +97,7 @@ function Categories({ categories, filters, canManage, container, onFilter, onCat
           aria-label={`Mover categoría ${category.name}`} onPointerDown={onCategoryDrag} onKeyDown={event => moveWithKey(event, category.name)}>
           <GripVerticalIcon aria-hidden="true" />
         </Button>}
-        <Button type="button" variant={filters.cat === category.name ? "secondary" : "ghost"}
+        <Button type="button" variant={filters.cat === category.name ? "secondary" : "ghost"} aria-pressed={filters.cat === category.name}
           className="min-w-0 flex-1 justify-start" onClick={() => onFilter({ ...filters, cat: filters.cat === category.name ? "" : category.name })}>
           <span className="bg-muted relative grid size-6 shrink-0 place-items-center overflow-hidden rounded-sm">
             {category.image ? <ProductImage key={category.image} source={category.image} loadImage={loadImage} /> : <FolderIcon className="size-4" aria-hidden="true" />}

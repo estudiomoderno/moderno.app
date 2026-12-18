@@ -33,8 +33,6 @@ const bundle=await build({metafile:true,entryPoints:{index:path.join(dir,'index.
   define:{'process.env.NODE_ENV':'"production"'}});
 const css=spawnSync(process.execPath,[path.join(parent,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',path.join(dir,'style.css'),'-o',path.join(output,'style.css'),'--minify'],{cwd:parent,encoding:'utf8'});
 if(css.status!==0)throw Error(css.stderr||css.stdout);
-const cssFile=path.join(output,'style.css');
-await writeFile(cssFile,(await readFile(cssFile,'utf8')).replaceAll(':host(.dark)',':root.dark').replaceAll(':host',':root'));
 const packages=new Set(Object.keys(bundle.metafile.inputs).flatMap(name=>
   name.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] || []));
 const sharedLicenses=await readFile(path.join(repo,'app/brand/reui/THIRD-PARTY-LICENSES.txt'),'utf8');

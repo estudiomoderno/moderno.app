@@ -39,7 +39,7 @@ try:
    dialog=page.locator('#modalBox.task-phase-dialog');expect(dialog).to_be_visible();expect(dialog.get_by_label('Nombre',exact=True)).to_have_value('Obra')
    save=dialog.get_by_role('button',name='Guardar',exact=True)
    page.mouse.move(0,0)
-   expect(save).to_have_css('background-color','rgb(76, 97, 233)')
+   expect(save).to_have_css('background-color','rgb(13, 109, 255)')
    expect(save).to_have_css('border-radius','8px')
    expect(dialog.get_by_label('Nombre',exact=True)).to_have_css('border-radius','8px')
    assert dialog.bounding_box()['width']<=width

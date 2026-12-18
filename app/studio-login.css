@@ -92,6 +92,38 @@
     outline: 2px solid var(--moderno-action);
     outline-offset: 2px;
   }
+
+  html body #loginScreen :is([data-slot="input"], [data-slot="textarea"], [data-slot="combobox-input"], [data-slot="input-group"]:not([class~="border-0"])):not([aria-invalid="true"], [data-invalid], :has([aria-invalid="true"], [data-invalid])):where(:not(:is(html, body).dark *), #loginScreen *) {
+    border-color: var(--moderno-field-border);
+  }
+
+  html body #loginScreen :is(input[data-slot="input"], textarea[data-slot="textarea"], input[data-slot="combobox-input"]):not([data-slot="input-group-control"]):focus:where(:not(:is(html, body).dark *), #loginScreen *), html body #loginScreen [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):where(:not(:is(html, body).dark *), #loginScreen *) {
+    outline: none;
+    box-shadow: none !important;
+  }
+
+  html body #loginScreen :is([data-slot="input"], [data-slot="textarea"], [data-slot="combobox-input"]):not([aria-invalid="true"], [data-invalid]):focus:where(:not(:is(html, body).dark *), #loginScreen *), html body #loginScreen [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):not([data-invalid], :has([aria-invalid="true"], [data-invalid])):where(:not(:is(html, body).dark *), #loginScreen *) {
+    /* The generated Base Nova Input Group focus utility has higher specificity. */
+    border-color: var(--moderno-field-focus-border) !important;
+  }
+
+  html body #loginScreen :is([data-slot="select-trigger"], [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]):where(:not(:is(html, body).dark *), #loginScreen *) {
+    background-color: var(--moderno-field);
+    color: var(--moderno-text);
+  }
+
+  html body #loginScreen :is([data-slot="select-trigger"], [data-slot="combobox-trigger"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover:where(:not(:is(html, body).dark *), #loginScreen *) {
+    background-color: var(--moderno-hover);
+  }
+
+  html body #loginScreen [data-slot="tabs-trigger"]:is([data-active], [data-selected], [data-state="active"], [aria-selected="true"]):where(:not(:is(html, body).dark *)), html body #loginScreen [data-slot="button"]:is([aria-pressed="true"], [data-filtered]):not(:disabled, [data-disabled], [aria-disabled="true"]):where(:not(:is(html, body).dark *)) {
+    background-color: var(--moderno-selection);
+    color: var(--moderno-selection-text);
+  }
+
+  html body #loginScreen :is([data-slot="tabs-trigger"], [data-slot="button"]:is([aria-pressed="true"], [data-filtered])):where(:not(:is(html, body).dark *)) svg {
+    color: inherit;
+  }
 }
 /* Only boundary, branding and compatibility rules; component styling is generated from ReUI. */
 @font-face{font-family:'Geist Variable';font-style:normal;font-weight:100 900;font-display:swap;src:url('/brand/reui/geist-latin-wght-normal.woff2') format('woff2')}

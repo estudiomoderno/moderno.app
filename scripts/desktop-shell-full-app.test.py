@@ -62,9 +62,9 @@ def check_palette(page):
    projects:[...document.querySelectorAll('.projects-identity,#view:has(.projects-identity)')].map(e=>getComputedStyle(e).backgroundImage)};
  }""")
  assert styles['canvas']=='rgb(255, 255, 255)',styles
- assert styles['exterior']=='rgb(248, 248, 248)',styles
+ assert styles['exterior']=='rgb(255, 255, 255)',styles
  assert styles['grid']=='none' and all(v=='none' for v in styles['projects']),styles
- assert styles['surface']=='#fff' and styles['control']=='#f5f4f7',styles
+ assert styles['surface']=='#fff' and styles['control']=='#f5f5f5',styles
 def check_trial_storage_cleanup(page):
  page.evaluate("""async () => {
   for (const storage of [localStorage, sessionStorage]) {

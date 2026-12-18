@@ -37,6 +37,7 @@
 }
 @layer base { * { @apply border-border outline-ring/50; } }
 :host {
+  --finance-chart-collected: #216644;
   display: block;
   width: 100%;
   min-width: 0;
@@ -45,7 +46,16 @@
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
 }
+:host(.dark) { --finance-chart-collected: #94dfb5; }
 .style-nova { font: inherit; color: inherit; }
+:host(:not(.dark)) [data-finance-kpi-amount] { color: var(--moderno-text); }
+:host(:not(.dark)) :is([data-finance-period-trigger], [data-finance-forecast-period], [data-finance-forecast-month]) {
+  background-color: var(--moderno-field);
+  color: var(--moderno-text);
+}
+:host(:not(.dark)) :is([data-finance-period-trigger], [data-finance-forecast-period], [data-finance-forecast-month]):hover {
+  background-color: var(--moderno-hover);
+}
 
 .finance-chart-surface { aspect-ratio: auto; min-width: 0; }
 .finance-chart-surface .recharts-wrapper:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }

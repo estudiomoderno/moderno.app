@@ -211,6 +211,17 @@
 .finance-status-trigger[data-finance-status-tone=partial] {background-color:var(--moderno-warning);color:var(--moderno-warning-text)}
 .finance-status-trigger[data-finance-status-tone=overdue] {background-color:var(--moderno-danger);color:var(--moderno-danger-text)}
 .finance-status-trigger[data-finance-status-tone=pending] {background-color:var(--moderno-field);color:var(--moderno-muted)}
+:host(:not(.dark)) [data-finance-status-ordinary] {background-color:var(--moderno-field);color:var(--moderno-text)}
+:host(:not(.dark)) .finance-status-trigger[data-finance-status-ordinary]:hover {background-color:var(--moderno-hover)}
+:host(:not(.dark)) .finance-status-dot-ordinary {background-color:var(--moderno-text)}
+:host(:not(.dark)) :is(.invoice-tile-amount,[data-finance-invoice-tile-label])[data-tone] {color:var(--moderno-text)}
+:host(:not(.dark)) [data-finance-overdue-note] {color:var(--moderno-danger-text)}
+:host(:not(.dark)) [data-agenda-contact-type] {background-color:var(--moderno-field);border-color:transparent;color:var(--moderno-text)}
+.agenda-table-viewport tbody tr[data-state=selected]>td[data-pinned] {background-color:color-mix(in oklab,var(--muted) 50%,var(--data-grid-surface))}
+:host(:not(.dark)) :is(.agenda-table-viewport tbody tr[data-state=selected]>td[data-pinned], [data-agenda-selection-bar]) {
+ background-color:var(--moderno-selection);
+ color:var(--moderno-selection-text);
+}
 @container (max-width: 54rem) {
  .finance-navbar-row {flex-wrap:wrap;row-gap:8px}
  .finance-navbar-row>[data-slot=tabs] {width:100%}

@@ -143,6 +143,14 @@ try:
             subject = page.get_by_text('Asunto que debe verse', exact=True)
             expect(subject).to_be_visible()
             assert subject.bounding_box()['width'] > 50
+            if not dark:
+                search = page.get_by_role('searchbox', name='Buscar correo')
+                expect(search).to_have_css('background-color', 'rgb(245, 245, 245)')
+                expect(search).to_have_css('border-color', 'rgba(0, 0, 0, 0)')
+                search.click()
+                expect(search).to_have_css('background-color', 'rgb(245, 245, 245)')
+                expect(search).to_have_css('border-color', 'rgb(212, 212, 212)')
+                expect(search).to_have_css('outline-style', 'none')
             requested = len(calls)
             page.evaluate("""() => {
               _accessRole='colaborador';state.myRole='colaborador';window.mailFixtureRole='colaborador';

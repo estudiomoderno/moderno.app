@@ -75,6 +75,9 @@
     letter-spacing: 0;
     text-transform: none;
   }
+  html body:not(.dark,.portalmode) .main .finance-period select:hover:not(:disabled) {
+    background: var(--moderno-hover) !important;
+  }
 
   .finance-overview { padding-block-start: 0; }
   .finance-summary-charts { min-width: 0; }
@@ -87,6 +90,7 @@
   .finance-subnav { display: flex; gap: 4px; width: fit-content; margin: 0 0 18px; padding: 3px; border: 1px solid var(--ui-line); border-radius: 11px; background: var(--app-surface); }
   .finance-subnav button { min-height: 32px; padding: 6px 13px; border-radius: 8px; color: var(--ink-soft); font-size: 11.5px; font-weight: 600; }
   .finance-subnav button:is(:hover,.is-active) { background: var(--moderno-hover); color: var(--ink); }
+  body:not(.dark,.portalmode) .finance-subnav button.is-active { background: var(--moderno-selection); color: var(--moderno-selection-text); }
 
   body.finance-navigation .finance-inline-create { display: none !important; }
 
@@ -153,6 +157,7 @@
   .finance-grid-status.is-paid { background: var(--moderno-success); color: var(--moderno-success-text); }
   .finance-grid-status.is-partial { background: var(--moderno-warning); color: var(--moderno-warning-text); }
   .finance-grid-status.is-overdue { background: var(--moderno-danger); color: var(--moderno-danger-text); }
+  body:not(.dark,.portalmode) .finance-grid-status:not(.is-overdue) { background: var(--moderno-field); color: var(--moderno-text); }
   .finance-project-button { display: inline-flex; max-width: 100%; min-height: 30px; align-items: center; gap: 7px; padding: 5px 9px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--app-surface); color: var(--ink); font-size: 10.5px; font-weight: 550; }
   .finance-project-button:hover { background: var(--app-control); }
   .finance-project-button img { width: 15px; height: 15px; flex: none; opacity: .72; }

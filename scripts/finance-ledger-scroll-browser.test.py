@@ -175,11 +175,17 @@ try:
                     if width == 1440:
                         colored_amounts = [tile.locator("[data-finance-invoice-tile-amount]") for tile in tiles]
                         colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
-                        assert len(set(colors)) == 3, colors
+                        assert set(colors) == {"rgb(74, 74, 74)"}, colors
+                        paid_status = records.get_by_text("Cobrada", exact=True).first
+                        overdue_status = records.get_by_text("Vencida", exact=True).first
+                        expect(paid_status).to_have_css("color", "rgb(74, 74, 74)")
+                        expect(paid_status).to_have_css("background-color", "rgb(245, 245, 245)")
+                        assert overdue_status.evaluate("node=>getComputedStyle(node).color") != colors[0]
                         page.evaluate("document.body.classList.add('dark')")
                         expect(host).to_have_class(re.compile(r"\bdark\b"))
                         dark_colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
                         assert dark_colors != colors and len(set(dark_colors)) == 3, dark_colors
+                        expect(paid_status).to_have_css("color", dark_colors[2])
                         page.evaluate("document.body.classList.remove('dark')")
                         assert records.locator("td:first-child > div > div:first-child").all_text_contents()[:9] == [
                             "FC-105", "FC-104", "FC-103", "FC-102", "FC-101", "FC-100", "FC-0100", "FA-100", "FC-99",

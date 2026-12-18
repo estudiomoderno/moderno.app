@@ -151,6 +151,9 @@ try:
             search('')
             create_folder('Carpeta de control')
             item('Carpeta de control').first.click()
+            if width==1440:
+                selected_folder=frame.locator('[data-project-drive-folders] [data-slot=tree-item][data-selected=true] > [data-slot=tree-item-label]')
+                expect(selected_folder).to_have_css('background-color','rgb(240, 245, 252)')
             create_folder('Subcarpeta de obra')
             search('Subcarpeta de obra')
             item('Subcarpeta de obra').first.click()

@@ -16,6 +16,23 @@
  #moderno-shell-popups [data-slot=dropdown-menu-item][aria-current=page] {
   background-color:var(--moderno-hover)!important;color:var(--moderno-text);font-weight:600
  }
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) {
+  background-color:var(--moderno-surface);color:var(--moderno-text)
+ }
+ /* The floating Sidebar's original hover utility forces a transparent fill. */
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]):is(:hover,[data-highlighted]):not(:disabled,[aria-disabled=true],[data-disabled]) {
+  background-color:var(--moderno-hover)!important
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  :is([data-sidebar=menu-button][data-active]:not([data-active=false]),[data-sidebar=menu-sub-button][data-active]:not([data-active=false]),:where(#moderno-shell-popups) [data-slot=dropdown-menu-item][aria-current=page]) {
+  background-color:var(--moderno-selection)!important;color:var(--moderno-selection-text)
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) > svg {
+  color:inherit
+ }
  :is(#moderno-reui-shell,#moderno-shell-popups) [data-slot=sidebar-group-label] {color:var(--moderno-muted)}
  :is(#moderno-reui-shell,#moderno-shell-popups) button[aria-label="Buscar proyecto"]:not(:hover) {
   background-color:var(--moderno-field)

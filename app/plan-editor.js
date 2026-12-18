@@ -98,7 +98,25 @@ var ModernoPlanEditor=(()=>{
    'Exportar PDF':'<path d="M12 3v12 m-5-5 5 5 5-5 M4 16v5h16v-5"/>'
   };
   const iconFiles={'Color':'Selector de Color.svg','Lápiz':'Dibujar.svg','Flecha':'Flecha.svg','Desplazar':'Desplazar.svg','Selector':'Selector.svg','Texto':'Texto.svg','Comentario':'Comentar.svg','Etiqueta de producto':'Etiqueta.svg','Borrador':'Borrar.svg','Girar 90°':'Girar.svg','Alejar':'zoom-out.svg','Acercar':'zoom-in.svg','Exportar PDF':'Descargar.svg'};
-  function button(label,fn,parent=toolbar){const b=window.document.createElement('button'),asset=iconFiles[label];b.type='button';b.setAttribute('aria-label',label);b.title=label;b.className='plan-icon-button';b.innerHTML=asset?'<img src="/brand/icons/plan-viewer/'+asset+'?v=203" alt="" aria-hidden="true">':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[label]||'')+'</svg>';listen(b,'click',async()=>{try{if(pointer!==null||touches.size||photoBusy)throw Error('Termina el trazo antes de cambiar de herramienta');await fn();}catch(e){report(e);}});parent.append(b);return b;}
+  function button(label,fn,parent=toolbar){
+   const control=window.document.createElement('button'),asset=iconFiles[label];
+   control.type='button';control.setAttribute('aria-label',label);control.title=label;control.className='plan-icon-button';
+   if(asset){
+    const url='/brand/icons/plan-viewer/'+asset+'?v=203';
+    control.innerHTML='<img class="plan-icon-image" src="'+url+'" alt="" aria-hidden="true">';
+    control.style.setProperty('--plan-button-icon','url("'+url+'")');
+   }else{
+    control.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[label]||'')+'</svg>';
+   }
+   listen(control,'click',async()=>{
+    try{
+     if(pointer!==null||touches.size||photoBusy)throw Error('Termina el trazo antes de cambiar de herramienta');
+     await fn();
+    }catch(error){report(error);}
+   });
+   parent.append(control);
+   return control;
+  }
   function chooseTool(key){tool=tool===key?null:key;draft=null;pendingTextPoint=null;pendingCommentPoint=null;pendingTagPoint=null;text.hidden=true;redraw();}
   const toolButtons={};(readOnly?['pan','selector']:['pan','selector','arrow','text']).forEach(key=>toolButtons[key]=button(labels[key],()=>chooseTool(key),toolbar));
   if(!readOnly){for(const key of ['note','tag'])toolButtons[key]=button(labels[key],()=>chooseTool(key),commentTools);}

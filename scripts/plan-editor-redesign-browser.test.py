@@ -1,5 +1,6 @@
 """Offline smoke test for the compact plan editor. Uses fictitious raster data only."""
 import pathlib
+from urllib.parse import unquote, urlsplit
 from playwright.sync_api import sync_playwright
 
 repo = pathlib.Path(__file__).resolve().parents[1]
@@ -11,8 +12,17 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 1280, 'height': 840})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.route('**/*',lambda route:route.fulfill(body='<main id="editor" style="height:760px"></main>',content_type='text/html'))
+    def request(route):
+        path=unquote(urlsplit(route.request.url).path)
+        if path=='/':
+            route.fulfill(body='<main id="editor" style="height:760px"></main>',content_type='text/html')
+        elif path.startswith('/brand/icons/plan-viewer/') and '/..' not in path:
+            route.fulfill(path=repo/'app'/path.lstrip('/'))
+        else:
+            route.abort()
+    page.route('**/*',request)
     page.goto('https://planos-prueba.invalid/')
+    page.add_style_tag(path=str(repo/'app/brand/moderno-palette.css'))
     page.add_style_tag(path=str(repo/'app/plan-editor.css'))
     for name in ['plan-annotations.js', 'plan-editor.js']:
         page.add_script_tag(path=str(repo/'app'/name))
@@ -29,6 +39,25 @@ with sync_playwright() as p:
     for removed in ['Lápiz','Resaltador','Rectángulo','Círculo','Nota','Páginas','Panel de comentarios','Añadir foto','Hacer foto']:
         assert page.get_by_role('button',name=removed,exact=True).count()==0, removed
     assert page.get_by_role('button',name='Color',exact=True).count()==1
+    pan=page.get_by_role('button',name='Desplazar',exact=True)
+    pan.locator('img').evaluate("img=>img.decode()")
+    def pan_style():
+        return pan.evaluate("""button=>{
+          const icon=button.querySelector('img'),base=getComputedStyle(button),mask=getComputedStyle(button,'::before');
+          return [base.backgroundColor,base.color,mask.backgroundColor,mask.maskImage,mask.width,getComputedStyle(icon).opacity];
+        }""")
+    page.mouse.move(0,0)
+    inactive=pan_style()
+    assert inactive[:3]==['rgb(255, 255, 255)','rgb(74, 74, 74)','rgb(74, 74, 74)']
+    assert 'Desplazar.svg?v=203' in inactive[3] and inactive[4:]==['18px','0']
+    pan.click();page.mouse.move(0,0)
+    active=pan_style()
+    assert active[:3]==['rgb(240, 245, 252)','rgb(0, 102, 255)','rgb(0, 102, 255)'] and active[3:]==inactive[3:]
+    page.evaluate("document.body.classList.add('dark')")
+    dark=pan_style()
+    assert dark[:2]==['rgb(48, 54, 84)','rgb(203, 210, 255)'] and dark[3]=='none' and dark[5]=='1'
+    page.evaluate("document.body.classList.remove('dark')")
+    pan.click()
     canvas=page.get_by_label('Lienzo de anotación')
     cursor_icons={'Desplazar':'sizeall-20.png','Selector':'crosshair-20.png','Flecha':'person-20.png','Texto':'ibeam-20.png','Comentario':'hand-20.png','Etiqueta de producto':'person-20.png','Borrador':'nwpen-20.png'}
     for label,asset in cursor_icons.items():
@@ -55,6 +84,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Texto',exact=True).click();click_at(.25,.25)
     inline=page.get_by_label('Texto en el plano',exact=True);assert inline.is_visible();inline.fill('Texto directo seguro');inline.press('Enter');page.wait_for_function('model.items.length===1')
     assert page.evaluate("model.items[0].type==='text'&&model.items[0].text==='Texto directo seguro'")
+    assert page.evaluate("model.items[0].color.startsWith('#3b82f6') && Math.abs(parseInt(model.items[0].color.slice(7),16)/255-.5)<1/255")
     page.get_by_role('button',name='Comentario',exact=True).click();click_at(.45,.4)
     assert page.locator('.plan-info-panel').get_attribute('aria-hidden')=='true' and page.get_by_label('Nuevo comentario',exact=True).is_visible()
     page.get_by_role('textbox',name='Comentario',exact=True).fill('Revisar esta cota');page.get_by_role('button',name='Comentar',exact=True).click()
@@ -74,4 +104,4 @@ with sync_playwright() as p:
     assert page.evaluate("()=>{window.exitPromise=editor.discard();return document.querySelector('.plan-viewer-bar')?.classList.contains('is-leaving')}")
     assert page.locator('body').evaluate("el=>!el.classList.contains('plan-editor-active')")
     page.evaluate('exitPromise');browser.close()
-print('PASS: dock animado, color con opacidad, texto, comentario y etiqueta vinculada')
+print('PASS: dock animado, iconos en claro y oscuro, color con opacidad, texto, comentario y etiqueta vinculada')

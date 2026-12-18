@@ -111,3 +111,71 @@ html body.dark #modalBox :is(.agenda-cascader-option,.agenda-cascader-new,.agend
 html body.dark #modalBox .agenda-cascader-option.on{background:var(--app-control,var(--card));color:var(--ink)}
 html body.dark:not(.portalmode) #modalBox .agenda-contact-editor .phone-control.phone-control-lg,
 html body.dark:not(.portalmode) #modalBox .agenda-contact-editor .phone-control.phone-control-lg>#clPhone{background:var(--app-surface,var(--card))!important;color:var(--ink)}
+
+@media screen {
+ html:not(.dark) body.desktop-shell:not(.dark,.portalmode) #view>.contact-toolbar .contact-category-tabs>button:is(.on,[aria-pressed=true]) {
+  border-color:var(--moderno-line)!important;
+  background:var(--moderno-selection)!important;
+  color:var(--moderno-selection-text)!important;
+ }
+ html:not(.dark) body.desktop-shell:not(.dark,.portalmode) #view>.contact-toolbar .contact-category-tabs>button:hover:not(.on,[aria-pressed=true]) {
+  background:var(--moderno-hover);
+  color:var(--moderno-text);
+ }
+ html:not(.dark) body.desktop-shell:not(.dark,.portalmode) .main #view .agenda-search-group :is(.agenda-search-label,#agQBox) {
+  background:var(--moderno-field)!important;
+  border-color:var(--moderno-field-border)!important;
+  color:var(--moderno-text);
+  box-shadow:none!important;
+ }
+ html:not(.dark) body.desktop-shell:not(.dark,.portalmode) .main #view .agenda-search-group:focus-within :is(.agenda-search-label,#agQBox) {
+  border-color:var(--moderno-field-focus-border)!important;
+  box-shadow:none!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(.contact-settings-menu,.agenda-cascader-content,.agenda-address-results) {
+  background:var(--moderno-surface);
+  border-color:var(--moderno-line);
+  box-shadow:var(--moderno-menu-shadow);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(.contact-settings-menu>button,.agenda-cascader-option,.agenda-cascader-new,.agenda-address-results>button,.agenda-contact-badge,.agenda-contact-trade) {
+  color:var(--moderno-text);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(.contact-settings-menu>button,.agenda-cascader-option,.agenda-cascader-new,.agenda-address-results>button):hover {
+  background:var(--moderno-hover);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) .agenda-cascader-option.on {
+  background:var(--moderno-selection);
+  color:var(--moderno-selection-text);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(.agenda-contact-badge,.agenda-contact-trade) {
+  background:var(--moderno-field);
+  border-color:var(--moderno-field-border);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox :is(.agenda-cascader>summary,.agenda-contact-id-control>#clPre) {
+  background:var(--moderno-field);
+  border-color:var(--moderno-field-border);
+  color:var(--moderno-text);
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox :is(.agenda-cascader>summary:focus,.agenda-cascader[open]>summary,.agenda-contact-id-control:focus-within>#clPre) {
+  border-color:var(--moderno-field-focus-border);
+  outline:none;
+  box-shadow:none;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox .agenda-contact-editor :is(input:not([type=hidden],[type=file],[type=checkbox]),select):not(.phone-control *,:disabled,[aria-disabled=true],[aria-invalid=true],:user-invalid) {
+  border-color:var(--classic-field-border,var(--moderno-field-border))!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox .agenda-contact-editor :is(input,select):is([aria-invalid=true],:user-invalid):not(.phone-control *) {
+  border-color:var(--moderno-danger-text)!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox .agenda-contact-editor .phone-control.phone-control-lg {
+  background:var(--moderno-field)!important;
+  border-color:var(--moderno-field-border)!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox .agenda-contact-editor .phone-control.phone-control-lg:focus-within {
+  border-color:var(--moderno-field-focus-border)!important;
+  box-shadow:none!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) #modalBox .agenda-contact-editor .phone-control.phone-control-lg>#clPhone {
+  background:transparent!important;
+ }
+}

@@ -183,7 +183,7 @@ window.ModernoOnboarding = (() => {
   }
 
   function loadView() {
-    module ??= import('/reui-onboarding.js?v=2110').catch(error => { module = null; throw error; });
+    module ??= import('/reui-onboarding.js?v=2111').catch(error => { module = null; throw error; });
     return module;
   }
 

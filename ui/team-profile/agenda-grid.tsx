@@ -38,7 +38,6 @@ const pinnedSurface=[
   "[--data-grid-surface:var(--frame-panel-bg)] [&_th[data-pinned]]:bg-(--data-grid-surface) [&_[data-pinned]]:bg-clip-border!",
   "[&_tbody>tr[data-row-pinned]>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_30%,var(--data-grid-surface))]",
   "[&_tbody>tr[data-row-pinned]:hover>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--data-grid-surface))]",
-  "[&_tbody>tr[data-state=selected]>td[data-pinned]]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--data-grid-surface))]!",
 ].join(" ")
 const CONTROL_CELL="px-0! [&_[data-slot=checkbox]]:mx-auto"
 const PIN_SLOT="flex shrink-0 opacity-0 transition-opacity group-hover/row:opacity-100 group-data-[row-pinned]/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100"
