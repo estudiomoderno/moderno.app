@@ -28,7 +28,9 @@ def check_local_font(page, tab):
  }""")
 
 def check_tab_alignment(bar):
- geometry=bar.evaluate("""bar=>{
+ geometry=bar.evaluate("""async bar=>{
+  await document.fonts.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const header=bar.closest('header'), bounds=header.getBoundingClientRect();
   const separator=header.querySelector('.pw-bar-separator');
   const bottom=separator?.getBoundingClientRect().top??bounds.bottom;
@@ -40,19 +42,26 @@ def check_tab_alignment(bar):
    const bounds=element.getBoundingClientRect();
    return bounds.top+bounds.height/2;
   };
-  const items=tabs.flatMap(tab=>[tab,tab.querySelector('.truncate'),tab.querySelector('[aria-hidden]'),
-    tab.nextElementSibling,tab.nextElementSibling.querySelector('svg')]);
-  const aligned=[home.querySelector('.pw-home-icon'),add,add.querySelector('svg'),...items]
-    .every(element=>element&&Math.abs(middle(element)-center)<=.5);
-  const scrollport=root.querySelector('.pw-tabs').getBoundingClientRect();
+  const items=[['home-icon',home.querySelector('.pw-home-icon')],['add',add],['add-icon',add.querySelector('svg')],
+    ...tabs.flatMap(tab=>{
+     const close=tab.nextElementSibling;
+     return [['tab',tab],['title',tab.querySelector('.truncate')],['indicator',tab.querySelector('[aria-hidden]')],
+       ['close',close],['close-icon',close?.querySelector('svg')]]
+        .map(([name,node])=>[`${tab.dataset.project}-${name}`,node]);
+    })];
+  const alignment=Object.fromEntries(items.map(([name,node])=>[name,node?middle(node)-center:null]));
+  const viewport=root.querySelector('.pw-tabs');
+  const scrollport=viewport.getBoundingClientRect();
   const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.getBoundingClientRect();
   return {header:bounds.height, home:[rect.width,rect.height], add:add.getBoundingClientRect().height,
-    tabHeights:tabs.map(tab=>tab.getBoundingClientRect().height), aligned,
+    tabHeights:tabs.map(tab=>tab.getBoundingClientRect().height), alignment,
     margins:[rect.top-bounds.top,bottom-rect.bottom],
+    scroll:{viewport:[scrollport.left,scrollport.right],selected:active?[active.left,active.right]:null,left:viewport.scrollLeft},
     selectedVisible:!active||(active.left>=scrollport.left-.5&&active.right<=scrollport.right+.5)};
  }""")
  assert geometry['header']==48 and geometry['home']==[32,32] and geometry['add']==32,geometry
- assert all(height==32 for height in geometry['tabHeights']) and geometry['aligned'],geometry
+ assert all(height==32 for height in geometry['tabHeights']),geometry
+ assert all(offset is not None and abs(offset)<=.5 for offset in geometry['alignment'].values()),geometry
  assert min(geometry['margins'])>0 and abs(geometry['margins'][0]-geometry['margins'][1])<=.5,geometry
  assert geometry['selectedVisible'],geometry
 
@@ -73,8 +82,8 @@ def check_project_tabs(page,bar):
  for dark in (False,True):
   page.evaluate("dark=>document.body.classList.toggle('dark',dark)",dark)
   page.wait_for_function("dark=>document.querySelector('.pw-window-host').classList.contains('dark')===dark",arg=dark)
-  check_tab_alignment(bar)
   check_local_font(page,second)
+  check_tab_alignment(bar)
   for tab,tone in [(first,'rgb(242, 198, 167)'),(second,'rgb(183, 210, 189)')]:
    indicator=tab.locator('span[aria-hidden=true]')
    expect(indicator).to_have_css('background-color',tone)
