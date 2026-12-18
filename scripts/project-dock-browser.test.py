@@ -37,7 +37,7 @@ tool_groups = [
 ]
 tool_assets = {
     'Planos': 'planos', 'Obra': 'obra', 'Diario de obra': 'diario', 'Tareas': 'tareas',
-    'Compras': 'listas', 'Notas': 'notas', 'Conversaciones': 'conversaciones', 'Documentos': 'archivos',
+    'Compras': 'listas', 'Finanzas': 'fin', 'Notas': 'notas', 'Conversaciones': 'conversaciones', 'Documentos': 'archivos',
 }
 records = """()=>{
     ESTUDIO_ID='fixture-sidebar-project';
@@ -91,28 +91,67 @@ def tool(page, name):
     return dock(page).get_by_role('tab', name=name, exact=True)
 
 
-def check_icon(page, name):
-    tab = tool(page, name)
-    asset = tool_assets.get(name)
-    if asset:
-        icon = tab.locator('img')
-        expect(icon).to_have_attribute('src', f'/brand/project-tool-icons/{asset}.svg')
-        expect(icon).to_have_attribute('alt', '')
-        assert icon.evaluate("""async image=>{
-            await image.decode();
-            const style=getComputedStyle(image);
-            return image.naturalWidth>0 && image.naturalHeight>0 && style.objectFit==='contain'
-                && style.filter==='none' && style.maskImage==='none' && style.opacity==='1';
-        }"""), name
-    else:
-        icon = tab.locator('svg.lucide-wallet')
-        expect(tab.locator('img')).to_have_count(0)
+def dock_frame(page):
+    return page.locator('.studio-project-tools').locator('.workbench-dock')
+
+
+def share_button(page):
+    return dock_frame(page).get_by_role('button', name='Compartir', exact=True)
+
+
+def check_svg(button, asset, selected):
+    variant = 'activo' if selected else 'inactivo'
+    path = f'/brand/project-tool-icons/{asset}-{variant}.svg'
+    icon = button.locator('.workbench-icon')
+    image = icon.locator('img')
+    expect(image).to_have_attribute('src', path)
+    expect(image).to_have_attribute('alt', '')
     expect(icon).to_be_visible()
+    styles = icon.evaluate("""async (wrapper, selected)=>{
+        const image=wrapper.querySelector('img');
+        await image.decode();
+        const imageStyle=getComputedStyle(image), wrapperStyle=getComputedStyle(wrapper);
+        const darkInactive=document.body.classList.contains('dark') && !selected;
+        const source=new URL(image.src).pathname;
+        return {
+            loaded:image.naturalWidth>0 && image.naturalHeight>0,
+            imageSize:image.getBoundingClientRect().width===19 && image.getBoundingClientRect().height===19,
+            containment:imageStyle.objectFit==='contain',
+            filters:imageStyle.filter==='none' && wrapperStyle.filter==='none',
+            presentation:darkInactive
+              ? imageStyle.opacity==='0' && wrapperStyle.maskImage.includes(source)
+                && wrapperStyle.backgroundColor===getComputedStyle(wrapper.closest('button')).color
+              : imageStyle.opacity==='1' && imageStyle.visibility==='visible' && wrapperStyle.maskImage==='none',
+            imageMask:imageStyle.maskImage==='none',
+        };
+    }""", selected)
+    assert all(styles.values()), (path, styles)
     bounds = icon.bounding_box()
-    button_bounds = tab.bounding_box()
-    assert bounds['width'] == bounds['height'] == 19, (name, bounds)
+    button_bounds = button.bounding_box()
+    assert bounds['width'] == bounds['height'] == 19, (path, bounds)
     for axis, size in [('x', 'width'), ('y', 'height')]:
-        assert abs(bounds[axis] + bounds[size] / 2 - button_bounds[axis] - button_bounds[size] / 2) < .5, name
+        assert abs(bounds[axis] + bounds[size] / 2 - button_bounds[axis] - button_bounds[size] / 2) < .5, path
+
+
+def check_icon(page, name, selected=None):
+    tab = tool(page, name)
+    if selected is None:
+        state = tab.get_attribute('aria-selected')
+        assert state in ('true', 'false'), (name, state)
+        selected = state == 'true'
+    expect(tab).to_have_attribute('aria-selected', 'true' if selected else 'false')
+    check_svg(tab, tool_assets[name], selected)
+
+
+def check_share(page):
+    share = share_button(page)
+    expect(share).to_be_visible()
+    expect(share).to_be_disabled()
+    assert share.evaluate("""button => button.tagName==='BUTTON' && button.disabled
+        && !button.closest('[role=tablist]') && !button.hasAttribute('aria-selected')
+    """)
+    expect(dock(page).get_by_role('button', name='Compartir', exact=True)).to_have_count(0)
+    check_svg(share, 'compartir', False)
 
 
 def disjoint(a, b):
@@ -143,7 +182,7 @@ def check_app_frame(page):
 
 def check_geometry(page):
     check_app_frame(page)
-    bounds = dock(page).bounding_box()
+    bounds = dock_frame(page).bounding_box()
     area = page.locator('[data-reui-workspace]').bounding_box()
     assert abs((area['x'] + area['width'] / 2) - (bounds['x'] + bounds['width'] / 2)) <= 1, (bounds, area)
     assert bounds['y'] + bounds['height'] <= page.viewport_size['height'] - 10
@@ -163,7 +202,8 @@ def check_row(page):
     for index, names_in_group in enumerate(tool_groups):
         expect(groups.nth(index).get_by_role('tab')).to_have_text(names_in_group)
         expect(groups.nth(index)).to_have_css('border-inline-start-width', '0px' if index == 0 else '1px')
-    boxes = [tool(page, name).bounding_box() for name in names]
+    check_share(page)
+    boxes = [tool(page, name).bounding_box() for name in names] + [share_button(page).bounding_box()]
     assert len({round(box['y']) for box in boxes}) == 1
     assert all(left['x'] + left['width'] <= right['x'] for left, right in zip(boxes, boxes[1:]))
     assert all(box['width'] >= 28 for box in boxes)
@@ -269,23 +309,41 @@ try:
                         tool(page, 'Planos').click()
                         expect(page.locator('.studio-plan-sidebar')).to_be_visible()
             page.evaluate("document.body.classList.remove('dark')")
+            share = share_button(page)
+            assert share.evaluate("""button => {
+                button.focus();
+                button.click();
+                return button.getRootNode().activeElement !== button;
+            }""")
+            expect(tool(page, 'Planos')).to_have_attribute('aria-selected', 'true')
+            expect(page.locator('.overlay.open')).to_have_count(0)
             if not mobile:
                 compras = tool(page, 'Compras')
                 tip = compras.locator('.workbench-tooltip')
                 expect(tip).to_be_hidden()
                 compras.hover()
                 expect(tip).to_be_visible()
-                check_icon(page, 'Compras')
+                expect(compras).to_have_css('background-color', 'rgb(245, 245, 245)')
+                check_icon(page, 'Compras', selected=False)
+                check_icon(page, 'Planos', selected=True)
                 page.mouse.move(width - 1, 1)
+                tool(page, 'Documentos').press('ArrowRight')
+                expect(dock(page).locator('[role=tab]:focus')).to_have_count(1)
+                expect(share).not_to_be_focused()
                 tool(page, 'Diario de obra').focus()
                 tool(page, 'Diario de obra').press('ArrowRight')
                 expect(tool(page, 'Tareas')).to_be_focused()
                 expect(tool(page, 'Tareas').locator('.workbench-tooltip')).to_be_visible()
-                compras.press('Enter')
+                check_icon(page, 'Tareas', selected=False)
+                check_icon(page, 'Planos', selected=True)
+                page.keyboard.press('Enter')
             else:
-                tool(page, 'Compras').click()
-            expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
-            check_icon(page, 'Compras')
+                tool(page, 'Tareas').click()
+            check_icon(page, 'Planos', selected=False)
+            check_icon(page, 'Tareas', selected=True)
+            tool(page, 'Compras').click()
+            check_icon(page, 'Tareas', selected=False)
+            check_icon(page, 'Compras', selected=True)
             lists = page.locator('.shopping-list-index-host')
             salon = lists.get_by_role('button', name='Abrir Salón', exact=True)
             expect(lists.get_by_role('heading', name='Listas de compra', exact=True)).to_be_visible()
@@ -300,6 +358,8 @@ try:
             search = page.locator('.studio-project-shopping').get_by_role('searchbox', name='Buscar producto por nombre, SKU o proveedor')
             search.fill('lámpara')
             tool(page, 'Obra').click()
+            check_icon(page, 'Compras', selected=False)
+            check_icon(page, 'Obra', selected=True)
             work = page.locator('.studio-work-gantt').get_by_label('Seguimiento de obra', exact=True)
             expect(work.get_by_text('Preparación de obra', exact=True)).to_be_visible()
             tool(page, 'Compras').click()
@@ -329,7 +389,7 @@ try:
                     ('Finanzas', '.project-finance-chat-frame:visible'), ('Conversaciones', '.project-finance-chat-frame:visible'),
                 ]:
                     tool(page, name).click()
-                    expect(tool(page, name)).to_have_attribute('aria-selected', 'true')
+                    check_icon(page, name, selected=True)
                     expect(page.locator(target)).to_be_visible()
                     expect(page.locator('#moderno-secretario-corner').get_by_role('button', name='Secretario', exact=True)).to_be_visible()
                     bounds = check_geometry(page)
@@ -370,8 +430,10 @@ try:
             expect(tool(page, 'Finanzas')).to_have_count(0)
             expect(tool(page, 'Conversaciones')).to_have_count(0)
             expect(dock(page).get_by_role('tab')).to_have_count(7)
+            check_share(page)
             page.evaluate("go('proyectos')")
             expect(dock(page)).to_have_count(0)
+            expect(share_button(page)).to_have_count(0)
             if not mobile:
                 expect(main_menu).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width

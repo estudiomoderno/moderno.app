@@ -449,11 +449,20 @@
   background:var(--project-dock-surface);
   box-shadow:var(--project-dock-shadow);
 }
+.workbench-tools {display:flex}
 .workbench-group {display:flex;flex:none;gap:2px}
-.workbench-group + .workbench-group {
+.workbench-group + .workbench-group,.workbench-share {
   margin-inline-start:3px;
   padding-inline-start:4px;
   border-inline-start:1px solid var(--project-dock-line);
+}
+@media(max-width:359px) {
+  .workbench-dock {padding-inline:2px}
+  .workbench-group {gap:1px}
+  .workbench-group + .workbench-group,.workbench-share {
+    margin-inline-start:1px;
+    padding-inline-start:1px;
+  }
 }
 .workbench-tool {
   display:grid;
@@ -468,7 +477,8 @@
   cursor:pointer;
   transition:background-color 160ms ease,color 160ms ease;
 }
-.workbench-tool:hover {background:var(--project-dock-hover)}
+.workbench-tool:not(:disabled):hover {background:var(--project-dock-hover)}
+.workbench-tool:disabled {cursor:default}
 .workbench-tool[aria-selected="true"] {background:var(--project-dock-active);color:var(--project-dock-active-ink)}
 .workbench-tool:focus-visible {outline:2px solid var(--moderno-action);outline-offset:2px}
 .workbench-unread {
@@ -481,8 +491,16 @@
   background:var(--project-dock-active-ink);
   grid-area:1 / 1;
 }
-.workbench-tool > :is(svg,.workbench-icon) {grid-area:1 / 1}
-.workbench-tool > .workbench-icon {width:19px;height:19px;object-fit:contain}
+.workbench-icon {grid-area:1 / 1;width:19px;height:19px}
+.workbench-icon > img {width:100%;height:100%;object-fit:contain}
+@supports (mask-image:url("")) or (-webkit-mask-image:url("")) {
+  :host(.dark) .workbench-tool:not([aria-selected="true"]) > .workbench-icon {
+    background-color:var(--project-dock-ink);
+    -webkit-mask:var(--workbench-icon-source) center/contain no-repeat;
+    mask:var(--workbench-icon-source) center/contain no-repeat;
+  }
+  :host(.dark) .workbench-tool:not([aria-selected="true"]) > .workbench-icon > img {opacity:0}
+}
 .workbench-tooltip {
   position:absolute;
   inset-block-end:calc(100% + 8px);
@@ -502,7 +520,7 @@
 }
 .workbench-tool:focus-visible .workbench-tooltip {visibility:visible;opacity:1;translate:-50% 0}
 @media(hover:hover) {
-  .workbench-tool:hover .workbench-tooltip {visibility:visible;opacity:1;translate:-50% 0}
+  .workbench-tool:hover .workbench-tooltip,.workbench-share:hover .workbench-tooltip {visibility:visible;opacity:1;translate:-50% 0}
 }
 @media(prefers-reduced-motion:reduce) {
   .workbench-tool,.workbench-tooltip {transition:none}

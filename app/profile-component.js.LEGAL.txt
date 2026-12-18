@@ -138,7 +138,6 @@ lucide-react/dist/esm/icons/eye.mjs:
 lucide-react/dist/esm/icons/file-down.mjs:
 lucide-react/dist/esm/icons/file-text.mjs:
 lucide-react/dist/esm/icons/file.mjs:
-lucide-react/dist/esm/icons/files.mjs:
 lucide-react/dist/esm/icons/folder-kanban.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
@@ -147,7 +146,6 @@ lucide-react/dist/esm/icons/grid-2x2.mjs:
 lucide-react/dist/esm/icons/grip-horizontal.mjs:
 lucide-react/dist/esm/icons/grip.mjs:
 lucide-react/dist/esm/icons/grip-vertical.mjs:
-lucide-react/dist/esm/icons/hard-hat.mjs:
 lucide-react/dist/esm/icons/hash.mjs:
 lucide-react/dist/esm/icons/history.mjs:
 lucide-react/dist/esm/icons/house.mjs:
@@ -207,10 +205,8 @@ lucide-react/dist/esm/icons/send.mjs:
 lucide-react/dist/esm/icons/settings-2.mjs:
 lucide-react/dist/esm/icons/share-2.mjs:
 lucide-react/dist/esm/icons/shield-check.mjs:
-lucide-react/dist/esm/icons/shopping-cart.mjs:
 lucide-react/dist/esm/icons/signpost.mjs:
 lucide-react/dist/esm/icons/sliders-horizontal.mjs:
-lucide-react/dist/esm/icons/sticky-note.mjs:
 lucide-react/dist/esm/icons/stretch-horizontal.mjs:
 lucide-react/dist/esm/icons/sun.mjs:
 lucide-react/dist/esm/icons/table-2.mjs:
@@ -230,7 +226,6 @@ lucide-react/dist/esm/icons/user-plus.mjs:
 lucide-react/dist/esm/icons/user-round-x.mjs:
 lucide-react/dist/esm/icons/user-round.mjs:
 lucide-react/dist/esm/icons/users.mjs:
-lucide-react/dist/esm/icons/wallet.mjs:
 lucide-react/dist/esm/icons/wrench.mjs:
 lucide-react/dist/esm/icons/x.mjs:
 lucide-react/dist/esm/icons/zap.mjs:

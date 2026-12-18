@@ -61,7 +61,9 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(providerLogos.every(name=>seen.includes('/brand/integraciones/'+name)));
  const projectIcons=['planos','obra','diario','tareas','listas','notas','conversaciones','archivos'];
  assert.ok(projectIcons.every(tool=>seen.includes('/brand/project-tool-icons/'+tool+'.svg')));
- assert.equal(seen.length,233+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length+projectIcons.length);
+ const toolStates=[...projectIcons,'fin','compartir'].flatMap(tool=>['activo','inactivo'].map(state=>`${tool}-${state}`));
+ assert.ok(toolStates.every(icon=>seen.includes('/brand/project-tool-icons/'+icon+'.svg')));
+ assert.equal(seen.length,233+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length+projectIcons.length+toolStates.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));
