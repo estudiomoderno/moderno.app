@@ -1,0 +1,23 @@
+name: Admin · comprobación aislada
+on:
+  push:
+    branches: ['codex/admin-centro-control']
+    paths: ['admin/**', '.github/workflows/admin.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Comprobar dominio sin sesión
+        run: curl --silent --show-error --head --max-time 10 --output /dev/null --write-out 'HTTPS %{http_code}' https://admin.moderno.app/ || echo 'Revisar DNS o TLS de admin'
+      - run: npm ci --prefix ui/team-profile --no-fund --no-audit
+      - run: test -f ui/team-profile/vendor/reui/button.tsx
