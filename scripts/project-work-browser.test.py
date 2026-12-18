@@ -71,6 +71,14 @@ def expect_kitchen_timeline(timeline):
     placement_bar = timeline.get_by_role('button', name=re.compile('^' + re.escape(kitchen_placement) + ',')).first
     expect(placement_bar).to_be_visible()
 
+def expect_followup_frame(studio):
+    frame = studio.locator('[data-obra-followup-frame]')
+    expect(frame).to_be_visible()
+    assert frame.evaluate('''element => {
+        const main = element.getRootNode().host.closest('.main').getBoundingClientRect();
+        return Math.abs(element.getBoundingClientRect().bottom - Math.min(innerHeight, main.bottom)) < 2;
+    }''')
+
 def check_csv_import(page, studio, followup):
     trigger = studio.get_by_role('button', name='Importar capítulos', exact=True)
     sheet = open_import(page, trigger, 'Importar CSV')
@@ -208,11 +216,14 @@ try:
                     request.abort()
             page.route('**/*', route)
             page.goto(origin, wait_until='networkidle')
+            page.wait_for_function("""!!window.ModernoProjectStudio && !!window.ModernoProfileComponent?.mountProjectStudio
+                && !document.documentElement.classList.contains('app-boot')""")
             feed(page)
             studio = page.locator('.studio-work-gantt')
             timeline = studio.get_by_label('Cronograma de obra', exact=True)
             followup = studio.get_by_label('Seguimiento de obra', exact=True)
             expect(followup).to_be_visible(timeout=12000)
+            expect_followup_frame(studio)
             expect(studio.get_by_role('button', name='Seguimiento', exact=True)).to_have_attribute('aria-pressed', 'true')
             studio.get_by_role('button', name='Cronograma', exact=True).click()
             expect(timeline).to_be_visible()
@@ -359,6 +370,7 @@ try:
             studio.get_by_role('button', name='Seguimiento', exact=True).click()
             page.evaluate('projectOpen(9002);projTab("obra")')
             expect(followup.get_by_text('Todavía no hay capítulos de obra', exact=True)).to_be_visible()
+            expect_followup_frame(studio)
             if width == 1440:
                 studio.get_by_role('button', name='Acciones de Obra', exact=True).click()
                 load_template = studio.get_by_role('menuitem', name='Cargar plantilla de obra', exact=True)

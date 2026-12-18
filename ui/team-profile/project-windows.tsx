@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {Tabs,TabsList,TabsTrigger} from './vendor/reui/tabs';
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
 import {HouseIcon,PlusIcon,XIcon} from 'lucide-react';
-import {useEffect,useRef} from 'react';
+import {useLayoutEffect,useRef} from 'react';
 
 type ProjectTab = {id:string;title:string;selected:boolean;color:string|null;icon:string};
 type ProjectWindowsProps = {
@@ -22,7 +22,7 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
  const viewport=useRef<HTMLDivElement>(null);
  const activeIndex=tabs.findIndex(tab=>tab.selected);
  const selected=homeSelected?'home':tabs[activeIndex]?.id;
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const scrollport=viewport.current;
   const track=scrollport?.firstElementChild;
   if(!scrollport||!track)return;
@@ -36,6 +36,7 @@ function OpenProjectTabs({tabs,homeSelected,onHome,onOpen,onClose}:Pick<ProjectW
    if(tab.right>bounds.right)scrollport.scrollLeft+=tab.right-bounds.right;
    else if(tab.left<bounds.left)scrollport.scrollLeft+=tab.left-bounds.left;
   };
+  reveal();
   const observer=new ResizeObserver(reveal);
   observer.observe(track);
   observer.observe(scrollport);

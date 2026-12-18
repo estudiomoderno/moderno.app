@@ -440,7 +440,7 @@ window.ModernoProjectStudio=(()=>{
    },()=>{
     if(props.kind==='plan-sidebar')placePlanZoom(host);
     if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;
-    if(props.kind==='diary'&&host.isConnected)sizeLayout();
+    if((props.kind==='diary'||props.kind==='project-tools')&&host.isConnected)sizeLayout();
     if(props.kind==='project-shopping-index'&&host.isConnected)host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
     if(props.kind.startsWith('presentation-')&&props.native&&host.isConnected)props.native.hidden=true;
    });

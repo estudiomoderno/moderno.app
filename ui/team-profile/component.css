@@ -139,6 +139,7 @@
  :host(.service-catalog-host) :is(.style-nova,.style-nova > :first-child),
  .service-catalog-frame,
  .catalog-scroll-container,
+ .catalog-scroll-container > :has(> [data-slot=data-grid-scroll-area]),
  .catalog-scroll-container [data-slot=data-grid-scroll-area] {height:100%;min-height:0}
  .service-catalog-frame > :not(.catalog-grid-panel) {flex-shrink:0}
  .catalog-grid-panel {flex:1}
