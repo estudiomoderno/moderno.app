@@ -22,7 +22,7 @@ const expectedAssets=[
  'notification-center.js','brand/notification-center.css',
  ...['espera','pensando','trabajando','terminado','aviso'].flatMap(state=>['webp','png'].map(ext=>'brand/secretario/lavanda/'+state+'.'+ext)),
  'expense-sheet.js','brand/finance-icons/folder-simple-star-light.svg','brand/finance-summary/charts.js','brand/finance-summary/style.css',
- 'agenda-grid.js','catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css','product-library.js','library-brands.js','rayon-plans.js',
+ 'agenda-grid.js','catalog-core.js','catalog-ui.js','catalog-grid.js','catalog.css','product-library.js','library-brands.js','rayon-plans.js','project-work-catalog.js',
  'mail-connections.js','brand/agenda-ui.css','brand/mail-ui.css','brand/mail-icons/gmail.svg','brand/mail-icons/back.svg','brand/mail-icons/icloud.svg','brand/mail-icons/external-mail.svg','brand/mail-icons/compose.svg','brand/mail-icons/inbox.svg','brand/mail-icons/sent.svg','brand/mail-icons/drafts.svg','brand/mail-icons/spam.svg','brand/mail-icons/trash.svg','brand/mail-icons/refresh.svg','brand/mail-icons/settings.svg','brand/agenda-icons/exportar-csv.svg','brand/agenda-icons/exportar-pdf.svg','brand/agenda-icons/importar-contactos.svg','brand/agenda-icons/menu-importar-exportar.svg','contact-todos.svg','contact-proovedores.svg','contact-contratistas.svg','contact-arquitectos.svg','contact-team.svg','brand/sidebar-icons/soporte.svg',
  ...['sizeall-20','crosshair-20','person-20','ibeam-20','hand-20','nwpen-20'].map(name=>'brand/icons/plan-viewer/cursors/dusk/'+name+'.png'),
  'brand/menu-finish.css',
@@ -59,7 +59,7 @@ test('publication checks every public entry/module with no credentials and a fix
  const providerLogos=(await readdir(new URL('../app/brand/integraciones/',import.meta.url))).filter(name=>name.endsWith('.svg'));
  assert.ok(['google-drive.svg','dropbox.svg','onedrive.svg'].every(name=>providerLogos.includes(name)));
  assert.ok(providerLogos.every(name=>seen.includes('/brand/integraciones/'+name)));
- assert.equal(seen.length,231+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length);
+ assert.equal(seen.length,232+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));

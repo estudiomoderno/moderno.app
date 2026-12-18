@@ -86,6 +86,8 @@ try:
    expect(page.locator('.plan-gallery,.studio-plan-sidebar,.studio-tasks-toolbar')).to_have_count(0)
    expect(page.locator('#project-tab-panel').get_by_role('button',name='Calendario',exact=True)).to_have_count(0)
    gantt=page.locator('.studio-work-gantt')
+   expect(gantt.get_by_label('Seguimiento de obra',exact=True)).to_be_visible()
+   gantt.get_by_role('button',name='Cronograma',exact=True).click()
    tree=gantt.locator('[data-slot=gantt-tree-pane]')
    timeline=gantt.locator('[data-slot=gantt-timeline-pane]')
    expect(tree).to_be_visible()

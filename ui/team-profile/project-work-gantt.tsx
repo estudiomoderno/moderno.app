@@ -7,12 +7,13 @@ import { mountComponent } from './component-host'
 import { ProjectTimeline, WorkResourceLabel } from './licensed/project-work-gantt/layout'
 import { WorkViewSelector } from './licensed/project-work-followup/layout'
 import { Button } from './vendor/reui/button'
-import { Empty, EmptyHeader, EmptyTitle, EmptyMedia } from './vendor/reui/empty-nova'
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle, EmptyMedia } from './vendor/reui/empty-nova'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './vendor/reui/dropdown-menu'
 import type { GanttColumn } from './vendor/reui/gantt/gantt'
 import type { GanttEvent, GanttProposedUpdate, GanttResource, GanttSlotDraft } from './vendor/reui/gantt/gantt-types'
 import { ProjectWorkFollowup, WorkActions, WorkState, type Chapter, type Work, type RecordActions } from './project-work-followup'
 import { ProjectWorkForm, type WorkAction, type WorkDialog, type WorkViewContext } from './project-work-form'
+import { ProjectWorkImport } from './project-work-import'
 
 const i18n = { labels: {
   today: 'Hoy', previous: 'Periodo anterior', next: 'Periodo siguiente', allDay: 'Todo el día',
@@ -33,7 +34,8 @@ const readDate = (value: string) => {
 const zoomRange = { min: 0.5, max: 3 }
 type Props = {
   container: HTMLElement;chapters: Chapter[];context: WorkViewContext;editable: boolean;busy: boolean;treeDefault:number
-  templates:{value:string;label:string}[];share:string;versions:Record<string,string>;exportable:boolean
+  importOptions: Omit<Parameters<typeof ProjectWorkImport>[0], 'container'|'onImport'|'onClose'>
+  share:string;versions:Record<string,string>;exportable:boolean
   onContext: (patch: Partial<WorkViewContext>) => void;onCommit:(action:WorkAction)=>Promise<void>;onExport:()=>void
 }
 type Node = {row:Chapter|Work;chapter:boolean;start?:Date;end?:Date;index:number}
@@ -73,10 +75,10 @@ function slotDates(slot:GanttSlotDraft){
   return {start:iso(slot.start),end:iso(endDay.getTime()===slot.end.getTime()&&endDay>startOfDay(slot.start)?addDays(endDay,-1):endDay)}
 }
 
-function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,templates,share,exportable,onContext,onCommit,onExport,container}:Props) {
+function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,importOptions,share,exportable,onContext,onCommit,onExport,container}:Props) {
   const {events,resources,selected,nodes,earliest}=useMemo(()=>timelineData(chapters,editable),[chapters,editable])
   const date=useMemo(()=>readDate(context.date)??earliest??new Date(),[context.date,earliest])
-  const [dialog,open]=useState<WorkDialog|null>(null),[error,setError]=useState('')
+  const [dialog,open]=useState<WorkDialog|'import'|null>(null),[error,setError]=useState('')
   const busyRef=useRef(false)
   useEffect(()=>{
     const root=container.getRootNode()
@@ -91,6 +93,8 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,t
   }
   const run=(change:WorkAction)=>{void commit(change).catch(cause=>setError(cause instanceof Error?cause.message:'No se pudo guardar el cambio.'))}
   const createChapter=()=>open({kind:'chapter',action:{type:'chapter'}})
+  const importChapters=()=>open('import')
+  const importButton=<Button type="button" variant="outline" disabled={busy} onClick={importChapters}><FolderOpenIcon aria-hidden="true"/>Importar capítulos</Button>
   function edit(key:string,range?:{start:string;end:string}){
     const current=nodes.get(key)
     if(!current)return
@@ -137,6 +141,7 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,t
       <div className="border-border bg-background flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {editable&&<Button type="button" disabled={busy} onClick={createChapter}><PlusIcon aria-hidden="true"/>Nuevo capítulo</Button>}
+          {editable&&importButton}
           {context.view==='timeline'&&percent!==null&&<span className="text-muted-foreground px-1 text-xs tabular-nums">{percent}% de ejecución</span>}
         </div>
         <div className="ms-auto flex items-center gap-2">
@@ -145,7 +150,7 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,t
             <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon" aria-label="Acciones de Obra"/>}><EllipsisIcon aria-hidden="true"/></DropdownMenuTrigger>
             <DropdownMenuContent container={container} align="end">
               {editable&&<>
-                <DropdownMenuItem disabled={!templates.length||busy} onClick={()=>open({kind:'load-template',action:{type:'load-template'}})}><FolderOpenIcon/>Cargar plantilla de obra</DropdownMenuItem>
+                <DropdownMenuItem disabled={busy} onClick={importChapters}><FolderOpenIcon/>Cargar plantilla de obra</DropdownMenuItem>
                 <DropdownMenuItem disabled={!chapters.length||busy} onClick={()=>open({kind:'save-template',title:'Obra',action:{type:'save-template'}})}><SaveIcon/>Guardar como plantilla</DropdownMenuItem>
               </>}
               <DropdownMenuItem disabled={!exportable} onClick={onExport}><DownloadIcon/>Exportar cronograma</DropdownMenuItem>
@@ -158,6 +163,7 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,t
       </div>
       {error&&<p role="alert" className="text-destructive px-4 py-2 text-sm">{error}</p>}
       {context.view==='followup'?<ProjectWorkFollowup {...{chapters,container,editable:canEdit,onAction:recordAction,onToggle}}
+        emptyAction={editable?importButton:undefined}
         closed={context.closed} onFold={key=>onContext({closed:context.closed.includes(key)?context.closed.filter(item=>item!==key):[...context.closed,key]})}/>:
         <ProjectTimeline events={events} resources={resources} date={date} scale={context.scale} locale={es} weekStartsOn={1}
           selectedRows={selected} onSelectedRowsChange={changeSelected} rowCheckboxes={editable}
@@ -184,9 +190,11 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,t
             </div>
           }}>
           {chapters.length===0?<Empty className="flex-1 border-0"><EmptyHeader><EmptyMedia variant="icon"><CalendarRangeIcon aria-hidden="true"/></EmptyMedia>
-            <EmptyTitle>Todavía no hay capítulos de obra</EmptyTitle></EmptyHeader></Empty>:undefined}
+            <EmptyTitle>Todavía no hay capítulos de obra</EmptyTitle></EmptyHeader>{editable&&<EmptyContent>{importButton}</EmptyContent>}</Empty>:undefined}
         </ProjectTimeline>}
-      {dialog&&<ProjectWorkForm {...{chapters,container,context,onContext,commit,templates,share,editable}} modal={dialog} onClose={()=>open(null)}/>}
+      {dialog==='import'?<ProjectWorkImport {...importOptions} container={container}
+        onImport={chapters=>commit({type:'import',value:{chapters}})} onClose={()=>open(null)}/>:
+        dialog&&<ProjectWorkForm {...{chapters,container,context,onContext,commit,share,editable}} modal={dialog} onClose={()=>open(null)}/>}
     </div>
   </CalendarPortal.Provider>
 }

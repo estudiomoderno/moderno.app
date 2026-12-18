@@ -10,18 +10,18 @@ import { WorkSelect, workStatuses, type Chapter, type WorkStatus } from './proje
 
 export type WorkAction = {type:string;key?:string;expected?:string;value?:Record<string,unknown>}
 export type WorkViewContext = {view:'timeline'|'followup';date:string;scale:'day'|'week'|'month'|'quarter'|'year';closed:string[];zoom:number;treeWidth:number|null}
-export type WorkDialog = {kind:'chapter'|'work'|'delete'|'load-template'|'save-template'|'settings'|'share';
+export type WorkDialog = {kind:'chapter'|'work'|'delete'|'save-template'|'settings'|'share';
  action?:WorkAction;title?:string;description?:string;chapter?:string;start?:string;end?:string;color?:string;assignee?:string;progress?:number;status?:WorkStatus}
 const scales=[{value:'day',label:'Día'},{value:'week',label:'Semana'},{value:'month',label:'Mes'},{value:'quarter',label:'Trimestre'},{value:'year',label:'Año'}]
 
-export function ProjectWorkForm({modal,chapters,templates,share,context,onContext,commit,onClose,editable,container}: {
- modal:WorkDialog;chapters:Chapter[];templates:{value:string;label:string}[];share:string;context:WorkViewContext;
+export function ProjectWorkForm({modal,chapters,share,context,onContext,commit,onClose,editable,container}: {
+ modal:WorkDialog;chapters:Chapter[];share:string;context:WorkViewContext;
  onContext:(next:Partial<WorkViewContext>)=>void;commit:(action:WorkAction)=>Promise<void>;onClose:()=>void;editable:boolean;container:HTMLElement
 }) {
   const kind=modal.kind,chapter=kind==='chapter',work=kind==='work'
   const [values,setValues]=useState({title:modal.title||'',description:modal.description||'',assignee:modal.assignee||'',chapter:modal.chapter||'',
     start:modal.start||'',end:modal.end||'',color:modal.color||'#E8C9B8',status:modal.status||'pending',progress:String(modal.progress??0)})
-  const [template,setTemplate]=useState(templates[0]?.value||''),[scale,setScale]=useState(context.scale)
+  const [scale,setScale]=useState(context.scale)
   const [initial]=useState(values)
   const [resetView,setResetView]=useState(false),[copied,setCopied]=useState(false)
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -35,7 +35,7 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
   const set=(key:keyof typeof values,value:string)=>setValues(previous=>({...previous,[key]:value}))
   const close=(open:boolean,details:{cancel:()=>void})=>{if(!open){details.cancel();if(!busy)onClose()}}
   const title=chapter?(existing?'Editar capítulo':'Nuevo capítulo'):work?(existing?(editable?'Editar trabajo':'Ver trabajo'):'Nuevo trabajo'):
-    kind==='load-template'?'Cargar plantilla de obra':kind==='save-template'?'Guardar como plantilla':kind==='share'?'Compartir con contratistas':kind==='settings'?'Ajustes de planificación':
+    kind==='save-template'?'Guardar como plantilla':kind==='share'?'Compartir con contratistas':kind==='settings'?'Ajustes de planificación':
     modal.action?.key?.startsWith('chapter:')?'Eliminar capítulo':'Eliminar trabajo'
   async function submit(event?:FormEvent) {
     event?.preventDefault()
@@ -46,7 +46,7 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
       else if(kind==='share'){
         await navigator.clipboard.writeText(share);if(!copied)setCopied(true);return
       }else if(kind==='delete'&&modal.action)await commit(modal.action)
-      else if(modal.action)await commit({...modal.action,value:kind==='load-template'?{template}:values})
+      else if(modal.action)await commit({...modal.action,value:values})
       onClose()
     }catch(cause){setError(cause instanceof Error?cause.message:'No se pudo completar el cambio.')}
     finally{setBusy(false)}
@@ -65,7 +65,7 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
   return <Dialog open onOpenChange={close}>
     <DialogContent container={container} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>
-        {chapter?'Define el capítulo y, si lo necesitas, su intervalo previsto.':work?'Planificación y avance de un trabajo de ejecución.':kind==='load-template'?'Añade capítulos y trabajos de la plantilla a la obra actual.':kind==='save-template'?'Guarda la estructura y las descripciones para reutilizarlas en otra obra.':kind==='share'?'Cualquier persona con este enlace puede consultar el portal de obra habilitado.':'Ajusta cómo se muestra el cronograma.'}
+        {chapter?'Define el capítulo y, si lo necesitas, su intervalo previsto.':work?'Planificación y avance de un trabajo de ejecución.':kind==='save-template'?'Guarda la estructura y las descripciones para reutilizarlas en otra obra.':kind==='share'?'Cualquier persona con este enlace puede consultar el portal de obra habilitado.':'Ajusta cómo se muestra el cronograma.'}
       </DialogDescription></DialogHeader>
       <form id="project-work-edit" onSubmit={submit}><FieldGroup className="gap-4">
         {(chapter||work||kind==='save-template')&&<Field>
@@ -99,9 +99,6 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
               onChange={event=>{const progress=event.target.value;setValues(previous=>({...previous,progress,status:progress===''?previous.status:Number(progress)===0?'pending':Number(progress)===100?'done':'active'}))}}/>
           </Field>
         </div>}
-        {kind==='load-template'&&<Field><FieldLabel htmlFor="obra-template">Plantilla</FieldLabel>
-          <WorkSelect id="obra-template" label="Plantilla" value={template} items={templates} onChange={setTemplate} container={container} disabled={busy}/>
-        </Field>}
         {kind==='settings'&&<>
           <Field><FieldLabel htmlFor="obra-scale">Escala temporal</FieldLabel><WorkSelect id="obra-scale" label="Escala temporal" value={scale} items={scales} onChange={value=>setScale(value as WorkViewContext['scale'])} container={container}/></Field>
           <Button type="button" variant={resetView?'secondary':'outline'} aria-pressed={resetView} onClick={()=>setResetView(!resetView)}>Restablecer zoom y ancho</Button>
@@ -111,8 +108,8 @@ export function ProjectWorkForm({modal,chapters,templates,share,context,onContex
       </FieldGroup></form>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" disabled={busy}/>} onClick={onClose}>{kind==='share'||!editable?'Cerrar':'Cancelar'}</DialogClose>
-        {(editable||kind==='settings')&&<Button type="submit" form="project-work-edit" disabled={busy||kind==='load-template'&&!template||kind==='share'&&!share}>
-          {kind==='share'&&<CopyIcon aria-hidden="true"/>}{kind==='share'?(copied?'Copiado':'Copiar enlace'):kind==='load-template'?'Cargar plantilla':'Guardar'}
+        {(editable||kind==='settings')&&<Button type="submit" form="project-work-edit" disabled={busy||kind==='share'&&!share}>
+          {kind==='share'&&<CopyIcon aria-hidden="true"/>}{kind==='share'?(copied?'Copiado':'Copiar enlace'):'Guardar'}
         </Button>}
       </DialogFooter>
     </DialogContent>

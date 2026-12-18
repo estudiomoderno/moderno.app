@@ -6,8 +6,10 @@ on:
     paths:
       - app/project-studio.js
       - app/project-work.js
+      - app/project-work-catalog.js
       - app/project-work-gantt.js
       - ui/team-profile/project-work-form.tsx
+      - ui/team-profile/project-work-import.tsx
       - ui/team-profile/project-work-followup.tsx
       - ui/team-profile/project-work-gantt.tsx
       - ui/team-profile/install-project-work-followup.mjs
@@ -331,7 +333,7 @@ jobs:
       - name: Validar Cronograma y Seguimiento de Obra con datos ficticios
         if: matrix.area == 'planos'
         run: |
-          if ! git diff --quiet HEAD^1 HEAD -- app/project-work.js app/project-work-gantt.js app/project-studio.js app/workspace-views.js app/calendar-ui.js ui/team-profile/project-work-gantt.tsx ui/team-profile/project-work-form.tsx ui/team-profile/project-work-followup.tsx ui/team-profile/install-project-work-followup.mjs ui/team-profile/install-project-work-gantt.mjs scripts/project-work-browser.test.py; then
+          if ! git diff --quiet HEAD^1 HEAD -- app/project-work.js app/project-work-catalog.js app/project-work-gantt.js app/project-studio.js app/workspace-views.js app/calendar-ui.js ui/team-profile/project-work-gantt.tsx ui/team-profile/project-work-form.tsx ui/team-profile/project-work-import.tsx ui/team-profile/project-work-followup.tsx ui/team-profile/install-project-work-followup.mjs ui/team-profile/install-project-work-gantt.mjs scripts/project-work-browser.test.py; then
             python scripts/project-work-browser.test.py
           fi
 

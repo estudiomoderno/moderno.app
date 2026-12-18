@@ -93,8 +93,8 @@ export type WorkView = "timeline" | "followup"
 export function WorkViewSelector({ value, onChange }: { value: WorkView; onChange: (view: WorkView) => void }) {
   return <div className="flex items-center justify-center">
     ${toggleGroup.replace('defaultValue={["list"]}', 'value={[value]} onValueChange={values => { const next = values[0]; if (next === "timeline" || next === "followup") onChange(next) }} aria-label="Vista de Obra"')}
-      <ToggleGroupItem value="timeline" aria-label="Cronograma"><CalendarRangeIcon aria-hidden="true" /> Cronograma</ToggleGroupItem>
       <ToggleGroupItem value="followup" aria-label="Seguimiento"><ListIcon aria-hidden="true" /> Seguimiento</ToggleGroupItem>
+      <ToggleGroupItem value="timeline" aria-label="Cronograma"><CalendarRangeIcon aria-hidden="true" /> Cronograma</ToggleGroupItem>
     </ToggleGroup>
   </div>
 }

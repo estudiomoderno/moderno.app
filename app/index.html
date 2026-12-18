@@ -3853,7 +3853,7 @@ async function portalFileView(pid,f,i){
   const body = fl.type==="application/pdf" ? `<embed src="${resolvedSrc}" type="application/pdf" style="width:100%;height:74vh;border-radius:12px">`
     : (fl.type||"").startsWith("image/") ? `<img ${fileImageAttrs(resolvedSrc)} style="max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto">`
     : `<p style="font-size:13px">\ud83d\udcc4 ${fl.name}</p>`;
-  modal(`<h3 style="display:flex;align-items:center;gap:7px">${ico("clip")} ${fl.name}</h3><p style="font-size:11.5px;color:var(--ink-faint);margin-top:0">${x.t}</p>${body}
+  modal(`<h3 style="display:flex;align-items:center;gap:7px">${ico("clip")} ${fl.name}</h3><p style="font-size:11.5px;color:var(--ink-faint);margin-top:0">${ModernoDaily.escape(x.t)}</p>${body}
   <div class="btn-row" style="margin-top:12px"><a class="btn btn-ghost" href="${resolvedSrc}" download="${fl.name}">\u2193 Descargar</a><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
   };
   if(!ClientPortalSite.previewWorkFile(fl,resolvedSrc,x.t,legacy))legacy();
@@ -3887,10 +3887,10 @@ function vPortalObra(){
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
       ${p.obraF.map(f=>{ const d=f.items.filter(x=>x.done).length, late=f.end&&f.end<hoy&&f.items.length&&d<f.items.length;
         return `<div style="background:var(--card);border-radius:12px;padding:10px 12px">
-        <b style="font-size:12.5px;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:3px;background:${f.color};flex:none"></span>${f.name}<span style="margin-left:auto;font-size:11px;color:var(--ink-faint);font-weight:400">${d}/${f.items.length}</span></b>
+        <b style="font-size:12.5px;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:3px;background:${f.color};flex:none"></span>${ModernoDaily.escape(f.name)}<span style="margin-left:auto;font-size:11px;color:var(--ink-faint);font-weight:400">${d}/${f.items.length}</span></b>
         ${f.start||f.end?`<small style="color:${late?"var(--red-ink)":"var(--ink-faint)"};display:block;margin-top:2px">${fD(f.start)||"?"} \u2192 ${fD(f.end)||"?"}${late?" \u00b7 retrasada":""}</small>`:""}
         <div class="progressbar" style="margin:6px 0"><div style="width:${f.items.length?d/f.items.length*100:0}%;background:${f.color}"></div></div>
-        ${f.items.map(x=>`<div style="font-size:11.5px;color:${x.done?"var(--ink-faint)":"var(--ink)"};margin-top:3px">${x.done?"\u2713":"\u25cb"} <span style="${x.done?"text-decoration:line-through":""}">${x.t}</span></div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}
+        ${f.items.map(x=>`<div style="font-size:11.5px;color:${x.done?"var(--ink-faint)":"var(--ink)"};margin-top:3px">${x.done?"\u2713":"\u25cb"} <span style="${x.done?"text-decoration:line-through":""}">${ModernoDaily.escape(x.t)}</span></div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}
       </div>`; }).join("")}
       </div></div>`;
   return `<div class="obra-portal-workspace">
@@ -3932,7 +3932,7 @@ function obraCalHtml(p){
     const used=[]; segs.forEach(g=>{ let l=0; while((used[l]||[]).some(x=>!(g.c1<x.c0||g.c0>x.c1))) l++; (used[l]=used[l]||[]).push(g); g.lane=l; });
     lanes[r]=used.length;
     segs.forEach(g=>{ const segStart=g.sp.s<r0?r0:g.sp.s;
-      bars.push(`<div class="evspan ${g.sp.done?"done":""}" draggable="true" data-seg="${segStart}" data-days="${g.c1-g.c0+1}" ondragstart="calSpanDrag(event,${p.id},${g.sp.fi},'move')" ondragend="this.classList.remove('dragging')" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color}" title="${g.sp.t} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")} · arrastra para mover; tira del borde derecho para cambiar el fin; clic para editar fechas" onclick="if(!_calDrag) obraPlanModal(${p.id},${g.sp.fi})">${g.sp.s<r0?"…":"🏗"} ${g.sp.t}${g.sp.e<=r1?`<span class="ev-end" draggable="true" title="Arrastra para cambiar la fecha de fin" ondragstart="event.stopPropagation();calSpanDrag(event,${p.id},${g.sp.fi},'end')" onclick="event.stopPropagation()"></span>`:""}</div>`); }); }
+      bars.push(`<div class="evspan ${g.sp.done?"done":""}" draggable="true" data-seg="${segStart}" data-days="${g.c1-g.c0+1}" ondragstart="calSpanDrag(event,${p.id},${g.sp.fi},'move')" ondragend="this.classList.remove('dragging')" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color}" title="${ModernoDaily.escape(g.sp.t)} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")} · arrastra para mover; tira del borde derecho para cambiar el fin; clic para editar fechas" onclick="if(!_calDrag) obraPlanModal(${p.id},${g.sp.fi})">${g.sp.s<r0?"…":"🏗"} ${ModernoDaily.escape(g.sp.t)}${g.sp.e<=r1?`<span class="ev-end" draggable="true" title="Arrastra para cambiar la fecha de fin" ondragstart="event.stopPropagation();calSpanDrag(event,${p.id},${g.sp.fi},'end')" onclick="event.stopPropagation()"></span>`:""}</div>`); }); }
   const cells=dates.map((k,i)=>{ const d=new Date(k+"T00:00:00"); const r=Math.floor(i/7), c=i%7;
     return `<div class="cd ${d.getMonth()!==base.getMonth()?"out":""}" data-d="${k}" style="grid-column:${c+1};grid-row:${r+1}" ondragover="if(_calDrag){event.preventDefault();this.classList.add('dragover')}" ondragleave="this.classList.remove('dragover')" ondrop="calSpanDrop(event,'${k}')"><span class="dn ${k===iso(today)?"today":""}">${d.getDate()}</span>${lanes[r]?`<div style="height:${lanes[r]*20-2}px;flex:none"></div>`:""}</div>`; });
   const monName=base.toLocaleDateString("es-ES",{month:"long",year:"numeric"});
@@ -3962,7 +3962,7 @@ function portalCalHtml(p){
     const segs=spans.filter(sp=>sp.s<=r1&&sp.e>=r0).map(sp=>({sp,c0:dates.indexOf(sp.s<r0?r0:sp.s)-r*7,c1:dates.indexOf(sp.e>r1?r1:sp.e)-r*7})).sort((a,b)=>a.c0-b.c0||b.c1-a.c1);
     const used=[]; segs.forEach(g=>{ let l=0; while((used[l]||[]).some(x=>!(g.c1<x.c0||g.c0>x.c1))) l++; (used[l]=used[l]||[]).push(g); g.lane=l; });
     lanes[r]=used.length;
-    segs.forEach(g=>bars.push(`<div class="evspan" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color};cursor:default" title="${g.sp.t} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")}">${g.sp.s<r0?"…":g.sp.k} ${g.sp.t}</div>`)); }
+    segs.forEach(g=>bars.push(`<div class="evspan" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color};cursor:default" title="${ModernoDaily.escape(g.sp.t)} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")}">${g.sp.s<r0?"…":g.sp.k} ${ModernoDaily.escape(g.sp.t)}</div>`)); }
   const firstScheduled=spans.map(sp=>sp.s).sort()[0];
   const cells=dates.map((k,i)=>{ const d=new Date(k+"T00:00:00"); const r=Math.floor(i/7), c=i%7;
     return `<div class="cd ${d.getMonth()!==base.getMonth()?"out":""}" style="grid-column:${c+1};grid-row:${r+1};cursor:default"><span class="dn ${k===iso(today)?"today":""} ${k===firstScheduled?"portal-first-day":""}">${d.getDate()}</span>${lanes[r]?`<div style="height:${lanes[r]*20-2}px;flex:none"></div>`:""}</div>`; });
@@ -4008,8 +4008,8 @@ function vPortalCli(){
     ${(sh.obra!==false && (p.obraF||[]).length)?(function(){ const tot=p.obraF.reduce((s,f)=>s+(f.items||[]).length,0), done=p.obraF.reduce((s,f)=>s+(f.items||[]).filter(x=>x.done).length,0); const pct=tot?Math.round(done/tot*100):0; const fD=s=>s?s.split("-").reverse().join("/"):"";
       return `<div class="cliCard" data-portal-page="avances"><h2 class="sec" style="margin-top:0">Seguimiento de obra</h2>
       <div style="display:flex;align-items:center;gap:10px;margin:4px 0 12px"><div style="flex:1;height:10px;border-radius:99px;background:var(--card);overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--gold)"></div></div><b style="font-size:13px">${pct}%</b><small style="color:var(--ink-faint)">${done} de ${tot} puntos</small></div>
-      ${p.obraF.map(f=>`<div style="margin-bottom:10px"><b style="font-size:13px">■ ${f.name}</b>${f.start&&f.end?` <small style="color:var(--ink-faint)">(${fD(f.start)} → ${fD(f.end)})</small>`:""}
-        <div style="font-size:12.5px;margin-top:4px;line-height:1.7">${(f.items||[]).map(x=>`<div style="${x.done?"color:var(--ink-faint)":""}">${x.done?"☑":"☐"} ${x.t}</div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}</div></div>`).join("")}
+      ${p.obraF.map(f=>`<div style="margin-bottom:10px"><b style="font-size:13px">■ ${ModernoDaily.escape(f.name)}</b>${f.start&&f.end?` <small style="color:var(--ink-faint)">(${fD(f.start)} → ${fD(f.end)})</small>`:""}
+        <div style="font-size:12.5px;margin-top:4px;line-height:1.7">${(f.items||[]).map(x=>`<div style="${x.done?"color:var(--ink-faint)":""}">${x.done?"☑":"☐"} ${ModernoDaily.escape(x.t)}</div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}</div></div>`).join("")}
       </div>`; })():""}
 
     ${(sh.obraContactos!==false && (p.obraContactos||[]).length)?`<div class="cliCard" data-portal-page="avances"><h2 class="sec" style="margin-top:0">Contactos de obra</h2>
@@ -4968,7 +4968,7 @@ function vCalendar(){
   const itemsOf = d => {
     const k = iso(d);
     const tt = tasks.filter(x=>x.t.due===k).map(x=>`<span class="ev" style="background:var(--gold)" title="${x.pr.num} ${x.pr.name}" onclick="taskModal(${x.pr.id},${x.i})">☑ ${x.t.title}</span>`);
-    const ob = obraEv.filter(x=>x.d===k).map(x=>`<span class="ev" style="background:#F2C4A0" title="${x.tip}" onclick="state.projTab='obra';go('proyecto',${x.pr.id})">${x.t}</span>`);
+    const ob = obraEv.filter(x=>x.d===k).map(x=>`<span class="ev" style="background:#F2C4A0" title="${ModernoDaily.escape(x.tip)}" onclick="state.projTab='obra';go('proyecto',${x.pr.id})">${ModernoDaily.escape(x.t)}</span>`);
     const ev = C.events.filter(e=>e.date===k).map(e=>`<span class="ev" style="background:${e.src==='g'?'#E8F0FE':e.src==='a'?'#EFEFEF':'var(--card)'};border:1px solid #E2E2E0;cursor:pointer" title="Ver actividad" onclick="WorkflowPolish.eventInfo('${k}')">${ModernoDaily.escape(e.title)}</span>`);
     return [...tt,...ev].join("");
   };
@@ -4982,7 +4982,7 @@ function vCalendar(){
       const used=[]; segs.forEach(g=>{ let l=0; while((used[l]||[]).some(x=>!(g.c1<x.c0||g.c0>x.c1))) l++; (used[l]=used[l]||[]).push(g); g.lane=l; });
       lanes[r]=used.length;
       segs.forEach(g=>{ const segStart=g.sp.s<r0?r0:g.sp.s;
-        bars.push(`<div class="evspan" draggable="true" data-seg="${segStart}" data-days="${g.c1-g.c0+1}" ondragstart="calSpanDrag(event,${g.sp.pr.id},${g.sp.fi},'move')" ondragend="this.classList.remove('dragging')" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color}" title="${g.sp.t} · ${g.sp.pr.num} ${g.sp.pr.name} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")} · arrastra para mover; tira del borde derecho para cambiar el fin" onclick="if(!_calDrag) obraPlanModal(${g.sp.pr.id},${g.sp.fi})">${g.sp.s<r0?"…":"🏗"} ${g.sp.t}<span style="font-weight:400;opacity:.75"> · ${g.sp.pr.num}</span>${g.sp.e<=r1?`<span class="ev-end" draggable="true" title="Arrastra para cambiar la fecha de fin" ondragstart="event.stopPropagation();calSpanDrag(event,${g.sp.pr.id},${g.sp.fi},'end')" onclick="event.stopPropagation()"></span>`:""}</div>`); });
+        bars.push(`<div class="evspan" draggable="true" data-seg="${segStart}" data-days="${g.c1-g.c0+1}" ondragstart="calSpanDrag(event,${g.sp.pr.id},${g.sp.fi},'move')" ondragend="this.classList.remove('dragging')" style="grid-column:${g.c0+1}/${g.c1+2};grid-row:${r+1};margin-top:${24+g.lane*20}px;background:${g.sp.color}" title="${ModernoDaily.escape(g.sp.t)} · ${g.sp.pr.num} ${g.sp.pr.name} · ${g.sp.s.split("-").reverse().join("/")} → ${g.sp.e.split("-").reverse().join("/")} · arrastra para mover; tira del borde derecho para cambiar el fin" onclick="if(!_calDrag) obraPlanModal(${g.sp.pr.id},${g.sp.fi})">${g.sp.s<r0?"…":"🏗"} ${ModernoDaily.escape(g.sp.t)}<span style="font-weight:400;opacity:.75"> · ${g.sp.pr.num}</span>${g.sp.e<=r1?`<span class="ev-end" draggable="true" title="Arrastra para cambiar la fecha de fin" ondragstart="event.stopPropagation();calSpanDrag(event,${g.sp.pr.id},${g.sp.fi},'end')" onclick="event.stopPropagation()"></span>`:""}</div>`); });
     }
     return {bars:bars.join(""), lanes};
   };
@@ -6113,7 +6113,7 @@ ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ 
           </div>`;
         })() : `<div style="font-size:11px;color:var(--ink-faint)">Ponle inicio y fin para verla en el cronograma</div>`;
         return `<div style="display:grid;grid-template-columns:minmax(140px,190px) 128px 1fr 92px 44px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--card)">
-          <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700"><span style="width:10px;height:10px;border-radius:3px;background:${f.color};flex:none"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span></span>
+          <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700"><span style="width:10px;height:10px;border-radius:3px;background:${f.color};flex:none"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ModernoDaily.escape(f.name)}</span></span>
           <button class="btn btn-ghost" style="padding:4px 9px;font-size:11px;justify-content:center" title="Editar fechas de la fase" onclick="obraPlanModal(${p.id},${fi})">${f.start&&f.end?fD(f.start)+" → "+fD(f.end):"🗓 Fechas"}</button>
           ${bar}
           <span style="text-align:center">${CH[st[fi].code]}</span>
@@ -6135,12 +6135,12 @@ ${tb!=="obra"||window.ModernoProjectStudio?.usesWorkTimeline(p)?"":(function(){ 
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start">
     ${p.obraF.map((f,fi)=>{ const d=f.items.filter(x=>x.done).length, full=f.items.length&&d===f.items.length;
       return `<div class="widget" style="${full?"opacity:.72":""}" ondragover="event.preventDefault()" ondrop="obraCardDrop(event,${p.id},${fi})">
-      <div class="wh" draggable="true" ondragstart="obraFaseDragStart(event,${fi})" style="cursor:grab" title="Arrastra para reordenar las fases"><span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:3px;background:${f.color}"></span>${f.name}${full?" ✓":""}</span><i>${d}/${f.items.length}</i><button class="collbtn" title="Eliminar fase" style="margin-left:6px" onclick="obraDelFase(${p.id},${fi})">✕</button></div>
+      <div class="wh" draggable="true" ondragstart="obraFaseDragStart(event,${fi})" style="cursor:grab" title="Arrastra para reordenar las fases"><span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:3px;background:${f.color}"></span>${ModernoDaily.escape(f.name)}${full?" ✓":""}</span><i>${d}/${f.items.length}</i><button class="collbtn" title="Eliminar fase" style="margin-left:6px" onclick="obraDelFase(${p.id},${fi})">✕</button></div>
       <div class="progressbar" style="margin-bottom:10px"><div style="width:${f.items.length?d/f.items.length*100:0}%;background:${f.color}"></div></div>
       <div style="display:grid;gap:5px">
         ${f.items.map((x,i)=>`<label class="entry" draggable="true" ondragstart="obraItemDragStart(event,${fi},${i})" ondragover="event.preventDefault();event.stopPropagation()" ondrop="obraItemDrop(event,${p.id},${fi},${i})" style="background:var(--card);padding:7px 10px;cursor:grab;gap:8px" title="Arrastra para reordenar">
           <input type="checkbox" ${x.done?"checked":""} onchange="obraToggle(${p.id},${fi},${i})" style="width:auto">
-          <span style="flex:1;font-size:12.5px;${x.done?"text-decoration:line-through;color:var(--ink-faint)":""}">${x.t}
+          <span style="flex:1;font-size:12.5px;${x.done?"text-decoration:line-through;color:var(--ink-faint)":""}">${ModernoDaily.escape(x.t)}
             ${x.file?`<br><span class="chip neutral" style="font-size:9.5px;cursor:pointer;margin-top:3px;display:inline-flex;align-items:center;gap:4px" onclick="event.preventDefault();obraFileView(${p.id},${fi},${i})">${ico("clip")} ${x.file.name.length>26?x.file.name.slice(0,24)+"…":x.file.name}</span>`:""}
           </span>
           <button title="Adjuntar plano o archivo" style="color:var(--ink-faint);display:inline-flex" onclick="event.preventDefault();obraAttach(${p.id},${fi},${i})">${ico("clip")}</button>
@@ -7792,7 +7792,7 @@ async function obraFileView(pid,f,i){
   const body = _btns + (fl.type==="application/pdf" ? `<embed src="${resolvedSrc}" type="application/pdf" style="width:100%;height:74vh;border-radius:12px">`
     : fl.type.startsWith("image/") ? `<img ${fileImageAttrs(resolvedSrc)} style="max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto">`
     : `<p style="font-size:13px">📄 ${fl.name}</p><a class="btn btn-dark" href="${resolvedSrc}" download="${fl.name}">Descargar</a>`);
-  modal(`<h3 style="display:flex;align-items:center;gap:7px">${ico("clip")} ${fl.name}</h3><p style="font-size:11.5px;color:var(--ink-faint);margin-top:0">${x.t}</p>${body}
+  modal(`<h3 style="display:flex;align-items:center;gap:7px">${ico("clip")} ${fl.name}</h3><p style="font-size:11.5px;color:var(--ink-faint);margin-top:0">${ModernoDaily.escape(x.t)}</p>${body}
   <div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost" onclick="obraFileDel(${pid},${f},${i})">✕ Quitar adjunto</button><button class="btn btn-dark" onclick="closeModal()">Cerrar</button></div>`,true);
 }
 function obraFileDel(pid,f,i){ obraSnap(pid); delete state.projects.find(p=>p.id===pid).obraF[f].items[i].file; closeModal(); render(); }
@@ -7842,12 +7842,12 @@ async function obraPack(pid){
     ${conFechas.length?`<h3 style="margin:14px 0 6px">Calendario de fases</h3>
     <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px">
       <tr style="text-align:left;border-bottom:2px solid #141414;font-size:10.5px;color:#5E5E5E;text-transform:uppercase"><th style="padding:5px 6px">Fase</th><th style="padding:5px 6px">Inicio</th><th style="padding:5px 6px">Fin</th><th style="padding:5px 6px">Avance</th></tr>
-      ${conFechas.map(f=>{ const d=f.items.filter(x=>x.done).length; return `<tr style="border-bottom:1px solid #E2E2E0"><td style="padding:6px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${f.color};margin-right:6px"></span><b>${f.name}</b></td><td style="padding:6px;white-space:nowrap">${fD(f.start)||"\u2014"}</td><td style="padding:6px;white-space:nowrap">${fD(f.end)||"\u2014"}</td><td style="padding:6px;white-space:nowrap">${f.items.length?Math.round(d/f.items.length*100)+"%":"\u2014"} (${d}/${f.items.length})</td></tr>`; }).join("")}
+      ${conFechas.map(f=>{ const d=f.items.filter(x=>x.done).length; return `<tr style="border-bottom:1px solid #E2E2E0"><td style="padding:6px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${f.color};margin-right:6px"></span><b>${ModernoDaily.escape(f.name)}</b></td><td style="padding:6px;white-space:nowrap">${fD(f.start)||"\u2014"}</td><td style="padding:6px;white-space:nowrap">${fD(f.end)||"\u2014"}</td><td style="padding:6px;white-space:nowrap">${f.items.length?Math.round(d/f.items.length*100)+"%":"\u2014"} (${d}/${f.items.length})</td></tr>`; }).join("")}
     </table>`:""}
     <h3 style="margin:14px 0 6px">Fases de la obra</h3>
     ${p.obraF.map(f=>`<div style="margin-bottom:8px;page-break-inside:avoid">
-      <b style="font-size:13px">■ ${f.name}${f.start||f.end?` <small style="color:#5E5E5E;font-weight:400">(${fD(f.start)||"?"} → ${fD(f.end)||"?"})</small>`:""}</b>
-      <div style="font-size:12px;margin-top:4px;line-height:1.6">${f.items.map(x=>`<div style="padding:2px 0;page-break-inside:avoid">${x.done?"☑":"☐"} ${x.t}</div>`).join("")||"<i style='color:var(--ink-faint)'>Sin puntos</i>"}</div>
+      <b style="font-size:13px">■ ${ModernoDaily.escape(f.name)}${f.start||f.end?` <small style="color:#5E5E5E;font-weight:400">(${fD(f.start)||"?"} → ${fD(f.end)||"?"})</small>`:""}</b>
+      <div style="font-size:12px;margin-top:4px;line-height:1.6">${f.items.map(x=>`<div style="padding:2px 0;page-break-inside:avoid">${x.done?"☑":"☐"} ${ModernoDaily.escape(x.t)}</div>`).join("")||"<i style='color:var(--ink-faint)'>Sin puntos</i>"}</div>
     </div>`).join("")}
     ${ag.length?`<h3 style="margin:16px 0 6px">Agenda de Contactos de Obra</h3>
     <table style="width:100%;border-collapse:collapse;font-size:12px">
@@ -7937,8 +7937,8 @@ function contractorView(pid){
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:38vh;overflow:auto">
   ${p.obraF.map(f=>`<div style="background:var(--card);border-radius:12px;padding:10px 12px">
-    <b style="font-size:12.5px;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:3px;background:${f.color}"></span>${f.name}${f.start&&f.end?`<small style="color:var(--ink-faint);font-weight:400;margin-left:auto">${f.start.split("-").reverse().slice(0,2).join("/")} → ${f.end.split("-").reverse().slice(0,2).join("/")}</small>`:""}</b>
-    ${f.items.map(x=>`<div style="font-size:11.5px;color:${x.done?"var(--ink-faint)":"var(--ink)"};margin-top:4px">${x.done?"✓":"○"} <span style="${x.done?"text-decoration:line-through":""}">${x.t}</span></div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}
+    <b style="font-size:12.5px;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:3px;background:${f.color}"></span>${ModernoDaily.escape(f.name)}${f.start&&f.end?`<small style="color:var(--ink-faint);font-weight:400;margin-left:auto">${f.start.split("-").reverse().slice(0,2).join("/")} → ${f.end.split("-").reverse().slice(0,2).join("/")}</small>`:""}</b>
+    ${f.items.map(x=>`<div style="font-size:11.5px;color:${x.done?"var(--ink-faint)":"var(--ink)"};margin-top:4px">${x.done?"✓":"○"} <span style="${x.done?"text-decoration:line-through":""}">${ModernoDaily.escape(x.t)}</span></div>`).join("")||`<small style="color:var(--ink-faint)">Sin puntos</small>`}
   </div>`).join("")}
   </div>
   ${(function(){
@@ -7949,7 +7949,7 @@ function contractorView(pid){
     ];
     return `<b style="font-size:12.5px;display:block;margin:14px 0 7px">📐 Planos y archivos de la obra <span class="chip neutral" style="font-size:10px">${tarj.length||"ninguno aún"}</span></b>
     ${tarj.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
-      ${tarj.map(t=>`<div style="background:var(--card);border-radius:10px;overflow:hidden;cursor:pointer" title="${t.tip} — toca para verlo a pantalla completa" onclick="${t.click}">
+      ${tarj.map(t=>`<div style="background:var(--card);border-radius:10px;overflow:hidden;cursor:pointer" title="${ModernoDaily.escape(t.tip)} — toca para verlo a pantalla completa" onclick="${t.click}">
         <div style="height:84px;display:grid;place-items:center;background:var(--panel)">${t.fl.type&&t.fl.type.startsWith("image/")?`<img ${fileImageAttrs(t.fl.data)} style="width:100%;height:84px;object-fit:cover">`:`<span style="font-size:26px">📐</span>`}</div>
         <div style="padding:6px 9px;font-size:10.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.fl.name}</div>
       </div>`).join("")}
@@ -7963,7 +7963,7 @@ function obraPlanModal(pid,fi){
   const n=(f.items||[]).length, d=(f.items||[]).filter(x=>x.done).length, pct=n?Math.round(d/n*100):0;
   const hoy=new Date().toISOString().slice(0,10); const dur=f.start&&f.end?Math.round((new Date(f.end+"T00:00:00")-new Date(f.start+"T00:00:00"))/864e5)+1:0;
   const estado = !f.start||!f.end ? "Sin planificar" : n&&d===n ? "Completada" : f.end<hoy ? "Retrasada" : f.start>hoy ? "Pendiente" : "En curso";
-  modal(`<h3 style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:4px;background:${f.color||"#F2C4A0"};flex:none"></span>${f.name}</h3>
+  modal(`<h3 style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:4px;background:${f.color||"#F2C4A0"};flex:none"></span>${ModernoDaily.escape(f.name)}</h3>
   <p style="font-size:12px;color:var(--ink-soft);margin-top:2px"><b>${p.num} ${p.name}</b>${p.client?" · "+p.client:""}</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px">
     <span class="chip" style="background:${estado==="Retrasada"?"var(--red)":estado==="Completada"?"#DBEBDD":"var(--card)"};color:${estado==="Retrasada"?"var(--red-ink)":estado==="Completada"?"#2E6B4F":"var(--ink)"};font-size:10.5px">${estado}</span>
@@ -7971,7 +7971,7 @@ function obraPlanModal(pid,fi){
     ${dur?`<span class="chip neutral" style="font-size:10.5px">${dur} día${dur===1?"":"s"}</span>`:""}
   </div>
   ${n?`<div class="progressbar" style="margin:4px 0 10px"><div style="width:${pct}%;background:${f.color||"var(--gold)"}"></div></div>
-  <div style="font-size:12px;line-height:1.7;max-height:120px;overflow:auto;margin-bottom:6px">${(f.items||[]).map(x=>`<div style="${x.done?"color:var(--ink-faint);text-decoration:line-through":""}">${x.done?"☑":"☐"} ${x.t}</div>`).join("")}</div>`:""}
+  <div style="font-size:12px;line-height:1.7;max-height:120px;overflow:auto;margin-bottom:6px">${(f.items||[]).map(x=>`<div style="${x.done?"color:var(--ink-faint);text-decoration:line-through":""}">${x.done?"☑":"☐"} ${ModernoDaily.escape(x.t)}</div>`).join("")}</div>`:""}
   <p style="font-size:12px;color:var(--ink-soft);margin-top:2px">Cambia las fechas aquí y se sincroniza con Seguimiento de obra, el Calendario, los portales y la suscripción. Pulsa en Inicio para elegir inicio y fin seguidos.</p>
   <div class="row2"><div><label>Inicio</label><input id="planIni" type="date" data-range-end="planFin" value="${f.start||""}"></div><div><label>Fin</label><input id="planFin" type="date" data-after="planIni" min="${f.start||""}" value="${f.end||""}"></div></div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>${state.view!=="proyecto"?`<button class="btn btn-ghost" title="Ir al Seguimiento de obra del proyecto" onclick="closeModal();state.projTab='obra';go('proyecto',${pid})">Abrir obra</button>`:""}${f.start||f.end?`<button class="btn btn-ghost" onclick="obraPlanClear(${pid},${fi})">Quitar fechas</button>`:""}<button class="btn btn-dark" onclick="obraPlanSave(${pid},${fi})">Guardar</button></div>`);
@@ -8066,7 +8066,7 @@ function obraExportModal(pid){
   <p style="font-size:12px;color:var(--ink-soft);margin-top:2px">Se guardan los nombres de las fases y sus puntos (sin marcar y sin archivos). La plantilla queda en Plantillas y docs, para traerla a cualquier obra.</p>
   <label>Nombre de la plantilla</label><input id="obraTplName" value="${("Fases · "+p.name).replace(/"/g,"&quot;")}" placeholder="Ej: Reforma integral de piso">
   <label style="margin-top:12px">Qué fases incluir</label>
-  <div style="display:grid;gap:5px">${p.obraF.map((f,i)=>`<label class="entry" style="background:var(--white);gap:10px;cursor:pointer"><input type="checkbox" class="obraExF" value="${i}" checked style="width:16px;height:16px;accent-color:var(--ink)"><span style="width:10px;height:10px;border-radius:3px;background:${f.color};flex:none"></span><span style="flex:1;font-size:12.5px">${f.name}</span><small style="color:var(--ink-faint)">${(f.items||[]).length} punto${(f.items||[]).length===1?"":"s"}</small></label>`).join("")}</div>
+  <div style="display:grid;gap:5px">${p.obraF.map((f,i)=>`<label class="entry" style="background:var(--white);gap:10px;cursor:pointer"><input type="checkbox" class="obraExF" value="${i}" checked style="width:16px;height:16px;accent-color:var(--ink)"><span style="width:10px;height:10px;border-radius:3px;background:${f.color};flex:none"></span><span style="flex:1;font-size:12.5px">${ModernoDaily.escape(f.name)}</span><small style="color:var(--ink-faint)">${(f.items||[]).length} punto${(f.items||[]).length===1?"":"s"}</small></label>`).join("")}</div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-dark" onclick="obraExportRun(${pid})">Guardar plantilla</button></div>`);
   setTimeout(()=>{ const e=document.getElementById("obraTplName"); if(e){ e.focus(); e.select(); } },40);
 }
@@ -8142,7 +8142,7 @@ function obraCopyDraw(){
     ` + src.obraF.map((f,i)=>`
     <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--card);cursor:pointer;font-size:12.5px">
       <input type="checkbox" class="obraCpF" value="${i}" checked style="width:auto">
-      <span style="width:9px;height:9px;border-radius:3px;background:${f.color};display:inline-block"></span>${f.name}
+      <span style="width:9px;height:9px;border-radius:3px;background:${f.color};display:inline-block"></span>${ModernoDaily.escape(f.name)}
       <small style="margin-left:auto;color:var(--ink-faint)">${f.items.length} puntos</small>
     </label>`).join("");
 }
@@ -11721,7 +11721,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.105";
+const MODERNO_VER="v2.0.106";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14229,7 +14229,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=36574">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
 <link rel="stylesheet" href="/brand/reui/font.css?v=2025">
-<script src="/profile-component.js?v=2107"></script>
+<script src="/profile-component.js?v=2108"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
@@ -14248,7 +14248,8 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2087">
 <script src="/finance-grid.js?v=2087"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
-<script src="/project-work.js?v=2082"></script>
+<script src="/project-work-catalog.js?v=2108"></script>
+<script src="/project-work.js?v=2108"></script>
 <script src="/calendar-ui.js?v=2089"></script>
 <script src="/workspace-views.js?v=2101"></script>
 <script>
@@ -14273,7 +14274,7 @@ shoppingRoomAddEnhance();
 <script src="/project-finance.js?v=2083"></script>
 <script src="/project-finance-chat.js?v=2087"></script>
 <script src="/rayon-plans.js?v=2107"></script>
-<script src="/project-studio.js?v=2107"></script>
+<script src="/project-studio.js?v=2108"></script>
 <link rel="stylesheet" href="/brand/notification-center.css?v=2083">
 <script src="/notification-center.js?v=2103"></script>
 </body>

@@ -27,6 +27,7 @@ interface FileUploadCompactProps {
   onFilesChange?: (files: FileWithPreview[]) => void
   buttonLabel?: string
   emptyLabel?: string
+  errorTitle?: string
   showCount?: boolean
   controls?: ReactNode
   disabled?: boolean
@@ -43,6 +44,7 @@ export function FileUploadCompact({
   onFilesChange,
   buttonLabel = "Add files",
   emptyLabel,
+  errorTitle = "File upload error(s)",
   showCount = true,
   controls,
   disabled = false,
@@ -152,7 +154,7 @@ export function FileUploadCompact({
       {errors.length > 0 && (
         <Alert variant="destructive" className="mt-5">
           <CircleAlertIcon />
-          <AlertTitle>File upload error(s)</AlertTitle>
+          <AlertTitle>{errorTitle}</AlertTitle>
           <AlertDescription>
             {errors.map((error, index) => (
               <p key={index} className="last:mb-0">

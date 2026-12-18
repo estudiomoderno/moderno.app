@@ -88,7 +88,73 @@
  function version(row){
   return JSON.stringify([row.key,row.chapter,row.title,row.color,row.start,row.end,row.description,row.assignee,row.status,row.progress]);
  }
+ function importKey(value){
+  if(typeof value!=='string')return '';
+  const text=value.trim().replace(/\s+/gu,' ').toLowerCase();
+  return text.normalize('NFD').replace(/n\u0303/g,'ñ').replace(/\p{Diacritic}/gu,'')||text;
+ }
+ function planImport(current,source){
+  if(!Array.isArray(source))throw Error('Selecciona los capítulos y trabajos que quieres importar.');
+  const groups=new Map();
+  for(const [index,chapter] of list(current).entries()){
+   const key=importKey(chapter?.name);
+   if(!key)continue;
+   if(!groups.has(key))groups.set(key,{index,existing:new Set(),added:new Map()});
+   const existing=groups.get(key).existing;
+   for(const work of list(chapter.items))existing.add(importKey(work?.t));
+  }
+  const preview={chapters:0,works:0,duplicates:0,matches:[]};
+  for(const chapter of source){
+   if(typeof chapter?.name!=='string'||!Array.isArray(chapter.items))throw Error('Hay un capítulo de importación inválido.');
+   const title=name(chapter.name),key=importKey(title);
+   let group=groups.get(key);
+   let match='new';
+   if(group){
+    match=group.index===null?'duplicate':'existing';
+    preview.duplicates++;
+   }
+   else{
+    group={index:null,title,color:chapter.color,existing:new Set(),added:new Map()};
+    groups.set(key,group);
+    preview.chapters++;
+   }
+   const items=chapter.items.map(work=>{
+    if(typeof work?.t!=='string')throw Error('Hay un trabajo de importación inválido.');
+    const text=name(work.t),workKey=importKey(text);
+    const exists=group.existing.has(workKey);
+    if(exists||group.added.has(workKey)){
+     preview.duplicates++;
+     return exists?'existing':'duplicate';
+    }
+    group.added.set(workKey,{title:text,description:work.description});
+    preview.works++;
+    return 'new';
+   });
+   preview.matches.push({status:match,items});
+  }
+  return {groups,preview};
+ }
+ function previewImport(current,source){
+  return planImport(current,source).preview;
+ }
+ function importChapters(current,source,newId){
+  const {groups,preview}=planImport(current,source);
+  if(!preview.chapters&&!preview.works)return current;
+  const chapters=list(current).slice();
+  for(const {index,title,color:tint,added} of groups.values()){
+   if(index!==null&&!added.size)continue;
+   const items=[...added.values()].map(work=>({id:newId(),...workValues({...work,status:'pending',progress:0})}));
+   if(index!==null){
+    const original=chapters[index];
+    chapters[index]={...original,items:[...list(original.items),...items]};
+   }else{
+    chapters.push({id:newId(),items,...chapterValues({title,color:color(tint,colors[chapters.length%colors.length])})});
+   }
+  }
+  return chapters;
+ }
  function apply(chapters,change,newId){
+  if(change.type==='import')return importChapters(chapters,change.value?.chapters,newId);
   const plan=records(chapters);
   const {type,key,value=change}=change;
   const row=key?resolve(plan,key):null;
@@ -150,11 +216,77 @@
   return list(chapters).map((chapter,index)=>({name:chapter.name,color:color(chapter.color,colors[index%colors.length]),
    items:list(chapter.items).map(work=>({t:work.t,description:work.description||'',done:false,status:0}))}));
  }
+ function csvRows(source,separator,headerOnly=false){
+  const rows=[];
+  let row=[],value='',quoted=false,closed=false,line=1,start=1;
+  function pushValue(){row.push(value.trim());value='';closed=false;}
+  function pushRow(){
+   pushValue();
+   if(row.some(Boolean))rows.push({cells:row,line:start});
+   row=[];
+  }
+  function invalid(){throw Error(`Revisa las comillas del CSV en la fila ${start}.`);}
+  for(let i=0;i<source.length;i++){
+   const ch=source[i];
+   if(ch==='\r'||ch==='\n'){
+    let newline=ch;
+    if(ch==='\r'&&source[i+1]==='\n'){newline='\r\n';i++;}
+    if(quoted)value+=newline;
+    else{
+     pushRow();
+     if(headerOnly&&rows.length)return rows;
+     start=line+1;
+    }
+    line++;
+   }else if(quoted){
+    if(ch!=='"')value+=ch;
+    else if(source[i+1]==='"'){value+='"';i++;}
+    else{quoted=false;closed=true;}
+   }else if(ch===separator)pushValue();
+   else if(ch==='"'){
+    if(closed||value.trim())invalid();
+    value='';quoted=true;
+   }else if(closed){
+    if(ch.trim())invalid();
+   }else value+=ch;
+  }
+  if(quoted)invalid();
+  pushRow();
+  return rows;
+ }
+ function csvFormat(source){
+  for(const separator of [';',',','\t']){
+   let headings;
+   try{headings=csvRows(source,separator,true)[0]?.cells.map(importKey)||[];}
+   catch{continue;}
+   const chapter=headings.indexOf('capitulo'),work=headings.indexOf('trabajo');
+   if(chapter>=0&&work>=0&&chapter===headings.lastIndexOf('capitulo')&&work===headings.lastIndexOf('trabajo'))
+    return {separator,chapter,work,width:headings.length};
+  }
+  throw Error('El CSV debe incluir una columna Capítulo y una columna Trabajo.');
+ }
+ function parseImportCsv(text){
+  if(typeof text!=='string'||!text.trim())throw Error('El CSV está vacío.');
+  const source=text.replace(/^\uFEFF/,'');
+  const {separator,chapter,work,width}=csvFormat(source);
+  const chapters=new Map();
+  for(const {cells,line} of csvRows(source,separator).slice(1)){
+   if(cells.length!==width)throw Error(`Revisa el número de columnas del CSV en la fila ${line}.`);
+   try{
+    const title=name(cells[chapter]),key=importKey(title);
+    if(!chapters.has(key))chapters.set(key,{name:title,items:[]});
+    if(cells[work])chapters.get(key).items.push({t:name(cells[work])});
+   }catch(error){throw Error(`Fila ${line} del CSV. ${error.message}`);}
+  }
+  if(!chapters.size)throw Error('El CSV no contiene capítulos para importar.');
+  return [...chapters.values()];
+ }
  async function persist(project,change,valid){
   if(!valid())throw Error('El proyecto o la sesión han cambiado.');
   if(saving.has(project))throw Error('Espera a que termine el guardado actual.');
   const before=project.obraF;
   const after=apply(before,change,()=>crypto.randomUUID());
+  if(after===before)return;
   saving.add(project);
   project.obraF=after;
   try{await persistEditorCopy();}catch(error){
@@ -163,7 +295,7 @@
   }finally{saving.delete(project);}
   if(state.projects.includes(project))cloudDirty();
  }
- const api={rows,calendarRows,version,apply,template,persist};
+ const api={rows,calendarRows,version,apply,template,previewImport,parseImportCsv,persist};
  root.ModernoProjectWork=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

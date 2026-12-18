@@ -2,6 +2,7 @@
 from pathlib import Path
 from datetime import datetime, timezone
 import ast
+import csv
 import os
 import re
 import socket
@@ -27,6 +28,11 @@ server = subprocess.Popen(['node', 'scripts/dev-server.mjs'], cwd=repo,
                                    SUPABASE_ANON_KEY='sb_publishable_offline_fixture_only_no_credentials_49'),
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+kitchen_chapter = 'Encimeras y frentes de cocina'
+kitchen_measurement = 'Tomar plantillas con el mobiliario colocado'
+kitchen_placement = 'Colocar encimera y frentes y sellar encuentros'
+import_submit = re.compile(r'^Importar (?:capítulos$|[0-9])')
+
 def feed(page):
     page.evaluate(setup)
     page.evaluate('''()=>{
@@ -47,10 +53,133 @@ def feed(page):
       p.tasks=[{id:'management',title:'Gestión ficticia',col:'pend',tags:[]}];
       state.obraTpl=[];state.cal={view:'mes',off:0,showTasks:true,showObra:true,events:[]};
       Object.assign(other,{id:9002,name:'Otro proyecto ficticio',num:'PR-82',obraF:[]});
-      state.projects.push(other);
+      state.projects.push(other,{...structuredClone(other),id:9003,name:'Cocina ficticia',num:'PR-83'});
       projTab('obra');
       window.originalTasks=state.projects[0].tasks.map(({id,title,col})=>({id,title,col}));
     }''')
+
+def open_import(page, trigger, origin_tab, template=None):
+    trigger.click()
+    sheet = page.get_by_role('dialog', name='Importar capítulos', exact=True)
+    sheet.get_by_role('tab', name=origin_tab, exact=True).click()
+    if template:
+        sheet.get_by_role('combobox', name='Elegir plantilla', exact=True).click()
+        page.get_by_role('option', name=template, exact=True).click()
+    return sheet
+
+def expect_kitchen_timeline(timeline):
+    placement_bar = timeline.get_by_role('button', name=re.compile('^' + re.escape(kitchen_placement) + ',')).first
+    expect(placement_bar).to_be_visible()
+
+def check_csv_import(page, studio, followup):
+    trigger = studio.get_by_role('button', name='Importar capítulos', exact=True)
+    sheet = open_import(page, trigger, 'Importar CSV')
+    with page.expect_download() as downloaded:
+        sheet.get_by_role('button', name='Descargar CSV de ejemplo', exact=True).click()
+    example = downloaded.value.path().read_text(encoding='utf-8-sig')
+    delimiter = csv.Sniffer().sniff(example, delimiters=',;\t')
+    sample_rows = list(csv.reader(example.splitlines(), dialect=delimiter))
+    assert sample_rows[0] == ['Capítulo', 'Trabajo'] and len(sample_rows) > 1, sample_rows
+
+    before = page.evaluate('state.projects[1].obraF.length')
+    upload = sheet.locator('input[type=file]')
+    upload.set_input_files({'name': 'invalido.csv', 'mimeType': 'text/csv', 'buffer': b'Columna;Otra\nA;B\n'})
+    expect(sheet.get_by_role('alert')).to_be_visible()
+    expect(sheet.get_by_role('button', name=import_submit)).to_be_disabled()
+    assert page.evaluate('state.projects[1].obraF.length') == before
+
+    chapter = 'Control CSV ficticio'
+    works = ['Revisión; primer paso', 'Confirmar instalación']
+    content = f'Capítulo;Trabajo\n"{chapter}";"{works[0]}"\n"{chapter}";"{works[1]}"\n'
+    upload.set_input_files({'name': 'capitulos.csv', 'mimeType': 'text/csv', 'buffer': content.encode('utf-8-sig')})
+    sheet.get_by_role('button', name=chapter, exact=True).click()
+    chapter_checkbox = sheet.get_by_role('checkbox', name='Seleccionar ' + chapter, exact=True)
+    sheet.get_by_role('checkbox', name=works[0], exact=True).check()
+    expect(chapter_checkbox).to_have_attribute('aria-checked', 'mixed')
+    sheet.get_by_role('checkbox', name=works[1], exact=True).check()
+    expect(chapter_checkbox).to_be_checked()
+    expect(sheet.get_by_text('Vista previa de la importación', exact=True)).to_be_visible()
+    assert page.evaluate('state.projects[1].obraF.length') == before
+    sheet.get_by_role('button', name=import_submit).click()
+    expect(sheet).to_have_count(0)
+    for work in works:
+        expect(followup.get_by_role('button', name=work, exact=True)).to_be_visible()
+    imported = page.evaluate('''title=>state.projects[1].obraF.find(chapter=>chapter.name===title)
+      .items.map(work=>[work.t,work.done,work.status,Boolean(work.start),Boolean(work.end)])''', chapter)
+    assert imported == [[work, False, 0, False, False] for work in works]
+
+def check_chapter_only_import(page, studio, followup):
+    trigger = studio.get_by_role('button', name='Importar capítulos', exact=True)
+    sheet = open_import(page, trigger, 'Plantillas de Moderno', 'Reforma de cocina')
+    chapter = sheet.get_by_role('checkbox', name='Seleccionar ' + kitchen_chapter, exact=True)
+    chapter.check()
+    sheet.get_by_role('checkbox', name='Solo capítulos', exact=True).check()
+    expect(chapter).to_be_checked()
+    expect(sheet.get_by_role('status')).to_have_text('1 capítulo nuevo · 0 trabajos nuevos · 0 duplicados')
+    sheet.get_by_role('button', name='Importar 1 capítulo', exact=True).click()
+    expect(sheet).to_have_count(0)
+    expect(followup.get_by_role('button', name='Acciones de ' + kitchen_chapter, exact=True)).to_be_visible()
+    assert page.evaluate('''title => state.projects[1].obraF.find(chapter=>chapter.name===title).items''', kitchen_chapter) == []
+
+def check_kitchen_import(page, studio, followup, timeline, screenshot):
+    page.evaluate('projectOpen(9003);projTab("obra")')
+    expect(followup.get_by_text('Todavía no hay capítulos de obra', exact=True)).to_be_visible()
+    trigger = studio.get_by_role('button', name='Importar capítulos', exact=True).first
+    sheet = open_import(page, trigger, 'Plantillas de Moderno', 'Reforma de cocina')
+    add = sheet.get_by_role('button', name=import_submit)
+    expect(add).to_be_disabled()
+    sheet.get_by_role('checkbox', name='Seleccionar ' + kitchen_chapter, exact=True).check()
+    expect(sheet.get_by_text('Vista previa de la importación', exact=True)).to_be_visible()
+    expect(sheet.get_by_role('status')).to_have_text('1 capítulo nuevo · 3 trabajos nuevos · 0 duplicados')
+    assert page.evaluate('state.projects.find(p=>p.id===9003).obraF.length') == 0
+    screenshot('importar-cocina','claro')
+    page.evaluate("document.body.classList.add('dark')")
+    expect(studio).to_have_class(re.compile(r'\bdark\b'))
+    expect(add).to_be_in_viewport()
+    screenshot('importar-cocina','oscuro')
+    page.evaluate("document.body.classList.remove('dark')")
+    expect(studio).not_to_have_class(re.compile(r'\bdark\b'))
+    add.click()
+    expect(sheet).to_have_count(0)
+    names = page.evaluate('''() => state.projects.find(p=>p.id===9003).obraF.map(chapter=>({
+      name:chapter.name,works:chapter.items.map(work=>work.t)
+    }))''')
+    assert names == [{'name': kitchen_chapter, 'works': [
+        kitchen_measurement, 'Comprobar cortes para fregadero y placa', kitchen_placement
+    ]}], names
+    complete = followup.get_by_role('checkbox', name='Marcar como terminado ' + kitchen_measurement, exact=True)
+    complete.check()
+    expect(complete).to_be_checked()
+    completed = page.evaluate('''name => structuredClone(
+      state.projects.find(p=>p.id===9003).obraF[0].items.find(work=>work.t===name)
+    )''', kitchen_measurement)
+    assert completed['done'] and completed['status'] == 100
+
+    sheet = open_import(page, trigger, 'Plantillas de Moderno', 'Reforma de cocina')
+    sheet.get_by_role('checkbox', name='Seleccionar todos los capítulos', exact=True).check()
+    expect(sheet.get_by_role('status')).to_have_text('17 capítulos nuevos · 49 trabajos nuevos · 4 duplicados')
+    sheet.get_by_role('button', name=import_submit).click()
+    expect(sheet).to_have_count(0)
+    restored = page.evaluate('''([chapterName,workName])=>{
+      const chapters=state.projects.find(p=>p.id===9003).obraF;
+      return {chapters:chapters.length,works:chapters.reduce((n,chapter)=>n+chapter.items.length,0),
+        sameChapter:chapters.filter(chapter=>chapter.name===chapterName).length,
+        measurement:chapters.flatMap(chapter=>chapter.items.filter(work=>work.t===workName))};
+    }''', [kitchen_chapter, kitchen_measurement])
+    assert restored == {'chapters': 18, 'works': 52, 'sameChapter': 1, 'measurement': [completed]}, restored
+    expect(complete).to_be_checked()
+
+    followup.get_by_role('button', name=kitchen_placement, exact=True).click()
+    edit = studio.get_by_role('dialog', name='Editar trabajo', exact=True)
+    edit.get_by_label('Inicio', exact=True).fill('2026-12-11')
+    edit.get_by_label('Fin', exact=True).fill('2026-12-14')
+    edit.get_by_role('button', name='Guardar', exact=True).click()
+    expect(edit).to_have_count(0)
+    assert page.evaluate('''name=>ModernoProjectWork.calendarRows(state.projects.find(p=>p.id===9003))
+      .filter(work=>work.title===name).map(work=>[work.start,work.end])''', kitchen_placement) == [['2026-12-11', '2026-12-14']]
+    studio.get_by_role('button', name='Cronograma', exact=True).click()
+    expect_kitchen_timeline(timeline)
+    studio.get_by_role('button', name='Seguimiento', exact=True).click()
 
 try:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -83,7 +212,10 @@ try:
             studio = page.locator('.studio-work-gantt')
             timeline = studio.get_by_label('Cronograma de obra', exact=True)
             followup = studio.get_by_label('Seguimiento de obra', exact=True)
-            expect(timeline).to_be_visible(timeout=12000)
+            expect(followup).to_be_visible(timeout=12000)
+            expect(studio.get_by_role('button', name='Seguimiento', exact=True)).to_have_attribute('aria-pressed', 'true')
+            studio.get_by_role('button', name='Cronograma', exact=True).click()
+            expect(timeline).to_be_visible()
             expect(studio.get_by_role('button', name='Cronograma', exact=True)).to_have_attribute('aria-pressed', 'true')
             expect(timeline.get_by_text('Replanteo de grifería', exact=True)).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -229,12 +361,25 @@ try:
             expect(followup.get_by_text('Todavía no hay capítulos de obra', exact=True)).to_be_visible()
             if width == 1440:
                 studio.get_by_role('button', name='Acciones de Obra', exact=True).click()
-                studio.get_by_role('menuitem', name='Cargar plantilla de obra', exact=True).click()
-                template = studio.get_by_role('dialog', name='Cargar plantilla de obra', exact=True)
-                template.get_by_role('button', name='Cargar plantilla', exact=True).click()
+                load_template = studio.get_by_role('menuitem', name='Cargar plantilla de obra', exact=True)
+                template = open_import(page, load_template, 'Mis plantillas', 'Estructura ficticia')
+                template.get_by_role('checkbox', name='Seleccionar todos los capítulos', exact=True).check()
+                template.get_by_role('button', name=import_submit).click()
                 expect(template).to_have_count(0)
                 expect(followup.get_by_role('button', name='Retirada de pavimentos', exact=True)).to_be_visible()
                 assert page.evaluate('state.projects[1].obraF[0].id!==state.projects[0].obraF[0].id')
+                check_csv_import(page, studio, followup)
+                check_chapter_only_import(page, studio, followup)
+                check_kitchen_import(page, studio, followup, timeline, screenshot)
+            else:
+                import_empty = followup.get_by_role('button', name='Importar capítulos', exact=True)
+                sheet = open_import(page, import_empty, 'Plantillas de Moderno', 'Reforma de cocina')
+                expect(sheet.get_by_role('checkbox', name='Seleccionar ' + kitchen_chapter, exact=True)).to_be_attached()
+                expect(sheet.get_by_role('button', name=import_submit)).to_be_in_viewport()
+                screenshot('importar-cocina','claro')
+                sheet.get_by_role('button', name='Cancelar', exact=True).click()
+                expect(sheet).to_have_count(0)
+                expect(followup.get_by_text('Todavía no hay capítulos de obra', exact=True)).to_be_visible()
             page.evaluate('projectOpen(9001);projTab("obra")')
             expect(followup.get_by_role('button', name='Montaje ficticio de puertas', exact=True)).to_be_visible()
             assert page.evaluate("JSON.parse(localStorage.getItem(LS_KEY)).state.projects[0].obraF.find(c=>c.name==='Carpintería ficticia').items[0].status===100")
@@ -249,6 +394,10 @@ try:
                 }''')
                 expect(followup.get_by_role('button', name='Montaje ficticio de puertas',exact=True)).to_be_visible()
                 expect(followup.get_by_role('checkbox', name='Marcar como terminado Montaje ficticio de puertas')).to_be_checked()
+                page.evaluate('projectOpen(9003);projTab("obra")')
+                expect(followup.get_by_role('checkbox', name='Marcar como terminado ' + kitchen_measurement, exact=True)).to_be_checked()
+                studio.get_by_role('button', name='Cronograma', exact=True).click()
+                expect_kitchen_timeline(timeline)
             assert not errors, errors
             page.close()
             print(f'{width} PASS: two work views, both themes, editing, calendar projection and project isolation', flush=True)

@@ -114,6 +114,7 @@ lucide-react/dist/esm/icons/corner-up-right.mjs:
 lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/ellipsis-vertical.mjs:
 lucide-react/dist/esm/icons/ellipsis.mjs:
+lucide-react/dist/esm/icons/file.mjs:
 lucide-react/dist/esm/icons/folder-open.mjs:
 lucide-react/dist/esm/icons/folder-plus.mjs:
 lucide-react/dist/esm/icons/funnel.mjs:
