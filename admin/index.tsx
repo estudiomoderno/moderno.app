@@ -1,3 +1,18 @@
+import {BarChart,Bar,CartesianGrid,XAxis,YAxis} from 'recharts'
+import {ChartContainer,ChartTooltip,ChartTooltipContent} from '../ui/team-profile/finance-summary/chart'
+// ReUI c-chart-2, using the same Bar, axes and chart components as the finance summary.
+function Revenue({months,go}){
+ const config={paid:{label:'Cobros',color:'var(--moderno-action)'}}
+ const tickLabel=x=>new Date(x+'-01T12:00Z').toLocaleString('es',{month:'short'})
+ return <ChartContainer className="h-56 w-full min-w-0" config={config}>
+ <BarChart accessibilityLayer data={months} margin={{top:10,right:12,bottom:4,left:4}} barGap={4}>
+ <CartesianGrid vertical={false}/>
+ <XAxis dataKey="month" tickFormatter={tickLabel} tickLine={false} axisLine={false} tickMargin={10} minTickGap={14}/>
+ <YAxis width="auto" tickFormatter={value=>new Intl.NumberFormat('es-ES',{notation:'compact'}).format(value)} tickLine={false} axisLine={false} tickMargin={8} tickCount={5}/>
+ <ChartTooltip cursor={false} content={<ChartTooltipContent labelFormatter={tickLabel} formatter={value=>euros(value)}/>}/>
+ <Bar dataKey="paid" fill="var(--color-paid)" radius={4} maxBarSize={24} cursor="pointer" onClick={()=>go('invoices')} isAnimationActive={false}/>
+ </BarChart></ChartContainer>
+}
 import React,{useEffect,useLayoutEffect,useRef,useState,useMemo,useCallback} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createPortal} from 'react-dom'
@@ -80,7 +95,7 @@ function Shell({db,page,go,leave,children,tools}){
   const keys=Object.keys(defs).filter(k=>can(db.me.role,k))
   const route=k=>({view:mapped[k]||k,label:defs[k].label,current:k===page})
   const list=n=>keys.filter(k=>defs[k].g===n&&k!=='home')
-  const workspace={title:defs[page].label,home:route('home'),settings:null,workspaceRoutes:list(0).map(route),officeRoutes:list(2).map(route),resources:list(3).map(route),recent:list(1).map(k=>({id:k,title:defs[k].label})),projectId:defs[page].g===1?page:'',projectSearch:null,listProjects:null,openProject:go,navigate:v=>go(keys.find(k=>(mapped[k]||k)===v)),mountContent:mount,account:{name:db.me.title,email:db.me.email,initials:db.me.title.slice(0,2).toUpperCase(),avatar:'',study:'Moderno.app',studyInitials:'M'},commands:[{id:'cuenta',label:db.me.role,run:()=>go('home')},{id:'logout',label:'Cerrar sesión',run:leave}]}
+  const workspace={title:defs[page].label,home:route('home'),settings:null,workspaceRoutes:list(0).filter(k=>k!=='chat').map(route),officeRoutes:[...list(2),'chat'].map(route),resources:list(3).map(route),recent:list(1).map(k=>({id:k,title:defs[k].label})),projectId:defs[page].g===1?page:'',projectSearch:null,listProjects:null,openProject:go,navigate:v=>go(keys.find(k=>(mapped[k]||k)===v)),mountContent:mount,account:{name:db.me.title,email:db.me.email,initials:db.me.title.slice(0,2).toUpperCase(),avatar:'',study:'Moderno.app',studyInitials:'M'},commands:[{id:'cuenta',label:db.me.role,run:()=>go('home')},{id:'logout',label:'Cerrar sesión',run:leave}]}
   if(!api.current)api.current=window.ModernoReuiShell.mount(root.current,workspace,()=>leave('No se pudo abrir la navegación.'))
   else api.current.update(workspace)
  },[db,page])
@@ -114,7 +129,7 @@ function Dashboard({db,page,go,open,alerts}){
  ['plans','Suscripciones activas',m.active],['plans','En prueba',m.trial],['plans','Canceladas',m.cancel],['invoices','Cobrado este año',euros(m.annual)],['clients','Altas del mes',m.newClients],['clients','Almacenamiento',m.storage.toFixed(1)+' GB'],['bugs','Incidencias',m.bugs],['ai','Coste IA del mes',euros(m.cost)],['leads','Conversión de ventas',m.sales?Math.round(m.won/m.sales*100)+' %':'—'],['users','Usuarios activos',rows.filter(r=>r.kind==='users'&&r.status==='Activo').length],
  ['tasks','Mis tareas abiertas',rows.filter(r=>r.kind==='tasks'&&r.owner===db.me.id&&r.status!=='Completada').length],['calendar','Hoy',rows.filter(r=>r.kind==='calendar'&&r.date===today()).length],['chat','Conversaciones abiertas',rows.filter(r=>r.kind==='chat'&&r.status==='Abierta').length]
  ].filter(([k])=>on(k))
- const months=m.months,maximum=Math.max(1,...months.map(m=>m.paid))
+ const months=m.months
  const upcoming=rows.filter(r=>r.owner===db.me.id&&(r.kind==='calendar'&&r.status==='Programado'||r.kind==='tasks'&&r.status!=='Completada'||r.kind==='leads'&&!['Ganado','Perdido'].includes(r.status))).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
  return <div className="grid gap-4">
  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.slice(0,stats?metrics.length:4).map(([k,label,value,Icon])=>
@@ -122,7 +137,7 @@ function Dashboard({db,page,go,open,alerts}){
  {!stats&&<div className="grid gap-4 lg:grid-cols-2"><Section title="Mi agenda" description="Tareas, llamadas y demostraciones por fecha" extra={<Button variant="outline" size="sm" onClick={()=>go('calendar')}><CalendarDaysIcon/>Calendario</Button>}><Links items={upcoming.slice(0,6)} open={open} empty="No tienes citas ni tareas pendientes."/></Section>
  <Section title="Centro de avisos" description="Vencimientos, incidencias y avisos internos" extra={<Badge variant="secondary">{alerts.length}</Badge>}><Links items={alerts.slice(0,6)} open={open} empty="Todo al día."/></Section></div>}
  <div className="grid gap-4 lg:grid-cols-2">
- {on('invoices')&&<Section title="Cobros del año" description={'Total cobrado · '+euros(m.annual)}><div className="grid grid-cols-2 gap-x-6 gap-y-3">{months.map(x=><div key={x.month} className="grid gap-1"><div className="flex justify-between gap-1 text-xs"><span>{new Date(x.month+'-01T12:00Z').toLocaleString('es',{month:'short'})}</span><span>{euros(x.paid)}</span></div><Progress aria-label={x.month} value={x.paid*100/maximum}/></div>)}</div></Section>}
+ {on('invoices')&&<Section title="Cobros del año" description={'Total cobrado · '+euros(m.annual)}><Revenue months={months} go={go}/></Section>}
  {on('clients')&&<Section title="Distribución de estudios" description="Estudios registrados por país">{!m.countries.length?<Empty>Añade un estudio para ver su distribución.</Empty>:m.countries.map(([name,total])=><div key={name} className="grid gap-2 pb-3"><div className="flex justify-between"><span>{name}</span><strong>{total}</strong></div><Progress aria-label={name} value={100*total/m.clients}/><span className="text-xs opacity-70">{[...new Set(rows.filter(r=>r.kind==='clients'&&r.country===name).map(r=>r.city).filter(Boolean))].join(' · ')}</span></div>)}</Section>}
  {!stats&&<Section title="Actividad reciente"><Links items={rows.slice(0,5)} open={open} empty="Aún no hay actividad."/></Section>}
  {on('system')&&<Section title="Servicios" extra={<Button variant="ghost" onClick={()=>go('system')}>Ver sistema<ChevronRightIcon/></Button>}><Links items={rows.filter(r=>r.kind==='system'||r.kind==='integrations').slice(0,6)} open={open} empty="Sin revisiones de servicios registradas."/></Section>}
@@ -167,11 +182,12 @@ function List({db,page,open,create}){
  <Button variant="outline" disabled={!items.length} onClick={()=>exportCsv(page,items.map(r=>Object.fromEntries([...(security?cols:fields).map(f=>[f.label,display(db,f,r[f.name])]),['Actualización',when(r.updated)]])))}><DownloadIcon/>CSV</Button></div>
  {page==='calendar'&&!archive&&<Agenda items={items} open={open} create={create}/>}
  {page==='leads'&&<div className="flex flex-wrap gap-2">{def.states.map(s=><Button variant="secondary" key={s} onClick={()=>filter(s===status?'':s)}>{s} <Badge variant="outline">{db.rows.filter(r=>r.kind===page&&r.status===s&&!!r.archived===archive).length}</Badge></Button>)}</div>}
+ {page==='academy'&&<div><Button variant="outline" onClick={()=>window.open('https://doc.moderno.app','_blank','noopener,noreferrer')}>Abrir documentación<ArrowUpRightIcon/></Button></div>}
  {page==='system'&&<p role="status">Última respuesta de la API de Moderno Prueba · {when(db.readAt)}</p>}
- <Card className="gap-2"><CardContent><Table><TableHeader><TableRow>{[...cols,{name:'updated',label:'Actualización'}].map(f=><TableHead key={f.name}><Button variant="ghost" size="sm" onClick={()=>{reverse(sort===f.name?!asc:true);order(f.name)}}>{f.label} {sort===f.name?(asc?'↑':'↓'):''}</Button></TableHead>)}</TableRow></TableHeader>
- <TableBody>{items.slice(n*15,n*15+15).map(r=><TableRow key={r.id}>{cols.map(f=><TableCell key={f.name} className="max-w-72 truncate">{f.name==='title'&&!security?<Button variant="link" className="max-w-full" onClick={()=>open(r)}><span className="truncate">{r.title}</span></Button>:f.name==='status'?<Pill value={r.status}/>:display(db,f,r[f.name])}</TableCell>)}<TableCell>{when(r.updated)}</TableCell></TableRow>)}</TableBody></Table>
+ <Card className="gap-2"><CardContent><div className="grid gap-3 sm:hidden">{items.slice(n*15,n*15+15).map(r=><div key={r.id} className="grid gap-1 border-b pb-3"><div className="flex items-center justify-between gap-2">{security?<strong>{r.title}</strong>:<Button variant="link" className="min-w-0 px-0" onClick={()=>open(r)}><span className="truncate">{r.title}</span></Button>}<Pill value={r.status}/></div>{cols.slice(2).map(f=><p className="break-words text-xs" key={f.name}>{f.label} · {display(db,f,r[f.name])}</p>)}<p className="text-xs opacity-70">{when(r.updated)}</p></div>)}</div><div className="hidden sm:block"><Table><TableHeader><TableRow>{[...cols,{name:'updated',label:'Actualización'}].map(f=><TableHead key={f.name}><Button variant="ghost" size="sm" onClick={()=>{reverse(sort===f.name?!asc:true);order(f.name)}}>{f.label} {sort===f.name?(asc?'↑':'↓'):''}</Button></TableHead>)}</TableRow></TableHeader>
+ <TableBody>{items.slice(n*15,n*15+15).map(r=><TableRow key={r.id}>{cols.map(f=><TableCell key={f.name} className="max-w-72 truncate">{f.name==='title'&&!security?<Button variant="link" className="max-w-full" onClick={()=>open(r)}><span className="truncate">{r.title}</span></Button>:f.name==='status'?<Pill value={r.status}/>:display(db,f,r[f.name])}</TableCell>)}<TableCell>{when(r.updated)}</TableCell></TableRow>)}</TableBody></Table></div>
  {!items.length&&<Empty>{q||status?'No hay coincidencias.':'Todavía no hay registros en esta vista.'}</Empty>}
- <div className="pt-4 flex gap-2 justify-end items-center"><span className="mr-auto text-muted-foreground">{items.length} registros</span><Button variant="outline" size="icon-sm" disabled={n===0} aria-label="Anterior" onClick={()=>move(n-1)}><ChevronLeftIcon/></Button>{n+1} / {Math.max(1,Math.ceil(items.length/15))}<Button variant="outline" size="icon-sm" aria-label="Siguiente" disabled={(n+1)*15>=items.length} onClick={()=>move(n+1)}><ChevronRightIcon/></Button></div>
+ <div className="pt-4 flex gap-2 justify-end items-center"><span className="mr-auto text-muted-foreground">{items.length} {items.length===1?'registro':'registros'}</span><Button variant="outline" size="icon-sm" disabled={n===0} aria-label="Anterior" onClick={()=>move(n-1)}><ChevronLeftIcon/></Button>{n+1} / {Math.max(1,Math.ceil(items.length/15))}<Button variant="outline" size="icon-sm" aria-label="Siguiente" disabled={(n+1)*15>=items.length} onClick={()=>move(n+1)}><ChevronRightIcon/></Button></div>
  </CardContent></Card></div>
 }
 
@@ -204,14 +220,18 @@ function Form({db,record,submit,cancel,busy}){
 const detailsMap={clients:['users','plans','invoices','support','ai','tasks'],support:['bugs']}
 function RecordView({db,r,open,edit,submit,create,busy}){
  const k=r.kind,write=can(db.me.role,k,'write')&&r.id!==db.me.id,active=write&&!r.archived
- const [message,setMessage]=useState(''),[confirm,ask]=useState(false)
+ const [message,setMessage]=useState(''),[confirm,ask]=useState(false),[refund,setRefund]=useState(false)
  const comments=db.comments.filter(x=>x.item===r.id),events=db.events.filter(e=>e.item===r.id)
  function addNote(e){e.preventDefault();if(message.trim())submit('comment',{body:message}).then(ok=>{if(ok)setMessage('')})}
  return <div className="grid gap-4">
  <div className="flex flex-wrap gap-2 items-center"><Pill value={r.status}/>{active&&<Button variant="outline" onClick={edit}>Editar</Button>}
  {write&&k!=='team'&&<Button variant="ghost" disabled={busy} onClick={()=>ask(!confirm)}>{r.archived?'Recuperar':'Archivar'}</Button>}
  {active&&k==='leads'&&can(db.me.role,'clients','write')&&<Button variant="outline" onClick={()=>create('clients',{title:r.title,email:r.email,phone:r.phone,note:'Oportunidad · '+r.title})}>Crear ficha de cliente</Button>}
- {active&&k==='invoices'&&r.stripe&&<Button variant="outline" disabled={busy} onClick={()=>submit('stripe',{})}>Conciliar con Stripe de pruebas</Button>}</div>
+ {active&&k==='invoices'&&r.stripe&&<Button variant="outline" disabled={busy} onClick={()=>submit('stripe',{})}>Conciliar con Stripe de pruebas</Button>}
+ {active&&k==='invoices'&&r.stripe&&r.status==='Cobrada'&&<Button variant="outline" disabled={busy} onClick={()=>setRefund(!refund)}>Devolución de prueba</Button>}
+ {k==='bugs'&&<Button variant="outline" onClick={()=>window.open('https://github.com/estudiomoderno/moderno.app/issues/new','_blank','noopener,noreferrer')}>Abrir Taller<ArrowUpRightIcon/></Button>}
+ </div>
+ {refund&&r.status==='Cobrada'&&<div className="flex flex-wrap gap-2 rounded-lg border p-3"><p>¿Devolver {euros(r.amount)} de la factura {r.title} en Stripe de pruebas?</p><Button variant="outline" onClick={()=>setRefund(false)}>Cancelar</Button><Button disabled={busy} onClick={()=>submit('refund',{confirm:true})}>Confirmar devolución de prueba</Button></div>}
  {confirm&&<div className="flex flex-wrap items-center gap-2 rounded-lg border p-3"><span>¿{r.archived?'Recuperar':'Archivar'} «{r.title}»?</span><Button variant="outline" onClick={()=>ask(false)}>Cancelar</Button><Button disabled={busy} onClick={()=>submit(r.archived?'restore':'archive',{})}>Confirmar</Button></div>}
  <dl className="grid grid-cols-2 gap-3">{fieldsFor(k).slice(2).filter(f=>r[f.name]!=null).map(f=>{
  const value=r[f.name],item=rel(db,value)

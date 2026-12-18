@@ -9,6 +9,17 @@ const me={id:crypto.randomUUID(),title:'Equipo de pruebas',role:'Superadministra
 const state={me,rows:[],studios:[],staff:[{...me,status:'Activo'}],events:[],comments:[]}
 const client={id:crypto.randomUUID(),kind:'clients',title:'Estudio Prueba',country:'España',city:'Jaén',email:'estudio@example.invalid',status:'Activo',rev:1,created:new Date().toISOString(),updated:new Date().toISOString()}
 state.rows.push(client)
+const now=new Date().toISOString().slice(0,10)
+function example(kind,title,status,extras={}){
+ state.rows.push({kind,id:crypto.randomUUID(),title,status,created:client.created,updated:client.updated,rev:1,...extras})
+}
+for(const [title,country,city] of [['Línea','España','Madrid'],['Atelier P','Portugal','Oporto'],['Muestra','España','Sevilla'],['Casa Norte','Francia','Lyon']])example('clients',title,'Activo',{country,city})
+example('tasks','Preparar la demostración','En curso',{owner:me.id,date:now})
+example('calendar','Reunión de producto','Programado',{owner:me.id,date:now,time:'10:30'})
+example('support','Revisar el acceso al portal','Abierto',{client:client.id,priority:'Urgente'})
+example('plans','Estudio','Activa',{client:client.id,date:now,amount:84})
+example('invoices','PR-001','Impagada',{client:client.id,date:now,amount:68})
+;[420,750,610,820,920,1120,1060,1250,1380,1270,1470,1630].forEach((amount,i)=>example('invoices','F-'+i,'Cobrada',{amount,paid:now.slice(0,5)+String(i+1).padStart(2,'0')+'-01'}))
 await mkdir('checks',{recursive:true})
 const page=await browser.newPage({viewport:{width:1440,height:950}})
 page.setDefaultTimeout(5000)
@@ -48,7 +59,7 @@ try{
  await page.getByLabel('Código de seis cifras').fill('123456')
  await btn('Verificar y entrar').click()
  await title('Centro de control')
- await capture('02-inicio')
+ await page.locator('.recharts-bar-rectangle').first().waitFor();await page.evaluate(()=>document.fonts.ready);await capture('02-inicio')
  await page.locator('[data-desktop-view="proyecto:clients"]').first().click();await title('Clientes')
  await btn('Estudio Prueba').click()
  await page.getByLabel('Comentario interno').fill('Consulta ficticia')
@@ -86,6 +97,9 @@ try{
   await capture('05-movil-'+width)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  }
+ await page.getByRole('button',{name:/Abrir men|Mostrar men|Desplegar men/i}).first().click()
+ await page.getByText('Clientes y negocio',{exact:true}).first().waitFor()
+ await page.keyboard.press('Escape')
  await btn('Cerrar sesión').first().click()
  await btn('Iniciar sesión').waitFor()
  assert.deepEqual(errors,[])

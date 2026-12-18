@@ -14,7 +14,7 @@ const alias={'reui':path.join(dir,'vendor/reui'),'@/app/(create)/components/icon
 await build({entryPoints:[path.join(repo,'admin/index.tsx')],outfile:dest('panel.js'),alias,nodePaths:[dependencies],bundle:true,jsx:'automatic',format:'iife',target:'es2022',minify:true,legalComments:'linked',define:{'process.env.NODE_ENV':'"production"'}})
 const css=await from('ui/team-profile/component.css')
 const theme=css.slice(css.indexOf('@custom-variant dark'),css.indexOf(':host {display:inline-block'))
-const source=['@import "tailwindcss" source(none);','@import "tw-animate-css";','@import "./vendor/reui/theme.css";','@import "./vendor/reui/style-nova.css" layer(base);','@import "./vendor/reui/moderno-controls.css";','@source "../../admin/*.tsx";','@source "./vendor/reui/*.tsx";',theme,await from('admin/shell.css')].join('\n')
+const source=['@import "tailwindcss" source(none);','@import "tw-animate-css";','@import "./vendor/reui/theme.css";','@import "./vendor/reui/style-nova.css" layer(base);','@import "./vendor/reui/moderno-controls.css";','@source "../../admin/*.tsx";','@source "./finance-summary/chart.tsx";','@source "./vendor/reui/*.tsx";',theme,await from('admin/shell.css')].join('\n')
 const input=path.join(dir,'.admin-tw.css')
 await writeFile(input,source)
 try{execFileSync(process.execPath,[path.join(dependencies,'@tailwindcss/cli/dist/index.mjs'),'-i',input,'-o',dest('panel.css'),'--minify'],{cwd:dir,stdio:'inherit'})}finally{await rm(input)}

@@ -72,22 +72,31 @@ Deno.serve(async req=>{
      const {id}=await call(prefix+'/challenge',{},auth)
      return respond(tokens(await call(prefix+'/verify',{challenge_id:id,code:args.code},auth)))
    }
-   if(claims.aal!=='aal2'||!['open','read','save','archive','restore','comment','stripe'].includes(op))throw unauthorized()
+   if(claims.aal!=='aal2'||!['open','read','save','archive','restore','comment','stripe','refund'].includes(op))throw unauthorized()
    if(op==='save'){
      try{args.data=validate(args.kind,args.data)}catch{throw new Failure(400,'Revisa el contenido de la ficha.')}
    }
    if(op==='comment'&&(!String(args.body||'').trim()||String(args.body).length>4000))throw new Failure(400,'Escribe entre 1 y 4000 caracteres.')
-   if(op==='stripe'){
+   if(op==='stripe'||op==='refund'){
      const snapshot=await rpc('read',{},user.id,claims.session_id)
      if(!['Superadministrador','Administración'].includes(snapshot.me.role))throw unauthorized()
      const key=Deno.env.get('MODERNO_ADMIN_STRIPE_TEST')||''
      if(!/^(sk|rk)_test_/.test(key))throw new Failure(409,'Falta conectar la clave de Stripe de pruebas.')
      const row=snapshot.rows.find((x:any)=>x.kind==='invoices'&&!x.archived&&x.id===args.id&&x.rev===args.rev)
-     if(!row||!/^pi_[a-zA-Z0-9]+$/.test(row.stripe))throw new Failure(400,'Se necesita un pago de Stripe de prueba válido.')
+     if(!row||row.status==='Anulada'||!/^pi_[a-zA-Z0-9]+$/.test(row.stripe))throw new Failure(400,'Se necesita un pago de Stripe de prueba válido.')
      const res=await fetch('https://api.stripe.com/v1/payment_intents/'+row.stripe+'?expand[]=latest_charge',{headers:{authorization:'Bearer '+key,'Stripe-Version':'2026-11-18.endive'}})
      const payment=await res.json()
      if(!res.ok||payment.livemode!==false||payment.currency!=='eur'||payment.amount!==Math.round(row.amount*100))throw new Failure(409,'No coincide el importe, la moneda o el pago de prueba.')
      if(payment.status!=='succeeded'||payment.latest_charge?.amount_refunded&&!payment.latest_charge.refunded)throw new Failure(409,'El pago no está completado o tiene una devolución parcial.')
+     if(op==='refund'&&!payment.latest_charge.refunded){
+       if(args.confirm!==true||row.status!=='Cobrada'||payment.latest_charge.livemode!==false)throw new Failure(409,'Confirma una factura de prueba cobrada.')
+       const refund=await fetch('https://api.stripe.com/v1/refunds',{method:'POST',
+        headers:{authorization:'Bearer '+key,'Content-Type':'application/x-www-form-urlencoded','Stripe-Version':'2026-11-18.endive','Idempotency-Key':'admin-test-'+row.id+'-'+row.stripe},
+        body:new URLSearchParams({payment_intent:row.stripe,amount:String(payment.amount)})})
+       const receipt=await refund.json()
+       if(!refund.ok||receipt.livemode!==false||receipt.status!=='succeeded'||receipt.amount!==payment.amount)throw new Failure(409,'Devolución sin confirmar. Concilia la factura antes de continuar.')
+       payment.latest_charge.refunded=true
+     }
      args.data=validate('invoices',{...row,status:payment.latest_charge?.refunded?'Reembolsada':'Cobrada',paid:new Date(payment.latest_charge.created*1000).toISOString().slice(0,10)})
      return respond(await rpc('save',{kind:'invoices',id:row.id,rev:row.rev,data:args.data},user.id,claims.session_id))
    }
