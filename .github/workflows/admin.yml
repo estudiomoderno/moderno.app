@@ -28,3 +28,14 @@ jobs:
           path: admin/dist/
           retention-days: 7
           if-no-files-found: error
+      - name: Preparar navegador de prueba
+        run: |
+          npm install --prefix admin/tests --no-fund --no-audit --no-save playwright@1.56.0
+          admin/tests/node_modules/.bin/playwright install chromium --only-shell
+      - run: node admin/tests/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interfaz-admin
+          path: checks/
+          retention-days: 3
