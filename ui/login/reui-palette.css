@@ -1,0 +1,97 @@
+/* Base Nova aliases for the public access and the authenticated shell. */
+@media screen {
+  :root {
+    --background: var(--moderno-surface);
+    --foreground: var(--moderno-text);
+    --card: var(--moderno-surface);
+    --card-foreground: var(--moderno-text);
+    --popover: var(--moderno-surface);
+    --popover-foreground: var(--moderno-text);
+    --primary: var(--moderno-action);
+    --primary-foreground: var(--moderno-action-text);
+    --secondary: var(--moderno-field);
+    --secondary-foreground: var(--moderno-text);
+    --muted: var(--moderno-field);
+    --muted-foreground: var(--moderno-muted);
+    --accent: var(--moderno-hover);
+    --accent-foreground: var(--moderno-text);
+    --destructive: var(--moderno-danger-text);
+    --border: var(--moderno-line);
+    --input: var(--moderno-control-border);
+    --ring: var(--moderno-action);
+    --sidebar: var(--moderno-surface);
+    --sidebar-foreground: var(--moderno-text);
+    --sidebar-primary: var(--moderno-action);
+    --sidebar-primary-foreground: var(--moderno-action-text);
+    --sidebar-accent: var(--moderno-hover);
+    --sidebar-accent-foreground: var(--moderno-text);
+    --sidebar-border: var(--moderno-line);
+    --sidebar-ring: var(--moderno-action);
+  }
+
+  :is(button, a, [role="button"])[class~="bg-primary"][class~="text-primary-foreground"]:not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+    background-color: var(--moderno-action-hover);
+  }
+
+  :is(button, a, [role="button"])[class~="bg-primary"][class~="text-primary-foreground"]:not(:disabled, [aria-disabled="true"], [data-disabled]):active {
+    background-color: var(--moderno-action-active);
+  }
+
+  :is(button, a, [role="button"])[class~="hover:bg-muted"]:not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+    background-color: var(--moderno-hover);
+  }
+
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="combobox-input"], [data-slot="input-group"]:not([class~="border-0"])) {
+    background-color: var(--moderno-field);
+  }
+
+  :is([data-slot="input"], [data-slot="input-group-control"], [data-slot="textarea"], [data-slot="combobox-input"])::placeholder {
+    color: var(--moderno-muted);
+  }
+
+  :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="combobox-input"]):not([aria-invalid="true"]):focus,
+  [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus):not(:has(>[aria-invalid="true"])) {
+    box-shadow: none;
+  }
+
+  :is(input, textarea)[data-slot="input-group-control"]:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  :is(button[data-slot], a[data-slot], input[data-slot]:not([data-slot="input-group-control"]), textarea[data-slot]:not([data-slot="input-group-control"]), [role="button"][data-slot], [role="checkbox"][data-slot], [role="combobox"][data-slot], [role="tab"][data-slot]):focus-visible,
+  [data-slot="input-group"]:has(>[data-slot="input-group-control"]:focus-visible) {
+    outline: 2px solid var(--moderno-action);
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  :is([data-slot="button"], [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):is(:disabled, [aria-disabled="true"], [data-disabled]),
+  [data-slot="input-group"]:has(>[data-slot="input-group-control"]:disabled) {
+    background-color: var(--moderno-disabled);
+    color: var(--moderno-disabled-text);
+    opacity: 1;
+  }
+
+  :is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="combobox-content"], [data-slot="popover-content"]) {
+    box-shadow: var(--moderno-menu-shadow), 0 0 0 1px var(--moderno-line);
+  }
+
+  :is([data-slot="sheet-content"], [data-slot="sidebar"][data-mobile="true"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    box-shadow: var(--moderno-sheet-shadow);
+  }
+
+  :is([data-slot="sheet-overlay"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+    background-color: var(--moderno-backdrop);
+  }
+
+  :is([data-slot="select-item"], [data-slot="combobox-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-checkbox-item"]):is([data-selected], [data-checked], [aria-selected="true"], [aria-checked="true"]) {
+    background-color: var(--moderno-selection);
+    color: var(--moderno-selection-text);
+  }
+
+  :is([data-slot="select-item"], [data-slot="combobox-item"], [data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-checkbox-item"]):focus-visible {
+    outline: 2px solid var(--moderno-action);
+    outline-offset: 2px;
+  }
+}

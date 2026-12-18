@@ -19,6 +19,7 @@ with sync_playwright() as p:
 
     page.route('**/*', request)
     page.goto('https://plan-navigation-prueba.invalid/')
+    page.add_style_tag(path=str(repo/'app/brand/moderno-palette.css'))
     page.add_style_tag(path=str(repo/'app/plan-editor.css'))
     page.add_style_tag(path=str(repo/'app/brand/app-identity.css'))
     for name in ['profile-component.js', 'unsaved-changes.js', 'plan-annotations.js', 'plan-editor.js', 'project-documents.js']:
@@ -57,7 +58,7 @@ with sync_playwright() as p:
     page.evaluate("window.navigated=false;projectPlanOpen(1,0,'files')")
     page.wait_for_selector('.plan-paper canvas')
     page.wait_for_function("document.querySelector('.plan-paper canvas').width>0")
-    assert page.get_by_role('button', name='Guardar', exact=True).evaluate("el=>getComputedStyle(el).backgroundColor")=='rgb(6, 102, 255)'
+    expect(page.get_by_role('button', name='Guardar', exact=True)).to_have_css('background-color','rgb(76, 97, 233)')
     assert page.get_by_role('button', name='Guardar como copia', exact=True).evaluate("el=>getComputedStyle(el).borderRadius")=='8px'
     header_buttons=page.locator('.plan-dialog-actions>button');assert header_buttons.count()==5
     boxes=[button.bounding_box() for button in header_buttons.all()];assert len({round(box['y']+box['height']/2) for box in boxes})==1

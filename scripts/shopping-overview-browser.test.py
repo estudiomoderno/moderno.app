@@ -176,7 +176,7 @@ try:
    page.get_by_role('button',name='Guardar',exact=True).click();assert page.evaluate('records()===baseline')
    delete=room.get_by_role('button',name='Eliminar lista',exact=True)
    delete.hover();delete.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
-   assert delete.evaluate('(e)=>getComputedStyle(e).color')=='rgb(220, 38, 38)'
+   assert delete.evaluate('(e)=>getComputedStyle(e).color')=='rgb(168, 57, 57)'
    delete.click();expect(page.locator('#modalBox')).to_contain_text('Salón ficticio')
    page.get_by_role('alertdialog').get_by_role('button',name='Cancelar',exact=True).click();assert page.evaluate('records()===baseline')
    add=room.get_by_role('button',name='Añadir producto',exact=True)
@@ -224,8 +224,8 @@ try:
     page.screenshot(path=str(output/f'shopping-budget-{width}.png'),full_page=True)
    buttons.first.hover()
    buttons.first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
-   assert buttons.first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(241, 241, 241)'
-   assert buttons.first.locator('.shopping-action-icon').evaluate('(e)=>getComputedStyle(e).color')=='rgb(70, 70, 70)'
+   assert buttons.first.evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(238, 238, 242)'
+   assert buttons.first.locator('.shopping-action-icon').evaluate('(e)=>getComputedStyle(e).color')=='rgb(32, 33, 39)'
    for button in buttons.all():
     page.mouse.move(0,0);button.hover()
     icon=button.locator('.shopping-action-icon')

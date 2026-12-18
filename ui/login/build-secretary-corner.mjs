@@ -88,6 +88,38 @@ ${dark}
 :host(.dark) { color-scheme: dark; }
 :host([hidden]) { display: none; }
 [aria-haspopup="dialog"], [role="dialog"], [data-size="minimized"], [data-slot*="content"], [data-slot*="positioner"] { pointer-events: auto; }
+:host, :host(.dark) {
+  --background: var(--moderno-surface);
+  --foreground: var(--moderno-text);
+  --card: var(--moderno-surface);
+  --card-foreground: var(--moderno-text);
+  --popover: var(--moderno-surface);
+  --popover-foreground: var(--moderno-text);
+  --primary: var(--moderno-action);
+  --primary-foreground: var(--moderno-action-text);
+  --secondary: var(--moderno-field);
+  --secondary-foreground: var(--moderno-text);
+  --muted: var(--moderno-field);
+  --muted-foreground: var(--moderno-muted);
+  --accent: var(--moderno-hover);
+  --accent-foreground: var(--moderno-text);
+  --border: var(--moderno-line);
+  --input: var(--moderno-control-border);
+  --ring: var(--moderno-action);
+  --destructive: var(--moderno-danger-text);
+}
+[data-slot="button"].fixed[aria-haspopup="dialog"] {
+  background-color: var(--moderno-secretary);
+  color: var(--moderno-secretary-text);
+}
+[data-slot="button"].fixed[aria-haspopup="dialog"]:hover {
+  background-color: color-mix(in srgb, var(--moderno-secretary) 88%, black);
+}
+[data-slot="button"].fixed[aria-haspopup="dialog"]:focus-visible {
+  outline: 2px solid var(--moderno-action);
+  outline-offset: 2px;
+  box-shadow: none;
+}
 `);
   execFileSync(process.execPath,['node_modules/@tailwindcss/cli/dist/index.mjs','-i',temp+'/input.css','-o',temp+'/output.css','--minify'],{cwd});
   const stylesheet=postcss.parse(await readFile(temp+'/output.css','utf8'));

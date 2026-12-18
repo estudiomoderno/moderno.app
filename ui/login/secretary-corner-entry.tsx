@@ -27,7 +27,7 @@ export async function mountSecretaryCorner(
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/brand/reui-secretario-corner.css?v=2016';
+  style.href = '/brand/reui-secretario-corner.css?v=2110';
   const outlet = document.createElement('div');
   outlet.id = 'secretario-corner-portals';
   await new Promise<void>((resolve,reject) => {

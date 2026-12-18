@@ -1,0 +1,64 @@
+:root,
+#loginScreen,
+#studio-onboarding,
+#registration-progress {
+  --moderno-canvas: #f8f8f8;
+  --moderno-surface: #fff;
+  --moderno-field: #f5f4f7;
+  --moderno-line: #e3e3e8;
+  --moderno-control-border: #838591;
+  --moderno-text: #202127;
+  --moderno-muted: #626570;
+  --moderno-hover: #eeeef2;
+  --moderno-action: #4c61e9;
+  --moderno-action-hover: #4053cf;
+  --moderno-action-active: #3445af;
+  --moderno-action-text: #fff;
+  --moderno-selection: #eef0ff;
+  --moderno-selection-text: #3545ae;
+  --moderno-disabled: #f0f0f3;
+  --moderno-disabled-text: #757782;
+  --moderno-success: #e9f5ed;
+  --moderno-success-text: #216644;
+  --moderno-warning: #fff3d6;
+  --moderno-warning-text: #855400;
+  --moderno-danger: #fdecec;
+  --moderno-danger-text: #a83939;
+  --moderno-info: var(--moderno-selection);
+  --moderno-info-text: var(--moderno-selection-text);
+  --moderno-secretary: #635bff;
+  --moderno-secretary-text: #fff;
+  --moderno-menu-shadow: 0 4px 16px rgb(20 22 32 / 10%);
+  --moderno-sheet-shadow: 0 8px 32px rgb(20 22 32 / 14%);
+  --moderno-backdrop: rgb(0 0 0 / 12%);
+}
+
+/* Shadow hosts inherit from the application; standalone viewers use :root.dark. */
+:root.dark,
+body.dark {
+  --moderno-canvas: #18191d;
+  --moderno-surface: #222328;
+  --moderno-field: #2b2c32;
+  --moderno-line: #3b3d46;
+  --moderno-control-border: #777b8b;
+  --moderno-text: #f3f3f6;
+  --moderno-muted: #b5b7c2;
+  --moderno-hover: #34363f;
+  --moderno-action: #aab5ff;
+  --moderno-action-hover: #bac3ff;
+  --moderno-action-active: #98a5fa;
+  --moderno-action-text: #171a32;
+  --moderno-selection: #303654;
+  --moderno-selection-text: #cbd2ff;
+  --moderno-disabled: #303139;
+  --moderno-disabled-text: #979aa8;
+  --moderno-success: #20372c;
+  --moderno-success-text: #94dfb5;
+  --moderno-warning: #3e3321;
+  --moderno-warning-text: #f2cc81;
+  --moderno-danger: #42292d;
+  --moderno-danger-text: #ffaaaa;
+  --moderno-info: var(--moderno-selection);
+  --moderno-info-text: var(--moderno-selection-text);
+  --moderno-backdrop: rgb(0 0 0 / 40%);
+}

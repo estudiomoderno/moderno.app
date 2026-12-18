@@ -83,6 +83,7 @@ const tab = original(tabs, /<TabsTrigger value="inbox"[\s\S]*?<\/TabsTrigger>/)
   .replace('12', '{category.count}');
 
 const badge = original('c-badge-4.tsx', /<Badge variant="success">Badge<\/Badge>/)
+  .replace('variant="success"', 'variant="success-light"')
   .replace('>Badge', ' data-integration-connected>Conectada');
 
 await writeFile(new URL('../integrations-gallery.tsx', folder), `// ReUI Base Nova, licensed end product. https://reui.io/legal/license

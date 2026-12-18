@@ -28,6 +28,23 @@ function translate(source, labels) {
 
 function adaptBoard(source) {
   source = replaceSection(source, 'const SUPPORT_COLUMN_BY_ID', 'const FALLBACK_ASSIGNEE');
+  source = replaceSection(source, 'const PRIORITY_DOT_CLASSNAME', 'const SLA_STATE_LABEL', `const PRIORITY_DOT_CLASSNAME: Record<SupportPriority, string> = {
+  low: "bg-muted-foreground",
+  normal: "bg-(--moderno-info-text)",
+  high: "bg-(--moderno-warning-text)",
+  urgent: "bg-(--moderno-danger-text)",
+}
+
+const SLA_STATE_CLASSNAME: Record<SupportSlaState, string> = {
+  normal: "border-border bg-(--moderno-info) text-(color:--moderno-info-text)",
+  watch: "border-border bg-(--moderno-warning) text-(color:--moderno-warning-text)",
+  risk: "border-border bg-(--moderno-danger) text-(color:--moderno-danger-text)",
+  paused: "border-border bg-muted text-muted-foreground",
+  cleared: "border-border bg-(--moderno-success) text-(color:--moderno-success-text)",
+}
+
+`);
+  source = replaceSection(source, 'const CARD_STATE_CLASSNAME', 'const COLUMN_CARD_CLASSNAME');
   source = replaceSection(source, 'export function KanbanBoard()', '  const columnEntries', `export function KanbanBoard({ tasks, onOpen, onNew, onMove }: BoardView) {
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState(false)
@@ -57,9 +74,14 @@ import { type BoardTask, type BoardView, normalize } from "@/moderno-screens"
     .replace('className="min-w-max"', 'className="w-full min-w-0"')
     .replace('className="flex w-max items-start gap-5 p-1"', 'className="grid w-full grid-cols-[repeat(4,minmax(16rem,1fr))] items-start gap-5 p-1"')
     .replace('className="w-64 shrink-0 self-start"', 'className={isOverlay ? "w-64 shrink-0 self-start" : "min-w-0 self-start"}')
-    .replace('const FALLBACK_ASSIGNEE', `const names = [["pend","Pendientes"], ["prog","En progreso"], ["rev","En revisión"], ["listo","Listo"]]
-const columns = names.map(([id, title], index) => ({
-  ...SUPPORT_COLUMNS[index], id, title, description: title, addLabel: "Añadir tarea a " + title,
+    .replace('const FALLBACK_ASSIGNEE', `const names = [
+  ["pend", "Pendientes", "text-muted-foreground"],
+  ["prog", "En progreso", "text-(color:--moderno-info-text)"],
+  ["rev", "En revisión", "text-(color:--moderno-warning-text)"],
+  ["listo", "Listo", "text-(color:--moderno-success-text)"],
+]
+const columns = names.map(([id, title, iconClassName], index) => ({
+  ...SUPPORT_COLUMNS[index], id, title, iconClassName, description: title, addLabel: "Añadir tarea a " + title,
 }))
 const SUPPORT_COLUMN_BY_ID = new Map(columns.map(column => [column.id, column]))
 
@@ -69,6 +91,7 @@ const FALLBACK_ASSIGNEE`)
     .replace('<Button type="button" variant="outline" size="sm">', '<Button type="button" variant="outline" size="sm" onClick={onAdd}>')
     .replace('{BOARD_TITLE}', 'Tareas').replace('  BOARD_TITLE,\n','')
     .replace('function TicketCard({ ticket, isOverlay, ...props }', 'function TicketCard({ ticket, isOverlay, onOpen, ...props }')
+    .replace('        CARD_STATE_CLASSNAME[ticket.slaState],\n', '')
     .replace('SUPPORT_ASSIGNEE_BY_ID.get(ticket.assigneeId) ?? FALLBACK_ASSIGNEE', 'ticket.assignee ?? FALLBACK_ASSIGNEE')
     .replace('<AvatarImage src={assignee.avatar} alt={assignee.name} />', '<AvatarImage src={assignee.avatar || undefined} alt="" referrerPolicy="no-referrer" />')
     .replace('  ticket: SupportTicket\n  isOverlay?', '  ticket: BoardTask\n  onOpen?: (id: string) => void\n  isOverlay?')
@@ -81,6 +104,8 @@ const FALLBACK_ASSIGNEE`)
     .replace('aria-label={column.addLabel}\n', 'aria-label={column.addLabel} onClick={() => onAdd?.(column.id)}\n')
     .replace('                isOverlay={isOverlay}', '                isOverlay={isOverlay} onOpen={onOpen}')
     .replace('<EmptyColumn column={column} />','<EmptyColumn column={column} onAdd={() => onAdd?.(column.id)} />')
+    .replace('watch: "Response due",', 'watch: "Vence hoy",')
+    .replace('        {ticket.slaTimer}\n', '        {["cleared", "risk", "watch"].includes(ticket.slaState) ? SLA_STATE_LABEL[ticket.slaState] : ticket.slaTimer}\n')
     .replace('columns: Record<string, SupportTicket[]>', 'columns: Record<string, BoardTask[]>')
     .replace('<BoardToolbar />', `<BoardToolbar expanded={filter} onFilter={() => { setFilter(!filter); setQuery("") }} onAdd={() => onNew("pend")} />
       {filter && <InputGroup>

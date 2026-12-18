@@ -349,8 +349,8 @@ try:
             loaded = frame.locator("[data-agenda-loaded]")
             row_list = grid.locator("tbody tr[data-row-id]")
             total = page.evaluate("agendaContactList().shown.length")
-            # The virtual grid can prefetch the next lot after a narrow mobile viewport reflows.
-            initial_batch = re.compile(r"^(40|80)$") if width < 640 else "40"
+            # ReUI can prefetch one batch on tablet and phone as the viewport measures the new rows.
+            initial_batch = re.compile(r"^(40|80)$") if width < 1024 else "40"
             expect(frame.get_by_role("combobox",name="Por página",exact=True)).to_have_count(0)
             expect(frame.get_by_role("button",name="Página siguiente",exact=True)).to_have_count(0)
             expect(frame.locator("[data-slot=frame-panel-description]")).to_contain_text(f"{total} contactos")
@@ -382,7 +382,8 @@ try:
 
             expected_names = set(page.evaluate("agendaContactList().shown.map(contact=>contact.name)"))
             start_header = check_agenda_layout(frame)["headerTop"]
-            assert read_contact_window(viewport,loaded,total,3 if width < 640 else 4) == expected_names
+            minimum_batches = 3 if width < 1024 and loaded.get_attribute("data-agenda-loaded") == "80" else 4
+            assert read_contact_window(viewport,loaded,total,minimum_batches) == expected_names
             expect(loaded).to_have_attribute("data-agenda-loaded",str(total))
             assert row_list.count() < total
             assert abs(check_agenda_layout(frame)["headerTop"]-start_header) <= 2

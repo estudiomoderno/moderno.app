@@ -5,6 +5,7 @@
 @import "sonner/dist/styles.css";
 @import "./vendor/reui/theme.css";
 @import "./vendor/reui/style-nova.css" layer(base);
+@import "./vendor/reui/moderno-controls.css";
 @source not "./project-finance-chat";
 @source not "./documents";
 @source not "./project-notes";
@@ -91,7 +92,10 @@
  --color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);
  --color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);
  --color-destructive:var(--destructive);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);
- --color-success:var(--success);--color-info:var(--info);--color-info-foreground:var(--info-foreground);
+ --color-success:var(--success);--color-success-foreground:var(--success-foreground);
+ --color-info:var(--info);--color-info-foreground:var(--info-foreground);
+ --color-warning:var(--warning);--color-warning-foreground:var(--warning-foreground);
+ --color-destructive-foreground:var(--destructive-foreground);
  --radius-sm:calc(var(--radius) - 4px);--radius-md:calc(var(--radius) - 2px);--radius-lg:var(--radius);--radius-xl:calc(var(--radius) + 4px);
 }
 /* The original global base rule, confined here to this component's shadow tree. */
@@ -201,9 +205,12 @@
 }
 .finance-ledger[data-finance-ledger][data-compact-ledger] {height:auto;min-height:var(--finance-ledger-height)}
 .finance-ledger[data-compact-ledger] [data-finance-records-viewport] {height:auto;overflow:visible}
-.invoice-tile-amount[data-tone=due] {color:var(--destructive)}
-.invoice-tile-amount[data-tone=paid] {color:var(--success-foreground)}
-.dark .invoice-tile-amount[data-tone=paid] {color:var(--success)}
+.invoice-tile-amount[data-tone=due], [data-finance-invoice-tile-label][data-tone=due] {color:var(--moderno-danger-text)}
+.invoice-tile-amount[data-tone=paid], [data-finance-invoice-tile-label][data-tone=paid] {color:var(--moderno-success-text)}
+.finance-status-trigger[data-finance-status-tone=paid] {background-color:var(--moderno-success);color:var(--moderno-success-text)}
+.finance-status-trigger[data-finance-status-tone=partial] {background-color:var(--moderno-warning);color:var(--moderno-warning-text)}
+.finance-status-trigger[data-finance-status-tone=overdue] {background-color:var(--moderno-danger);color:var(--moderno-danger-text)}
+.finance-status-trigger[data-finance-status-tone=pending] {background-color:var(--moderno-field);color:var(--moderno-muted)}
 @container (max-width: 54rem) {
  .finance-navbar-row {flex-wrap:wrap;row-gap:8px}
  .finance-navbar-row>[data-slot=tabs] {width:100%}
@@ -452,7 +459,7 @@
 }
 .workbench-tool:hover {background:var(--project-dock-hover)}
 .workbench-tool[aria-selected="true"] {background:var(--project-dock-active);color:var(--project-dock-active-ink)}
-.workbench-tool:focus-visible {outline:2px solid var(--project-dock-active-ink);outline-offset:1px}
+.workbench-tool:focus-visible {outline:2px solid var(--moderno-action);outline-offset:2px}
 .workbench-unread {
   align-self:start;
   justify-self:end;

@@ -135,18 +135,20 @@ function FinanceStatus({item, statuses, onStatus}: {
   statuses?: QuoteStatus[]
   onStatus?: FinanceGridProps["onStatus"]
 }) {
-  const badge = <><Dot className={toneClass(item.statusTone)} />{item.statusLabel}</>
-  if (!onStatus) return <Badge variant="outline" className="gap-1.5">{badge}</Badge>
+  const tone = statusTones[item.statusTone]
+  const badge = <><Dot className={tone.dot} />{item.statusLabel}</>
+  if (!onStatus) return <Badge variant={tone.badge} className="gap-1.5">{badge}</Badge>
   return <div className="flex min-w-0 flex-col items-start gap-0.5">
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
+        data-finance-status-tone={item.statusTone}
         aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
         {badge}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-36">
         {statuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
           onClick={() => onStatus(item.id, status.key)}>
-          <Dot className={toneClass(status.tone)} />{status.label}
+          <Dot className={statusTones[status.tone].dot} />{status.label}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -369,17 +371,15 @@ const SPANISH_DATA_GRID_LABELS = {
   filterClear: "Borrar filtros",
 }
 
-function toneClass(tone: FinanceGridRow["statusTone"]) {
-  return {
-    paid: "bg-emerald-500",
-    partial: "bg-amber-500",
-    overdue: "bg-destructive",
-    pending: "bg-zinc-400",
-  }[tone]
-}
+const statusTones = {
+  paid: {badge: "success-light", dot: "bg-(--moderno-success-text)"},
+  partial: {badge: "warning-light", dot: "bg-(--moderno-warning-text)"},
+  overdue: {badge: "destructive-light", dot: "bg-(--moderno-danger-text)"},
+  pending: {badge: "secondary", dot: "bg-(--moderno-muted)"},
+} as const
 
 function Dot({ className }: { className: string }) {
-  return <span className={cn("size-2 shrink-0 rounded-full", className)} />
+  return <span className={cn("size-2 shrink-0 rounded-full", className)} aria-hidden="true" />
 }
 
 function FilterDateEditor({
@@ -660,7 +660,7 @@ function FinanceGrid({
   const fields = useMemo<FilterField[]>(() => {
     const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
       .map(row => ({ key: row.status, label: row.statusLabel, tone: row.statusTone }))
-    const tones = new Map(statuses.map(status => [status.key, toneClass(status.tone)]))
+    const tones = new Map(statuses.map(status => [status.key, statusTones[status.tone].dot]))
     const reach = (path: string[], context: FilterValueDisplayContext) => {
       const test = TESTS[context.operator.value]
       if (!test || isIncomplete(context.operator.value, context.value)) return null
@@ -702,7 +702,7 @@ function FinanceGrid({
       options: statuses.map((row) => ({
         value: row.key,
         label: row.label,
-        icon: <Dot className={toneClass(row.tone)} />,
+        icon: <Dot className={statusTones[row.tone].dot} />,
       })),
       renderValue: ({ options }) => (
         <StackedTones options={options} empty="cualquier estado" tones={tones} />
@@ -849,7 +849,7 @@ function FinanceGrid({
   const overdueCount = rows.filter(row => row.statusTone === "overdue").length
   const paidCount = rows.filter(row => row.statusTone === "paid").length
   const cards: Parameters<typeof InvoiceOverview>[0]["cards"] = quotes
-    ? ([["pend", "Pendientes", "warning"], ["acc", "Aceptados", "success"], ["rej", "Rechazados", "info"]] as const)
+    ? ([["pend", "Pendientes", "neutral"], ["acc", "Aceptados", "success"], ["rej", "Rechazados", "info"]] as const)
       .map(([status, title, tone]) => {
         const matches = rows.filter(row => row.status === status)
         return { title, tone, count: String(matches.length), value: formatter.format(matches.reduce((sum, row) => sum + row.total, 0)),
@@ -857,7 +857,7 @@ function FinanceGrid({
       })
     : [
       {title:"Importe de facturas", value:formatter.format(total), count:String(rows.length), note:"Importe con IVA", tone:"info"},
-      {title:book === "sales" ? "Por cobrar" : "Por pagar", value:String(openCount), note:overdueCount ? overdueCount + " vencidas" : "Documentos pendientes", tone:"warning"},
+      {title:book === "sales" ? "Por cobrar" : "Por pagar", value:String(openCount), note:overdueCount ? overdueCount + " vencidas" : "Documentos pendientes", tone:overdueCount ? "warning" : "neutral"},
       {title:book === "sales" ? "Cobradas" : "Pagadas", value:String(paidCount), note:"Documentos liquidados", tone:"success"},
     ]
 

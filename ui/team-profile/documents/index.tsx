@@ -6,7 +6,7 @@ export function mount(host: HTMLElement, props: Context, onError: () => void) {
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/office-documents/style.css?v=2109';
+  sheet.href = '/brand/office-documents/style.css?v=2110';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');
@@ -16,7 +16,11 @@ export function mount(host: HTMLElement, props: Context, onError: () => void) {
   shadow.append(sheet, frame);
   sheet.addEventListener('error', onError, { once: true });
   const root = createRoot(content, { onUncaughtError: onError });
-  const theme = () => frame.classList.toggle('dark', document.body.classList.contains('dark'));
+  const theme = () => {
+    const dark = document.body.classList.contains('dark');
+    host.classList.toggle('dark', dark);
+    frame.classList.toggle('dark', dark);
+  };
   const observer = new MutationObserver(theme);
   observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   theme();

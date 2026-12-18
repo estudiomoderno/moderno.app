@@ -400,6 +400,8 @@ try:
             if width == 1440:
                 page.evaluate('persistNow({sync:false})')
                 page.reload(wait_until='networkidle')
+                page.wait_for_function("""!!window.ModernoProjectStudio && !!window.ModernoProfileComponent?.mountProjectStudio
+                    && !document.documentElement.classList.contains('app-boot')""")
                 page.evaluate('''()=>{
                   if(sb!==null||state.sessionUser?.id!=='fixture')throw Error('Sesión de prueba requerida');
                   ESTUDIO_ID='obra-fixture-study';_accessRole='admin';_accessLoading=false;

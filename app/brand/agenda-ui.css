@@ -11,8 +11,9 @@ html body.desktop-shell:not(.portalmode) #view>.contact-toolbar .contact-categor
 html body.desktop-shell:not(.portalmode) #view>.contact-toolbar .contact-category-tabs>button:focus-visible{position:relative;z-index:2;outline:2px solid #9a9a9a;outline-offset:-2px}
 html body.desktop-shell:not(.portalmode) #view>.contact-toolbar .contact-category-icon{width:15px;height:15px;flex:none;background:currentColor;mask:var(--contact-icon) center/contain no-repeat;-webkit-mask:var(--contact-icon) center/contain no-repeat}
 .contact-toolbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
-body.desktop-shell .contact-toolbar-actions .contact-new{min-height:34px!important;height:34px;padding:0 12px!important;border:1px solid #0666ff!important;border-radius:8px!important;background:#0666ff!important;color:#fff!important;font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif!important;box-shadow:0 1px 2px #00000008}
-body.desktop-shell .contact-toolbar-actions .contact-new:hover{border-color:#0055dc!important;background:#0055dc!important}
+body.desktop-shell .contact-toolbar-actions .contact-new{min-height:34px!important;height:34px;padding:0 12px!important;border:1px solid var(--moderno-action)!important;border-radius:8px!important;background:var(--moderno-action)!important;color:var(--moderno-action-text)!important;font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif!important;box-shadow:0 1px 2px #00000008}
+body.desktop-shell .contact-toolbar-actions .contact-new:hover{border-color:var(--moderno-action-hover)!important;background:var(--moderno-action-hover)!important}
+body.desktop-shell .contact-toolbar-actions .contact-new:active{border-color:var(--moderno-action-active)!important;background:var(--moderno-action-active)!important}
 .contact-settings{position:relative}
 .contact-settings>summary{list-style:none}.contact-settings>summary::-webkit-details-marker{display:none}
 .contact-settings-trigger::before,.contact-settings-trigger::after{display:none!important;content:none!important}
@@ -55,24 +56,29 @@ html body.desktop-shell:not(.portalmode) #view .agenda-contact-actions-head,html
  .agenda-import-sheet{display:flex;flex-direction:column;height:100%;min-height:0}
  .agenda-import-sheet>header{position:relative;flex:none;padding:24px;border-bottom:1px solid var(--ui-line,#dedede)}
  html body #modalBox .agenda-import-sheet h3{margin:0 36px 0 0!important;font:600 16px/1.4 "Moderno ReUI Inter",Inter,Arial,sans-serif!important}
- .agenda-import-close{position:absolute;top:19px;right:19px;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:#555;font-size:20px;cursor:pointer}
- .agenda-import-close:hover{background:#f1f1f1;color:#171717}
+ .agenda-import-close{position:absolute;top:19px;right:19px;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--moderno-muted);font-size:20px;cursor:pointer}
+ .agenda-import-close:hover{background:var(--moderno-hover);color:var(--moderno-text)}
  .agenda-import-body{flex:1;min-height:0;overflow:auto;padding:24px}
- .agenda-import-body>p{margin:0 0 24px;color:#666;font-size:13px;line-height:1.55}
+ .agenda-import-body>p{margin:0 0 24px;color:var(--moderno-muted);font-size:13px;line-height:1.55}
  .agenda-import-body fieldset{margin:0;padding:0;border:0}
- .agenda-import-body legend{margin:0 0 10px;font-size:13px;font-weight:500;color:#202020}
+ .agenda-import-body legend{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--moderno-text)}
  html body #modalBox .agenda-import-sheet #impT{display:flex;flex-wrap:wrap;gap:6px;margin:0}
- html body #modalBox .agenda-import-sheet #impT button{min-height:34px;padding:7px 10px;border:1px solid #dedede;border-radius:8px;background:#fff;color:#404040;font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif}
- html body #modalBox .agenda-import-sheet #impT button.on{border-color:#0666ff;background:#edf4ff;color:#0657d9;box-shadow:0 0 0 1px #0666ff}
- html body #modalBox .agenda-import-file{display:flex;align-items:center;gap:12px;margin:24px 0 0;padding:14px;border:1px dashed #cfcfcf;border-radius:10px;background:#fafafa;color:#202020;cursor:pointer;text-transform:none;letter-spacing:normal}
- .agenda-import-file:hover{border-color:#9f9f9f;background:#f6f6f6}.agenda-import-file .agenda-action-icon{width:21px;height:21px}
- .agenda-import-file>span{display:flex;flex-direction:column;gap:2px}.agenda-import-file strong{font-size:13px;font-weight:500}.agenda-import-file small{color:#777;font-size:11px;font-weight:400}
+ html body #modalBox .agenda-import-sheet #impT button{min-height:34px;padding:7px 10px;border:1px solid var(--moderno-line);border-radius:8px;background:var(--moderno-surface);color:var(--moderno-text);font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif}
+ html body #modalBox .agenda-import-sheet #impT button.on{border-color:var(--moderno-action);background:var(--moderno-selection);color:var(--moderno-selection-text)}
+ html body #modalBox .agenda-import-file{display:flex;align-items:center;gap:12px;margin:24px 0 0;padding:14px;border:1px dashed var(--moderno-control-border);border-radius:10px;background:var(--moderno-field);color:var(--moderno-text);cursor:pointer;text-transform:none;letter-spacing:normal}
+ html body #modalBox .agenda-import-file:hover{background:var(--moderno-hover)}
+ html body #modalBox .agenda-import-file:has(input:focus-visible){outline:2px solid var(--moderno-action);outline-offset:2px}
+ .agenda-import-file .agenda-action-icon{width:21px;height:21px}
+ .agenda-import-file>span{display:flex;flex-direction:column;gap:2px}.agenda-import-file strong{font-size:13px;font-weight:500}.agenda-import-file small{color:var(--moderno-muted);font-size:11px;font-weight:400}
  .agenda-import-file input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .agenda-import-preview{margin-top:18px}.agenda-import-preview:empty{display:none}
  .agenda-import-sheet>footer{display:flex;justify-content:flex-end;gap:8px;flex:none;padding:20px 24px;border-top:1px solid var(--ui-line,#dedede)}
  html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn{min-height:36px!important;height:36px!important;padding:0 13px!important;border-radius:8px!important;font:500 13px/1.3 "Moderno ReUI Inter",Inter,Arial,sans-serif!important}
- html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-ghost{border:1px solid #dedede!important;background:#fff!important}
- html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-dark{border-color:#0666ff!important;background:#0666ff!important;color:#fff!important}
+ html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-ghost{border:1px solid var(--moderno-line)!important;background:var(--moderno-surface)!important}
+ html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-ghost:hover{background:var(--moderno-hover)!important}
+ html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-dark{border-color:var(--moderno-action)!important;background:var(--moderno-action)!important;color:var(--moderno-action-text)!important}
+ html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-dark:hover{border-color:var(--moderno-action-hover)!important;background:var(--moderno-action-hover)!important}
+ html body:not(.portalmode) #modalBox .agenda-import-sheet>footer .btn-dark:active{border-color:var(--moderno-action-active)!important;background:var(--moderno-action-active)!important}
  @keyframes agendaSheetIn{from{opacity:.8;transform:translateX(24px)}to{opacity:1;transform:none}}
 }
 html body:not(.portalmode) #modalBox .agenda-contact-editor .product-editor-section{padding-bottom:0;border-bottom:0}

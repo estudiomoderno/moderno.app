@@ -124,7 +124,7 @@ test('published app keeps the canonical endpoint and pauses the Finance secretar
   assert.equal(html.split(config).length,2);
   assert.ok(html.indexOf(config)>html.indexOf('const SUPABASE_URL = "https://auth.moderno.app";'));
   assert.ok(html.includes('<script src="/secretario-bridge.js?v=5"></script>'));
- assert.ok(html.includes('<link rel="stylesheet" href="/brand/secretario.css?v=2083">'));
+ assert.ok(html.includes('<link rel="stylesheet" href="/brand/secretario.css?v=2110">'));
  assert.ok(html.indexOf(config)<html.indexOf('<script src="/secretario-ui.js?v='));
   assert.doesNotMatch(config,/OPENAI|sk-/i);
 });

@@ -177,13 +177,14 @@ def assert_secretary_clearance(page):
 
 
 def assert_launcher_clearance(page):
-    """The launcher stays in the header and fits its available space."""
+    """The branded launcher stays in the header and fits its available space."""
     page.wait_for_function("""()=>{
       const launcher=document.getElementById('secretary-reopen');
       if(!launcher?.closest('.desktop-actions'))return false;
       const r=launcher.getBoundingClientRect(),touch=matchMedia('(pointer:coarse)').matches;
+      const style=getComputedStyle(launcher);
       return r.height>=(touch?44:32)&&r.width>=(touch?44:36)&&r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight
-        &&getComputedStyle(launcher).backgroundColor==='rgb(255, 186, 122)';
+        &&style.backgroundColor==='rgb(99, 91, 255)'&&style.color==='rgb(255, 255, 255)';
     }""", timeout=6000)
 
 

@@ -19,9 +19,10 @@ import { FinanceCardList, FinanceSortMenu, useFinanceMobile } from "./finance-re
 
 // ReUI Pro Invoice Manager: status dots and counts above the filtered ledger.
 const bookTones = {
-  warning: {dot: "bg-warning", badge: "warning-light"},
-  info: {dot: "bg-info", badge: "info-light"},
-  success: {dot: "bg-success", badge: "success-light"},
+  neutral: {dot: "bg-(--moderno-muted)", badge: "secondary"},
+  warning: {dot: "bg-(--moderno-warning-text)", badge: "warning-light"},
+  info: {dot: "bg-(--moderno-info-text)", badge: "info-light"},
+  success: {dot: "bg-(--moderno-success-text)", badge: "success-light"},
 } as const
 
 export function InvoiceOverview({cards, highlightTotal}: {
@@ -64,12 +65,7 @@ const projectMetrics = [
   ["margin", "Margen registrado"],
 ] as const
 
-const projectTones = [
-  {card: "border-violet-500/20 bg-violet-500/5", tile: "border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-400", icon: FolderKanbanIcon},
-  {card: "border-emerald-500/20 bg-emerald-500/5", tile: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", icon: ReceiptTextIcon},
-  {card: "border-blue-500/20 bg-blue-500/5", tile: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400", icon: CalendarDaysIcon},
-  {card: "border-red-500/20 bg-red-500/5", tile: "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400", icon: FileTextIcon},
-]
+const projectMetricIcons = [FolderKanbanIcon, ReceiptTextIcon, CalendarDaysIcon, FileTextIcon]
 
 type ProjectMetric = { key: string; label: string; amount: string; note: string; progress: number | null }
 
@@ -87,7 +83,7 @@ export function ProjectFinanceSummary({ metrics }: { metrics: ProjectMetric[] })
   </section>
 }
 
-// ReUI Pro Project Budget: tinted tiles, responsive swipe row and project grid.
+// ReUI Pro Project Budget: responsive swipe row and project grid.
 // Currency values and differences come from the existing Moderno project functions.
 export function ProjectFinanceGrid({rows, figures, format, onProject, container}: {
   rows: ProjectFinanceRow[]
@@ -142,10 +138,10 @@ export function ProjectFinanceGrid({rows, figures, format, onProject, container}
         </CardHeader>
         <div className="finance-project-figures no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-3 @min-[840px]:grid @min-[840px]:grid-cols-4 @min-[840px]:overflow-visible">
           {figures.map(({label, value, note}, index) => {
-            const {card, tile, icon: Icon} = projectTones[index]
-            return <article key={label} className={cn("flex w-72 shrink-0 snap-start flex-col gap-3 rounded-lg border p-3 @min-[840px]:w-auto", card)}>
+            const Icon = projectMetricIcons[index]
+            return <article key={label} className="bg-card flex w-72 shrink-0 snap-start flex-col gap-3 rounded-lg border p-3 @min-[840px]:w-auto">
               <div className="flex items-start gap-3">
-                <IconTile size="sm" aria-hidden="true" className={tile}><Icon className="size-4" /></IconTile>
+                <IconTile size="sm" aria-hidden="true" className="bg-(--moderno-field) text-muted-foreground"><Icon className="size-4" /></IconTile>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <h3 className="text-sm font-medium">{label}</h3>
                   <span className="text-base font-semibold tabular-nums">{value}</span>

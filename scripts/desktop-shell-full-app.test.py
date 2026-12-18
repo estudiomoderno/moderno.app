@@ -52,18 +52,19 @@ def contrast_navigation(page):
    return sum(v*w for v,w in zip(linear,[.2126,.7152,.0722]))
   dark,light=sorted(map(luminance,rgb))
   assert (light+.05)/(dark+.05)>=4.5,rgb
-def neutral_canvas(page):
+def check_palette(page):
  # Exercise computed styles on the real renderers, including legacy grid overrides.
  styles=page.evaluate("""()=>{
   const main=getComputedStyle(document.querySelector('.main'));
   const body=getComputedStyle(document.body);
-  return {canvas:main.backgroundColor,grid:main.backgroundImage,
+  return {canvas:main.backgroundColor,grid:main.backgroundImage, exterior:body.backgroundColor,
    surface:body.getPropertyValue('--app-surface').trim(),control:body.getPropertyValue('--app-control').trim(),
    projects:[...document.querySelectorAll('.projects-identity,#view:has(.projects-identity)')].map(e=>getComputedStyle(e).backgroundImage)};
  }""")
  assert styles['canvas']=='rgb(255, 255, 255)',styles
+ assert styles['exterior']=='rgb(248, 248, 248)',styles
  assert styles['grid']=='none' and all(v=='none' for v in styles['projects']),styles
- assert styles['surface']=='#fff' and styles['control']=='#eee',styles
+ assert styles['surface']=='#fff' and styles['control']=='#f5f4f7',styles
 def check_trial_storage_cleanup(page):
  page.evaluate("""async () => {
   for (const storage of [localStorage, sessionStorage]) {
@@ -365,7 +366,7 @@ try:
      assert setup.bounding_box()['y']>=0
      if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'mail-server-{width}.png'),full_page=True)
      setup.get_by_role('button',name='Cancelar',exact=True).click()
-    neutral_canvas(page)
+    check_palette(page)
     if width>=1100:
      if view=='proyectos':
       page.locator('#project-window-bar').wait_for(state='visible')
@@ -497,7 +498,7 @@ try:
    for label,key in [('Tareas','tareas'),('Obra','obra'),('Conversaciones','conversaciones'),('Planos','planos')]:
     tools.get_by_role('tab',name=label,exact=True).click()
     page.wait_for_function('key=>state.projTab===key',arg=key)
-    neutral_canvas(page)
+    check_palette(page)
     expect(tools.get_by_role('tab',name=label,exact=True)).to_have_attribute('aria-selected','true')
    if width>=1100:
     page.evaluate("projTab('utilidades')")

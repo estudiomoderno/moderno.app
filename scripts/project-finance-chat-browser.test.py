@@ -87,6 +87,7 @@ try:
                     request.abort()
             page.route('**/*', route)
             page.goto(origin, wait_until='networkidle')
+            page.wait_for_function('!!window.ModernoProjectStudio && !!window.ModernoProfileComponent?.mountProjectStudio')
             page.evaluate(fixture.replace("if(sb!==null)throw Error('Backend must be disabled');", ""))
             page.evaluate(profile)
             page.wait_for_function("""()=>{
