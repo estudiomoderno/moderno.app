@@ -7,6 +7,10 @@ const toolGroups = [
   ['fin', 'notas', 'conversaciones', 'archivos'],
 ] as const;
 
+const toolsWithSuppliedIcons = new Set<ProjectTool['key']>([
+  'planos', 'obra', 'diario', 'tareas', 'listas', 'notas', 'conversaciones', 'archivos',
+]);
+
 export function ProjectToolsDock({ section, tools }: ProjectTools) {
   const available = new Map(tools.map(tool => [tool.key, tool]));
   const groups = toolGroups.map(group => group
@@ -17,6 +21,7 @@ export function ProjectToolsDock({ section, tools }: ProjectTools) {
 
   function button(tool: ProjectTool) {
     const Icon = projectToolIcons[tool.key];
+    const suppliedIcon = toolsWithSuppliedIcons.has(tool.key);
     const reopen = tool.key === selected && (tool.key === 'planos' || tool.key === 'listas');
     return (
       <Tabs.Tab key={tool.key} value={tool.key} id={'project-tab-' + tool.key}
@@ -24,7 +29,10 @@ export function ProjectToolsDock({ section, tools }: ProjectTools) {
         aria-label={tool.label} aria-controls="project-tab-panel" aria-expanded={tool.expanded}
         aria-description={tool.unread ? tool.unread + ' sin leer' : undefined}
         onClick={reopen ? tool.open : undefined}>
-        <Icon aria-hidden="true" size={19} strokeWidth={1.65} />
+        {suppliedIcon
+          ? <img className="workbench-icon" src={`/brand/project-tool-icons/${tool.key}.svg`} width={19} height={19}
+              alt="" aria-hidden="true" draggable={false} />
+          : <Icon aria-hidden="true" size={19} strokeWidth={1.65} />}
         {!!tool.unread && <span className="workbench-unread" aria-hidden="true" />}
         <span className="workbench-tooltip" aria-hidden="true">{tool.label}</span>
       </Tabs.Tab>

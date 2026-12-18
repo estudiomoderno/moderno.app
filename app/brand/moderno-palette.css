@@ -11,7 +11,7 @@
   --moderno-field-focus-border: var(--moderno-line);
   --moderno-text: #4a4a4a;
   --moderno-muted: var(--moderno-text);
-  --moderno-hover: var(--moderno-line);
+  --moderno-hover: var(--moderno-field);
   --moderno-action: #0d6dff;
   --moderno-action-hover: #0d5cff;
   --moderno-action-active: var(--moderno-action-hover);

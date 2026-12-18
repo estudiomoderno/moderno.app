@@ -481,7 +481,8 @@
   background:var(--project-dock-active-ink);
   grid-area:1 / 1;
 }
-.workbench-tool svg {grid-area:1 / 1}
+.workbench-tool > :is(svg,.workbench-icon) {grid-area:1 / 1}
+.workbench-tool > .workbench-icon {width:19px;height:19px;object-fit:contain}
 .workbench-tooltip {
   position:absolute;
   inset-block-end:calc(100% + 8px);

@@ -29,6 +29,8 @@ for(const state of ['espera','pensando','trabajando','terminado','aviso']){
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 files.push('brand/favicon-moderno-app.ico');
+files.push(...['planos','obra','diario','tareas','listas','notas','conversaciones','archivos']
+  .map(tool=>'brand/project-tool-icons/'+tool+'.svg'));
 files.push('dwg-preview.js','brand/cad/dwg-preview-worker.js','brand/planos/stack-light.svg','brand/planos/cards-three-light.svg');
 const retiredProjectAssets=['example.pdf','host.css','host.js','index.js','native-storage.js','native.html','preview.html','stage.css','stage.js','style.css'];
 export async function verifyDirectSignupEndpoint({fetchResource=fetch}={}){

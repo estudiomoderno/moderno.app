@@ -35,6 +35,10 @@ tool_groups = [
     ['Tareas', 'Compras'],
     ['Finanzas', 'Notas', 'Conversaciones', 'Documentos'],
 ]
+tool_assets = {
+    'Planos': 'planos', 'Obra': 'obra', 'Diario de obra': 'diario', 'Tareas': 'tareas',
+    'Compras': 'listas', 'Notas': 'notas', 'Conversaciones': 'conversaciones', 'Documentos': 'archivos',
+}
 records = """()=>{
     ESTUDIO_ID='fixture-sidebar-project';
     const p=state.projects[0];
@@ -85,6 +89,30 @@ def dock(page):
 
 def tool(page, name):
     return dock(page).get_by_role('tab', name=name, exact=True)
+
+
+def check_icon(page, name):
+    tab = tool(page, name)
+    asset = tool_assets.get(name)
+    if asset:
+        icon = tab.locator('img')
+        expect(icon).to_have_attribute('src', f'/brand/project-tool-icons/{asset}.svg')
+        expect(icon).to_have_attribute('alt', '')
+        assert icon.evaluate("""async image=>{
+            await image.decode();
+            const style=getComputedStyle(image);
+            return image.naturalWidth>0 && image.naturalHeight>0 && style.objectFit==='contain'
+                && style.filter==='none' && style.maskImage==='none' && style.opacity==='1';
+        }"""), name
+    else:
+        icon = tab.locator('svg.lucide-wallet')
+        expect(tab.locator('img')).to_have_count(0)
+    expect(icon).to_be_visible()
+    bounds = icon.bounding_box()
+    button_bounds = tab.bounding_box()
+    assert bounds['width'] == bounds['height'] == 19, (name, bounds)
+    for axis, size in [('x', 'width'), ('y', 'height')]:
+        assert abs(bounds[axis] + bounds[size] / 2 - button_bounds[axis] - button_bounds[size] / 2) < .5, name
 
 
 def disjoint(a, b):
@@ -139,6 +167,8 @@ def check_row(page):
     assert len({round(box['y']) for box in boxes}) == 1
     assert all(left['x'] + left['width'] <= right['x'] for left, right in zip(boxes, boxes[1:]))
     assert all(box['width'] >= 28 for box in boxes)
+    for name in names:
+        check_icon(page, name)
     active = dock(page).get_by_role('tab', selected=True)
     inactive = dock(page).get_by_role('tab', selected=False).first
     assert active.evaluate('e=>getComputedStyle(e).backgroundColor') != inactive.evaluate('e=>getComputedStyle(e).backgroundColor')
@@ -245,6 +275,7 @@ try:
                 expect(tip).to_be_hidden()
                 compras.hover()
                 expect(tip).to_be_visible()
+                check_icon(page, 'Compras')
                 page.mouse.move(width - 1, 1)
                 tool(page, 'Diario de obra').focus()
                 tool(page, 'Diario de obra').press('ArrowRight')
@@ -254,6 +285,7 @@ try:
             else:
                 tool(page, 'Compras').click()
             expect(tool(page, 'Compras')).to_have_attribute('aria-selected', 'true')
+            check_icon(page, 'Compras')
             lists = page.locator('.shopping-list-index-host')
             salon = lists.get_by_role('button', name='Abrir Salón', exact=True)
             expect(lists.get_by_role('heading', name='Listas de compra', exact=True)).to_be_visible()
