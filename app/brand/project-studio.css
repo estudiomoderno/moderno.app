@@ -15,7 +15,10 @@ body.project-studio-active {
  --project-dock-shadow:var(--moderno-menu-shadow);
 }
 @media(max-width:520px),(pointer:coarse){
- body.project-studio-active{--project-dock-tile:clamp(28px,calc((var(--shell-content-width,100vw) - 56px) / 9),44px)}
+ body.project-studio-active{--project-dock-tile:clamp(28px,calc((var(--shell-content-width,100vw) - 56px) / 10),44px)}
+}
+@media(max-width:359px){
+ body.project-studio-active{--project-dock-tile:clamp(28px,calc((var(--shell-content-width,100vw) - 25px) / 10),44px)}
 }
 html body.project-studio-active #moderno-reui-shell [data-reui-workspace]{padding:0;gap:0}
 html body.project-studio-active #moderno-reui-shell .main{padding:0!important;scrollbar-gutter:auto}
