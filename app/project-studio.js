@@ -21,7 +21,7 @@ window.ModernoProjectStudio=(()=>{
     planPanel:saved?.panel??null,projectLayers:{obra:true,productos:true,tareas:true},layerSections:{dwg:true,project:true},uploading:false,shoppingLists:new Map(),
     toolScroll:new Map(),taskView:'board',taskBoardFilter:'all',taskFilters:{query:'',state:'',page:0},taskPlacement:null,taskFocus:null,
     fileFilters:{query:'',format:'',view:'grid',page:0},
-    workTimeline:{view:'timeline',scale:'month',date:'',closed:[],zoom:1,treeWidth:null},
+    workTimeline:{view:'followup',scale:'month',date:'',closed:[],zoom:1,treeWidth:null},
    });
   }
   return contexts.get(id);
@@ -806,7 +806,7 @@ window.ModernoProjectStudio=(()=>{
   panel.replaceChildren();
   const target=host(panel,'studio-work-gantt'),own=identity();
   const preference='moderno-work-view:'+JSON.stringify([ESTUDIO_ID,state.sessionUser?.id||state.sessionUser?.mail]);
-  try{ctx.workTimeline.view=localStorage.getItem(preference)==='followup'?'followup':'timeline';}catch{}
+  try{ctx.workTimeline.view=localStorage.getItem(preference)==='timeline'?'timeline':'followup';}catch{}
   const valid=()=>target.isConnected&&inProject()===p&&section()==='obra'&&identity()===own;
   const usable=()=>valid()&&!document.querySelector('#overlay.open,dialog[open]');
   const model=ModernoProjectWork;
@@ -832,16 +832,12 @@ window.ModernoProjectStudio=(()=>{
      state.obraTpl=after;
      try{await persistEditorCopy();}catch(error){if(state.obraTpl===after)state.obraTpl=before;throw error;}
      if(state.projects.includes(p))cloudDirty();
-    }else if(change.type==='load-template'){
-     const template=templates().find(item=>String(item.id)===change.value?.template);
-     if(!template||!Array.isArray(template.fases)||!template.fases.length)throw Error('La plantilla ya no está disponible.');
-     await model.persist(p,{type:'template',value:{chapters:template.fases}},usable);
     }else await model.persist(p,change,usable);
    }finally{writing=false;}
   }
   target.setAttribute('role','status');target.textContent='Cargando Obra…';
   sizeLayout();
-  ganttModule||=import('/project-work-gantt.js?v=2089').catch(error=>{ganttModule=undefined;throw error;});
+  ganttModule||=import('/project-work-gantt.js?v=2108').catch(error=>{ganttModule=undefined;throw error;});
   ganttModule.then(module=>{
    if(!valid())return;
    target.removeAttribute('role');target.replaceChildren();
@@ -852,7 +848,12 @@ window.ModernoProjectStudio=(()=>{
     const share=_accessRole==='admin'&&p.obraShare?.active!==false&&/^[a-z0-9]+$/i.test(p.obraShare?.token||'')
      ? 'https://app.moderno.app/#/obra/'+p.obraShare.token : '';
     mount(target,{kind:'work-gantt',chapters:data,context:ctx.workTimeline,onError:failed,versions,share,
-     templates:templates().map(item=>({value:String(item.id),label:item.name})),
+     importOptions:{
+      catalog:ModernoProjectWorkCatalog.templates,
+      templates:templates().filter(item=>item&&Array.isArray(item.fases)&&item.fases.length).map(item=>({id:String(item.id),name:item.name,chapters:item.fases})),
+      parseCsv:async file=>model.parseImportCsv(await file.text()),
+      preview:source=>model.previewImport(p.obraF,source),
+     },
      editable:true,busy:writing,exportable:model.calendarRows(p).length>0,
      treeDefault:Math.min(338,Math.max(164,Math.round(panel.clientWidth*.44))),
      onContext:patch=>{

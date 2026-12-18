@@ -8,7 +8,7 @@ import { Checkbox } from './vendor/reui/checkbox'
 import { DataGrid, DataGridContainer, dataGridFeatures, type DataGridFeatures } from './vendor/reui/data-grid/data-grid'
 import { DataGridTable } from './vendor/reui/data-grid/data-grid-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './vendor/reui/dropdown-menu'
-import { Empty, EmptyHeader, EmptyTitle } from './vendor/reui/empty-nova'
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from './vendor/reui/empty-nova'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './vendor/reui/select'
 
 export type WorkStatus = 'pending' | 'active' | 'done'
@@ -70,8 +70,8 @@ function ChapterTable({chapter,visible,closed,controls,columns}: {chapter:Chapte
     </DataGrid>:<p className="text-muted-foreground px-4 py-4 text-sm">Este capítulo todavía no tiene trabajos.</p>)}
   </section>
 }
-export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,editable,container}: {
- chapters:Chapter[];closed:string[];onFold:(key:string)=>void;onAction:RecordActions;onToggle:(key:string,done:boolean)=>void;editable:boolean;container:HTMLElement
+export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,editable,container,emptyAction}: {
+ chapters:Chapter[];closed:string[];onFold:(key:string)=>void;onAction:RecordActions;onToggle:(key:string,done:boolean)=>void;editable:boolean;container:HTMLElement;emptyAction?:ReactNode
 }) {
   const [query,search]=useState(''),[chapter,filterChapter]=useState(''),[person,filterPerson]=useState(''),[state,filterState]=useState(''),[late,filterLate]=useState(false)
   const works=chapters.flatMap(entry=>entry.works)
@@ -104,7 +104,8 @@ export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,ed
     <BoardMetric label="Trabajos" value={String(works.length)}/>
     <BoardMetric label="Avance de ejecución" value={progress===null?'—':progress+'%'} variant="success-light"/>
   </>}>
-    {!visible.length?<Empty className="border-t px-6 py-16"><EmptyHeader><EmptyTitle>{activeFilters?'No hay trabajos que coincidan':'Todavía no hay capítulos de obra'}</EmptyTitle></EmptyHeader></Empty>:
+    {!visible.length?<Empty className="border-t px-6 py-16"><EmptyHeader><EmptyTitle>{activeFilters?'No hay trabajos que coincidan':'Todavía no hay capítulos de obra'}</EmptyTitle></EmptyHeader>
+      {!chapters.length&&emptyAction&&<EmptyContent>{emptyAction}</EmptyContent>}</Empty>:
       visible.map(entry=>{
         const row=entry.chapter,isClosed=closed.includes(row.key)
         return <ChapterTable key={row.key} chapter={row} visible={entry.works} closed={isClosed} columns={columns} controls={<>
