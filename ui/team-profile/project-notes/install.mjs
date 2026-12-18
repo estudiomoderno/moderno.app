@@ -79,6 +79,7 @@ for(const [file,original] of Object.entries(rich)){
  let code=original;
  if(file==='rich-text-editor.tsx'){
   code=code.replace('useEffect, useRef, useState','useMemo, useRef, useState')
+   .replace('        <DocumentFooter editor={editor} />','        <div data-project-notes-document-footer><DocumentFooter editor={editor} /></div>')
    .replace('import { DOCUMENT, DOCUMENT_META } from "./data"','import { Image } from "@tiptap/extension-image"\nimport { Button } from "@/components/ui/button"\nimport { ImagePlusIcon } from "lucide-react"')
    .replace(/const EDITOR_PROPS = \{[\s\S]*?const SAVE_DELAY_MS = 900/, '')
    .replace('  onSave?: (content: JSONContent) => void',`  onSave?: (content: JSONContent) => void

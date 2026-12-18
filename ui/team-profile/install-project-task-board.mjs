@@ -118,7 +118,7 @@ export function KanbanBoard(props: ProjectTaskBoardProps) {
   .replace('<BoardToolbar />', '<BoardToolbar {...props} filter={filter} setFilter={changeFilter} />')
   .replace('mx-auto flex w-full max-w-[1280px] flex-col gap-4', 'flex w-full min-w-0 flex-col gap-4')
   .replace('className="min-w-max"', 'className="w-full min-w-0"')
-  .replace('className="flex w-max items-start gap-5 p-1"', 'className="grid w-full min-w-[68.25rem] grid-cols-4 items-start gap-5 p-1"')
+  .replace('className="flex w-max items-start gap-5 p-1"', 'className="grid w-full min-w-[68.25rem] grid-cols-4 items-start gap-5 p-1 lg:min-w-[60rem]"')
   .replace('w-64 shrink-0 self-start', 'w-full min-w-0 self-start')
   .replace('        onValueChange={setTicketsByColumn}', `        onValueChange={setTicketsByColumn}
         restoreOnCancel

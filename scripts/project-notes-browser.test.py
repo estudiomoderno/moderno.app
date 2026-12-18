@@ -56,10 +56,31 @@ try:
             expect(dock.get_by_role('tab',name='Notas',exact=True)).to_have_attribute('aria-selected','true')
             frame=page.frame_locator('.project-notes-frame')
             expect(frame.get_by_role('textbox',name='Notas internas del proyecto',exact=True)).to_have_value('Nota previa sin cambios')
+            iframe=page.locator('.project-notes-frame')
+            assert iframe.evaluate("""frame=>{
+                const bottom=frame.getBoundingClientRect().bottom;
+                return Math.abs(bottom-document.querySelector('.main').getBoundingClientRect().bottom)<2 &&
+                    bottom>document.querySelector('.studio-project-tools').getBoundingClientRect().top;
+            }""")
             def show_sidebar():
                 trigger=frame.get_by_role('button',name='Cuadernos',exact=True)
                 if trigger.is_visible() and not frame.get_by_role('navigation',name='Cuadernos y páginas').is_visible():trigger.click()
                 expect(frame.get_by_role('navigation',name='Cuadernos y páginas')).to_be_visible()
+            show_sidebar()
+            rail=frame.locator('[data-project-notes-rail]')
+            assert rail.evaluate("""element=>{
+                const style=getComputedStyle(element);
+                const edge=element.getBoundingClientRect().bottom;
+                const editor=document.querySelector('[data-project-notes-editor]');
+                const editorEdge=editor.getBoundingClientRect().bottom;
+                return Math.abs(edge-innerHeight)<2 && style.backgroundColor!=='rgba(0, 0, 0, 0)' &&
+                    (editorEdge===0 || Math.abs(edge-editorEdge)<2 && style.borderInlineEndWidth==='1px');
+            }""")
+            folders=frame.get_by_role('navigation',name='Cuadernos y páginas')
+            assert folders.evaluate("""element=>{
+                const style=getComputedStyle(element);
+                return parseFloat(style.paddingBlockEnd)>0 && style.paddingBlockEnd===style.scrollPaddingBlockEnd;
+            }""")
             def choose(label,option):
                 frame.get_by_role('combobox',name=label,exact=True).click()
                 frame.get_by_role('option',name=option,exact=True).click()

@@ -25,9 +25,6 @@ body.navmini .settings-switch .settings-popup{position:fixed;top:116px;left:76px
 body.navmini .settings-nav button{justify-content:center;padding:12px 4px}
 #reui-account-settings{display:block;width:100%;min-width:0}
 body:has(#reui-integrations[data-integration-sheet-open]) #moderno-secretario-corner{visibility:hidden}
-html body.reui-shell-live.settings-mode #moderno-reui-shell .main {
-  padding-inline:var(--workspace-content-end,1rem)!important;
-}
 .settings-mode #view{width:100%;min-width:0}
 .settings-page{max-width:56rem;margin:8px auto 48px;color:var(--ink)}
 .settings-page>header{margin-bottom:30px}

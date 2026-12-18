@@ -104,7 +104,7 @@ export function ProjectWorkFollowup({chapters,closed,onFold,onAction,onToggle,ed
     <BoardMetric label="Trabajos" value={String(works.length)}/>
     <BoardMetric label="Avance de ejecución" value={progress===null?'—':progress+'%'} variant="success-light"/>
   </>}>
-    {!visible.length?<Empty className="border-t px-6 py-16"><EmptyHeader><EmptyTitle>{activeFilters?'No hay trabajos que coincidan':'Todavía no hay capítulos de obra'}</EmptyTitle></EmptyHeader>
+    {!visible.length?<Empty className="border-t"><EmptyHeader><EmptyTitle>{activeFilters?'No hay trabajos que coincidan':'Todavía no hay capítulos de obra'}</EmptyTitle></EmptyHeader>
       {!chapters.length&&emptyAction&&<EmptyContent>{emptyAction}</EmptyContent>}</Empty>:
       visible.map(entry=>{
         const row=entry.chapter,isClosed=closed.includes(row.key)

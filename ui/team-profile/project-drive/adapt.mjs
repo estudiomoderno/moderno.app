@@ -87,9 +87,10 @@ function adaptExplorer(code) {
 \n`);
   code=code.replace('export function DriveExplorer() {','export function DriveExplorer({ tree, session, writable, searchVersion }: { tree: DriveNode[]; session: DriveSession; writable: boolean; searchVersion: number }) {')
     .replace('<Card className="relative h-full min-h-0 w-full','<Card data-project-drive-explorer className="relative h-full min-h-0 w-full')
-    .replace('<aside className="border-border hidden w-64 shrink-0 border-e lg:flex lg:flex-col">','<aside data-project-drive-rail className="border-border hidden min-h-0 w-64 shrink-0 self-stretch border-e lg:flex lg:flex-col">')
+    .replace('<aside className="border-border hidden w-64 shrink-0 border-e lg:flex lg:flex-col">','<aside data-project-drive-rail className="border-sidebar-border bg-sidebar text-sidebar-foreground hidden min-h-0 w-64 shrink-0 self-stretch border-e lg:flex lg:flex-col">')
     .replace('            <div className="flex min-h-0 min-w-0 flex-1 flex-col">','            <div data-project-drive-browse className="flex min-h-0 min-w-0 flex-1 flex-col">')
-    .replace('<SheetContent side="left" className="w-72 p-0">','<SheetContent side="left" className="flex w-72 min-h-0 flex-col overflow-hidden p-0">')
+    .replace('<SheetContent side="left" className="w-72 p-0">','<SheetContent side="left" data-project-drive-folder-sheet className="bg-sidebar text-sidebar-foreground flex w-72 min-h-0 flex-col overflow-hidden p-0">')
+    .replace('<ScrollArea className="min-h-0 flex-1">','<ScrollArea data-project-drive-files className="min-h-0 flex-1">')
     .replace('  const [tree, setTree] = useState<DriveNode[]>(DRIVE_TREE)','  const [preview, setPreview] = useState<(Preview & {row: DriveRow}) | null>(null)\n  const [busy, setBusy] = useState(false)')
     .replace('useState<DriveViewMode>("list")','useState<DriveViewMode>(session.settings.view ?? "list")')
     .replace('useState<FileKind | "all">("all")','useState(session.settings.format ?? "all")')
@@ -354,7 +355,9 @@ export function adapt(name, source) {
   if(name==='empty-state.tsx')code=code.replace('onUpload: () => void','onUpload?: () => void')
     .replace('          ) : (\n            <Button type="button" onClick={onUpload}>','          ) : onUpload ? (\n            <Button type="button" onClick={onUpload}>')
     .replace('          )}\n        </EmptyContent>','          ) : null}\n        </EmptyContent>');
-  if(name==='upload-panel.tsx')code=code.replace('{entry.status === "done" ? null : (','{(entry.status === "done" || entry.status === "uploading") ? null : (')
+  if(name==='upload-panel.tsx')code=code
+    .replace('className="bg-popover text-popover-foreground absolute end-4 bottom-4','data-project-drive-uploads className="bg-popover text-popover-foreground absolute end-4 bottom-4')
+    .replace('{entry.status === "done" ? null : (','{(entry.status === "done" || entry.status === "uploading") ? null : (')
     .replace('entry.status === "uploading"\n                ? `Cancel upload of ${entry.name}`\n                : `Dismiss ${entry.name}`','`Cerrar ${entry.name}`')
     .replace('`${Math.round(entry.progress)}% of ${formatBytes(entry.sizeBytes)}`','`Subiendo · ${formatBytes(entry.sizeBytes)}`');
   return translate(code);

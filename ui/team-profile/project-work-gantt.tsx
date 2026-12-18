@@ -137,8 +137,8 @@ function ProjectWorkGantt({chapters,context,editable,busy,treeDefault,versions,i
   const percent=total.length?Math.round(total.reduce((sum,work)=>sum+work.progress,0)/total.length):null
 
   return <CalendarPortal.Provider value={container}>
-    <div className="obra-workspace flex min-w-0 flex-col">
-      <div className="border-border bg-background flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+    <div className={`obra-workspace flex min-w-0 flex-col ${context.view==='followup'?'h-[var(--studio-tool-height,auto)]':''}`}>
+      <div className="border-border bg-background flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {editable&&<Button type="button" disabled={busy} onClick={createChapter}><PlusIcon aria-hidden="true"/>Nuevo capítulo</Button>}
           {editable&&importButton}

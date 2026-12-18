@@ -3,6 +3,7 @@ import { ListChecksIcon, NotebookPenIcon, PlusIcon, TriangleAlertIcon } from 'lu
 import { ActivityTimeline } from './licensed/project-diary-activity';
 import { Button } from './vendor/reui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './vendor/reui/empty-nova';
+import { Frame, FrameHeader, FramePanel, FrameTitle } from './vendor/reui/frame';
 
 export type ActivityParticipant = { name: string; avatar?: string };
 export type DiaryAttachment = {
@@ -72,11 +73,18 @@ export function ProjectDiary({ container, visits, onEdit, onPhoto, onTask, onOpe
       }),
     };
   });
-  return <ActivityTimeline container={container} items={items}
-    header={<header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h2 id="activity-title" className="text-base font-semibold">Diario de obra</h2>
+  return <Frame className="h-[var(--studio-tool-height,auto)] min-w-0" data-project-diary-frame>
+    <FrameHeader className="shrink-0 flex-row flex-wrap items-center justify-between gap-3">
+      <FrameTitle id="activity-title" role="heading" aria-level={2} className="text-base">Diario de obra</FrameTitle>
       <Button type="button" size="sm" onClick={() => onEdit()}><PlusIcon aria-hidden="true" />Nueva visita</Button>
-    </header>}
-    empty={<Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><NotebookPenIcon aria-hidden="true" /></EmptyMedia>
-      <EmptyTitle>Todavía no hay visitas registradas</EmptyTitle></EmptyHeader></Empty>} />;
+    </FrameHeader>
+    <FramePanel className="flex min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[var(--studio-tool-clearance,0px)]" data-project-diary-body>
+        {items.length > 0
+          ? <ActivityTimeline container={container} items={items} header={null} empty={null} />
+          : <Empty><EmptyHeader><EmptyMedia variant="icon"><NotebookPenIcon aria-hidden="true" /></EmptyMedia>
+            <EmptyTitle>Todavía no hay visitas registradas</EmptyTitle></EmptyHeader></Empty>}
+      </div>
+    </FramePanel>
+  </Frame>;
 }

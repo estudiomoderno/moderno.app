@@ -440,6 +440,7 @@ window.ModernoProjectStudio=(()=>{
    },()=>{
     if(props.kind==='plan-sidebar')placePlanZoom(host);
     if(['diary','finance-summary','project-shopping-index'].includes(props.kind)&&host.isConnected)props.native.hidden=true;
+    if(props.kind==='diary'&&host.isConnected)sizeLayout();
     if(props.kind==='project-shopping-index'&&host.isConnected)host.dispatchEvent(new Event('moderno:shopping-list-index-ready'));
     if(props.kind.startsWith('presentation-')&&props.native&&host.isConnected)props.native.hidden=true;
    });
@@ -752,6 +753,7 @@ window.ModernoProjectStudio=(()=>{
  }
  function showDiary(panel,p,ctx){
   const native=panel.querySelector('.project-diary');if(!native||!projectDiaryAccess())return;
+  panel.classList.add('studio-panel-diary');
   const own=identity(),entries=native.querySelectorAll('.project-diary-entry');
   const valid=()=>inProject()===p&&section()==='diario'&&identity()===own&&projectDiaryAccess();
   const finish=ctx.diaryFinish;ctx.diaryFinish=null;
@@ -784,6 +786,7 @@ window.ModernoProjectStudio=(()=>{
    },
    loadPhoto:image=>{if(valid())fileLoadImage(image).catch(()=>{image.alt='Imagen no disponible';});},
   });
+  sizeLayout();
  }
  function showFiles(panel,p,ctx){
   panel.classList.add('studio-panel-drive');
@@ -837,7 +840,7 @@ window.ModernoProjectStudio=(()=>{
   }
   target.setAttribute('role','status');target.textContent='Cargando Obra…';
   sizeLayout();
-  ganttModule||=import('/project-work-gantt.js?v=2108').catch(error=>{ganttModule=undefined;throw error;});
+  ganttModule||=import('/project-work-gantt.js?v=2109').catch(error=>{ganttModule=undefined;throw error;});
   ganttModule.then(module=>{
    if(!valid())return;
    target.removeAttribute('role');target.replaceChildren();
@@ -994,11 +997,15 @@ window.ModernoProjectStudio=(()=>{
   return bottom;
  }
  function sizeLayout(){
-  const work=document.querySelector('.studio-work-gantt');
-  if(work){
-   const scroll=work.closest('.main');
-   const end=Math.min(innerHeight,scroll?.getBoundingClientRect().bottom??innerHeight);
-   work.style.setProperty('--studio-work-height',Math.max(300,toolContentBottom(end)-work.getBoundingClientRect().top+(scroll?.scrollTop||0))+'px');
+  const tool=document.querySelector('#project-tab-panel :is(.studio-work-gantt,.studio-diary-host)');
+  if(tool){
+   const scroll=tool.closest('.main'),viewport=window.visualViewport;
+   const end=Math.min(innerHeight,scroll?.getBoundingClientRect().bottom??innerHeight,viewport?viewport.offsetTop+viewport.height:innerHeight);
+   const top=tool.getBoundingClientRect().top+(scroll?.scrollTop||0);
+   const height=Math.max(0,end-top),clearance=Math.min(height,Math.max(0,end-toolContentBottom(end)));
+   tool.style.setProperty('--studio-tool-height',height+'px');
+   tool.style.setProperty('--studio-tool-clearance',clearance+'px');
+   if(tool.classList.contains('studio-work-gantt'))tool.style.setProperty('--studio-work-height',Math.max(300,height-clearance)+'px');
   }
   const layout=current?.layout;
   if(!layout?.isConnected)return;

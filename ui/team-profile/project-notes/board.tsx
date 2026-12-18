@@ -222,7 +222,7 @@ export default function NotesBoard({page,config,readOnly,dark,capture,onChange,o
  }
  const unavailable=!controller||readOnly||busy;
  return <TooltipProvider>
-  <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+  <div data-project-notes-board data-project-notes-expanded={full || undefined} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
    <div className="bg-background flex min-h-10 shrink-0 items-center gap-1 overflow-x-auto border-b px-2" role="toolbar" aria-label="Herramientas de escritura y papel">
     <h2 className="min-w-16 shrink-0 truncate px-1 text-sm font-medium sm:max-w-44" title={title}>{title}</h2>
     {!readOnly&&<>
