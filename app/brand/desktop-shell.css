@@ -7,10 +7,31 @@
  body.reui-shell-live .app > :is(aside.sidebar,#mHeader,#sbBackdrop),
  body.reui-shell-live .main > .topbar {display:none!important}
  #moderno-reui-shell {width:100%;height:100%;min-width:0}
- #moderno-reui-shell [data-slot=sidebar-wrapper] {height:100%;min-height:0;background-color:var(--moderno-canvas)}
+ #moderno-reui-shell [data-slot=sidebar-wrapper] {
+  /* Match the outer padding of ReUI's floating Sidebar. */
+  --workspace-frame-inset:calc(var(--spacing,.25rem) * 2);
+  height:100%;min-height:0;background-color:var(--moderno-canvas)
+ }
  #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-container] {height:100dvh}
+ #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-inner],
+ #moderno-shell-popups [data-slot=sidebar][data-mobile=true],
+ html body:not(.portalmode) .app > aside.sidebar {
+  border:0;border-radius:0;box-shadow:none;background-color:var(--moderno-surface)
+ }
+ /* Keep the space previously occupied by the floating frame and the mobile Sheet border. */
  #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-inner] {
-  box-shadow:0 0 0 1px var(--moderno-line)
+  padding:1px
+ }
+ #moderno-shell-popups [data-slot=sidebar][data-mobile=true] {padding-inline-end:1px}
+ /* Vertical equivalent of the Finance ReUI Separator (bg-border, h-px). */
+ #moderno-reui-shell [data-slot=sidebar][data-variant=floating] [data-slot=sidebar-container]::after,
+ #moderno-shell-popups [data-slot=sidebar][data-mobile=true]::after,
+ html body:not(.portalmode) .app > aside.sidebar::after {
+  content:"";position:absolute;inset-block:0;inset-inline-end:var(--workspace-frame-inset,0px);
+  width:1px;background-color:var(--moderno-line);pointer-events:none
+ }
+ html body:not(.portalmode) .app > aside.sidebar::after {
+  inset-block:calc(50% - 50dvh)
  }
  :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active],
  #moderno-shell-popups [data-slot=dropdown-menu-item][aria-current=page] {
@@ -50,8 +71,6 @@
   background-color:var(--moderno-field)
  }
  #moderno-reui-shell [data-slot=sidebar-inset] {
-  /* Match the outer padding of ReUI's floating Sidebar. */
-  --workspace-frame-inset:calc(var(--spacing,.25rem) * 2);
   min-height:0;
   background-color:var(--moderno-canvas);
   padding-block:var(--workspace-frame-inset);

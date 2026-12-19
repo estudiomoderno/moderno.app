@@ -23,6 +23,33 @@ def expect_finance_positions(expected,actual,context):
  for key,tolerance in [('layout',.1),('options',.5),('gaps',.1)]:
   assert all(abs(a-b)<tolerance for a,b in zip(expected[key],actual[key])),(context,key,expected[key],actual[key])
 
+def check_main_menu_divider(page,width):
+ def check(menu):
+  expect(menu).to_be_visible()
+  result=menu.evaluate("""(container,divider)=>{
+   const panel=container.querySelector('[data-slot=sidebar-inner]') || container;
+   const style=getComputedStyle(panel), line=getComputedStyle(container,'::after'), reference=getComputedStyle(divider);
+   return {frame:[style.borderWidth,style.borderRadius,style.boxShadow,style.backgroundColor],
+    visible:line.content==='""' && line.pointerEvents==='none',
+    matches:line.width===reference.height && line.backgroundColor===reference.backgroundColor && line.opacity===reference.opacity,
+    fullHeight:line.top==='0px' && parseFloat(line.height)===innerHeight,
+    right:container.getBoundingClientRect().right-parseFloat(line.right)===panel.getBoundingClientRect().right};
+  }""",page.locator('[data-finance-navbar-divider]').element_handle())
+  assert result=={'frame':['0px','0px','none','rgb(255, 255, 255)'],'visible':True,'matches':True,'fullHeight':True,'right':True},(width,result)
+ if width<768:
+  page.get_by_role('button',name='Abrir menú',exact=True).click()
+  mobile=page.locator('#moderno-shell-popups [data-slot=sidebar][data-mobile=true]')
+  check(mobile)
+  page.keyboard.press('Escape')
+  expect(mobile).to_be_hidden()
+ else:
+  menu=page.locator('#moderno-reui-shell [data-slot=sidebar-container]')
+  check(menu)
+  for action,size in [('Comprimir','64px'),('Desplegar','260px')]:
+   page.get_by_role('button',name=action+' menú lateral',exact=True).click()
+   expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width',size)
+   check(menu)
+
 def check_finance_header(page,width,origin):
  page.evaluate("go('agenda')")
  expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
@@ -33,6 +60,7 @@ def check_finance_header(page,width,origin):
  mounted_bar=bar.element_handle()
  toolbar=bar.locator('.route-component-host').locator('.finance-navbar')
  tabs=toolbar.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
+ check_main_menu_divider(page,width)
  reference=None
  for view,path,action in finance_routes:
   tab=tabs.locator(f'[data-finance-view="{view}"]')
