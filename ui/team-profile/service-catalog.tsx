@@ -20,21 +20,21 @@ import {createFilterQuery,createFilterRule,flattenFilterConditions,isFilterRule}
 import type {FilterField,FilterNode} from "./vendor/reui/filters/filters-types"
 import {CalendarPortal} from "./calendar-ui/portal"
 import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from "./calendar-ui/dropdown-menu"
+import {catalogChapterCounts,catalogGroups,catalogItemId,catalogRowSelection,itemChapters,updateCatalogSelection,type CatalogNode,type SharedChapters} from "./catalog-chapters"
 
 type Item={
-  id:number | string; name:string; code?:string; cat?:string; chapterCode?:string; chapterOrder?:number;
-  tipo?:string; itemType?:string; unit?:string; price?:number | null; currency?:string; priceStatus?:string; costReview?:boolean;
+  id:number | string; name:string; code?:string; cat?:string; subcat?:string; chapterCode?:string; chapterOrder?:number;
+  tipo?:string; itemType?:string; unit?:string; price?:number | null; cost?:number | null; currency?:string; priceStatus?:string; costReview?:boolean;
   desc?:string; notes?:string | null;
   costBreakdown?:{labor:number | null; materials:number | null; equipment:number | null};
 }
-type Node={id:string;code:string;name:string;children?:Node[];item?:Item}
+type Node=CatalogNode<Item>
 type Editor={item:Item|null;duplicate?:boolean}
-type Change=Partial<Pick<Item,"name"|"code"|"cat"|"itemType"|"unit"|"price"|"desc"|"notes">> & Partial<NonNullable<Item["costBreakdown"]>>
-type Props={rows:Item[];canEdit:boolean;currency:string;cleanNotes:(note?:string|null)=>string|null;onSave:(id:Item["id"]|null,changes:Change,expected?:Item|null)=>boolean;onArchive:(id:Item["id"])=>void;container:HTMLElement}
+type Change=Partial<Pick<Item,"name"|"code"|"cat"|"itemType"|"unit"|"price"|"cost"|"desc"|"notes">> & Partial<NonNullable<Item["costBreakdown"]>>
+type Props={rows:Item[];sharedChapters?:SharedChapters;canEdit:boolean;currency:string;cleanNotes:(note?:string|null)=>string|null;onSave:(id:Item["id"]|null,changes:Change,expected?:Item|null)=>boolean;onArchive:(id:Item["id"])=>void;container:HTMLElement}
 
 const typeOf=(item:Item)=>item.itemType||item.tipo||"Servicio"
 const review=(item:Item)=>item.priceStatus==="revisar"||item.costReview===true
-const itemKey=(item:Item)=>"item:"+item.id
 const compactQuery="(max-width: 900px)"
 const compact=()=>window.matchMedia(compactQuery).matches
 function subscribeCompact(onChange:()=>void){
@@ -46,17 +46,17 @@ const filterLabels={chapter:"Capítulo",type:"Tipo",unit:"Unidad",review:"Estado
 const filterKeys=Object.keys(filterLabels) as (keyof typeof filterLabels)[]
 const seed=createFilterQuery(filterKeys.map(id=>createFilterRule({id,path:[id],operator:"is_any_of"})),"and")
 const normalize=(text:unknown)=>String(text??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
-const valueOf=(item:Item,key:string)=>key==="chapter"?item.cat||"":key==="type"?typeOf(item):
+const valueOf=(item:Item,key:string)=>key==="type"?typeOf(item):
   key==="unit"?item.unit||"":review(item)?"pending":"ready"
-function matches(item:Item,node:FilterNode):boolean|null{
+function matches(item:Item,chapter:string,node:FilterNode):boolean|null{
   if(isFilterRule(node)){
     const values=Array.isArray(node.value)?node.value:[node.value]
     const active=values.filter(value=>value!=null&&value!=="")
     if(!active.length)return null
-    const included=active.includes(valueOf(item,node.path[0]))
+    const included=active.includes(node.path[0]==="chapter"?chapter:valueOf(item,node.path[0]))
     return node.negated?!included:included
   }
-  const results=node.rules.map(rule=>matches(item,rule)).filter(value=>value!==null)
+  const results=node.rules.map(rule=>matches(item,chapter,rule)).filter(value=>value!==null)
   if(!results.length)return null
   return node.combinator==="or"?results.some(Boolean):results.every(Boolean)
 }
@@ -94,7 +94,7 @@ function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
     const amount=(key:string)=>value(key)===""?null:Number(value(key))
     const changes:Change={
       code:value("code"),name:value("name"),cat:value("cat"),itemType:value("itemType"),unit:value("unit"),
-      price:amount("price"),desc:value("desc"),notes:value("notes"),
+      price:amount("price"),cost:amount("cost"),desc:value("desc"),notes:value("notes"),
       labor:amount("labor"),materials:amount("materials"),equipment:amount("equipment"),
     }
     if(onSave(editingId,changes,item))onClose()
@@ -110,7 +110,10 @@ function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
             <label className="grid min-w-0 gap-1 text-sm">Tipo<Input name="itemType" required defaultValue={item?typeOf(item):""} /></label>
             <label className="grid min-w-0 gap-1 text-sm">Unidad<Input name="unit" required defaultValue={item?.unit} /></label>
           </div>
-          <label className="grid gap-1 text-sm">Precio unitario<Input name="price" type="number" min="0" step="any" defaultValue={item?.price??""} /></label>
+          <div className="grid min-w-0 grid-cols-2 gap-3">
+            <label className="grid min-w-0 gap-1 text-sm">Precio unitario<Input name="price" type="number" min="0" step="any" defaultValue={item?.price??""} /></label>
+            <label className="grid min-w-0 gap-1 text-sm">Coste interno<Input name="cost" type="number" min="0" step="any" defaultValue={item?.cost??""} /></label>
+          </div>
           {breakdown.map(([key,label])=><label key={key} className="grid gap-1 text-sm">{label}
             <Input name={key} type="number" min="0" step="any" defaultValue={item?.costBreakdown?.[key]??""} />
           </label>)}
@@ -120,50 +123,42 @@ function EditSheet({editor,rows,container,cleanNotes,onClose,onSave}:{
   </RelaySheet>
 }
 
-export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchive,container}:Props) {
+export function ServiceCatalog({rows,sharedChapters,canEdit,currency,cleanNotes,onSave,onArchive,container}:Props) {
   const mobile=useSyncExternalStore(subscribeCompact,compact,()=>false)
   const [search,setSearch]=useState("")
   const [query,setQuery]=useState(seed)
   const [expanded,setExpanded]=useState<ExpandedState>({})
   const [selection,setSelection]=useState<RowSelectionState>({})
   const [editor,setEditor]=useState<Editor|null>(null)
-  const [priceEdit,setPriceEdit]=useState<Item|null>(null)
+  const [priceEdit,setPriceEdit]=useState<{rowId:string;item:Item}|null>(null)
   const priceValue=useRef("")
   const [message,setMessage]=useState("")
-  const activeFilters=useMemo(()=>flattenFilterConditions(query).filter(rule=>rule.values.some(value=>value!=null&&value!=="")).length,[query])
-  const filtered=useMemo(()=>{
+  const activeFilters=useMemo(()=>flattenFilterConditions(query).filter(rule=>rule.values.some(value=>value!=null&&value!=="")),[query])
+  const {chapters,filtered}=useMemo(()=>{
     const tokens=normalize(search).trim().split(/\s+/).filter(Boolean)
-    return rows.filter(item=>
-      tokens.every(token=>normalize([item.code,item.name,item.desc].join(" ")).includes(token)) &&
-      matches(item,query)!==false)
-  },[rows,search,query])
-  const chapters=useMemo(()=>{
-    const groups=new Map<string,Node>()
-    for(const item of filtered){
-      const chapter=item.cat||"Sin capítulo"
-      let group=groups.get(chapter)
-      if(!group){
-        group={id:"chapter:"+chapter,code:item.chapterCode||"",name:chapter,children:[]}
-        groups.set(chapter,group)
-      }
-      group.children?.push({id:itemKey(item),code:item.code||"",name:item.name,item})
-    }
-    const ready=[...groups.values()].sort((a,b)=>
-      (a.children?.[0]?.item?.chapterOrder??Infinity)-(b.children?.[0]?.item?.chapterOrder??Infinity)
+    const searchHits=tokens.length?new Set(rows.filter(item=>{
+      const field=normalize([item.code,item.name,item.desc,item.subcat].join(" "))
+      return tokens.every(token=>field.includes(token))
+    })):null
+    const {groups,matchingRows}=catalogGroups(rows,sharedChapters,(item,chapter)=>
+      (!searchHits||searchHits.has(item))&&matches(item,chapter,query)!==false,
+      Boolean(searchHits)&&!activeFilters.some(rule=>rule.field==="chapter"))
+    groups.sort((a,b)=>
+      (a.order??Infinity)-(b.order??Infinity)
       || a.name.localeCompare(b.name,"es"))
     const compareCode=new Intl.Collator("es",{numeric:true})
-    for(const chapter of ready)chapter.children?.sort((a,b)=>compareCode.compare(a.code,b.code)||a.name.localeCompare(b.name,"es"))
-    return ready
-  },[filtered])
+    for(const chapter of groups)chapter.children?.sort((a,b)=>compareCode.compare(a.code,b.code)||a.name.localeCompare(b.name,"es"))
+    return {chapters:groups,filtered:matchingRows}
+  },[rows,sharedChapters,search,query,activeFilters])
   const fields=useMemo<FilterField[]>(()=>filterKeys.map(key=>({
     id:key,label:filterLabels[key],type:"select",defaultOperator:"is_any_of",
     operators:[{value:"is_any_of",label:"es cualquiera de"}],
-    options:(key==="review"?["pending","ready"]:[...new Set(rows.map(item=>valueOf(item,key)))].filter(Boolean).sort()).map(value=>({
+    options:(key==="review"?["pending","ready"]:[...new Set(rows.flatMap(item=>key==="chapter"?itemChapters(item,sharedChapters):valueOf(item,key)))].filter(Boolean).sort()).map(value=>({
       value,label:key==="review"?(value==="pending"?"Por revisar":"Sin revisión pendiente"):value,
     })),
     data:{advancedStatic:true},
-  })),[rows])
-  const tableExpanded=useMemo(()=>expanded!==true&&(search.trim()||activeFilters)
+  })),[rows,sharedChapters])
+  const tableExpanded=useMemo(()=>expanded!==true&&(search.trim()||activeFilters.length)
     ? {...Object.fromEntries(chapters.map(chapter=>[chapter.id,true])),...expanded}
     : expanded,[search,activeFilters,chapters,expanded])
   const format=useMemo(()=>{
@@ -176,7 +171,9 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
       return formatter.format(value)
     }
   },[currency])
-  const visibleSelected=filtered.filter(item=>selection[itemKey(item)]&&item.code)
+  const visibleSelected=filtered.filter(item=>selection[catalogItemId(item)]&&item.code)
+  const tableRows=useMemo(()=>chapters.flatMap(chapter=>chapter.children||[]),[chapters])
+  const tableSelection=useMemo(()=>catalogRowSelection(tableRows,selection),[tableRows,selection])
   const open=(node:Node)=>tableExpanded===true||!!tableExpanded[node.id]
   function toggle(node:Node){
     const next=tableExpanded===true?{}:tableExpanded
@@ -192,21 +189,21 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
       setMessage(visibleSelected.length+" códigos copiados")
     }catch{setMessage("El navegador no ha permitido copiar los códigos")}
   }
-  function actions(item:Item){
+  function actions(item:Item,rowId:string){
     return <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={"Acciones de "+(item.code||item.name)} />}>
         <EllipsisIcon aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={()=>setEditor({item})}>Editar partida</DropdownMenuItem>
-        <DropdownMenuItem onClick={()=>{priceValue.current=String(item.price??"");setPriceEdit(item);setMessage("")}}>Editar precio</DropdownMenuItem>
+        <DropdownMenuItem onClick={()=>{priceValue.current=String(item.price??"");setPriceEdit({rowId,item});setMessage("")}}>Editar precio</DropdownMenuItem>
         <DropdownMenuItem onClick={()=>setEditor({item,duplicate:true})}>Duplicar partida</DropdownMenuItem>
         <DropdownMenuItem onClick={()=>onArchive(item.id)}>Archivar partida</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   }
-  function price(item:Item){
-    if(priceEdit?.id===item.id) return <Input type="number" min="0" step="any" aria-label={"Precio unitario de "+item.code}
+  function price(item:Item,rowId:string){
+    if(priceEdit?.rowId===rowId) return <Input type="number" min="0" step="any" aria-label={"Precio unitario de "+item.code}
       defaultValue={priceValue.current} onChange={event=>{priceValue.current=event.currentTarget.validity.badInput?"invalid":event.currentTarget.value}} />
     return <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
       <span>{format(item.price,item)}</span>{review(item)&&<Badge variant="warning-light">Por revisar</Badge>}
@@ -219,23 +216,25 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
       <DataGridTableRowExpand row={row} indent={12} /><span>{row.original.code||"—"}</span>
     </div>},
     {id:"name",header:"Nombre de la partida",size:320,cell:({row})=>row.original.item
-      ? <span className="wrap-anywhere">{row.original.name}</span>
+      ? <div className="wrap-anywhere"><span>{row.original.name}</span>
+          {row.original.item.subcat&&<span className="block text-xs text-muted-foreground">{row.original.item.subcat}</span>}</div>
       : <div data-catalog-chapter className="flex min-w-0 items-center gap-2 font-semibold">
         <FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="wrap-anywhere">{row.original.name}</span>
-        <Badge variant="secondary">{row.original.children?.length}</Badge>
+        <Badge variant="secondary">{catalogChapterCounts(row.original).label}</Badge>
       </div>,
       meta:{expandedContent:node=>node.item?<CatalogDetails item={node.item} format={format} cleanNotes={cleanNotes} />:null}},
     {id:"type",header:"Tipo",size:160,cell:({row})=>row.original.item?<span className="wrap-anywhere text-muted-foreground">{typeOf(row.original.item)}</span>:null},
     {id:"unit",header:"Unidad",size:70,cell:({row})=>row.original.item?.unit},
-    {id:"price",header:"Precio unitario",size:140,cell:({row})=>row.original.item?price(row.original.item):null},
-    {id:"actions",header:"Acciones",size:76,cell:({row})=>canEdit&&row.original.item?actions(row.original.item):null},
+    {id:"price",header:"Precio unitario",size:140,cell:({row})=>row.original.item?price(row.original.item,row.original.id):null},
+    {id:"actions",header:"Acciones",size:76,cell:({row})=>canEdit&&row.original.item?actions(row.original.item,row.original.id):null},
   ],[canEdit,format,cleanNotes,onArchive,priceEdit])
   const table=useTable({
     features:dataGridFeatures,data:chapters,columns,manualPagination:true,
     getRowId:node=>node.id,getSubRows:node=>node.children,getRowCanExpand:()=>true,
-    state:{expanded:tableExpanded,rowSelection:selection},onExpandedChange:setExpanded,
-    enableRowSelection:row=>!!row.original.item,enableSubRowSelection:false,onRowSelectionChange:setSelection,
+    state:{expanded:tableExpanded,rowSelection:tableSelection},onExpandedChange:setExpanded,
+    enableRowSelection:row=>!!row.original.item,enableSubRowSelection:false,
+    onRowSelectionChange:updater=>setSelection(previous=>updateCatalogSelection(tableRows,previous,updater)),
   })
   function savePrice(){
     if(!priceEdit)return
@@ -243,7 +242,7 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
     if(next!==null&&(!Number.isFinite(next)||next<0)){
       setMessage("Introduce un precio válido");return
     }
-    if(onSave(priceEdit.id,{price:next},priceEdit)){setPriceEdit(null);setMessage("Precio guardado")}
+    if(onSave(priceEdit.item.id,{price:next},priceEdit.item)){setPriceEdit(null);setMessage("Precio guardado")}
   }
   return <CalendarPortal.Provider value={container}>
     <DataGrid table={table} recordCount={filtered.length} emptyMessage="No hay partidas con estos filtros."
@@ -261,7 +260,7 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
           <InputGroup className="min-w-0 flex-1">
             <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
             <InputGroupInput type="search" value={search} onChange={event=>changeSearch(event.currentTarget.value)}
-              placeholder="Código, nombre o descripción…" aria-label="Buscar en el catálogo" />
+              placeholder="Código, nombre, grupo o descripción…" aria-label="Buscar en el catálogo" />
           </InputGroup>
           <Filters variant="advanced" advancedMode="popover" advancedAlign="end" query={query}
             onQueryChange={next=>{setQuery(next);setExpanded({})}} fields={fields} labels={{
@@ -277,22 +276,23 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
                 <Button variant="ghost" className="h-auto min-h-11 w-full justify-start whitespace-normal text-start" aria-expanded={open(chapter)} onClick={()=>toggle(chapter)}>
                   <ChevronRightIcon className={open(chapter)?"rotate-90":""} aria-hidden="true" />
                   <span className="min-w-0 flex-1 wrap-anywhere">{chapter.name}</span>
-                  <Badge variant="secondary">{chapter.children?.length}</Badge>
+                  <Badge variant="secondary">{catalogChapterCounts(chapter).label}</Badge>
                 </Button>
                 {open(chapter)&&<CardContent className="grid gap-2 border-t p-2">
-                  {chapter.children?.map(node=>{const item=node.item!;return <article key={node.id} className="grid min-w-0 gap-2 rounded-lg border p-2">
+                  {chapter.children?.map(node=>{const item=node.item!,key=catalogItemId(item);return <article key={node.id} className="grid min-w-0 gap-2 rounded-lg border p-2">
                     <div className="flex min-w-0 items-start gap-2">
-                      <Checkbox aria-label={"Seleccionar "+node.code} checked={!!selection[node.id]}
+                      <Checkbox aria-label={"Seleccionar "+node.code} checked={!!selection[key]}
                         onCheckedChange={checked=>setSelection(previous=>{
                           const next={...previous}
-                          if(checked)next[node.id]=true
-                          else delete next[node.id]
+                          if(checked)next[key]=true
+                          else delete next[key]
                           return next
                         })} />
-                      <div className="min-w-0 flex-1"><small className="text-muted-foreground">{node.code}</small><h3 className="wrap-anywhere text-sm font-medium">{node.name}</h3></div>
-                      {canEdit&&actions(item)}
+                      <div className="min-w-0 flex-1"><small className="text-muted-foreground">{node.code}</small><h3 className="wrap-anywhere text-sm font-medium">{node.name}</h3>
+                        {item.subcat&&<p className="wrap-anywhere text-xs text-muted-foreground">{item.subcat}</p>}</div>
+                      {canEdit&&actions(item,node.id)}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{typeOf(item)} · {item.unit}</span>{price(item)}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{typeOf(item)} · {item.unit}</span>{price(item,node.id)}</div>
                     <Button variant="outline" className="min-h-11" aria-expanded={open(node)} onClick={()=>toggle(node)}>Detalle</Button>
                     {open(node)&&<CatalogDetails item={item} format={format} cleanNotes={cleanNotes} />}
                   </article>})}
@@ -311,7 +311,7 @@ export function ServiceCatalog({rows,canEdit,currency,cleanNotes,onSave,onArchiv
             <Button variant="ghost" onClick={()=>setSelection({})}>Limpiar selección</Button>
           </>}
           {priceEdit&&<>
-            <span className="text-sm">Precio de {priceEdit.code||priceEdit.name}</span>
+            <span className="text-sm">Precio de {priceEdit.item.code||priceEdit.item.name}</span>
             <Button onClick={savePrice}>Guardar precio</Button>
             <Button variant="ghost" onClick={()=>setPriceEdit(null)}>Descartar</Button>
           </>}
