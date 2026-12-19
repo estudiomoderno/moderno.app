@@ -20,11 +20,17 @@ await writeFile(input,source)
 try{execFileSync(process.execPath,[path.join(dependencies,'@tailwindcss/cli/dist/index.mjs'),'-i',input,'-o',dest('panel.css'),'--minify'],{cwd:dir,stdio:'inherit'})}finally{await rm(input)}
 // Reuse the licensed, compiled Moderno App Shell 2 inside the same product. Only change labels and asset paths.
 let shell=await from('app/reui-app-shell.js')
-for(const [token,value] of [['label:"Proyectos"','label:"Clientes y negocio"'],['label:"Oficina"','label:"Plataforma"'],['"Workspace"','"Administración"'],['/brand/moderno_app_simbolo_','./moderno_app_simbolo_']]){
+for(const [token,value] of [['label:"Proyectos"','label:"Clientes y negocio"'],['label:"Oficina"','label:"Plataforma"'],['"Workspace"','"Administración"'],['/brand/moderno_app_simbolo_','./moderno_app_simbolo_'],['/brand/main-menu-icons/','./menu-']]){
  if(!shell.includes(token))throw Error('Revisar el contrato de ReUI App Shell: '+token)
  shell=shell.replaceAll(token,value)
 }
 await writeFile(dest('shell.js'),shell)
+for(const name of ['calendario','mail','oficina','proyectos','secretario','tareas']){
+ for(const state of ['activo','inactivo']){
+  const icon=name+'-'+state+'.svg'
+  await copyFile(path.join(root,'brand/main-menu-icons',icon),dest('menu-'+icon))
+ }
+}
 await writeFile(dest('font.css'),(await from('app/brand/reui/font.css')).replaceAll('/brand/reui/','./'))
 for(const file of ['moderno-palette.css','reui-app-shell.css','moderno_app_simbolo_blanco.svg','moderno_app_simbolo_negro.svg','reui/manrope-variable.woff2','reui/LICENSE-Manrope.txt','reui/LICENSE-ReUI.txt','reui/THIRD-PARTY-LICENSES.txt'])await copyFile(path.join(root,'brand',file),dest(path.basename(file)))
 const version=createHash('sha256').update(await readFile(dest('panel.js'))).update(await readFile(dest('panel.css'))).update(shell).digest('hex').slice(0,12)
