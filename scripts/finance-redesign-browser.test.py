@@ -191,7 +191,8 @@ try:
             header = dashboard.locator('[aria-label="Cabecera del resumen financiero"]')
             bar_box, header_box = toolbar.bounding_box(), header.bounding_box()
             line_box = divider.bounding_box()
-            assert line_box["height"] == 1 and abs(line_box["width"] - bar_box["width"]) <= 1, line_box
+            sections_box = toolbar.locator(".finance-sections").bounding_box()
+            assert line_box["height"] == 1 and abs(line_box["width"] - sections_box["width"]) <= 1, line_box
             search_box = toolbar.get_by_role("search", name="Buscar en Finanzas").bounding_box()
             assert search_box["y"] >= line_box["y"] + line_box["height"], (line_box, search_box)
             assert abs(header_box["x"] - dashboard.locator("[data-finance-kpi]").first.bounding_box()["x"]) <= 1

@@ -19,13 +19,19 @@ def workspace_frame_style(page):
    background:[style.backgroundColor,getComputedStyle(inset).backgroundColor]};
  }""")
 
+def expect_finance_positions(expected,actual,context):
+ for key,tolerance in [('layout',.1),('options',.5),('gaps',.1)]:
+  assert all(abs(a-b)<tolerance for a,b in zip(expected[key],actual[key])),(context,key,expected[key],actual[key])
+
 def check_finance_header(page,width,origin):
  page.evaluate("go('agenda')")
  expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
  agenda_frame=workspace_frame_style(page)
  assert agenda_frame['edges'][:2]!=['0px','0px'],agenda_frame
  page.evaluate("go('informes')")
- toolbar=page.locator('#page-route-bar > .route-component-host').locator('.finance-navbar')
+ bar=page.locator('#moderno-reui-shell [data-reui-workspace] > #page-route-bar')
+ mounted_bar=bar.element_handle()
+ toolbar=bar.locator('.route-component-host').locator('.finance-navbar')
  tabs=toolbar.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
  reference=None
  for view,path,action in finance_routes:
@@ -33,6 +39,7 @@ def check_finance_header(page,width,origin):
   if view!='informes':tab.click()
   expect(tab).to_have_attribute('aria-selected','true')
   expect(tab).to_have_attribute('aria-current','page')
+  assert bar.evaluate('(bar,mountedBar)=>bar===mountedBar',mounted_bar),view
   expect(page).to_have_url(origin+path)
   expect(page.locator('body')).to_have_class(re.compile(r'\boffice-finance-workspace\b'))
   expect(page.get_by_role('navigation',name='Ruta de Oficina',exact=True)).to_have_count(0)
@@ -48,45 +55,54 @@ def check_finance_header(page,width,origin):
    await document.fonts.ready;
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const bar=header.getRootNode().host.parentElement;
-   const scroller=bar.closest('.main');
-   scroller.scrollTop=0;
+   const scroller=bar.nextElementSibling;
+   const view=scroller.querySelector(':scope > #view');
    const tabs=header.querySelector('.finance-sections');
    const divider=header.querySelector('[data-finance-navbar-divider]');
    const controls=header.querySelector('.finance-navbar-controls');
    const active=tabs.querySelector('[aria-selected=true]');
-   const coordinates=()=>[tabs,divider,...tabs.querySelectorAll('[data-finance-view]')].flatMap((element,index)=>{
-    const {x,y,width,height}=element.getBoundingClientRect();
-    return [x+(index>1?tabs.scrollLeft:0),y,width,height];
-   });
+   const transitions=tabs.getAnimations({subtree:true}).filter(animation=>animation instanceof CSSTransition);
+   await Promise.allSettled(transitions.map(animation=>animation.finished));
+   const optionNodes=[...tabs.querySelectorAll('[data-finance-view]')];
+   const coordinates=()=>{
+    const options=optionNodes.map(element=>element.getBoundingClientRect());
+    return {layout:[tabs,divider].flatMap(element=>{
+      const {x,y,width,height}=element.getBoundingClientRect();return [x,y,width,height];
+     }),options:options.flatMap(({x,y,width,height})=>[x+tabs.scrollLeft,y,width,height]),
+     gaps:options.slice(1).map((current,index)=>current.left-options[index].right)};
+   };
    const line=divider.getBoundingClientRect(), after=getComputedStyle(active,'::after');
    const result={position:coordinates(), dividerHeight:line.height, dividerColor:getComputedStyle(divider).backgroundColor,
+    independent:scroller.matches('.main') && !scroller.contains(bar) && !!view,
     controlsBelow:controls.getBoundingClientRect().top>=line.bottom-.5 && !tabs.contains(controls),
     underline:!['none','normal'].includes(after.content)&&after.display!=='none'&&after.opacity!=='0'&&after.height!=='0px'};
    if(measureScroll){
     // Keep the real viewport and header, varying only the height of the area below the header.
-    const content=[...bar.parentElement.children].filter(element=>element!==bar);
+    const content=[...view.children];
     const original=content.map(element=>element.getAttribute('style'));
     const probe=document.createElement('div');
     try{
      content.forEach(element=>element.style.setProperty('display','none','important'));
      result.noScroll={position:coordinates(),overflow:scroller.scrollHeight>scroller.clientHeight+1};
      probe.style.height='200vh';
-     bar.after(probe);
-     result.scroll={position:coordinates(),overflow:scroller.scrollHeight>scroller.clientHeight+1};
+     view.append(probe);
+     scroller.scrollTop=64;
+     result.scroll={position:coordinates(),overflow:scroller.scrollHeight>scroller.clientHeight+1,top:scroller.scrollTop};
     } finally {
      probe.remove();
      content.forEach((element,index)=>original[index]===null?element.removeAttribute('style'):element.setAttribute('style',original[index]));
+     scroller.scrollTop=0;
     }
    }
    return result;
   }""",view=='facturas')
   assert measurements['dividerHeight']==1 and measurements['dividerColor']!='rgba(0, 0, 0, 0)',(width,view,measurements)
-  assert measurements['controlsBelow'] and not measurements['underline'],(width,view,measurements)
+  assert measurements['independent'] and measurements['controlsBelow'] and not measurements['underline'],(width,view,measurements)
   if reference is None:reference=measurements['position']
-  assert all(abs(a-b)<.1 for a,b in zip(reference,measurements['position'])),(width,view,reference,measurements)
+  expect_finance_positions(reference,measurements['position'],(width,view))
   if view=='facturas':
-   assert measurements['scroll']['overflow'] and not measurements['noScroll']['overflow'],(width,measurements)
-   assert all(abs(a-b)<.1 for a,b in zip(measurements['scroll']['position'],measurements['noScroll']['position'])),(width,measurements)
+   assert measurements['scroll']['top']>0 and measurements['scroll']['overflow'] and not measurements['noScroll']['overflow'],(width,measurements)
+   expect_finance_positions(measurements['noScroll']['position'],measurements['scroll']['position'],(width,view,'scroll'))
  page.evaluate("go('agenda')")
  expect(page.locator('#page-route-bar')).to_have_count(0)
  assert not page.evaluate("document.body.classList.contains('office-finance-workspace')")
@@ -169,6 +185,7 @@ try:
    r.continue_()
   page.route('**/*',fallback_route);page.goto(origin,wait_until='networkidle');page.evaluate(setup)
   page.evaluate("window.ModernoProfileComponent = {...window.ModernoProfileComponent, mountFinanceToolbar: undefined}; go('contabilidad')")
+  expect(page.locator('#moderno-reui-shell [data-reui-workspace] > #page-route-bar')).to_have_count(1)
   fallback=page.locator('.finance-fallback');expect(fallback).to_be_visible()
   assert fallback.evaluate("e=>getComputedStyle(e).overflowY==='hidden'&&getComputedStyle(e).scrollbarWidth==='none'")
   line=page.locator('.finance-fallback-sections')
@@ -176,6 +193,8 @@ try:
   search=page.get_by_role('search',name='Buscar en Finanzas',exact=True)
   assert search.bounding_box()['y']>=line.bounding_box()['y']+line.bounding_box()['height']
   fallback.locator('[data-finance-view=prevision]').click();page.wait_for_function("state.view==='prevision'")
+  page.evaluate('ModernoDesktopShell.setEnabled(false)')
+  expect(page.locator('#view > #page-route-bar .finance-fallback')).to_be_visible()
   print('fallback PASS: horizontal navigation with no vertical scrollbar',flush=True)
   browser.close()
 finally:server.terminate();server.wait(timeout=5)

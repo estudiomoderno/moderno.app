@@ -101,6 +101,12 @@ var ModernoPageBreadcrumbs=(()=>{
    financeBar.append(views);
   }
  }
+ function placeFinanceBar(view){
+  const main=view.parentElement;
+  if(main?.parentElement?.matches('[data-reui-workspace]')){
+   if(financeBar.nextElementSibling!==main)main.before(financeBar);
+  }else if(financeBar.parentElement!==view)view.prepend(financeBar);
+ }
  function refreshFinance(){
   const availableSections=allowed();
   const navActive=enabled&&availableSections.length>0&&!_accessLoading&&!['portalcli','portalobra'].includes(state.view);
@@ -109,12 +115,12 @@ var ModernoPageBreadcrumbs=(()=>{
   if(!sections?.length){clearFinance();return;}
   const view=document.querySelector('#view');if(!view){clearFinance();return;}
   if(!financeBar){
-   financeBar=document.createElement('div');financeBar.id='page-route-bar';financeBar.className='is-finance';view.prepend(financeBar);
+   financeBar=document.createElement('div');financeBar.id='page-route-bar';financeBar.className='is-finance';placeFinanceBar(view);
    if(originalFinance&&window.ModernoProfileComponent?.mountFinanceToolbar){
     const host=document.createElement('span');host.className='route-component-host';financeBar.append(host);
     financeComponent=ModernoProfileComponent.mountFinanceToolbar(host,()=>{originalFinance=false;clearFinance();queueMicrotask(safeRefresh);});
    }
-  }else if(financeBar.parentElement!==view)view.prepend(financeBar);
+  }else placeFinanceBar(view);
   const props={finance:sections,current:state.view,search:state.financeSearch||'',actionLabel:createLabel(),onNavigate:navigate,onSearch:search,onCreate:createDocument,onShare:share,
    budgetMode:state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()?budgetMode:null,onBudgetMode:selectBudgetMode};
   if(financeComponent)financeComponent.update(props);else fallbackFinance(sections);
@@ -135,6 +141,7 @@ var ModernoPageBreadcrumbs=(()=>{
   return result;
  };
  const originalEnable=ModernoDesktopShell.setEnabled;ModernoDesktopShell.setEnabled=function(){const result=originalEnable.apply(this,arguments);safeRefresh();return result;};
+ document.addEventListener('moderno:app-shell',safeRefresh);
  media.addEventListener('change',safeRefresh);safeRefresh();
  return {refresh:safeRefresh,openGenerator,selectBudgetMode,resetBudgetMode(){budgetMode='quotes';},projectBudgetSelected:()=>budgetMode==='projects',setEnabled(value){enabled=value===true;safeRefresh();}};
 })();
