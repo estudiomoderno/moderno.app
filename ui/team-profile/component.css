@@ -173,6 +173,8 @@
 :host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false] {background-color:#f4f4f4;color:#ccc}
 :host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false]:hover {background-color:var(--moderno-hover)}
 :host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=true] {background-color:#ccc}
+.pw-window-controls [role=tab][data-project] {font-size:12px}
+:host(:not(.dark)) .pw-window-controls [role=tab][data-project][aria-selected=true] {background-color:#ececec;color:#000000}
 .pw-tabs {flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pw-tabs::-webkit-scrollbar {display:none}
 .pw-tab .pw-close {position:absolute;inset-inline-end:.25rem;top:50%;translate:0 -50%}

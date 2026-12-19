@@ -17,7 +17,7 @@ def expect_manrope(element, size=None):
 def check_local_font(page, tab):
  expect(page.locator('html')).to_have_css('font-size','16px')
  expect_manrope(page.locator('body'),'13px')
- expect_manrope(tab.locator('.truncate'),'13px')
+ expect_manrope(tab.locator('.truncate'),'12px')
  page.wait_for_function("""()=>{
   const face=[...document.fonts].some(font=>font.family.replaceAll('"','')==='Moderno Manrope'&&font.status==='loaded');
   const file=performance.getEntriesByType('resource').some(resource=>{
@@ -85,6 +85,7 @@ def check_project_tabs(page,bar):
   check_local_font(page,second)
   check_tab_alignment(bar)
   for tab,tone in [(first,'rgb(242, 198, 167)'),(second,'rgb(183, 210, 189)')]:
+   expect_manrope(tab.locator('.truncate'),'12px')
    indicator=tab.locator('span[aria-hidden=true]')
    expect(indicator).to_have_css('background-color',tone)
    expect(indicator).to_have_css('width','12px')
@@ -97,8 +98,8 @@ def check_project_tabs(page,bar):
   else:
    expect(first).to_have_css('background-color','rgb(244, 244, 244)')
    expect(first).to_have_css('color','rgb(204, 204, 204)')
-   expect(second).to_have_css('background-color','rgb(204, 204, 204)')
-   expect(second).to_have_css('color','rgb(0, 102, 255)')
+   expect(second).to_have_css('background-color','rgb(236, 236, 236)')
+   expect(second).to_have_css('color','rgb(0, 0, 0)')
    expect(home).to_have_css('background-color','rgb(244, 244, 244)')
    expect(home.locator('.pw-home-icon')).to_have_css('mask-image','none')
    expect(image).to_have_css('opacity','1')
@@ -114,7 +115,8 @@ def check_project_tabs(page,bar):
  home.press('ArrowRight')
  expect(first).to_have_attribute('aria-selected','true')
  page.mouse.move(0,page.viewport_size['height']-1)
- expect(first).to_have_css('background-color','rgb(204, 204, 204)')
+ expect(first).to_have_css('background-color','rgb(236, 236, 236)')
+ expect(first).to_have_css('color','rgb(0, 0, 0)')
  expect(second).to_have_css('background-color','rgb(244, 244, 244)')
  expect(home).to_have_css('background-color','rgb(244, 244, 244)')
  check_tab_alignment(bar)
@@ -170,7 +172,7 @@ try:
    if width>=768:
     main_menu=page.get_by_role('navigation',name='Menú principal',exact=True)
     expect(main_menu).to_be_visible()
-    expect_manrope(main_menu.get_by_role('button',name='Oficina',exact=True),'13px')
+    expect_manrope(main_menu.get_by_role('button',name='Oficina',exact=True),'12px')
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
    check_project_tabs(page,bar)
 

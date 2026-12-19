@@ -34,6 +34,8 @@
   color:inherit
  }
  :is(#moderno-reui-shell,#moderno-shell-popups) [data-slot=sidebar-group-label] {color:var(--moderno-muted)}
+ #moderno-reui-shell [data-slot=sidebar-content]
+  :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],button[aria-label="Buscar proyecto"]) {font-size:.75rem}
  :is(#moderno-reui-shell,#moderno-shell-popups) button[aria-label="Buscar proyecto"]:not(:hover) {
   background-color:var(--moderno-field)
  }
