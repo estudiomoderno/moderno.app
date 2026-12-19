@@ -121,6 +121,7 @@ try:
    check_light_navigation(active,selected=True)
    expect(active.locator('svg').first).to_have_css('color','rgb(0, 102, 255)')
    expect(active).to_have_css('font-weight','600')
+   expect(active).to_have_css('font-size','12px')
    main=menu.locator('[data-slot=sidebar-content] > [data-slot=sidebar-group]')
    label=main.locator('[data-slot=sidebar-group-label]')
    expect(label).to_have_text('Workspace')
@@ -152,15 +153,18 @@ try:
     expect(tasks).to_have_css('background-color','rgb(245, 245, 245)')
     check_light_navigation(active,selected=True)
    assert tasks.bounding_box()['height']==32
-   assert tasks.evaluate('button=>getComputedStyle(button).fontSize')=='13px'
+   expect(tasks).to_have_css('font-size','12px')
    profile=menu.locator('[data-slot=sidebar-footer]').get_by_role('button',name='Perfil')
    assert profile.bounding_box()['height']==48
    assert profile.bounding_box()['y']>tasks.bounding_box()['y']
    search_button=menu.get_by_role('button',name='Buscar proyecto',exact=True)
    assert search_button.bounding_box()['height']==32
+   expect(search_button).to_have_css('font-size','12px')
    project_rows=menu.locator('#subnav-proyectos > [data-slot=sidebar-menu-sub-item]')
    expect(project_rows.nth(0).get_by_role('button',name='Buscar proyecto',exact=True)).to_be_visible()
-   expect(project_rows.nth(1).get_by_role('button',name='Ver todos los proyectos',exact=True)).to_be_visible()
+   all_projects=project_rows.nth(1).get_by_role('button',name='Ver todos los proyectos',exact=True)
+   expect(all_projects).to_be_visible()
+   expect(all_projects).to_have_css('font-size','12px')
    projects.click()
    expect(search_button).to_have_count(0)
    projects.click()
@@ -384,6 +388,7 @@ try:
    dark_active=menu.get_by_role('button',name='Secretario',exact=True)
    expect(dark_active).to_have_css('background-color','rgb(52, 54, 63)')
    expect(dark_active).to_have_css('color','rgb(243, 243, 246)')
+   expect(dark_active).to_have_css('font-size','12px')
    if width==1440:
     page.evaluate("history.pushState({},'','/es/oficina?origen=prueba');window.dispatchEvent(new PopStateEvent('popstate'))")
     expect(page).to_have_url(origin+'/es/agenda?origen=prueba')

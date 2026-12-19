@@ -40,7 +40,7 @@ def expect_independent_project_tabs(page, count):
    const tabs=[...root?.querySelectorAll('[data-slot=tabs-trigger][data-project]')||[]];
    const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true');
    if(tabs.length!==count||!active||host.classList.contains('dark')!==dark)return false;
-   let inactiveColor='rgb(244, 244, 244)', activeColor='rgb(204, 204, 204)';
+   let inactiveColor='rgb(244, 244, 244)', activeColor='rgb(236, 236, 236)';
    if(dark){
     const reference=active.appendChild(document.createElement('span'));
     reference.style.backgroundColor='var(--muted)';
@@ -69,7 +69,8 @@ def expect_independent_project_tabs(page, count):
     const previous=tabs[index-1]?.getBoundingClientRect();
     const title=tab.querySelector('.truncate'), close=tab.nextElementSibling;
     return style.backgroundColor===(tab===active?activeColor:inactiveColor)
-     && (dark||style.color===(tab===active?'rgb(0, 102, 255)':'rgb(204, 204, 204)'))
+     && (dark||style.color===(tab===active?'rgb(0, 0, 0)':'rgb(204, 204, 204)'))
+     && getComputedStyle(title).fontSize==='12px'
      && parseFloat(style.borderTopLeftRadius)>0 && rect.height===32
      && rect.top>=header.getBoundingClientRect().top+3 && rect.bottom<=separator.top-3
      && (!previous||rect.left-previous.right>=3)
