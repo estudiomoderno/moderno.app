@@ -4,9 +4,15 @@ Panel del equipo para https://admin.moderno.app/ y directorio de alojamiento /ad
 
 ## Construcción
 
-Desde la raíz, con Node 24, ejecuta `npm ci --prefix ui/team-profile`, `node --test admin/tests/model.test.mjs`, `node admin/build.mjs` y `node admin/tests/api.mjs`. El paquete estático sale en admin/dist. El flujo Admin comprueba cada vista en Chrome. Las imágenes de las pruebas contienen datos sintéticos. Solo deben subirse los archivos compilados del ZIP moderno-admin, nunca el código SQL, las pruebas o el repositorio completo.
+Desde la raíz, con Node 24, ejecuta `npm ci --prefix ui/team-profile`, `node --test admin/tests/model.test.mjs`, `node admin/build.mjs` y `node admin/tests/api.mjs`. El paquete estático sale en admin/dist. El flujo Admin comprueba cada vista en Chrome. Se comprueba el acceso en escritorio y móvil con datos ficticios. Las capturas son opcionales y solo se generan con ADMIN_CAPTURE=1. Solo deben subirse los archivos compilados del ZIP moderno-admin, nunca el código SQL, las pruebas o el repositorio completo.
 
 Se reutilizan el producto compilado ReUI Pro App Shell 2 de Moderno.app, los componentes de ReUI Base Nova, la composición de c-chart-2 del resumen económico, los recursos de marca oficiales y Manrope local. El código privado de los bloques Pro y las credenciales de registro quedan fuera del panel.
+
+## Primer acceso del equipo
+
+En Moderno Prueba se debe permitir exactamente `https://admin.moderno.app/` en Authentication → URL Configuration → Redirect URLs. Se mantiene la configuración general que usan los demás clientes. La función solicita siempre ese destino fijo al dar de alta a un miembro. El panel limpia el enlace al regresar y pide iniciar sesión. No concede acceso con los datos del enlace.
+
+Tras confirmar el correo, abre el panel e inicia sesión. Si es la primera vez, escanea el QR con tu autenticador o pulsa «Configurar sin escanear» para introducir la clave manualmente como cuenta basada en el tiempo. Escribe el código de seis cifras de la aplicación. En los accesos siguientes solo se pide el código. Nunca envíes el QR, la clave ni el código al equipo de soporte.
 
 ## Datos y acceso
 

@@ -39,7 +39,7 @@ Deno.serve(async req=>{
      if(!email||!password||password.length>256)throw unauthorized()
      if(op==='register'){
        if(password.length<12)throw new Failure(400,'Utiliza al menos doce caracteres.')
-       if(await rpc('allowed',{email}))await call('/auth/v1/signup',{email,password})
+       if(await rpc('allowed',{email}))await call('/auth/v1/signup?redirect_to='+encodeURIComponent(origin+'/'),{email,password})
        return respond({requested:true})
      }
      const res=await call('/auth/v1/token?grant_type=password',{email,password})
@@ -65,7 +65,8 @@ Deno.serve(async req=>{
      if(op==='factor'){
        if(factor)return respond({id:factor.id})
        const created=await call('/auth/v1/factors',{factor_type:'totp',friendly_name:'Moderno Admin '+crypto.randomUUID().slice(0,6),issuer:'Moderno Admin'},auth)
-       return respond({id:created.id,secret:created.totp.secret})
+       // El QR procede de Auth. Nunca se envía la clave a un generador externo.
+       return respond({id:created.id,secret:created.totp.secret,qr:created.totp.qr_code})
      }
      if(!/^[a-f0-9-]{36}$/.test(args.id)||!/^\d{6}$/.test(args.code)||(factor&&factor.id!==args.id))throw new Failure(400,'Escribe seis cifras.')
      const prefix='/auth/v1/factors/'+args.id
