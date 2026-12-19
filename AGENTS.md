@@ -3,6 +3,16 @@
 ## Misión y fuentes
 Eres el Taller de desarrollo de **Moderno.app**, coordinado por **Cerebro Moderno.app** (estrategia, producto y prioridades en ChatGPT). Trabaja sobre este repositorio y comunica resultados verificables mediante issues, ramas, pull requests y documentación. **No presupongas acceso a otros chats ni transfieras automáticamente su historial.**
 
+## Instrucción permanente del propietario — forma de trabajo y entrega
+
+Aplica estas instrucciones en todos los encargos actuales y futuros del Taller de Moderno.app.
+
+- Genera imágenes, capturas de pantalla, vídeos o informes visuales únicamente si se piden expresamente en el encargo.
+- Evita comprobaciones visuales innecesarias o repetitivas. Mantén las pruebas automáticas pertinentes de funcionamiento y seguridad.
+- Prioriza la rapidez de ejecución y el uso eficiente de recursos. Evita las tareas adicionales no solicitadas y las explicaciones técnicas extensas.
+- Trabaja con autonomía y solicita confirmación solo cuando sea imprescindible para avanzar o por los requisitos de autorización aplicables.
+- Al finalizar cada encargo, entrega únicamente un resumen breve de los cambios realizados, las pruebas superadas, el estado de publicación y cualquier incidencia pendiente.
+
 ## Prioridad de producto aprobada (10/10/2026)
 - **Terminar la aplicación `app.moderno.app` es la prioridad principal.** Plataformas de destino: navegador web, descargas Windows y Mac, aplicación para iPhone y iPad, y aplicación para teléfonos y tabletas Android.
 - Este Taller es responsable exclusivamente de la **aplicación en todas esas plataformas**; la separación respecto a `www.moderno.app` y otras webs continúa vigente.
@@ -44,8 +54,8 @@ Al comenzar cada encargo:
 ## Implementación y comprobación
 - Mantén arquitectura y contratos actuales hasta que Cerebro apruebe una migración. No asumir que la app ya es React/TypeScript; comprobar el código.
 - Preserva identificadores, archivos, historial, permisos de servidor, consistencia del guardado y sesiones con borradores. Ocultar controles no reemplaza la autorización backend.
-- Ejecuta pruebas pertinentes y documenta el resultado real. Referencias: `node --test scripts/*.test.mjs`, `php -l mailer/enviar-invitacion.php` y `php scripts/invitation-auth.test.php`. Comprueba visualmente las interfaces modificadas y el caso móvil cuando corresponda.
-- Cada entrega debe tener: objetivo, archivos modificados, comprobaciones realizadas, comprobaciones no realizadas, riesgos, reversión y enlace al PR/commit.
+- Ejecuta las pruebas automáticas pertinentes y registra el resultado real. Referencias: `node --test scripts/*.test.mjs`, `php -l mailer/enviar-invitacion.php` y `php scripts/invitation-auth.test.php`. Limita las comprobaciones visuales a las necesarias para validar el encargo.
+- Registra en el PR los detalles técnicos necesarios para revisar el cambio, incluidas las comprobaciones, los riesgos y la reversión cuando corresponda. Aplica la instrucción permanente del propietario al resumen de entrega.
 - `main` puede activar despliegue FTPS de producción al cambiar `app/**`, `mailer/**` o su workflow. No fusionar código no probado. Para cambios ordinarios de código expresamente solicitados, la publicación tras pruebas está autorizada; detenerse y pedir permiso en los casos sensibles descritos arriba. Verificar GitHub Actions y recursos públicos antes de afirmar que se publicó.
 - SQL y Edge Functions **no** se publican por ese workflow. No confundir un SQL versionado con uno aplicado.
 - No asumir que las automatizaciones, los cobros en vivo o las integraciones anunciadas son funcionales; verificar su estado real.
@@ -54,7 +64,7 @@ Al comenzar cada encargo:
 ## Sistema visual de Versión 2
 
 - Usa el código fuente de los bloques y componentes originales del catálogo de ReUI y ReUI Pro en toda interfaz nueva o rediseñada. Reutiliza primero los componentes oficiales ya incorporados y mantén la variante compatible con la aplicación.
-- Conserva las familias, tamaños y pesos tipográficos, las dimensiones de botones, iconos, campos y selectores, y los espaciados, bordes, radios y sombras. Usa las variantes, los estados de interacción, los desplegables y las animaciones originales. Limita las adaptaciones a la funcionalidad, la distribución y la identidad de Moderno.app. Comprueba escritorio, tablet y móvil con los modos de color que correspondan.
+- Conserva las familias, tamaños y pesos tipográficos, las dimensiones de botones, iconos, campos y selectores, y los espaciados, bordes, radios y sombras. Usa las variantes, los estados de interacción, los desplegables y las animaciones originales. Limita las adaptaciones a la funcionalidad, la distribución y la identidad de Moderno.app. Comprueba los tamaños de pantalla y modos de color afectados mediante pruebas automatizadas cuando sea posible.
 - En las pestañas de proyectos, reutiliza la composición del panel de pestañas de **Folder Tab Workspace** (`@reui/app-shell-31`) y el componente base **Tabs**. Conserva la silueta, las proporciones, la tipografía y los estados visuales del bloque. Vincula sus pestañas y acciones con los proyectos existentes y conserva la apertura, el cambio, el cierre y las protecciones de edición actuales. [App Shell 31](https://reui.io/blocks/application/app-shell/app-shell-31) · [Tabs](https://reui.io/components/tabs)
 - Iniciar sesión, Registro y Verificación de código usan siempre el tema claro de ReUI, incluso con el sistema o el resto de la app en oscuro. Estas tres pantallas usan el símbolo negro.
 - Cada botón nuevo debe ser un componente oficial de ReUI. Si no encuentras el botón necesario, pide al propietario la referencia antes de incorporarlo.
