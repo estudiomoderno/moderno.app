@@ -1,6 +1,6 @@
 """Publica únicamente la entrega aprobada en la raíz FTPS restringida a /admin/."""
 from contextlib import closing
-from ftplib import FTP_TLS
+from ftplib import FTP_TLS, error_perm, error_temp
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -76,6 +76,23 @@ def check_api():
     print('Moderno Prueba verificado. Acceso sin sesión bloqueado.')
 
 
+class Delivery(FTP_TLS):
+    """Identificar la operación rechazada sin exponer argumentos ni mensajes del servidor."""
+    def putcmd(self, line):
+        self.operation = line.partition(' ')[0]
+        return super().putcmd(line)
+
+    def getresp(self):
+        try:
+            return super().getresp()
+        except (error_perm, error_temp) as exc:
+            code = str(exc)[:3]
+            phase = getattr(self, 'operation', 'conexión')
+            if phase in ('USER', 'PASS', 'ACCT'):
+                phase = 'inicio de sesión'
+            raise Stop('FTPS rechazó la operación ' + phase + ' (' + (code if code.isdigit() else 'sin código') + ')') from None
+
+
 def read_file(ftp, name):
     buf = BytesIO()
     ftp.retrbinary('RETR ' + name, buf.write)
@@ -104,6 +121,7 @@ def publish(ftp, files, old):
     for name in files.keys() - {ENTRY}:
         if name in names:
             require(read_file(ftp, name) == files[name], 'Hay un recurso anterior distinto. No se sobrescribe.')
+    print('Directorio e índice comprobados por FTPS.')
     # No se copia ni modifica un archivo existente hasta confirmar el mapeo por HTTPS.
     nonce = token_hex(16)
     probe = 'moderno-check-' + nonce + '.txt'
@@ -113,6 +131,7 @@ def publish(ftp, files, old):
         require(public(probe) == nonce.encode(), 'Destino FTPS incorrecto')
     finally:
         ftp.delete(probe)
+    print('Correspondencia con el dominio confirmada. Se protegerá la copia.')
     backup = '.moderno-' + nonce + '/'
     ftp.mkd(backup.rstrip('/'))
     store_file(ftp, backup + '.htaccess', b'Require all denied\n')
@@ -128,6 +147,7 @@ def publish(ftp, files, old):
     print('Copia de la entrada anterior verificada en carpeta protegida de /admin/.')
     for name in sorted(files.keys() - {ENTRY}):
         if name not in names:
+            print('Instalando recurso del paquete', name)
             tmp = backup + name + '.part'
             store_file(ftp, tmp, files[name])
             ftp.rename(tmp, name)
@@ -158,10 +178,14 @@ def main():
     print('El certificado y la entrada anterior coinciden con la revisión de /admin/.')
     user, password = os.getenv('ADMIN_FTP_USER'), os.getenv('ADMIN_FTP_PASSWORD')
     require(user and password, 'Falta configurar el acceso exclusivo a /admin/ en GitHub Actions.')
-    with closing(FTP_TLS(context=ssl.create_default_context(), timeout=20)) as ftp:
+    user = user.strip()
+    require(user and '\n' not in user and '\r' not in user, 'Revisar el formato del usuario FTPS')
+    require('\n' not in password and '\r' not in password, 'Revisar los saltos de línea en el secreto FTPS')
+    with closing(Delivery(context=ssl.create_default_context(), timeout=20)) as ftp:
         ftp.connect('ftp.dondominio.com', 21)
         ftp.login(user, password)
         ftp.prot_p()
+        print('Sesión FTPS autenticada y canal protegido.')
         publish(ftp, files, old)
 
 
