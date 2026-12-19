@@ -167,15 +167,11 @@ def check_app_frame(page):
       const {top,right,bottom,left}=bounds;
       const style=getComputedStyle(element);
       const scroll=element.querySelector('[data-reui-workspace][data-slot=frame-panel] > .main');
-      const sidebar=document.querySelector('#moderno-reui-shell [data-slot=sidebar-container] [data-sidebar=sidebar]');
-      const borders=['Top','Right','Bottom','Left'].every(side=>
-        parseFloat(style['border'+side+'Width'])>0 && style['border'+side+'Color']!=='rgba(0, 0, 0, 0)');
-      const navigation=sidebar?.getBoundingClientRect();
-      const aligned=!navigation?.width || [top-navigation.top,bottom-navigation.bottom,innerWidth-right-navigation.left]
-        .every(delta=>Math.abs(delta)<1);
-      const valid=Boolean(scroll) && borders && aligned && parseFloat(style.borderTopLeftRadius)>0
-        && left>=0 && right<=innerWidth && top>=0 && bottom<=innerHeight;
-      return {valid, bounds:bounds.toJSON(), navigation:navigation?.toJSON(), borders, aligned};
+      const gap=document.querySelector('#moderno-reui-shell [data-slot=sidebar-gap]');
+      const start=gap?.getBoundingClientRect().right??0;
+      const flat=style.borderWidth==='0px' && style.borderRadius==='0px' && style.boxShadow==='none';
+      const aligned=[left-start,top,innerWidth-right,innerHeight-bottom].every(delta=>Math.abs(delta)<1);
+      return {valid:Boolean(scroll) && flat && aligned, bounds:bounds.toJSON(), start, flat, aligned};
     }""")
     assert geometry['valid'], geometry
 
