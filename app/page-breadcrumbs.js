@@ -81,7 +81,9 @@ var ModernoPageBreadcrumbs=(()=>{
  function fallbackFinance(sections){
   financeBar.replaceChildren();
   const toolbar=document.createElement('div');toolbar.className='finance-fallback-toolbar';
-  const tabs=document.createElement('nav');tabs.className='finance-fallback';tabs.setAttribute('aria-label','Secciones de Finanzas');toolbar.append(tabs);
+  const sectionsRow=document.createElement('div');sectionsRow.className='finance-fallback-sections';
+  const tabs=document.createElement('nav');tabs.className='finance-fallback';tabs.setAttribute('aria-label','Secciones de Finanzas');sectionsRow.append(tabs);
+  financeBar.append(sectionsRow);
   const symbols={informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷'};
   sections.forEach(item=>{const b=document.createElement('button');b.type='button';b.dataset.financeView=item.view;const icon=document.createElement('span');icon.className='finance-fallback-icon';icon.setAttribute('aria-hidden','true');icon.textContent=symbols[item.view]||'•';b.append(icon,document.createTextNode(item.label));if(state.view===item.view)b.setAttribute('aria-current','page');b.addEventListener('click',()=>navigate(item.view));tabs.append(b);});
   const finder=document.createElement('div');finder.className='finance-fallback-search';finder.setAttribute('role','search');finder.setAttribute('aria-label','Buscar en Finanzas');

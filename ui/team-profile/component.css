@@ -198,12 +198,11 @@
 
 @media(max-width:700px){.calendar-pattern [data-slot=event-calendar-month-cell]>div:last-child{padding-left:2px;padding-right:2px;gap:0}.calendar-pattern [data-slot=event-calendar-day-add]{flex:none;width:14px;height:18px}.calendar-pattern [data-slot=event-calendar-month-day-number]{flex:none}}
 
-/* Keep the stock line indicator and focus ring within the scrollable row. */
+/* Keep the focus ring within the scrollable finance tabs. */
 .finance-navbar {container-type:inline-size}
-.finance-navbar-row {column-gap:1rem}
 .finance-sections {overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 3px}
 .finance-sections::-webkit-scrollbar {display:none}
-.finance-navbar-controls {flex:0 1 34rem}
+.finance-sections [data-finance-view]::after {content:none}
 .finance-navbar-search {flex:1 1 17rem}
 .finance-subsections {margin-bottom:4px}
 .finance-ledger[data-finance-ledger] {height:max(320px,var(--finance-ledger-height,420px))}
@@ -236,9 +235,7 @@
  color:var(--moderno-selection-text);
 }
 @container (max-width: 54rem) {
- .finance-navbar-row {flex-wrap:wrap;row-gap:8px}
- .finance-navbar-row>[data-slot=tabs] {width:100%}
- .finance-navbar-controls {flex:1 1 100%;flex-wrap:wrap}
+ .finance-navbar-controls {flex-wrap:wrap}
  .finance-navbar-search {flex-basis:10rem}
 }
 @media (min-width:901px) {
@@ -248,8 +245,6 @@
 }
 
 @media (max-width:900px) {
- .finance-navbar-row{flex-wrap:wrap;row-gap:8px}
- .finance-navbar-row>[data-slot=tabs]{width:100%}
  .finance-sections [data-finance-view]{height:44px}
  .finance-sections [data-slot=tabs-list]{height:50px}
  .finance-navbar-search{min-height:44px}

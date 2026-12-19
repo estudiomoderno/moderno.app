@@ -4,7 +4,7 @@ var ModernoDesktopShell=(()=>{
  let enabled=true, mounted=null, host=null, popups=null, content=null, position=null;
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
- const finance=new Map([['informes','Resumen'],['facturas','Ventas'],['presupuestos','Presupuestos'],['contabilidad','Gastos'],['prevision','Previsión']]);
+ const finance=new Set(['informes','facturas','presupuestos','contabilidad','prevision']);
  const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
  const resources=[
   ['plantillas','Plantillas'],['tutoriales','Tutoriales'],['documentacion','Documentación'],['soporte','Soporte'],
@@ -35,13 +35,7 @@ var ModernoDesktopShell=(()=>{
  }
  function officeTrail(){
   const view=state.view, root={label:'Oficina'};
-  if(view==='agenda')return [];
-  if(finance.has(view)&&allowed(view)){
-   const first=financeRoute(),trail=[root,{view:first,label:'Finanzas'}];
-   if(view!==first||draftEditing())trail.push({view,label:finance.get(view)});
-   if(draftEditing())trail.push({label:state.draft.editRef||(view==='facturas'?'Nueva factura':'Nuevo presupuesto')});
-   return trail;
-  }
+  if(view==='agenda'||finance.has(view))return [];
   const item=officeLinks().find(item=>item.view===view);
   return item?[root,item]:[];
  }
@@ -160,13 +154,14 @@ var ModernoDesktopShell=(()=>{
   mounted?.unmount();mounted=null;
   if(content&&position?.parentNode)position.replaceWith(content);
   host?.remove();popups?.remove();host=popups=content=position=null;
-  document.body.classList.remove('reui-shell-live','desktop-shell');
+  document.body.classList.remove('reui-shell-live','desktop-shell','office-finance-workspace');
   notify();
  }
  function refresh(){
   if(!internal()){if(host)unmount();return;}
   const app=$('.app');
   if(!app)return;
+  document.body.classList.toggle('office-finance-workspace',finance.has(state.view));
   if(!host){
    if(!window.ModernoReuiShell)return;
    content=app.querySelector('.main');

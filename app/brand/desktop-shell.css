@@ -61,6 +61,13 @@
   #moderno-reui-shell [data-slot=sidebar-inset] {padding-inline-start:var(--workspace-frame-inset)}
  }
  #moderno-reui-shell [data-reui-workspace-frame] {background-color:var(--moderno-surface)}
+ body.office-finance-workspace #moderno-reui-shell [data-slot=sidebar-inset] {
+  padding:0;background-color:var(--moderno-surface)
+ }
+ body.office-finance-workspace #moderno-reui-shell :is([data-reui-workspace-frame],[data-reui-workspace]) {
+  border:0;border-radius:0;box-shadow:none;background-color:var(--moderno-surface)
+ }
+ body.office-finance-workspace #moderno-reui-shell [data-reui-workspace] {margin:0;padding:0}
  #moderno-reui-shell [data-reui-workspace] {
   --workspace-content-inset:calc(var(--spacing,.25rem) * 4);
   margin:0;
@@ -99,6 +106,7 @@
  html body.reui-shell-live #moderno-reui-shell .main:has(.finance-ledger-page) {
   padding-bottom:0;
  }
+ html body.reui-shell-live.office-finance-workspace #moderno-reui-shell .main {scrollbar-gutter:stable}
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:var(--moderno-font-sans)}
  #desktop-header [data-reui-project-actions] {min-width:min-content}
  @media (min-width:768px) {
