@@ -1,0 +1,50 @@
+name: Publicar y comprobar el acceso de Admin · Moderno Prueba
+on:
+  push:
+    branches: ['codex/admin-entrega-acceso']
+    paths: ['admin/publish.py','admin/test_publish.py','.github/workflows/entrega-admin.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publicar-centro-control
+  cancel-in-progress: false
+jobs:
+  entrega:
+    if: github.repository == 'estudiomoderno/moderno.app' && github.ref == 'refs/heads/codex/admin-entrega-acceso'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: admin
+          persist-credentials: false
+      - name: Exigir la revisión probada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50480720515" | jq -e '.head_sha == "cabba7cbd7342604b1b73a632c34fa48389e9a71" and .conclusion == "success" and .event == "push" and .path == ".github/workflows/admin.yml"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: moderno-admin
+          path: admin/dist
+          github-token: ${{ github.token }}
+          run-id: 50480720515
+      - name: Comprobar el inventario y ensayar la reversión
+        run: |
+          python3 admin/test_publish.py -v
+          python3 -c 'import sys; sys.path.insert(0,"admin"); import publish; publish.package()'
+          node admin/tests/return.mjs
+      - name: Publicar exclusivamente en admin.moderno.app
+        env:
+          ADMIN_FTP_USER: ${{ secrets.ADMIN_FTP_USER }}
+          ADMIN_FTP_PASSWORD: ${{ secrets.ADMIN_FTP_PASSWORD }}
+        run: python3 -u admin/publish.py
+      - name: Verificar los recursos públicos en Chrome sin iniciar sesiones reales
+        env:
+          ADMIN_TEST_MODE: published
+        run: |
+          npm install --prefix admin/tests --no-fund --no-audit --ignore-scripts --no-save playwright@1.56.0
+          node admin/tests/access-browser.mjs
+          node admin/tests/api.mjs
