@@ -1,0 +1,27 @@
+name: Publicar el centro de control · Moderno Prueba
+on:
+  push:
+    branches: ['codex/publicar-admin-37f378341c8c']
+    paths: ['admin/publish.py', 'admin/test_publish.py', '.github/workflows/publicar-admin.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publicar-centro-control
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.repository == 'estudiomoderno/moderno.app' && github.ref == 'refs/heads/codex/publicar-admin-37f378341c8c'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: admin
+      - name: Ensayar publicación, protección de la copia y reversión sin alojamiento
+        run: python3 admin/test_publish.py -v
+      - name: Comprobar el paquete, verificar el destino y publicar solo en admin.moderno.app
+        env:
+          ADMIN_FTP_USER: ${{ secrets.ADMIN_FTP_USER }}
+          ADMIN_FTP_PASSWORD: ${{ secrets.ADMIN_FTP_PASSWORD }}
+        run: python3 -u admin/publish.py
