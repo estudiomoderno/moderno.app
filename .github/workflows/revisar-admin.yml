@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
-      - name: Validar el inicio y primer acceso sin enviar formularios ni utilizar cuentas
+      - name: Comprobar el alta con una dirección ficticia excluida del equipo
         run: |
           set -eu
           npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.0
@@ -21,11 +21,21 @@ jobs:
           try {
             for (const width of [1440,390]) {
               const page = await browser.newPage({ viewport: {width, height: 900}, serviceWorkers:'block' })
-              let errors = 0, rejected = 0
+              let errors = 0, rejected = 0, submissions = 0
+              const api = 'https://chsilowzrtumbcofspwv.supabase.co/functions/v1/moderno-admin'
+              const sample = 'ensayo-acceso@example.invalid'
+              const password = crypto.randomUUID()
               page.on('pageerror', () => errors++)
               await page.route('**/*', route => {
                 const r = route.request()
                 if (r.url().startsWith(url) && r.method() === 'GET') return route.continue()
+                if(width===1440 && r.url()===api && r.method()==='POST' && !submissions) {
+                  const body=r.postDataJSON()
+                  if(body.op==='register' && body.args.email===sample && body.args.password===password) {
+                    submissions++
+                    return route.continue()
+                  }
+                }
                 rejected++
                 return route.abort()
               })
@@ -40,7 +50,19 @@ jobs:
               assert.equal(await page.locator('#password').getAttribute('minlength'),'12')
               assert.equal(await page.locator('#email').inputValue(),'')
               assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
-              await button('Volver a iniciar sesión').click({timeout:8000})
+              if(width===1440){
+                await page.locator('#email').fill(sample)
+                await page.locator('#password').fill(password)
+                const answer=page.waitForResponse(r=>r.url()===api && r.request().method()==='POST',{timeout:30000})
+                await button('Solicitar activación').click({timeout:8000})
+                const result=await answer
+                console.log('Respuesta del servidor de pruebas',result.status())
+                assert.equal(result.status(),200)
+                assert.equal((await result.json()).requested,true)
+                assert.equal(submissions,1)
+                await page.getByText('Si el equipo ha autorizado tu correo',{exact:false}).waitFor({timeout:7000})
+                console.log('Solicitud ficticia recibida y aviso mostrado sin crear cuenta ni enviar correo')
+              } else await button('Volver a iniciar sesión').click({timeout:8000})
               await button('Iniciar sesión').waitFor({timeout:8000})
               assert.equal(errors,0)
               assert.equal(rejected,0)
