@@ -165,10 +165,7 @@ try:
             }""")
 
             route = page.locator("#desktop-header").get_by_role("navigation", name="Ruta de Oficina", exact=True)
-            expect(route).to_be_visible()
-            expect(route.get_by_text("Oficina", exact=True)).to_be_visible()
-            expect(route.get_by_role("link", name="Oficina", exact=True)).to_have_count(0)
-            expect(route.get_by_text("Finanzas", exact=True)).to_be_visible()
+            expect(route).to_have_count(0)
             sections = page.get_by_role("tablist", name="Secciones de Finanzas", exact=True)
             expect(sections.get_by_role("tab")).to_have_text(
                 ["Resumen", "Ventas", "Gastos", "Presupuestos", "Previsión"]
@@ -194,16 +191,12 @@ try:
             header = dashboard.locator('[aria-label="Cabecera del resumen financiero"]')
             bar_box, header_box = toolbar.bounding_box(), header.bounding_box()
             line_box = divider.bounding_box()
-            assert line_box["height"] == 1 and abs(line_box["width"] - header_box["width"]) <= 1, line_box
+            sections_box = toolbar.locator(".finance-sections").bounding_box()
+            assert line_box["height"] == 1 and abs(line_box["width"] - sections_box["width"]) <= 1, line_box
             search_box = toolbar.get_by_role("search", name="Buscar en Finanzas").bounding_box()
-            assert line_box["y"] - search_box["y"] - search_box["height"] >= 8, (line_box, search_box)
-            assert abs(line_box["x"] - header_box["x"]) <= 1, (line_box, header_box)
+            assert search_box["y"] >= line_box["y"] + line_box["height"], (line_box, search_box)
             assert abs(header_box["x"] - dashboard.locator("[data-finance-kpi]").first.bounding_box()["x"]) <= 1
-            expected_gap = 24 if width >= 1024 else 16 if width >= 640 else 12
-            assert abs(header_box["y"] - bar_box["y"] - bar_box["height"] - expected_gap) <= 1, (bar_box, header_box)
-            active_tab = sections.get_by_role("tab", selected=True)
-            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').height") == "2px"
-            assert active_tab.evaluate("element=>getComputedStyle(element,'::after').opacity") == "1"
+            assert header_box["y"] >= bar_box["y"] + bar_box["height"], (bar_box, header_box)
             assert len({tab.bounding_box()["y"] for tab in sections.get_by_role("tab").all()}) == 1
             if width == 1440:
                 picker = header.get_by_role("button", name=re.compile(r"^Periodo del resumen:"))

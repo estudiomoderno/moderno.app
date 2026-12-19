@@ -81,7 +81,9 @@ var ModernoPageBreadcrumbs=(()=>{
  function fallbackFinance(sections){
   financeBar.replaceChildren();
   const toolbar=document.createElement('div');toolbar.className='finance-fallback-toolbar';
-  const tabs=document.createElement('nav');tabs.className='finance-fallback';tabs.setAttribute('aria-label','Secciones de Finanzas');toolbar.append(tabs);
+  const sectionsRow=document.createElement('div');sectionsRow.className='finance-fallback-sections';
+  const tabs=document.createElement('nav');tabs.className='finance-fallback';tabs.setAttribute('aria-label','Secciones de Finanzas');sectionsRow.append(tabs);
+  financeBar.append(sectionsRow);
   const symbols={informes:'▦',facturas:'▧',presupuestos:'▤',contabilidad:'▥',prevision:'◷'};
   sections.forEach(item=>{const b=document.createElement('button');b.type='button';b.dataset.financeView=item.view;const icon=document.createElement('span');icon.className='finance-fallback-icon';icon.setAttribute('aria-hidden','true');icon.textContent=symbols[item.view]||'•';b.append(icon,document.createTextNode(item.label));if(state.view===item.view)b.setAttribute('aria-current','page');b.addEventListener('click',()=>navigate(item.view));tabs.append(b);});
   const finder=document.createElement('div');finder.className='finance-fallback-search';finder.setAttribute('role','search');finder.setAttribute('aria-label','Buscar en Finanzas');
@@ -99,6 +101,12 @@ var ModernoPageBreadcrumbs=(()=>{
    financeBar.append(views);
   }
  }
+ function placeFinanceBar(view){
+  const main=view.parentElement;
+  if(main?.parentElement?.matches('[data-reui-workspace]')){
+   if(financeBar.nextElementSibling!==main)main.before(financeBar);
+  }else if(financeBar.parentElement!==view)view.prepend(financeBar);
+ }
  function refreshFinance(){
   const availableSections=allowed();
   const navActive=enabled&&availableSections.length>0&&!_accessLoading&&!['portalcli','portalobra'].includes(state.view);
@@ -107,12 +115,12 @@ var ModernoPageBreadcrumbs=(()=>{
   if(!sections?.length){clearFinance();return;}
   const view=document.querySelector('#view');if(!view){clearFinance();return;}
   if(!financeBar){
-   financeBar=document.createElement('div');financeBar.id='page-route-bar';financeBar.className='is-finance';view.prepend(financeBar);
+   financeBar=document.createElement('div');financeBar.id='page-route-bar';financeBar.className='is-finance';placeFinanceBar(view);
    if(originalFinance&&window.ModernoProfileComponent?.mountFinanceToolbar){
     const host=document.createElement('span');host.className='route-component-host';financeBar.append(host);
     financeComponent=ModernoProfileComponent.mountFinanceToolbar(host,()=>{originalFinance=false;clearFinance();queueMicrotask(safeRefresh);});
    }
-  }else if(financeBar.parentElement!==view)view.prepend(financeBar);
+  }else placeFinanceBar(view);
   const props={finance:sections,current:state.view,search:state.financeSearch||'',actionLabel:createLabel(),onNavigate:navigate,onSearch:search,onCreate:createDocument,onShare:share,
    budgetMode:state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()?budgetMode:null,onBudgetMode:selectBudgetMode};
   if(financeComponent)financeComponent.update(props);else fallbackFinance(sections);
@@ -133,6 +141,7 @@ var ModernoPageBreadcrumbs=(()=>{
   return result;
  };
  const originalEnable=ModernoDesktopShell.setEnabled;ModernoDesktopShell.setEnabled=function(){const result=originalEnable.apply(this,arguments);safeRefresh();return result;};
+ document.addEventListener('moderno:app-shell',safeRefresh);
  media.addEventListener('change',safeRefresh);safeRefresh();
  return {refresh:safeRefresh,openGenerator,selectBudgetMode,resetBudgetMode(){budgetMode='quotes';},projectBudgetSelected:()=>budgetMode==='projects',setEnabled(value){enabled=value===true;safeRefresh();}};
 })();

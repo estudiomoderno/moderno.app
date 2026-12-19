@@ -77,39 +77,37 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
  return <div className="flex w-full min-w-0 flex-col gap-2 font-sans">
   {/* ReUI Base Nova c-tabs-8 line variant, oriented horizontally for Finance. */}
   <header className="finance-navbar bg-background flex w-full shrink-0 flex-col gap-2">
-   <div className="finance-navbar-row flex min-h-9 min-w-0 items-center justify-between">
-    <Tabs value={current??null} data-horizontal="" className="min-w-0 max-w-full" onValueChange={(value,details)=>{
-     if(typeof value==='string'&&onNavigate(value)===false)details.cancel();
-    }}>
-     <div ref={sectionsRef} className="finance-sections">
-      <TabsList variant="line" aria-label="Secciones de Finanzas">
-       {finance.map(item=>{
-        const Icon=financeIcons[item.view as keyof typeof financeIcons]??LayoutGridIcon;
-        return <TabsTrigger key={item.view} value={item.view} data-finance-view={item.view}
-         onClick={() => { if (current === item.view && (item.view === 'facturas' || item.view === 'presupuestos')) onNavigate(item.view); }}
-         aria-current={current===item.view?'page':undefined} className="shrink-0 gap-2 motion-reduce:transition-none motion-reduce:after:transition-none"
-         onFocus={event=>revealTab(event.currentTarget)}>
-         <Icon className="size-4" aria-hidden="true" />{item.label}
-        </TabsTrigger>;
-       })}
-      </TabsList>
-     </div>
-    </Tabs>
-    <div className="finance-navbar-controls flex min-w-0 items-center justify-end gap-2">
-     <InputGroup className="finance-navbar-search" role="search" aria-label="Buscar en Finanzas">
-      <InputGroupAddon>
-       <InputGroupButton onClick={()=>searchRef.current?.focus()}><SearchIcon aria-hidden="true" />Buscar</InputGroupButton>
-      </InputGroupAddon>
-      <InputGroupInput ref={searchRef} id="finance-search" type="search" autoComplete="off" value={search}
-       onChange={event=>onSearch?.(event.currentTarget.value)} placeholder="Factura, presupuesto, cliente o proyecto" aria-label="Buscar en Finanzas" />
-     </InputGroup>
-     <div className="finance-navbar-actions ml-auto flex max-w-full shrink-0 items-center gap-2">
-      {actionLabel&&<Button type="button" className="min-w-0 shrink whitespace-normal" onClick={onCreate}><PlusIcon aria-hidden="true" /><span>{actionLabel}</span></Button>}
-      <Button type="button" variant="outline" size="icon" aria-label="Compartir Finanzas" title="Compartir" onClick={onShare}><Share2Icon aria-hidden="true" /></Button>
-     </div>
+   <Tabs value={current??null} data-horizontal="" className="min-h-9 w-full min-w-0" onValueChange={(value,details)=>{
+    if(typeof value==='string'&&onNavigate(value)===false)details.cancel();
+   }}>
+    <div ref={sectionsRef} className="finance-sections">
+     <TabsList variant="line" aria-label="Secciones de Finanzas">
+      {finance.map(item=>{
+       const Icon=financeIcons[item.view as keyof typeof financeIcons]??LayoutGridIcon;
+       return <TabsTrigger key={item.view} value={item.view} data-finance-view={item.view}
+        onClick={() => { if (current === item.view && (item.view === 'facturas' || item.view === 'presupuestos')) onNavigate(item.view); }}
+        aria-current={current===item.view?'page':undefined} className="shrink-0 gap-2 motion-reduce:transition-none"
+        onFocus={event=>revealTab(event.currentTarget)}>
+        <Icon className="size-4" aria-hidden="true" />{item.label}
+       </TabsTrigger>;
+      })}
+     </TabsList>
+    </div>
+   </Tabs>
+   <Separator data-horizontal="" data-finance-navbar-divider />
+   <div className="finance-navbar-controls flex min-w-0 items-center justify-end gap-2">
+    <InputGroup className="finance-navbar-search" role="search" aria-label="Buscar en Finanzas">
+     <InputGroupAddon>
+      <InputGroupButton onClick={()=>searchRef.current?.focus()}><SearchIcon aria-hidden="true" />Buscar</InputGroupButton>
+     </InputGroupAddon>
+     <InputGroupInput ref={searchRef} id="finance-search" type="search" autoComplete="off" value={search}
+      onChange={event=>onSearch?.(event.currentTarget.value)} placeholder="Factura, presupuesto, cliente o proyecto" aria-label="Buscar en Finanzas" />
+    </InputGroup>
+    <div className="finance-navbar-actions ml-auto flex max-w-full shrink-0 items-center gap-2">
+     {actionLabel&&<Button type="button" className="min-w-0 shrink whitespace-normal" onClick={onCreate}><PlusIcon aria-hidden="true" /><span>{actionLabel}</span></Button>}
+     <Button type="button" variant="outline" size="icon" aria-label="Compartir Finanzas" title="Compartir" onClick={onShare}><Share2Icon aria-hidden="true" /></Button>
     </div>
    </div>
-   <Separator data-horizontal="" data-finance-navbar-divider />
   </header>
   {budgetMode && <Tabs value={budgetMode} data-horizontal="" onValueChange={value=>onBudgetMode?.(String(value))}>
    <TabsList variant="line" aria-label="Vistas de presupuestos" className="finance-subsections max-w-full">

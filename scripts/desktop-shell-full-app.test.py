@@ -171,8 +171,7 @@ def check_finances(page,width):
  if width>=1100:
   r=sections.bounding_box()
   assert 32<=r['height']<=40,r
-  header_bottom=page.locator('#desktop-header').evaluate('(e)=>e.getBoundingClientRect().bottom')
-  assert 0<=r['y']-header_bottom<=32,(r['y'],header_bottom)
+  expect(page.locator('#desktop-header')).to_be_hidden()
  page.locator('#page-route-bar .route-component-host[data-reui-ready=true]').wait_for(state='attached')
  sections.get_by_role('tab').first.evaluate('(e)=>Promise.all(e.getAnimations().map(a=>a.finished))')
  if width<1100:
@@ -373,7 +372,7 @@ try:
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
      crumb=page.locator('#desktop-header [data-slot=breadcrumb-page]')
-     if view in finance+['catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
+     if view in ['catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
      else:expect(crumb).to_have_count(0)
      if view in finance:
       sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')
@@ -526,10 +525,11 @@ try:
     expect(page.get_by_role('button',name='Finanzas',exact=True)).to_have_attribute('aria-current','page')
     sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
     expect(sections.get_by_role('tab')).to_have_text(['Resumen','Ventas','Gastos','Presupuestos','Previsión'])
-    rect=sections.bounding_box();heading=page.locator('#desktop-header').bounding_box()
-    assert heading['y']+heading['height']<rect['y']
+    expect(page.locator('#desktop-header [data-slot=breadcrumb]')).to_have_count(0)
+    expect(page.locator('#desktop-header')).to_be_hidden()
     if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/f'finance-navigation-{width}.png'),full_page=True)
     page.evaluate("go('proyecto',9001)")
+    expect(page.locator('#project-window-bar').get_by_role('tab',selected=True)).to_have_text('PR-9001 Proyecto ficticio')
    page.evaluate("projTab('proyecto')")
    metrics=page.locator('.project-overview strong').all_inner_texts()
    assert metrics[:3]==['Sin fecha prevista','1','0%'],metrics

@@ -9,7 +9,7 @@ test('a Finance UI failure restores the original sidebar so all five Finance pag
  const calls=[];
  const context=vm.createContext({
   window:{matchMedia:()=>({matches:true,addEventListener(){}})},
-  document:{body:{classList:{contains:()=>desktop}},
+  document:{body:{classList:{contains:()=>desktop}},addEventListener(){},
    querySelector:selector=>selector==='#view'?{}:selector.startsWith('aside.sidebar')?{textContent:'Finanzas'}:null,
    createElement(){throw Error('Synthetic presentation failure');}},
   state:{view:'informes'},_accessLoading:false,_accessRole:'admin',canView:()=>true,

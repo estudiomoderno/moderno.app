@@ -176,12 +176,10 @@ try:
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
    check_project_tabs(page,bar)
 
-   office={'informes':['Oficina','Finanzas'],
-           'facturas':['Oficina','Finanzas','Ventas'],'contabilidad':['Oficina','Finanzas','Gastos'],
-           'presupuestos':['Oficina','Finanzas','Presupuestos'],'prevision':['Oficina','Finanzas','Previsión'],
-           'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
+   office={'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
    routes=['home','proyectos','workspace','agenda','calendario','mail','plantillas','tutoriales','soporte','utilidades',
-           'automatizaciones','integraciones','plugins','ajustes','admin',*office]
+           'automatizaciones','integraciones','plugins','ajustes','admin','informes','facturas','contabilidad',
+           'presupuestos','prevision',*office]
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view)
@@ -205,12 +203,6 @@ try:
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
     expect(bar).to_have_count(1 if view=='proyectos' else 0)
 
-   page.evaluate("go('facturas')")
-   expect(route.get_by_role('link',name='Finanzas',exact=True)).to_have_attribute('href','/es/informes')
-   route.get_by_role('link',name='Finanzas',exact=True).click()
-   page.wait_for_function("state.view==='informes'")
-   expect(trail).to_have_text(['Oficina','Finanzas'])
-   expect(route.get_by_role('link',name='Oficina',exact=True)).to_have_count(0)
    page.evaluate("go('oficina')")
    page.wait_for_function("state.view==='agenda'")
    agenda=page.locator('[data-agenda-grid]')
@@ -219,13 +211,9 @@ try:
    expect_manrope(title)
    expect(route).to_have_count(0)
    page.evaluate("document.body.classList.add('dark');go('facturas')")
-   expect(trail).to_have_text(['Oficina','Finanzas','Ventas'])
-   expect(route.get_by_role('link',name='Finanzas',exact=True)).to_be_visible()
-   page.mouse.move(0,0)
-   assert route.evaluate("""nav=>{
-    const current=nav.querySelector('[aria-current=page]'), link=nav.querySelector('a');
-    return getComputedStyle(current).color!==getComputedStyle(link).color;
-   }""")
+   expect(route).to_have_count(0)
+   finance_tabs=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True)
+   expect(finance_tabs.get_by_role('tab',selected=True)).to_have_text('Ventas')
    page.evaluate("document.body.classList.remove('dark')")
 
    page.evaluate("ESTUDIO_ID='oficina-ficticia';go('documentos')")
@@ -235,9 +223,9 @@ try:
    page.evaluate('ESTUDIO_ID=null')
 
    page.evaluate("ModernoPageBreadcrumbs.openGenerator('presupuestos')")
-   expect(trail).to_have_text(['Oficina','Finanzas','Presupuestos','Nuevo presupuesto'])
-   route.get_by_role('link',name='Presupuestos',exact=True).click()
-   expect(trail).to_have_text(['Oficina','Finanzas','Presupuestos'])
+   expect(route).to_have_count(0)
+   finance_tabs.get_by_role('tab',name='Presupuestos',exact=True).click()
+   expect(finance_tabs.get_by_role('tab',selected=True)).to_have_text('Presupuestos')
    expect(page.locator('.finance-document-editor')).to_have_count(0)
 
    page.evaluate("presOpen(9001,9201,false)")

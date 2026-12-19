@@ -7,8 +7,19 @@
  body.finance-navigation #ngFin>.nav-sub{display:none!important}
  body.finance-navigation #ngFin>.nav-head>.chev{display:none!important}
  html body.desktop-shell:not(.portalmode) #view>.contact-toolbar{margin:-6px 0 14px}
- #page-route-bar.is-finance{display:flex;flex-direction:column;align-items:stretch;width:100%;min-height:34px;min-width:0;margin:-6px 0 14px;font:500 13px/1.3 var(--moderno-font-sans)}
+ #page-route-bar.is-finance{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;margin:0 0 16px;font:500 13px/1.3 var(--moderno-font-sans)}
+ [data-reui-workspace]>#page-route-bar.is-finance {
+  flex:none;margin:0;padding:8px var(--workspace-content-inset) 8px
+ }
+ body.secretary-lateral [data-reui-workspace]>#page-route-bar.is-finance {
+  padding-inline-end:calc(var(--workspace-content-inset) + var(--secretary-width) + 20px)
+ }
+ body.secretary-previewing [data-reui-workspace]>#page-route-bar.is-finance,
+ body.secretary-home:not(.finance-local-navigation.secretary-ai-finance) [data-reui-workspace]>#page-route-bar.is-finance {
+  display:none
+ }
  #page-route-bar.is-finance>.route-component-host{display:block;width:100%;min-width:0;line-height:0}
+ #page-route-bar .finance-fallback-sections{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--ui-line)}
  #page-route-bar .finance-fallback-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
  #page-route-bar .finance-fallback{display:flex;flex:none;align-items:center;max-width:100%;width:fit-content;height:34px;border:1px solid var(--ui-line);border-radius:8px;background:var(--app-surface);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
  #page-route-bar .finance-fallback::-webkit-scrollbar{display:none}
@@ -25,7 +36,4 @@
  #page-route-bar .finance-fallback-new{margin-left:auto;padding:0 13px;border:1px solid var(--ink);background:var(--ink);color:var(--app-surface)}
  #page-route-bar .finance-fallback-share{display:grid;place-items:center;width:34px;padding:0;border:1px solid var(--ui-line);background:var(--app-surface);color:var(--ink);font-size:18px}
  body:has(dialog[open]) #page-route-bar{visibility:hidden}
-}
-@media screen and (max-width:1099px){
- body.finance-navigation #page-route-bar.is-finance{min-height:34px;margin:0 0 16px}
 }

@@ -215,25 +215,6 @@
   .finance-document-editor > .big { margin-top: 14px; }
   .finance-document-editor .inv-form { border: 1px solid var(--ui-line); border-radius: 18px; background: var(--app-surface); }
 
-  #page-route-bar.is-finance { margin-bottom: 18px; }
-  /* Match Dashboard 7's page gutters and inner max-w-7xl on the summary. */
-  body.finance-navigation #page-route-bar.is-finance:has(+ .finance-overview) {
-    --finance-dashboard-gutter: .75rem;
-    box-sizing: border-box;
-    max-inline-size: calc(80rem + 2 * var(--finance-dashboard-gutter));
-    margin-inline: auto;
-    margin-bottom: 0;
-    padding-inline: var(--finance-dashboard-gutter);
-  }
-
-}
-
-@media screen and (min-width: 640px) {
-  body.finance-navigation #page-route-bar.is-finance:has(+ .finance-overview) { --finance-dashboard-gutter: 1rem; }
-}
-
-@media screen and (min-width: 1024px) {
-  body.finance-navigation #page-route-bar.is-finance:has(+ .finance-overview) { --finance-dashboard-gutter: 1.5rem; }
 }
 
 @media screen and (max-width: 1260px) {
