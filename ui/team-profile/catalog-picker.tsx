@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type FormEvent} from "react"
 import {type ColumnDef,type ExpandedState,type PaginationState,type RowSelectionState,useTable} from "@tanstack/react-table"
 import {ChevronRightIcon,FolderIcon,ListFilterIcon,SearchIcon} from "lucide-react"
+import {Badge} from "./vendor/reui/badge"
 import {Button} from "./vendor/reui/button"
 import {Checkbox} from "./vendor/reui/checkbox"
 import {Dialog,DialogClose,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from "./vendor/reui/dialog"
@@ -18,18 +19,19 @@ import {Filters} from "./vendor/reui/filters/filters"
 import {createFilterQuery,createFilterRule,flattenFilterConditions,isFilterRule} from "./vendor/reui/filters/filters-query"
 import {type FilterField,type FilterNode} from "./vendor/reui/filters/filters-types"
 import {CalendarPortal} from "./calendar-ui/portal"
+import {catalogChapterCounts,catalogGroups,catalogItemId as itemId,catalogRowSelection,itemChapters,updateCatalogSelection,type CatalogNode,type SharedChapters} from "./catalog-chapters"
 
 type Variant={code:string;name:string;desc?:string;price?:number|null}
 type Item={
- id:string|number;code?:string;name:string;cat?:string;tipo?:string;itemType?:string;unit?:string;
+ id:string|number;code?:string;name:string;cat?:string;subcat?:string;tipo?:string;itemType?:string;unit?:string;
  desc?:string;notes?:string|null;currency?:string;priceStatus?:string;variants?:Variant[];
  costBreakdown?:{labor?:number|null;materials?:number|null;equipment?:number|null};
 }
 type Choice={id:Item["id"];variantCode?:string;unitPrice?:number}
 type Existing={id?:Item["id"];code?:string;variantCode?:string}
-type Node={id:string;name:string;item?:Item;children?:Node[]}
+type Node=CatalogNode<Item>
 type Props={
- rows:Item[];existing:Existing[];currency:string;container:HTMLElement;invoice:boolean;
+ rows:Item[];sharedChapters?:SharedChapters;existing:Existing[];currency:string;container:HTMLElement;invoice:boolean;
  displayUnit:(unit?:string)=>string;saleOf:(item:Item,variantCode?:string)=>number|null;
  cleanNotes:(notes?:string|null)=>string|null;onClose:()=>void;onAdd:(choices:Choice[])=>string|null;
 }
@@ -41,34 +43,30 @@ function subscribeCompact(update:()=>void){
  media.addEventListener("change",update)
  return ()=>media.removeEventListener("change",update)
 }
-const itemId=(item:Item)=>"item:"+item.id
-const chapterId=(item:Item)=>"chapter:"+(item.cat||"")
 const typeOf=(item:Item)=>item.itemType||item.tipo||"Servicio"
 const normalize=(value:unknown)=>String(value??"").normalize("NFD").replace(/\p{Diacritic}/gu,"").trim().toLowerCase()
 const filterLabels={chapter:"Capítulo",type:"Tipo"} as const
 const fieldNames=["chapter","type"] as const
-const chapterName=(item:Item)=>item.cat||"Sin capítulo"
-const fieldValue=(item:Item,field:string)=>field==="chapter"?chapterName(item):typeOf(item)
 const defaultFilters=createFilterQuery(fieldNames.map(id=>createFilterRule({id,path:[id],operator:"is_any_of"})),"and")
 const chapterPageSizes=[10,25,50,100]
 
-function filterMatches(item:Item,node:FilterNode):boolean|null{
+function filterMatches(item:Item,chapter:string,node:FilterNode):boolean|null{
  if(isFilterRule(node)){
   const values=(Array.isArray(node.value)?node.value:[node.value]).filter(Boolean)
   if(!values.length)return null
-  const matches=values.includes(fieldValue(item,node.path[0]))
+  const matches=values.includes(node.path[0]==="chapter"?chapter:typeOf(item))
   return node.negated?!matches:matches
  }
- const matches=node.rules.map(rule=>filterMatches(item,rule)).filter(value=>value!==null)
+ const matches=node.rules.map(rule=>filterMatches(item,chapter,rule)).filter(value=>value!==null)
  return matches.length?(node.combinator==="or"?matches.some(Boolean):matches.every(Boolean)):null
 }
 
-export function CatalogPicker({rows,existing,currency,container,invoice,displayUnit,saleOf,cleanNotes,onAdd,onClose}:Props){
+export function CatalogPicker({rows,sharedChapters,existing,currency,container,invoice,displayUnit,saleOf,cleanNotes,onAdd,onClose}:Props){
  const mobile=useSyncExternalStore(subscribeCompact,isCompact,()=>false)
  const [open,setOpen]=useState(true)
  const [keyword,setKeyword]=useState("")
  const [filters,setFilters]=useState(defaultFilters)
- const catalogPageSize=useMemo(()=>Math.max(50,new Set(rows.map(chapterId)).size),[rows])
+ const catalogPageSize=useMemo(()=>Math.max(50,new Set(rows.flatMap(item=>itemChapters(item,sharedChapters))).size),[rows,sharedChapters])
  const [pagination,setPagination]=useState<PaginationState>({pageIndex:0,pageSize:catalogPageSize})
  const [expanded,setExpanded]=useState<ExpandedState>({})
  const [rowSelection,setRowSelection]=useState<RowSelectionState>({})
@@ -81,30 +79,27 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  const search=useRef<HTMLInputElement>(null)
  const firstPending=useRef<HTMLInputElement>(null)
  const afterReview=useRef(false)
- const matches=useMemo(()=>{
+ const activeFilters=useMemo(()=>flattenFilterConditions(filters).filter(rule=>rule.values.some(Boolean)),[filters])
+ const {groups,matchingRows:matches}=useMemo(()=>{
   const tokens=normalize(keyword).split(/\s+/).filter(Boolean)
-  return rows.filter(item=>tokens.every(token=>normalize([item.code,item.name,item.desc].join(" ")).includes(token))&&filterMatches(item,filters)!==false)
- },[keyword,rows,filters])
- const groups=useMemo(()=>{
-  const grouped=new Map<string,Node>()
-  for(const item of matches){
-   const id=chapterId(item)
-   if(!grouped.has(id))grouped.set(id,{id,name:chapterName(item),children:[]})
-   grouped.get(id)!.children!.push({id:itemId(item),name:item.name,item})
-  }
-  return [...grouped.values()]
- },[matches])
+  const searchHits=tokens.length?new Set(rows.filter(item=>{
+   const field=normalize([item.code,item.name,item.desc,item.subcat].join(" "))
+   return tokens.every(token=>field.includes(token))
+  })):null
+  return catalogGroups(rows,sharedChapters,(item,chapter)=>
+   (!searchHits||searchHits.has(item))&&filterMatches(item,chapter,filters)!==false,
+   Boolean(searchHits)&&!activeFilters.some(rule=>rule.field==="chapter"))
+ },[keyword,rows,sharedChapters,filters,activeFilters])
  const pageGroups=useMemo(()=>groups.slice(pagination.pageIndex*pagination.pageSize,(pagination.pageIndex+1)*pagination.pageSize),[groups,pagination])
  const pageSizes=[...new Set([...chapterPageSizes,catalogPageSize])].sort((a,b)=>a-b)
- const activeFilters=flattenFilterConditions(filters).filter(rule=>rule.values.some(Boolean))
  const filterCount=activeFilters.length
  const filterAnnouncement=filterCount===0?"Sin filtros activos":filterCount===1?"1 filtro activo":filterCount+" filtros activos"
  const fields=useMemo<FilterField[]>(()=>fieldNames.map(id=>({
   id,label:filterLabels[id],type:"select",defaultOperator:"is_any_of",
   operators:[{value:"is_any_of",label:"es cualquiera de"}],
-  options:[...new Set(rows.map(item=>fieldValue(item,id)))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}))
+  options:[...new Set(rows.flatMap(item=>id==="chapter"?itemChapters(item,sharedChapters):typeOf(item)))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}))
    .map(value=>({value,label:value})),data:{advancedStatic:true},
- })),[rows])
+ })),[rows,sharedChapters])
  const recordKeys=useMemo(()=>({
   ids:new Set(existing.filter(line=>line.id!=null).map(line=>JSON.stringify([String(line.id),line.variantCode||""]))),
   codes:new Set(existing.filter(line=>line.id==null&&line.code).map(line=>normalize(line.code))),
@@ -116,10 +111,12 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  const selected=rows.filter(item=>rowSelection[itemId(item)])
  const pending=selected.filter(item=>sale(item)===null)
  const isExpanded=(id:string)=>expanded===true||!!expanded[id]
- const canSelectPage=pageGroups.flatMap(group=>isExpanded(group.id)?(group.children||[]).map(node=>node.item!):[])
-  .filter(item=>!alreadyAdded(item))
+ const canSelectPage=[...new Map(pageGroups.flatMap(group=>isExpanded(group.id)?(group.children||[]).map(node=>node.item!):[])
+  .map(item=>[itemId(item),item] as const)).values()].filter(item=>!alreadyAdded(item))
  const selectedPage=canSelectPage.filter(item=>rowSelection[itemId(item)]).length
  const allPageSelected=canSelectPage.length>0&&selectedPage===canSelectPage.length
+ const tableRows=useMemo(()=>pageGroups.flatMap(group=>group.children||[]),[pageGroups])
+ const tableSelection=useMemo(()=>catalogRowSelection(tableRows,rowSelection),[tableRows,rowSelection])
  const format=useMemo(()=>{
   const formatters=new Map<string,Intl.NumberFormat>()
   return (item:Item,value:number)=>{
@@ -156,6 +153,10 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  function pageCheckbox(){
   return <Checkbox checked={allPageSelected} indeterminate={selectedPage>0&&!allPageSelected}
    disabled={!canSelectPage.length} onCheckedChange={selectPage} aria-label="Seleccionar partidas visibles" />
+ }
+ function sharedCount(group:Node){
+  const count=catalogChapterCounts(group)
+  return count.shared>0?<Badge variant="secondary">{count.label}</Badge>:null
  }
  function changeVariant(item:Item,value:string){
   const id=itemId(item)
@@ -203,8 +204,9 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
    ?<span className="tabular-nums">{variantOf(row.original.item)?.code||row.original.item.code||"—"}</span>
    :<DataGridTableRowExpand row={row} indent={0} />},
   {id:"name",header:"Nombre de la partida",size:320,cell:({row})=>row.original.item
-   ?<span className="wrap-anywhere font-medium">{variantOf(row.original.item)?.name||row.original.name}</span>
-   :<div data-picker-chapter className="flex min-w-0 items-center gap-2 font-semibold"><FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="wrap-anywhere">{row.original.name}</span></div>,
+   ?<div className="wrap-anywhere"><span className="font-medium">{variantOf(row.original.item)?.name||row.original.name}</span>
+     {row.original.item.subcat&&<span className="block text-xs text-muted-foreground">{row.original.item.subcat}</span>}</div>
+   :<div data-picker-chapter className="flex min-w-0 items-center gap-2 font-semibold"><FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="wrap-anywhere">{row.original.name}</span>{sharedCount(row.original)}</div>,
    meta:{expandedContent:node=>node.item?itemDetails(node.item):null}},
   {id:"unit",header:"Unidad",size:74,cell:({row})=>row.original.item?displayUnit(row.original.item.unit):null},
   {id:"sale",header:"Precio de venta sin IVA",size:170,cell:({row})=>row.original.item?priceLabel(row.original.item):null},
@@ -213,8 +215,8 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
  const table=useTable({
   features:dataGridFeatures,data:pageGroups,columns,manualPagination:true,rowCount:groups.length,
   getRowId:node=>node.id,getSubRows:node=>node.children,getRowCanExpand:()=>true,
-  state:{expanded,rowSelection,pagination},onExpandedChange:setExpanded,
-  onPaginationChange:setPagination,onRowSelectionChange:setRowSelection,
+  state:{expanded,rowSelection:tableSelection,pagination},onExpandedChange:setExpanded,
+  onPaginationChange:setPagination,onRowSelectionChange:updater=>setRowSelection(previous=>updateCatalogSelection(tableRows,previous,updater)),
   enableRowSelection:row=>!!row.original.item&&!alreadyAdded(row.original.item),enableSubRowSelection:false,
  })
  function toggle(id:string){table.getRow(id).toggleExpanded()}
@@ -248,7 +250,7 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
      {!review&&<div className="flex min-w-0 flex-wrap items-center gap-2">
       <InputGroup className="min-w-0 flex-1">
        <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
-       <InputGroupInput ref={search} type="search" aria-label="Buscar en el catálogo" placeholder="Código, nombre o descripción…"
+       <InputGroupInput ref={search} type="search" aria-label="Buscar en el catálogo" placeholder="Código, nombre, grupo o descripción…"
         value={keyword} onChange={event=>{setKeyword(event.currentTarget.value);resetPage()}} />
       </InputGroup>
       <Filters variant="advanced" advancedMode="popover" advancedAlign="end" query={filters} onQueryChange={next=>{setFilters(next);resetPage()}}
@@ -284,14 +286,15 @@ export function CatalogPicker({rows,existing,currency,container,invoice,displayU
        {pageGroups.length>0&&<label className="flex items-center gap-2 text-sm">{pageCheckbox()}Seleccionar partidas visibles</label>}
        {pageGroups.map(group=><Frame key={group.id}>
         <Button variant="ghost" className="w-full justify-start whitespace-normal text-start" aria-expanded={isExpanded(group.id)} onClick={()=>toggle(group.id)}>
-         <ChevronRightIcon className={isExpanded(group.id)?"rotate-90":""} aria-hidden="true" />{group.name}
+         <ChevronRightIcon className={isExpanded(group.id)?"rotate-90":""} aria-hidden="true" />{group.name}{sharedCount(group)}
         </Button>
         {isExpanded(group.id)&&<FramePanel className="grid gap-3">
          {group.children?.map(node=>{const item=node.item!, row=table.getRow(node.id);return <div key={node.id} className="grid gap-2 border-b pb-3 last:border-0 last:pb-0" data-picker-mobile-row>
           <div className="flex min-w-0 items-start gap-2">
            {row.getCanSelect()&&<DataGridTableRowSelect row={row} />}
            <div className="min-w-0 flex-1"><span className="text-xs text-muted-foreground">{variantOf(item)?.code||item.code}</span>
-            <p className="wrap-anywhere font-medium">{variantOf(item)?.name||item.name}</p></div>
+            <p className="wrap-anywhere font-medium">{variantOf(item)?.name||item.name}</p>
+            {item.subcat&&<p className="wrap-anywhere text-xs text-muted-foreground">{item.subcat}</p>}</div>
            <Button variant="outline" size="sm" aria-expanded={isExpanded(node.id)} onClick={()=>toggle(node.id)}>Detalle</Button>
           </div>
           <p className="text-sm">{displayUnit(item.unit)} · {priceLabel(item)}</p>
