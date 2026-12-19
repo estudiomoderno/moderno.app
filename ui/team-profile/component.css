@@ -163,6 +163,24 @@
 .mail-signature-save:hover{background:#0055dc!important}
 .mail-signature-editor:empty:before{content:attr(data-placeholder);color:var(--muted-foreground);pointer-events:none}
 .ha-menu-icon {display:inline-block;width:16px;height:16px;flex:0 0 16px;background:currentColor;mask:var(--ha-menu-icon) center/contain no-repeat;-webkit-mask:var(--ha-menu-icon) center/contain no-repeat}
+/* The project index adapts to the available panel width, including a collapsed sidebar. */
+:host(:not(.dark)) {--project-selected:#ececec}
+[data-projects-toolbar] {grid-template-columns:minmax(0,1fr) repeat(4,max-content)}
+[data-projects-toolbar]>.cn-button-variant-secondary {
+ border:0;box-shadow:none;background-color:var(--moderno-field)
+}
+[data-projects-toolbar]>.cn-button-variant-secondary:is(:hover,:active,[data-popup-open],[data-selected],[aria-pressed=true]) {
+ background-color:var(--project-selected,var(--moderno-hover))
+}
+:host(:not(.dark)) [data-projects-toolbar] .cn-toggle[aria-pressed=true] {background-color:var(--project-selected)}
+@container (max-width:43rem) {
+ [data-projects-toolbar] {grid-template-columns:minmax(0,1fr) auto auto}
+ [data-projects-toolbar]>.cn-input-group {grid-column:span 2}
+}
+@container (max-width:24rem) {
+ [data-projects-toolbar] {grid-template-columns:minmax(0,1fr) auto}
+ [data-projects-toolbar]>[data-slot=toggle-group] {justify-self:start}
+}
 .pw-window-controls {min-width:0}
 .pw-home-icon {display:block;flex:none;width:16px;height:16px}
 .pw-home-icon>img {display:block;width:100%;height:100%;object-fit:contain}
@@ -172,9 +190,9 @@
 }
 :host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false] {background-color:#f4f4f4;color:#ccc}
 :host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=false]:hover {background-color:var(--moderno-hover)}
-:host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=true] {background-color:#ccc}
+:host(:not(.dark)) .pw-window-controls [role=tab][aria-selected=true] {background-color:var(--project-selected)}
 .pw-window-controls [role=tab][data-project] {font-size:12px}
-:host(:not(.dark)) .pw-window-controls [role=tab][data-project][aria-selected=true] {background-color:#ececec;color:#000000}
+:host(:not(.dark)) .pw-window-controls [role=tab][data-project][aria-selected=true] {color:#000000}
 .pw-tabs {flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pw-tabs::-webkit-scrollbar {display:none}
 .pw-tab .pw-close {position:absolute;inset-inline-end:.25rem;top:50%;translate:0 -50%}

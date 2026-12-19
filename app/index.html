@@ -5958,10 +5958,10 @@ function vProjects(){
   const projs = sortProjects(byBrand(state.projects.filter(p=>!p.tpl)).filter(p => arch ? p.status==="Archivado" : p.status!=="Archivado").filter(pMatch));
   const buscador = `<div class="flt projects-search" style="position:relative;display:inline-flex;align-items:center">
     <span style="position:absolute;left:11px;display:inline-flex;color:var(--ink-faint)">${ico("buscar")}</span>
-    <input id="projQBox" value="${ModernoDaily.escape(state.projQ||"")}" placeholder="Buscar por proyecto o cliente" aria-label="Buscar por proyecto o cliente" style="padding-left:36px;min-width:220px" oninput="state.projQ=this.value;renderKeep(this)">
+    <input id="projQBox" value="${ModernoDaily.escape(state.projQ||"")}" placeholder="Buscar proyecto" aria-label="Buscar por proyecto o cliente" style="padding-left:36px;min-width:220px" oninput="state.projQ=this.value;renderKeep(this)">
   </div>`;
   return `
-  <section class="projects-identity"><header class="projects-header"><h1 class="projects-page-title">${arch?'Proyectos archivados':'Proyectos'}</h1>
+  <section class="projects-identity" aria-label="${arch?'Proyectos archivados':'Proyectos'}"><header class="projects-header">
   <div class="projects-toolbar">
     ${buscador}
     <div class="projects-primary-actions">
@@ -11723,7 +11723,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.116";
+const MODERNO_VER="v2.0.117";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14216,7 +14216,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2114">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2119">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2120">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
@@ -14225,13 +14225,13 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/project-cursors.css?v=2114">
 <script src="/project-cursors.js?v=2066"></script>
 <script src="/reui-app-shell.js?v=2116"></script>
-<script src="/desktop-shell.js?v=2117"></script>
+<script src="/desktop-shell.js?v=2120"></script>
 <link rel="stylesheet" href="/brand/project-workspace.css?v=2114">
 <script src="/project-workspace.js?v=2107"></script>
 <link rel="stylesheet" href="/brand/moderno-palette.css?v=2112">
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=2111">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<script src="/profile-component.js?v=2118"></script>
+<script src="/profile-component.js?v=2120"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
