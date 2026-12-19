@@ -10,7 +10,7 @@
  #project-window-bar .pw-tabs::-webkit-scrollbar{display:none}
  #project-window-bar .pw-tabs:empty{display:none}
  #project-window-bar .pw-tab{display:flex;align-items:center;flex:0 0 auto;min-width:90px;max-width:244px;height:36px;border:1px solid transparent;border-radius:10px;background:var(--app-control);color:var(--ink-soft);animation:projectWindowIn 160ms ease-out}
- #project-window-bar .pw-tab.is-active{background:var(--app-surface);color:var(--ink);border-color:var(--ui-line);box-shadow:0 2px 5px #00000006}
+ #project-window-bar .pw-tab.is-active{background:var(--app-surface);color:var(--ink);border-color:var(--ui-line);box-shadow:none}
  #project-window-bar .pw-tab-select{display:flex;align-items:center;min-width:0;height:34px;padding:0 4px 0 12px;border-radius:9px 0 0 9px;background:transparent;text-align:left}
  #project-window-bar .is-active .pw-tab-select{font-weight:650}
  #project-window-bar .pw-tab-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -54,7 +54,7 @@
 
 /* The shell header sits outside the scrolling workspace. Anchor the ReUI
    separator to the full header, outside the scrolling tab track. */
-#desktop-header:has(#project-window-bar .pw-window-host){padding-block:0}
-#desktop-header:has(#project-window-bar .pw-window-host):has(>.pw-bar-separator){padding-block-end:1px}
+/* Reserve the same pixel on the index even when the project separator is absent. */
+#desktop-header:has(#project-window-bar .pw-window-host){padding-block:0 1px}
 #desktop-header:has(>.pw-bar-separator){position:relative}
 #desktop-header>.pw-bar-separator{position:absolute;inset:auto 0 0;z-index:1;pointer-events:none}

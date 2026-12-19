@@ -182,6 +182,7 @@
  [data-projects-toolbar]>[data-slot=toggle-group] {justify-self:start}
 }
 .pw-window-controls {min-width:0}
+.pw-window-controls [role=tab][aria-selected=true] {box-shadow:none}
 .pw-home-icon {display:block;flex:none;width:16px;height:16px}
 .pw-home-icon>img {display:block;width:100%;height:100%;object-fit:contain}
 @supports (mask-image:url("")) or (-webkit-mask-image:url("")) {

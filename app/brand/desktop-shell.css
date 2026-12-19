@@ -35,7 +35,12 @@
  }
  :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active],
  #moderno-shell-popups [data-slot=dropdown-menu-item][aria-current=page] {
-  background-color:var(--moderno-hover)!important;color:var(--moderno-text);font-weight:600
+  background-color:var(--moderno-hover)!important;color:var(--moderno-text);font-weight:600;
+  /* The floating sidebar explicitly sets shadow-xs! on the active entry. */
+  box-shadow:none!important
+ }
+ :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active]:focus-visible {
+  outline:2px solid var(--moderno-action);outline-offset:-2px
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
   :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) {
@@ -80,13 +85,13 @@
   #moderno-reui-shell [data-slot=sidebar-inset] {padding-inline-start:var(--workspace-frame-inset)}
  }
  #moderno-reui-shell [data-reui-workspace-frame] {background-color:var(--moderno-surface)}
- body:is(.office-finance-workspace,.projects-index-workspace) #moderno-reui-shell [data-slot=sidebar-inset] {
+ body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell [data-slot=sidebar-inset] {
   padding:0;background-color:var(--moderno-surface)
  }
- body:is(.office-finance-workspace,.projects-index-workspace) #moderno-reui-shell :is([data-reui-workspace-frame],[data-reui-workspace]) {
+ body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell :is([data-reui-workspace-frame],[data-reui-workspace]) {
   border:0;border-radius:0;box-shadow:none;background-color:var(--moderno-surface)
  }
- body:is(.office-finance-workspace,.projects-index-workspace) #moderno-reui-shell [data-reui-workspace] {margin:0;padding:0}
+ body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell [data-reui-workspace] {margin:0;padding:0}
  #moderno-reui-shell [data-reui-workspace] {
   --workspace-content-inset:calc(var(--spacing,.25rem) * 4);
   margin:0;
@@ -127,6 +132,7 @@
  }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:var(--moderno-font-sans)}
  #desktop-header [data-reui-project-actions] {min-width:min-content}
+ body.projects-workspace #desktop-header [data-reui-project-actions] {flex:1;min-width:0}
  @media (min-width:768px) {
    #desktop-header:not([data-office-header],[data-project-sidebar]):not(:has([data-reui-project-actions]>*)) {display:none}
    #desktop-header:not([data-office-header],[data-project-sidebar])>[data-header-leading] {display:none}

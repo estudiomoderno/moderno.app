@@ -28,12 +28,14 @@ def check_local_font(page, tab):
  }""")
 
 def check_tab_alignment(bar):
+ expect(bar.get_by_role('tab',selected=True)).to_have_css('box-shadow','none')
  geometry=bar.evaluate("""async bar=>{
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const header=bar.closest('header'), bounds=header.getBoundingClientRect();
   const separator=header.querySelector('.pw-bar-separator');
-  const bottom=separator?.getBoundingClientRect().top??bounds.bottom;
+  // The index reserves the same 1px as the project's separator.
+  const bottom=separator?.getBoundingClientRect().top??bounds.bottom-1;
   const root=bar.querySelector('.pw-window-host').shadowRoot;
   const home=root.querySelector('[data-home]'), add=root.querySelector('.pw-add');
   await Promise.allSettled(home.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished));
@@ -54,7 +56,11 @@ def check_tab_alignment(bar):
   const viewport=root.querySelector('.pw-tabs');
   const scrollport=viewport.getBoundingClientRect();
   const active=tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.getBoundingClientRect();
+  const frame=header.closest('[data-reui-workspace-frame]');
+  const frameStyle=getComputedStyle(frame);
   return {header:bounds.height, home:[rect.width,rect.height], add:add.getBoundingClientRect().height,
+    frame:[frameStyle.borderWidth,frameStyle.borderRadius,frameStyle.boxShadow],
+    position:[bounds.left,bounds.top,bounds.right,rect.left,rect.top,scrollport.left,scrollport.right,add.getBoundingClientRect().left],
     tabHeights:tabs.map(tab=>tab.getBoundingClientRect().height), alignment,
     margins:[rect.top-bounds.top,bottom-rect.bottom],
     scroll:{viewport:[scrollport.left,scrollport.right],selected:active?[active.left,active.right]:null,left:viewport.scrollLeft},
@@ -65,6 +71,8 @@ def check_tab_alignment(bar):
  assert all(offset is not None and abs(offset)<=.5 for offset in geometry['alignment'].values()),geometry
  assert min(geometry['margins'])>0 and abs(geometry['margins'][0]-geometry['margins'][1])<=.5,geometry
  assert geometry['selectedVisible'],geometry
+ assert geometry['frame']==['0px','0px','none'],geometry
+ return geometry['position']
 
 def check_project_tabs(page,bar):
  page.evaluate('projectOpen(9002)')
@@ -84,7 +92,9 @@ def check_project_tabs(page,bar):
   page.evaluate("dark=>document.body.classList.toggle('dark',dark)",dark)
   page.wait_for_function("dark=>document.querySelector('.pw-window-host').classList.contains('dark')===dark",arg=dark)
   check_local_font(page,second)
-  check_tab_alignment(bar)
+  position=check_tab_alignment(bar)
+  if dark:assert position==project_position
+  else:project_position=position
   for tab,tone in [(first,'rgb(242, 198, 167)'),(second,'rgb(183, 210, 189)')]:
    expect_manrope(tab.locator('.truncate'),'12px')
    indicator=tab.locator('span[aria-hidden=true]')
@@ -112,7 +122,7 @@ def check_project_tabs(page,bar):
  expect(second).to_have_css('background-color','rgb(244, 244, 244)')
  expect(second).to_have_css('color','rgb(204, 204, 204)')
  expect(bar.locator('[role=tab][data-project]')).to_have_count(2)
- check_tab_alignment(bar)
+ assert check_tab_alignment(bar)==project_position
  home.press('ArrowRight')
  expect(first).to_have_attribute('aria-selected','true')
  page.mouse.move(0,page.viewport_size['height']-1)
@@ -120,7 +130,7 @@ def check_project_tabs(page,bar):
  expect(first).to_have_css('color','rgb(0, 0, 0)')
  expect(second).to_have_css('background-color','rgb(244, 244, 244)')
  expect(home).to_have_css('background-color','rgb(244, 244, 244)')
- check_tab_alignment(bar)
+ assert check_tab_alignment(bar)==project_position
  page.evaluate("projTab('planos');ModernoProjectWorkspace.close(9002)")
  expect(bar.locator('[role=tab][data-project]')).to_have_count(1)
 
