@@ -34,3 +34,24 @@ test('collaborator and issued invoice do not offer catalog update',()=>{
 test('delete archives historical source but rejects changed study or item',()=>{const c=context();c.ui.remove(8);c.confirm();assert.equal(Catalog.search(c.state.catalog).length,0);assert.equal(c.state.catalogArchive[0].price,40);assert.equal(c.state.catalog[0].id,8);for(const change of [c=>c.ESTUDIO_ID='b',c=>c.state.catalog[0].price=99]){const c=context();c.ui.remove(8);change(c);c.confirm();assert.equal(c.state.catalog[0].archived,undefined);}});
 test('picker refuses stale prices and changed draft instead of copying unseen values',()=>{for(const change of [c=>c.state.catalog[0].price=99,c=>c.ESTUDIO_ID='b',c=>c.state.draft={lines:[]}]){const c=context();c.ui.openPicker();change(c);const count=c.state.draft.lines.length;c.ui.add();assert.equal(c.state.draft.lines.length,count);assert.ok(c.messages.length);}});
 test('picker copies selected items with explicit snapshots',()=>{const c=context();c.ui.openPicker();c.ui.add();assert.equal(c.state.draft.lines.length,2);assert.equal(c.state.draft.lines[1].catalogSource.id,8);assert.equal(c.state.draft.lines[1].price,40);});
+test('service costs and sales are editable only by the study administrator and do not change document snapshots',()=>{
+ const c=context();c.canView=()=>true;c.state.view='catalogo';
+ const item=c.state.catalog[0];
+ Object.assign(item,{code:'30.001',brand:'both',tipo:'Servicio',catalogImport:'test',subcat:'Grupo',price:null,priceStatus:'revisar',cost:null});
+ const initial=JSON.stringify(c.state.draft);
+ const data=c.ui.gridData();
+ c._accessRole='colaborador';
+ assert.equal(data.onSave(item.id,{cost:23,price:98},item),false);
+ c._accessRole='admin';
+ assert.equal(data.onSave(item.id,{cost:-1,price:98},item),false);
+ assert.equal(data.onSave(item.id,{cost:23,price:98},item),true);
+ assert.equal(data.onSave(item.id,{cost:45},item),false);
+ const edited=c.state.catalog[0];
+ assert.equal(edited.cost,23);
+ assert.equal(Catalog.saleOf(edited),98);
+ assert.equal(edited.subcat,'Grupo');
+ assert.equal(c.ui.gridData().onSave(item.id,{price:null},edited),true);
+ assert.equal(c.state.catalog[0].cost,23);
+ assert.equal(c.state.catalog[0].priceStatus,'revisar');
+ assert.equal(JSON.stringify(c.state.draft),initial);
+});

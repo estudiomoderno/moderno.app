@@ -42,7 +42,7 @@ const CatalogUI=(()=>{
    snapshot.component=mount(host,fallback,()=>{
     if(picking!==snapshot)return;
     snapshot.component.update({
-     rows,invoice:draft.kind==='factura',existing:draft.lines.map(row=>({id:row.catalogSource?.id??row.catId,code:row.code,variantCode:row.catalogSource?.variantCode})),
+     rows,sharedChapters:state.catalogSeed?.sharedChapters,invoice:draft.kind==='factura',existing:draft.lines.map(row=>({id:row.catalogSource?.id??row.catId,code:row.code,variantCode:row.catalogSource?.variantCode})),
      currency:state.account?.currency||'EUR',displayUnit:unitLabel,saleOf:ModernoCatalog.saleOf,cleanNotes:ModernoCatalog.cleanNotes,
      onClose:()=>queueMicrotask(()=>{if(picking===snapshot)closePicker();}),
      onAdd:choices=>{
@@ -74,7 +74,7 @@ const CatalogUI=(()=>{
  const requireAdmin=()=>{if(!canEdit()){toast('Solo un administrador puede modificar el catálogo');return false;}return true;};
  const money=c=>ModernoCatalog.needsReview(c)?'Precio por revisar':c.price==null?'Por medir':fmt(c.price);
  const persist=()=>{persistNow();cloudDirty();render();};
- function query(picker=false){return ModernoCatalog.search(picker?state.catalog:byBrand(state.catalog),{q:picker?state.catQ:state.catSearch,family:picker?state.catPickFamily:state.catCat,type:picker?state.catPickType:state.catType,view:picker?(state.catPickView||'usual'):(state.catListView||'usual'),brand:picker?state.catTab:undefined});}
+ function query(picker=false){return ModernoCatalog.search(picker?state.catalog:byBrand(state.catalog),{sharedChapters:state.catalogSeed?.sharedChapters,q:picker?state.catQ:state.catSearch,family:picker?state.catPickFamily:state.catCat,type:picker?state.catPickType:state.catType,view:picker?(state.catPickView||'usual'):(state.catListView||'usual'),brand:picker?state.catTab:undefined});}
  function focus(id){setTimeout(()=>{const e=document.getElementById(id);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0);}
  function filter(key,value,picker=false){const previous=state[key];state[key]=value;state.catPage=0;if(picker)pickerDraw();else render();if(key==='catCat'&&previous!==value){const grid=document.querySelector('.catalog-grid');if(grid?.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)grid.animate([{opacity:0,transform:'translateX(18px)'},{opacity:1,transform:'translateX(0)'}],{duration:260,easing:'ease-out'});}if(key==='catSearch'||key==='catQ')focus(picker?'catalogPickerSearch':'catalogSearch');}
  function filters(picker=false){
@@ -96,7 +96,7 @@ const CatalogUI=(()=>{
   const study=ESTUDIO_ID;
   const rows=ModernoCatalog.search(byBrand(state.catalog));
   const available=new Map(rows.map(row=>[row.id,JSON.stringify(row)]));
-  return {rows,canEdit:canEdit(),currency:state.account?.currency||'EUR',cleanNotes:ModernoCatalog.cleanNotes,
+  return {rows,sharedChapters:state.catalogSeed?.sharedChapters,canEdit:canEdit(),currency:state.account?.currency||'EUR',cleanNotes:ModernoCatalog.cleanNotes,
    onSave:(id,changes,expected)=>{
     if(study!==ESTUDIO_ID||state.view!=='catalogo'||!requireAdmin()||!canView('catalogo'))return false;
     const current=id==null?null:state.catalog.find(row=>row.id===id);
@@ -107,11 +107,11 @@ const CatalogUI=(()=>{
     const text=key=>Object.hasOwn(changes,key)?String(changes[key]??'').trim():current?.[key]??'';
     const numeric=key=>Object.hasOwn(changes,key)?changes[key]:current?.[key]??null;
     const name=text('name'),code=text('code'),unit=text('unit'),cat=text('cat'),itemType=text('itemType')||current?.tipo||'Partida';
-    const price=numeric('price'),labor=numeric('labor'),materials=numeric('materials'),equipment=numeric('equipment');
+    const price=numeric('price'),cost=numeric('cost'),labor=numeric('labor'),materials=numeric('materials'),equipment=numeric('equipment');
     const codeKey=ModernoCatalog.norm(code);
     const duplicate=codeKey&&state.catalog.some(row=>!row.archived&&row.tipo!=='Producto'&&row.id!==id&&ModernoCatalog.norm(row.code)===codeKey);
     if(!name||!unit||!cat||(!current&&!code)||duplicate||
-      [price,labor,materials,equipment].some(value=>value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<0))){
+      [price,cost,labor,materials,equipment].some(value=>value!==null&&(typeof value!=='number'||!Number.isFinite(value)||value<0))){
      toast(duplicate?'Ya existe una partida activa con ese código':'Completa los campos obligatorios y revisa los importes');return false;
     }
     let next=id??Date.now();
@@ -120,9 +120,15 @@ const CatalogUI=(()=>{
     const nextItem={...current,id:next,name,code,unit,cat,itemType,tipo:current?.tipo||'Partida',price,
      desc:text('desc'),notes:ModernoCatalog.cleanNotes(text('notes')),brand:current?.brand||(state.brandFilter!=='all'&&state.brandFilter)||wsOrder[0],
      chapterCode:chapter?.chapterCode,chapterOrder:chapter?.chapterOrder};
+    if(Object.hasOwn(changes,'cost')){
+     nextItem.cost=cost;
+     if(current?.costReview&&cost!==null)nextItem.costReview=false;
+    }
     if(['labor','materials','equipment'].some(key=>Object.hasOwn(changes,key)))nextItem.costBreakdown={labor,materials,equipment};
     if(!current||price!==current.price){
-     nextItem.priceStatus=price===0&&(current?.catalogImport||!current)?'revisar':price===null?'medicion':'personalizado';
+     const zeroToReview=price===0&&(current?.catalogImport||!current);
+     const unpricedService=price===null&&current?.catalogImport&&current.tipo==='Servicio';
+     nextItem.priceStatus=zeroToReview||unpricedService?'revisar':price===null?'medicion':'personalizado';
      nextItem.priceRange=null;
     }
     if(current){
