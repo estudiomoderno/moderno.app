@@ -1,7 +1,7 @@
 name: Admin · comprobación aislada
 on:
   push:
-    branches: ['codex/admin-centro-control','main']
+    branches: ['codex/admin-centro-control','codex/admin-acceso-guiado','main']
     paths: ['admin/**', '.github/workflows/admin.yml']
   workflow_dispatch:
 permissions:
@@ -19,6 +19,7 @@ jobs:
           node-version: '24'
       - run: npm ci --prefix ui/team-profile --no-fund --no-audit
       - run: node --test admin/tests/model.test.mjs
+      - run: node --experimental-transform-types --test admin/tests/auth.test.mjs
       - run: node admin/build.mjs
       - name: Comprobar API sin sesión y sin datos
         run: node admin/tests/api.mjs
@@ -32,13 +33,10 @@ jobs:
         run: |
           npm install --prefix admin/tests --no-fund --no-audit --no-save playwright@1.56.0
           google-chrome --version
+      - run: node admin/tests/access-browser.mjs
       - run: node admin/tests/browser.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: interfaz-admin
-          path: checks/
-          retention-days: 3
+      - name: Comprobar el retorno de Auth con un enlace ficticio sin cuenta
+        run: node admin/tests/return.mjs
   package:
     needs: verify
     if: github.ref == 'refs/heads/codex/admin-centro-control' && github.event_name == 'push'
@@ -50,10 +48,6 @@ jobs:
         with:
           name: moderno-admin
           path: admin
-      - uses: actions/download-artifact@v4
-        with:
-          name: interfaz-admin
-          path: pruebas-sinteticas
       - name: Conservar versión estática para la subida a WebFTP
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,7 +62,7 @@ jobs:
           git init -q -b "dist/admin-${GITHUB_SHA:0:12}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add moderno-admin.zip pruebas-sinteticas/*.png
+          git add moderno-admin.zip
           git commit -q -m "Paquete de publicación de admin ${GITHUB_SHA:0:12}"
           gh auth setup-git
           git push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/dist/admin-${GITHUB_SHA:0:12}"

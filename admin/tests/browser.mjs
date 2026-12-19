@@ -20,7 +20,7 @@ example('support','Revisar el acceso al portal','Abierto',{client:client.id,prio
 example('plans','Estudio','Activa',{client:client.id,date:now,amount:84})
 example('invoices','PR-001','Impagada',{client:client.id,date:now,amount:68})
 ;[420,750,610,820,920,1120,1060,1250,1380,1270,1470,1630].forEach((amount,i)=>example('invoices','F-'+i,'Cobrada',{amount,paid:now.slice(0,5)+String(i+1).padStart(2,'0')+'-01'}))
-await mkdir('checks',{recursive:true})
+if(process.env.ADMIN_CAPTURE==='1')await mkdir('checks',{recursive:true})
 const page=await browser.newPage({viewport:{width:1440,height:950}})
 page.setDefaultTimeout(5000)
 page.on('pageerror',e=>{errors.push(e.message);console.error('UI:',e.message)})
@@ -47,7 +47,7 @@ await page.route('**/*',async r=>{
 })
 const btn=name=>page.getByRole('button',{name,exact:true})
 const title=t=>page.getByRole('heading',{name:t,exact:true}).first().waitFor()
-const capture=async name=>page.screenshot({path:'checks/'+name+'.png'})
+const capture=async name=>process.env.ADMIN_CAPTURE==='1'&&page.screenshot({path:'checks/'+name+'.png'})
 const route=async k=>{await page.locator('[data-desktop-view="'+k+'"]').first().click();await title(defs[k.replace('proyecto:','')]?.label||({workspace:'Mis tareas',calendario:'Calendario',mail:'Conversaciones',informes:'Estadísticas',integraciones:'Sistema','settings:equipo':'Equipo','settings:cuenta':'Seguridad','settings:preferencias':'Configuración'})[k])}
 try{
  await page.goto('https://admin.moderno.app/')

@@ -61,31 +61,102 @@ function Choice({label,items,value,onChange,none='',id=undefined}){
   <SelectTrigger aria-label={label} id={id} className="w-full min-w-0"><SelectValue placeholder="Seleccionar"/></SelectTrigger>
   <SelectContent alignItemWithTrigger={false}>{options.map(o=><SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}</SelectContent></Select>
 }
-function Access({onEnter,reason}){
- const [step,setStep]=useState('login'),[factor,setFactor]=useState(null),[error,setErr]=useState(reason),[busy,setBusy]=useState(false),[info,setInfo]=useState('')
+// Los enlaces de Auth vuelven al formulario. No se crea una sesión de equipo a partir de la URL.
+function consumeEmailReturn(){
+ const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search)
+ const has=(key:string)=>hash.has(key)||query.has(key)
+ if(!['access_token','refresh_token','error','error_code','error_description','code','token_hash'].some(has))return ''
+ const failed=has('error')||has('error_code')||has('error_description')
+ history.replaceState(null,'',location.pathname)
+ return failed?'expired':'returned'
+}
+
+function AuthenticatorSetup({factor}){
+ const [manual,showManual]=useState(false),[broken,failed]=useState(false),[copied,say]=useState('')
+ const source=typeof factor.qr==='string'?factor.qr.trim():''
+ // Usar solo una imagen local. No insertar el SVG en el DOM como marcado.
+ const svg=source.match(/<svg[\s>][\s\S]*<\/svg>$/i)
+ const qr=svg?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg[0]):
+  /^data:image\/svg\+xml(?:;charset=utf-8)?(?:;base64)?,/i.test(source)?source:''
+ const available=qr&&!broken
+ const visible=!available||manual
+ async function copy(){
+  try{await navigator.clipboard.writeText(factor.secret);say('Clave copiada')}
+  catch{say('Selecciona la clave para copiarla manualmente.')}
+ }
+ return <div className="grid gap-3 text-sm">
+  {available&&<div className="grid justify-items-center gap-2">
+   <p>En Google Authenticator, pulsa <strong>+</strong> y elige <strong>Escanear un código QR</strong>.</p>
+   <img alt="QR para vincular el autenticador" width="184" height="184" className="rounded-lg border bg-white p-2" src={qr} onError={()=>failed(true)}/>
+   <Button type="button" variant="ghost" size="sm" aria-expanded={visible} aria-controls={visible?'manual-key':undefined} onClick={()=>showManual(!manual)}>
+    {manual?'Ocultar clave':'Configurar sin escanear'}
+   </Button>
+  </div>}
+  {visible&&<div id="manual-key" className="grid min-w-0 gap-2 rounded-lg border p-3">
+   <p>En tu autenticador, añade una cuenta llamada <strong>Moderno Admin</strong>. Elige introducir una clave y selecciona la opción basada en el tiempo.</p>
+   <code className="select-all break-all rounded-md bg-muted p-2 text-sm">{factor.secret}</code>
+   <Button variant="outline" type="button" size="sm" onClick={copy}>Copiar clave</Button>
+   {copied&&<p role="status" className="text-xs">{copied}</p>}
+  </div>}
+  <p className="text-xs text-muted-foreground">No compartas el QR ni la clave. Introduce abajo las seis cifras que muestra tu aplicación.</p>
+ </div>
+}
+
+function Access({onEnter,reason,fromEmail}){
+ const [step,setStep]=useState('login'),[factor,setFactor]=useState(null),[error,setErr]=useState(reason||(
+  fromEmail==='expired'?'El enlace ha caducado o ya se ha usado. Si ya confirmaste tu correo, inicia sesión.':'')),
+  [busy,setBusy]=useState(false),[info,setInfo]=useState(fromEmail==='returned'?'Has vuelto del correo de confirmación. Inicia sesión para continuar.':'')
+ const [email,saveEmail]=useState(''),[code,setCode]=useState('')
+ const register=step==='register',verify=step==='verify',enroll=verify&&!!factor?.secret
+ const title=verify?(enroll?'Vincula tu autenticador':'Verificación en dos pasos'):register?'Activa tu cuenta':'Centro de control'
+ const description=verify?(enroll?'Solo tendrás que hacerlo la primera vez.':'Abre tu aplicación de autenticación y busca Moderno Admin. El código cambia cada pocos segundos.'):
+  register?'Usa el correo que tu equipo ha autorizado y crea una contraseña.':'Acceso exclusivo para el equipo de Moderno.app.'
+ function changeStep(){
+  if(verify&&session)request('logout').catch(()=>{})
+  setSession(null);setFactor(null);setCode('');setErr('');setInfo('');setStep(step==='login'?'register':'login')
+ }
  async function submit(e){
   e.preventDefault();if(busy)return
   const args=Object.fromEntries(new FormData(e.currentTarget))
   setBusy(true);setErr('');setInfo('')
   try{
-   if(step==='register'){await request('register',args);setStep('login');setInfo('Si el equipo ha autorizado tu correo, comprueba tu bandeja y confirma el alta antes de entrar.')}
-   else if(step==='login'){setSession(await request('login',args));setFactor(await request('factor'));setStep('verify')}
-   else{setSession(await request('verify',{id:factor.id,code:args.code}));onEnter(await request('open'))}
-  }catch(err){setErr(err.status?err.message:'No se pudo conectar con Moderno Prueba. Inténtalo de nuevo.')}finally{setBusy(false)}
+   if(register){
+    await request('register',args)
+    saveEmail(String(args.email).trim());setStep('login')
+    setInfo('Si el equipo ha autorizado tu correo, recibirás un mensaje de Supabase Auth. Pulsa «Confirm email address» y vuelve aquí para iniciar sesión. Revisa también el correo no deseado.')
+   }else if(!verify){
+    setSession(await request('login',args))
+    try{setFactor(await request('factor'));setStep('verify')}
+    catch(err){request('logout').catch(()=>{});setSession(null);throw err}
+   }else{
+    setSession(await request('verify',{id:factor.id,code:args.code}))
+    onEnter(await request('open'))
+   }
+  }catch(err){
+   if(verify){setCode('');document.getElementById('code')?.focus()}
+   setErr(err.status?err.message:'No se pudo conectar con Moderno Prueba. Inténtalo de nuevo.')
+  }finally{setBusy(false)}
  }
- return <main className="grid min-h-dvh place-items-center bg-muted p-5"><div className="w-full max-w-sm space-y-6">
+ return <main className="grid min-h-dvh place-items-center bg-muted p-4 sm:p-6">
+ <div className="grid w-full min-w-0 max-w-sm gap-5">
  <div className="flex items-center justify-center gap-2"><img width="34" height="34" src="./moderno_app_simbolo_negro.svg" alt=""/><span className="text-xl font-semibold tracking-tight">Moderno.app</span></div>
- <Section title={step==='login'?'Centro de control':step==='verify'?'Verificación en dos pasos':'Activar mi cuenta'} description={step==='verify'?'Utiliza tu aplicación de autenticación.':'Acceso exclusivo para el equipo de Moderno.app.'}>
- <form key={step} onSubmit={submit} className="grid gap-4">
- {step==='verify'?<>{factor.secret&&<div className="space-y-2"><p>Añade esta clave como cuenta temporal TOTP en tu autenticador. No la compartas.</p><code className="block break-all bg-muted p-3">{factor.secret}</code></div>}
- <Label htmlFor="code">Código de seis cifras</Label><Input autoFocus id="code" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></>:
- <><div className="grid gap-2"><Label htmlFor="email">Correo de trabajo</Label><Input required id="email" name="email" type="email" autoComplete="username" placeholder="nombre@empresa.es"/></div>
- <div className="grid gap-2"><Label htmlFor="password">Contraseña {step==='register'?' · mínimo 12 caracteres':''}</Label><Input id="password" name="password" type="password" autoComplete={step==='register'?'new-password':'current-password'} minLength={step==='register'?12:1} required/></div></>}
- {error&&<p role="alert" className="text-destructive">{error}</p>}{info&&<p role="status">{info}</p>}
- <Button disabled={busy} type="submit">{busy?'Comprobando…':step==='login'?'Iniciar sesión':step==='verify'?'Verificar y entrar':'Solicitar activación'}</Button>
- <Button variant="ghost" type="button" disabled={busy} onClick={()=>{setSession(null);setFactor(null);setErr('');setInfo('');setStep(step==='login'?'register':'login')}}>{step==='login'?'Primer acceso':'Volver a iniciar sesión'}</Button>
+ <Section title={title} description={description}>
+ <form key={step} onSubmit={submit} className="grid min-w-0 gap-4">
+ {info&&<div role="status" className="rounded-lg bg-muted p-3 text-sm">{info}</div>}
+ {verify?<>{enroll&&<AuthenticatorSetup factor={factor}/>}
+ <div className="grid min-w-0 gap-2">
+  <Label htmlFor="code">Código de seis cifras</Label>
+  <Input id="code" name="code" autoFocus={!enroll} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required
+   placeholder="000 000" className="text-center font-mono text-lg tracking-[0.3em] tabular-nums"
+   value={code} onChange={event=>setCode(event.target.value.replace(/\s/g,'').replace(/[^0-9]/g,'').slice(0,6))}/>
+ </div></>:<>
+ <div className="grid gap-2"><Label htmlFor="email">Correo de trabajo</Label><Input required id="email" name="email" type="email" defaultValue={email} autoComplete="username" placeholder="nombre@empresa.es"/></div>
+ <div className="grid gap-2"><Label htmlFor="password">Contraseña {register?' · mínimo 12 caracteres':''}</Label><Input id="password" name="password" type="password" autoComplete={register?'new-password':'current-password'} minLength={register?12:1} maxLength={256} required/></div></>}
+ {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+ <Button disabled={busy||(verify&&code.length!==6)} type="submit">{busy?'Comprobando…':verify?'Verificar y entrar':register?'Solicitar activación':'Iniciar sesión'}</Button>
+ <Button variant="ghost" type="button" disabled={busy} onClick={changeStep}>{step==='login'?'Primer acceso':'Volver a iniciar sesión'}</Button>
  </form></Section>
- <div className="flex justify-center gap-2 items-center text-muted-foreground"><ShieldCheckIcon className="size-4"/>Moderno Prueba · Entorno aislado</div></div></main>
+ <div className="flex justify-center gap-2 items-center text-xs text-muted-foreground"><ShieldCheckIcon className="size-4"/>Moderno Prueba · Entorno aislado</div></div></main>
 }
 const mapped={home:'home',tasks:'workspace',calendar:'calendario',chat:'mail',team:'settings:equipo',system:'integraciones',stats:'informes',security:'settings:cuenta',settings:'settings:preferencias'}
 function Shell({db,page,go,leave,children,tools}){
@@ -314,12 +385,12 @@ function Console({initial,leave}){
  </Shell>
 }
 function App(){
- const [initial,enter]=useState(null),[reason,say]=useState('')
+ const [initial,enter]=useState(null),[reason,say]=useState(''),[fromEmail,clearReturn]=useState(consumeEmailReturn)
  function leave(message=''){
   if(session)request('logout').catch(()=>{})
-  setSession(null);enter(null);say(message)
+  setSession(null);enter(null);say(message);clearReturn('')
  }
  if(window.top!==window.self)return null
- return initial?<Console initial={initial} leave={leave}/>:<Access onEnter={enter} reason={reason}/>
+ return initial?<Console initial={initial} leave={leave}/>:<Access onEnter={enter} reason={reason} fromEmail={fromEmail}/>
 }
 createRoot(document.getElementById('root')).render(<App/>)
