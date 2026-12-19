@@ -64,7 +64,10 @@ test('publication checks every public entry/module with no credentials and a fix
  assert.ok(projectIcons.every(tool=>seen.includes('/brand/project-tool-icons/'+tool+'.svg')));
  const toolStates=[...projectIcons,'fin','compartir'].flatMap(tool=>['activo','inactivo'].map(state=>`${tool}-${state}`));
  assert.ok(toolStates.every(icon=>seen.includes('/brand/project-tool-icons/'+icon+'.svg')));
- assert.equal(seen.length,236+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length+projectIcons.length+toolStates.length);
+ const mainMenuIcons=['secretario','proyectos','oficina','mail','calendario','tareas']
+   .flatMap(tool=>['activo','inactivo'].map(state=>`${tool}-${state}`));
+ assert.ok(mainMenuIcons.every(icon=>seen.includes('/brand/main-menu-icons/'+icon+'.svg')));
+ assert.equal(seen.length,236+settingsAssets.length+appEntries.length+chunks.length+notesFiles.length+notesChunks.length+driveAssets.length+driveChunks.length+tools.length+toolChunks.length+providerLogos.length+projectIcons.length+toolStates.length+mainMenuIcons.length);
  assert.ok(seen.includes('/expense-sheet.js'));
  assert.ok(seen.includes('/document-line-editor.js')&&seen.includes('/quote-product-picker.js'));
  assert.ok(seen.includes('/es/presupuestos'));

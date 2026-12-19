@@ -33,6 +33,16 @@
   :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) > svg {
   color:inherit
  }
+ .main-menu-icon {display:block;width:16px;height:16px;flex:none}
+ .main-menu-icon img {display:block;width:100%;height:100%}
+ @supports ((mask-image:url("")) or (-webkit-mask-image:url(""))) {
+  :is(html.dark,body.dark) .main-menu-icon {
+   background-color:currentColor;
+   -webkit-mask:var(--main-menu-icon-source) center/contain no-repeat;
+   mask:var(--main-menu-icon-source) center/contain no-repeat;
+  }
+  :is(html.dark,body.dark) .main-menu-icon img {opacity:0}
+ }
  :is(#moderno-reui-shell,#moderno-shell-popups) [data-slot=sidebar-group-label] {color:var(--moderno-muted)}
  :is(#moderno-reui-shell,#moderno-shell-popups) [data-slot=sidebar-content]
   :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],button[aria-label="Buscar proyecto"]) {font-size:.75rem}
