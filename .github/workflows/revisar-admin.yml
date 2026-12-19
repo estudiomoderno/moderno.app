@@ -1,0 +1,53 @@
+name: Comprobar la entrada pública del panel con Chrome
+on:
+  push:
+    branches: ['codex/publicar-admin-37f378341c8c']
+    paths: ['.github/workflows/revisar-admin.yml']
+permissions: {}
+jobs:
+  entrada:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Validar el inicio y primer acceso sin enviar formularios ni utilizar cuentas
+        run: |
+          set -eu
+          npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.56.0
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { chromium } from 'playwright-core'
+          const url = 'https://admin.moderno.app/'
+          const browser = await chromium.launch({ channel: 'chrome', headless: true })
+          try {
+            for (const width of [1440,390]) {
+              const page = await browser.newPage({ viewport: {width, height: 900}, serviceWorkers:'block' })
+              let errors = 0, rejected = 0
+              page.on('pageerror', () => errors++)
+              await page.route('**/*', route => {
+                const r = route.request()
+                if (r.url().startsWith(url) && r.method() === 'GET') return route.continue()
+                rejected++
+                return route.abort()
+              })
+              const res = await page.goto(url, {waitUntil:'networkidle'})
+              assert.equal(res.status(), 200)
+              assert.equal(page.url(),url)
+              assert.equal(await page.locator('meta[name=moderno-staff]').getAttribute('content'),'37f378341c8c')
+              const button = name => page.getByRole('button',{name,exact:true})
+              await button('Iniciar sesión').waitFor({timeout:8000})
+              await button('Primer acceso').click({timeout:8000})
+              await button('Solicitar activación').waitFor({timeout:8000})
+              assert.equal(await page.locator('#password').getAttribute('minlength'),'12')
+              assert.equal(await page.locator('#email').inputValue(),'')
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+              await button('Volver a iniciar sesión').click({timeout:8000})
+              await button('Iniciar sesión').waitFor({timeout:8000})
+              assert.equal(errors,0)
+              assert.equal(rejected,0)
+              console.log('Primer acceso y regreso al inicio correctos en Chrome a',width,'px')
+              await page.close()
+            }
+          } finally {
+            await browser.close()
+          }
+          JS
