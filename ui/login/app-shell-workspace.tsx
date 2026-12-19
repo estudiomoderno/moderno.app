@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import {
   ArrowLeftIcon, Building2Icon, BellIcon, ReceiptIcon, SettingsIcon, UsersRoundIcon, UserRoundIcon,
-  BookOpenIcon, CalendarDaysIcon, ChartNoAxesCombinedIcon, CircleHelpIcon, ClipboardListIcon, HouseIcon,
-  ContactRoundIcon, FileTextIcon, FolderIcon, FolderOpenIcon, MailIcon, PackageIcon,
+  BookOpenIcon, ChartNoAxesCombinedIcon, CircleHelpIcon,
+  ContactRoundIcon, FileTextIcon, FolderIcon, PackageIcon,
   PaintRollerIcon, PlayCircleIcon, WorkflowIcon, PlugIcon, BlocksIcon,
 } from 'lucide-react';
 import type { ProjectTools } from '../team-profile/project-tool-icons';
@@ -13,15 +13,10 @@ export { projectToolIcons } from '../team-profile/project-tool-icons';
 export { OfficeBreadcrumb } from './office-breadcrumb';
 
 const icons = {
-  home: HouseIcon,
   informes: ChartNoAxesCombinedIcon,
   agenda: ContactRoundIcon,
-  mail: MailIcon,
-  calendario: CalendarDaysIcon,
-  workspace: ClipboardListIcon,
   biblioteca: PackageIcon,
   catalogo: PaintRollerIcon,
-  proyectos: FolderOpenIcon,
   plantillas: FileTextIcon,
   tutoriales: PlayCircleIcon,
   documentacion: BookOpenIcon,
@@ -38,6 +33,24 @@ const icons = {
   'settings:facturacion': ReceiptIcon,
   'settings:impuestos': ReceiptIcon,
 };
+
+const mainMenuIcons = new Map([
+  ['home', 'secretario'], ['proyectos', 'proyectos'], ['oficina', 'oficina'],
+  ['mail', 'mail'], ['calendario', 'calendario'], ['workspace', 'tareas'],
+]);
+
+function navIcon(view: string, active: boolean) {
+  const name = mainMenuIcons.get(view);
+  if (name) {
+    const source = `/brand/main-menu-icons/${name}-${active ? 'activo' : 'inactivo'}.svg`;
+    return <span className="main-menu-icon" aria-hidden="true"
+      style={{ '--main-menu-icon-source': `url("${source}")` } as CSSProperties}>
+      <img src={source} width={16} height={16} alt="" draggable={false} />
+    </span>;
+  }
+  const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
+  return <Icon aria-hidden="true" />;
+}
 
 export type Route = {
   view: string;
@@ -120,11 +133,9 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   const child = ({ view, label, current }: Route): NavChild => ({
     id: view, label, isActive: current, activate: () => run(() => workspace.navigate(view)),
   });
-  const leaf = (route: Route): NavItem => {
-    const { view, count } = route;
-    const Icon = icons[view as keyof typeof icons] ?? FolderIcon;
-    return { ...child(route), icon: <Icon aria-hidden="true" />, badge: count || undefined };
-  };
+  const leaf = (route: Route): NavItem => ({
+    ...child(route), icon: navIcon(route.view, route.current), badge: route.count || undefined,
+  });
   const { officeRoutes, workspaceRoutes, resources, settings, listProjects } = workspace;
   const secondary = resources.map(leaf);
   if (settings) return { main: settings.map(leaf), secondary };
@@ -139,15 +150,17 @@ export function navItems(workspace: Workspace, run: RunAction, requestSearch: ()
   }));
   if (listProjects) projects.unshift(child(listProjects));
   const main: NavItem[] = [];
-  if (projects.length) main.push({
-    id: 'proyectos', label: 'Proyectos', icon: <FolderOpenIcon aria-hidden="true" />,
-    isActive: Boolean(workspace.projectId || listProjects?.current), children: projects, search: workspace.projectSearch ? requestSearch : undefined,
-  });
-  if (office.length) main.push({
-    id: 'oficina', label: 'Oficina', icon: <Building2Icon aria-hidden="true" />,
-    isActive: office.some(route => route.current),
-    children: office.map(child),
-  });
+  if (projects.length) {
+    const isActive = Boolean(workspace.projectId || listProjects?.current);
+    main.push({
+      id: 'proyectos', label: 'Proyectos', icon: navIcon('proyectos', isActive),
+      isActive, children: projects, search: workspace.projectSearch ? requestSearch : undefined,
+    });
+  }
+  if (office.length) {
+    const isActive = office.some(route => route.current);
+    main.push({ id: 'oficina', label: 'Oficina', icon: navIcon('oficina', isActive), isActive, children: office.map(child) });
+  }
   if (mail) main.push(leaf(mail));
   if (calendar) main.push(leaf(calendar));
   if (tasks) main.push(leaf(tasks));

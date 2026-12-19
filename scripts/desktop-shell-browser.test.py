@@ -18,6 +18,33 @@ def check_light_navigation(entry, selected=False):
  expect(entry).to_have_css('background-color','rgb(240, 245, 252)' if selected else 'rgb(255, 255, 255)')
  expect(entry).to_have_css('color','rgb(0, 102, 255)' if selected else 'rgb(74, 74, 74)')
 
+def check_route_icon(entry, slug, selected=False, dark=False):
+ variant='activo' if selected else 'inactivo'
+ path=f'/brand/main-menu-icons/{slug}-{variant}.svg'
+ icon=entry.locator('.main-menu-icon')
+ image=entry.locator('.main-menu-icon > img')
+ expect(icon).to_be_visible()
+ expect(icon).to_have_attribute('aria-hidden','true')
+ expect(image).to_have_attribute('alt','')
+ expect(image).to_have_attribute('src',path)
+ expect(image).to_have_css('opacity','0' if dark else '1')
+ expect(image).to_have_css('filter','none')
+ result=icon.evaluate("""async icon=>{
+  const image=icon.querySelector('img');
+  await image.decode();
+  const iconStyle=getComputedStyle(icon), imageStyle=getComputedStyle(image);
+  return {sizes:[iconStyle.width,iconStyle.height,imageStyle.width,imageStyle.height],decoded:image.naturalWidth>0,
+   mask:iconStyle.maskImage,source:image.src,background:iconStyle.backgroundColor,buttonColor:getComputedStyle(icon.closest('button')).color};
+ }""")
+ assert result['decoded'] and result['sizes']==['16px']*4,(path,result)
+ if dark:
+  assert result['source'] in result['mask'] and result['background']==result['buttonColor'],(path,result)
+ else:
+  assert result['mask']=='none',(path,result)
+
+main_routes=(('Secretario','secretario'),('Proyectos','proyectos'),('Oficina','oficina'),
+ ('Mail','mail'),('Calendario','calendario'),('Tareas','tareas'))
+
 def check_workspace_scroll(page):
  geometry=page.locator('#moderno-reui-shell [data-reui-workspace] > .main').evaluate("""main=>{
   const view=main.querySelector('#view');
@@ -119,13 +146,14 @@ try:
    active=menu.get_by_role('button',name='Secretario')
    expect(active).to_have_attribute('aria-current','page')
    check_light_navigation(active,selected=True)
-   expect(active.locator('svg').first).to_have_css('color','rgb(0, 102, 255)')
    expect(active).to_have_css('font-weight','600')
    expect(active).to_have_css('font-size','12px')
    main=menu.locator('[data-slot=sidebar-content] > [data-slot=sidebar-group]')
    label=main.locator('[data-slot=sidebar-group-label]')
    expect(label).to_have_text('Workspace')
-   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text(['Secretario','Proyectos','Oficina','Mail','Calendario','Tareas'])
+   expect(main.locator('[data-slot=sidebar-menu-button]')).to_have_text([name for name,_ in main_routes])
+   for name,slug in main_routes:
+    check_route_icon(main.get_by_role('button',name=name,exact=True),slug,selected=slug=='secretario')
    assert label.bounding_box()['y']>main.get_by_role('button',name='Secretario').bounding_box()['y']
    office=main.get_by_role('button',name='Oficina',exact=True)
    projects=main.get_by_role('button',name='Proyectos',exact=True)
@@ -147,10 +175,11 @@ try:
    expect(menu.locator('[data-slot=sidebar-footer] [data-slot=separator]')).to_have_count(1)
    tasks=main.get_by_role('button',name='Tareas',exact=True)
    check_light_navigation(tasks)
-   expect(tasks.locator('svg').first).to_have_css('color','rgb(74, 74, 74)')
    if width==1440:
     tasks.hover()
     expect(tasks).to_have_css('background-color','rgb(245, 245, 245)')
+    expect(tasks).to_have_css('color','rgb(74, 74, 74)')
+    check_route_icon(tasks,'tareas')
     check_light_navigation(active,selected=True)
    assert tasks.bounding_box()['height']==32
    expect(tasks).to_have_css('font-size','12px')
@@ -206,7 +235,10 @@ try:
     check_workspace_scroll(page)
     expect(main.get_by_role('button',name='Tareas',exact=True)).to_be_visible()
     expect(profile).to_be_visible()
-    main.get_by_role('button',name='Calendario',exact=True).click()
+    calendar_button=main.get_by_role('button',name='Calendario',exact=True)
+    calendar_button.click()
+    check_route_icon(calendar_button,'calendario',selected=True)
+    check_route_icon(active,'secretario')
     expect(breadcrumb).to_have_count(0)
     if width==1440:
      projects.press('Enter')
@@ -296,6 +328,7 @@ try:
    current_projects=menu.get_by_role('button',name='Ver todos los proyectos',exact=True)
    expect(current_projects).to_have_attribute('aria-current','page')
    check_light_navigation(current_projects,selected=True)
+   check_route_icon(projects,'proyectos',selected=True)
    if width==1440:
     menu.get_by_role('button',name='Comprimir menú lateral').click()
     projects.press('Enter')
@@ -324,6 +357,7 @@ try:
    expect(chat.get_by_text('El Secretario aún no está conectado.',exact=False)).to_be_visible()
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    menu.get_by_role('button',name='Tareas',exact=True).click()
+   if width==1440:check_route_icon(tasks,'tareas',selected=True)
    board=page.locator('[data-workspace-screen=workspace]')
    expect(board.locator('[data-slot=kanban-board]')).to_be_visible()
    expect(board.get_by_text('Tarea ficticia',exact=True).first).to_be_visible()
@@ -371,6 +405,11 @@ try:
     page.mouse.up()
     page.wait_for_function("state.projects[0].tasks[0].col==='prog'",timeout=5000)
     expect(target.get_by_text('Tarea ficticia',exact=True)).to_be_visible()
+   if width==1440:
+    mail_button=main.get_by_role('button',name='Mail',exact=True)
+    mail_button.click()
+    expect(page).to_have_url(origin+'/es/mail')
+    check_route_icon(mail_button,'mail',selected=True)
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    menu.get_by_role('button',name='Secretario',exact=True).click()
    expect(chat.get_by_text('Mensaje ficticio de la sesión',exact=True).last).to_be_visible()
@@ -389,6 +428,8 @@ try:
    expect(dark_active).to_have_css('background-color','rgb(52, 54, 63)')
    expect(dark_active).to_have_css('color','rgb(243, 243, 246)')
    expect(dark_active).to_have_css('font-size','12px')
+   for name,slug in main_routes:
+    check_route_icon(main.get_by_role('button',name=name,exact=True),slug,selected=slug=='secretario',dark=True)
    if width==1440:
     page.evaluate("history.pushState({},'','/es/oficina?origen=prueba');window.dispatchEvent(new PopStateEvent('popstate'))")
     expect(page).to_have_url(origin+'/es/agenda?origen=prueba')
@@ -396,6 +437,7 @@ try:
     expect(trail).to_have_count(0)
     expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
     expect(page.locator('[data-office-view]')).to_have_count(0)
+    check_route_icon(office,'oficina',selected=True,dark=True)
     check_workspace_frame(page,width)
     page.evaluate("document.body.classList.remove('dark')")
     profile.click()
