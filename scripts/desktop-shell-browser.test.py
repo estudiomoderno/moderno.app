@@ -15,6 +15,7 @@ def check_manrope(locator,size,weight,line_height):
  assert style==['"Moderno Manrope", system-ui, sans-serif',size,weight,line_height,True],style
 
 def check_light_navigation(entry, selected=False):
+ if selected:expect(entry).to_have_css('box-shadow','none')
  expect(entry).to_have_css('background-color','rgb(240, 245, 252)' if selected else 'rgb(255, 255, 255)')
  expect(entry).to_have_css('color','rgb(0, 102, 255)' if selected else 'rgb(74, 74, 74)')
 
