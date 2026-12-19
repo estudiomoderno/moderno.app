@@ -2,19 +2,18 @@ import {useEffect,useMemo,useRef,useState,type MouseEvent,type KeyboardEvent,typ
 import {type ColumnDef,useTable} from '@tanstack/react-table';
 import {
  ArchiveIcon,ArchiveRestoreIcon,ArrowDownUpIcon,ArrowRightIcon,BellIcon,CalendarDaysIcon,
- ChevronDownIcon,CopyIcon,EllipsisIcon,FolderIcon,LayoutGridIcon,ListFilterIcon,
+ ChevronDownIcon,CopyIcon,EllipsisIcon,FolderIcon,LayoutGridIcon,SearchIcon,
  ListIcon,PaletteIcon,PencilIcon,PlusIcon,Trash2Icon,XIcon,
 } from 'lucide-react';
 import {Badge,type BadgeProps} from './vendor/reui/badge';
 import {Button,buttonVariants} from './vendor/reui/button';
-import {ButtonGroup} from './vendor/reui/button-group';
 import {Card,CardContent} from './vendor/reui/card';
 import {
  DropdownMenu,DropdownMenuCheckboxItem,DropdownMenuContent,DropdownMenuGroup,DropdownMenuItem,
  DropdownMenuLabel,DropdownMenuRadioGroup,DropdownMenuRadioItem,DropdownMenuSeparator,DropdownMenuTrigger,
 } from './vendor/reui/dropdown-menu';
 import {Empty,EmptyContent,EmptyDescription,EmptyHeader,EmptyMedia,EmptyTitle} from './vendor/reui/empty-nova';
-import {Input} from './vendor/reui/input';
+import {InputGroup,InputGroupAddon,InputGroupInput} from './vendor/reui/input-group';
 import {ToggleGroup,ToggleGroupItem} from './vendor/reui/toggle-group';
 import {Tooltip,TooltipContent,TooltipProvider,TooltipTrigger} from './vendor/reui/tooltip';
 import {DataGrid,dataGridFeatures,type DataGridFeatures} from './vendor/reui/data-grid/data-grid';
@@ -240,63 +239,49 @@ function ProjectToolbar({query,setQuery,statuses,selectedStatuses,onStatus,atten
  container:HTMLElement;onAction:OverviewProps['onAction'];
 }){
  const filterCount=selectedStatuses.length+Number(attention);
- return <header className="flex min-w-0 flex-col gap-3">
-  <div className="flex flex-wrap items-center justify-between gap-2">
-   <h1 className="text-lg font-semibold tracking-tight">{archived?'Proyectos archivados':'Proyectos'}</h1>
-   <Button type="button" onClick={()=>onAction('new')}><PlusIcon aria-hidden="true"/>Nuevo proyecto</Button>
-  </div>
-  <div className="flex min-w-0 flex-wrap items-center gap-2">
-   <div className="flex min-w-0 flex-[1_1_29rem] flex-wrap items-center gap-2">
-   <ButtonGroup className="min-w-[min(100%,17rem)] flex-1" role="search" aria-label="Buscar proyectos">
-    <DropdownMenu>
-     <DropdownMenuTrigger render={<Button variant="outline" aria-label={filterCount?'Filtros ('+filterCount+')':'Filtros'}/>}>
-      <ListFilterIcon aria-hidden="true"/>Filtros{filterCount>0&&<Badge size="xs" variant="secondary">{filterCount}</Badge>}
-      <ChevronDownIcon aria-hidden="true"/>
-     </DropdownMenuTrigger>
-     <DropdownMenuContent align="start" className="w-56" container={container}>
-      <DropdownMenuGroup>
-       <DropdownMenuLabel>Estado del proyecto</DropdownMenuLabel>
-       {statuses.map(status=><DropdownMenuCheckboxItem key={status} checked={selectedStatuses.includes(status)}
-        onCheckedChange={checked=>onStatus(status,checked)} closeOnClick={false}>{status}</DropdownMenuCheckboxItem>)}
-      </DropdownMenuGroup>
-      {statuses.length>0&&<DropdownMenuSeparator/>}
-      <DropdownMenuCheckboxItem checked={attention} onCheckedChange={onAttention} closeOnClick={false}>Con tareas vencidas</DropdownMenuCheckboxItem>
-      {filterCount>0&&<DropdownMenuItem onClick={clear}><XIcon aria-hidden="true"/>Quitar filtros</DropdownMenuItem>}
-     </DropdownMenuContent>
-    </DropdownMenu>
-    <Input className="min-w-0 flex-1" type="search" aria-label="Buscar por proyecto o cliente" placeholder="Buscar proyecto o cliente"
-     value={query} onChange={event=>setQuery(event.currentTarget.value)}/>
-    <Button type="button" variant="outline" size="icon" aria-label="Limpiar búsqueda" disabled={!query} onClick={()=>setQuery('')}>
-     <XIcon aria-hidden="true"/>
-    </Button>
-   </ButtonGroup>
-   <DropdownMenu>
-    <DropdownMenuTrigger render={<Button type="button" variant="outline" aria-label={'Ordenar proyectos: '+orderLabels[order]}/>}>
-     <ArrowDownUpIcon aria-hidden="true"/>Ordenar<ChevronDownIcon aria-hidden="true"/>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent align="start" className="w-52" container={container}>
-     <DropdownMenuRadioGroup value={order} onValueChange={value=>setOrder(value as Order)}>
-      {(Object.entries(orderLabels) as [Order,string][]).map(([id,label])=><DropdownMenuRadioItem key={id} value={id} closeOnClick>{label}</DropdownMenuRadioItem>)}
-     </DropdownMenuRadioGroup>
-    </DropdownMenuContent>
-   </DropdownMenu>
-   </div>
-   <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
-   <Button type="button" variant={archived?'secondary':'outline'} aria-pressed={archived}
-    onClick={()=>{clear();onAction('archive-view');}}>
-    <ArchiveIcon aria-hidden="true"/>{archived?'Proyectos activos':'Archivados'}
-   </Button>
-   <ToggleGroup value={[mode]} variant="outline" aria-label="Vista de proyectos"
-    onValueChange={value=>{if(modes.some(option=>option.id===value[0]))setMode(value[0] as Display);}}>
-    {modes.map(({id,label,Icon})=><Tooltip key={id}>
-     <TooltipTrigger render={<ToggleGroupItem value={id} aria-label={label}/>}>
-      <Icon aria-hidden="true"/>
-     </TooltipTrigger>
-     <TooltipContent container={container}>{label}</TooltipContent>
-    </Tooltip>)}
-   </ToggleGroup>
-   </div>
-  </div>
+ const sorted=order!=='reference'||filterCount>0;
+ return <header data-projects-toolbar="" aria-label={archived?'Proyectos archivados':'Proyectos'} className="grid min-w-0 items-center gap-2 border-b pb-3">
+  <InputGroup role="search" aria-label="Buscar proyectos">
+   <InputGroupAddon><SearchIcon aria-hidden="true"/></InputGroupAddon>
+   <InputGroupInput type="text" role="searchbox" inputMode="search" autoComplete="off"
+    aria-label="Buscar por proyecto o cliente" placeholder="Buscar proyecto"
+    value={query} onChange={event=>setQuery(event.currentTarget.value)}
+    onKeyDown={event=>{if(event.key==='Escape'&&!event.nativeEvent.isComposing&&query)setQuery('');}}/>
+  </InputGroup>
+  <DropdownMenu>
+   <DropdownMenuTrigger render={<Button type="button" variant="secondary" data-selected={sorted||undefined}
+    aria-label={'Ordenar proyectos: '+orderLabels[order]+(filterCount?' · Filtros ('+filterCount+')':'')}/>}>
+    <ArrowDownUpIcon aria-hidden="true"/>Ordenar{filterCount>0&&<Badge size="xs" variant="secondary">{filterCount}</Badge>}<ChevronDownIcon aria-hidden="true"/>
+   </DropdownMenuTrigger>
+   <DropdownMenuContent align="start" className="w-56" container={container}>
+    <DropdownMenuRadioGroup value={order} onValueChange={value=>setOrder(value as Order)}>
+     {(Object.entries(orderLabels) as [Order,string][]).map(([id,label])=><DropdownMenuRadioItem key={id} value={id} closeOnClick>{label}</DropdownMenuRadioItem>)}
+    </DropdownMenuRadioGroup>
+    <DropdownMenuSeparator/>
+    <DropdownMenuGroup>
+     <DropdownMenuLabel>Estado del proyecto</DropdownMenuLabel>
+     {statuses.map(status=><DropdownMenuCheckboxItem key={status} checked={selectedStatuses.includes(status)}
+      onCheckedChange={checked=>onStatus(status,checked)} closeOnClick={false}>{status}</DropdownMenuCheckboxItem>)}
+    </DropdownMenuGroup>
+    {statuses.length>0&&<DropdownMenuSeparator/>}
+    <DropdownMenuCheckboxItem checked={attention} onCheckedChange={onAttention} closeOnClick={false}>Con tareas vencidas</DropdownMenuCheckboxItem>
+    {filterCount>0&&<DropdownMenuItem onClick={clear}><XIcon aria-hidden="true"/>Quitar filtros</DropdownMenuItem>}
+   </DropdownMenuContent>
+  </DropdownMenu>
+  <Button type="button" variant="secondary" aria-pressed={archived}
+   onClick={()=>{clear();onAction('archive-view');}}>
+   <ArchiveIcon aria-hidden="true"/>{archived?'Proyectos activos':'Archivados'}
+  </Button>
+  <ToggleGroup value={[mode]} variant="outline" aria-label="Vista de proyectos"
+   onValueChange={value=>{if(modes.some(option=>option.id===value[0]))setMode(value[0] as Display);}}>
+   {modes.map(({id,label,Icon})=><Tooltip key={id}>
+    <TooltipTrigger render={<ToggleGroupItem value={id} aria-label={label}/>}>
+     <Icon aria-hidden="true"/>
+    </TooltipTrigger>
+    <TooltipContent container={container}>{label}</TooltipContent>
+   </Tooltip>)}
+  </ToggleGroup>
+  <Button type="button" onClick={()=>onAction('new')}><PlusIcon aria-hidden="true"/>Nuevo proyecto</Button>
  </header>;
 }
 
@@ -362,7 +347,7 @@ function Overview({rows,query:initialQuery,archived,view,container,onQuery,onVie
  function search(value:string){setQuery(value);onQuery(value);setPage(0);}
  function clearFilters(){setStatuses([]);setAttention(false);setPage(0);}
  return <TooltipProvider>
-  <div className="text-foreground flex min-w-0 flex-col gap-4 pb-20">
+  <div className="text-foreground flex min-w-0 flex-col gap-4 pb-20 @container">
    <ProjectToolbar query={query} setQuery={search} statuses={statusOptions} selectedStatuses={statuses}
     onStatus={(status,checked)=>{setStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status));setPage(0);}}
     attention={attention} onAttention={checked=>{setAttention(checked);setPage(0);}} clear={clearFilters}

@@ -36,6 +36,7 @@ def check_tab_alignment(bar):
   const bottom=separator?.getBoundingClientRect().top??bounds.bottom;
   const root=bar.querySelector('.pw-window-host').shadowRoot;
   const home=root.querySelector('[data-home]'), add=root.querySelector('.pw-add');
+  await Promise.allSettled(home.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished));
   const tabs=[...root.querySelectorAll('[role=tab][data-project]')];
   const rect=home.getBoundingClientRect(), center=rect.top+rect.height/2;
   const middle=element=>{
@@ -107,7 +108,7 @@ def check_project_tabs(page,bar):
  home.click()
  expect(home).to_have_attribute('aria-selected','true')
  page.mouse.move(0,page.viewport_size['height']-1)
- expect(home).to_have_css('background-color','rgb(204, 204, 204)')
+ expect(home).to_have_css('background-color','rgb(236, 236, 236)')
  expect(second).to_have_css('background-color','rgb(244, 244, 244)')
  expect(second).to_have_css('color','rgb(204, 204, 204)')
  expect(bar.locator('[role=tab][data-project]')).to_have_count(2)

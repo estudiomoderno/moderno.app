@@ -13,9 +13,9 @@
   const amount=variantCode?(item.variants||[]).find(variant=>variant.code===variantCode)?.price:item.price;
   return !needsReview(item)&&price(amount)?amount:null;
  };
- function search(items,{q='',family='',type='',unit='',review='',view='all',brand}={}){
+ function search(items,{q='',family='',type='',unit='',review='',view='all',brand,sharedChapters}={}){
   const tokens=norm(q).split(' ').filter(Boolean);
-  return (items||[]).filter(c=>active(c)&&(!family||c.cat===family)&&(!type||itemType(c)===type||(c.tipo===type&&['Servicio','Partida'].includes(type)))&&
+  return (items||[]).filter(c=>active(c)&&(!family||c.cat===family||sharedChapters?.[c.id]?.includes(family))&&(!type||itemType(c)===type||(c.tipo===type&&['Servicio','Partida'].includes(type)))&&
    (!unit||c.unit===unit)&&(!review||(review==='pending')===needsReview(c))&&
    (view!=='usual'||!c.extra)&&(view!=='extras'||c.extra)&&(!brand||c.brand===brand||c.brand==='both')&&
    tokens.every(t=>norm([c.code,c.name,c.desc,c.cat,c.subcat,...(c.synonyms||[]),...(c.sourceCodes||[])].join(' ')).includes(t)));

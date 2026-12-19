@@ -1,6 +1,7 @@
 // Prepares an isolated test migration. The SQL must be run only against moderno-pruebas.
 import { readFileSync, writeFileSync } from 'node:fs';
 import Catalog from '../app/catalog-core.js';
+import { extendServices } from './catalog-extension.mjs';
 
 const [backupPath, templatePath, outputPath] = process.argv.slice(2);
 if (!backupPath || !templatePath || !outputPath) throw Error('Indica la copia, el catálogo convertido y el fichero SQL de salida');
@@ -22,13 +23,36 @@ function reserve(value) {
 }
 for (const block of backup) reserve(block.contenido);
 const study = config.estudio_id;
-const next = Catalog.replacement(config.contenido, template, {
+const extension = Array.isArray(template.additions);
+const next = (extension ? extendServices : Catalog.replacement)(config.contenido, template, {
   studyId: study, verifiedStudyId: study, firstId: -3000000000001, reservedIds: [...ids],
 });
 const literal = value => "'" + String(value).replaceAll("'", "''") + "'";
 const json = value => literal(JSON.stringify(value)) + '::jsonb';
 const delimiter = '$catalog_import$';
 if (JSON.stringify([config, next]).includes(delimiter)) throw Error('Elige otro delimitador SQL');
+// An extension may be prepared from a catalog-only backup. Append to the locked
+// database value so no other fields can be replaced by a partial backup.
+const append = extension ? next.catalog.slice(config.contenido.catalog.length) : [];
+const target = extension
+  ? `current_config || jsonb_build_object('catalog', (current_config->'catalog') || ${json(append)}, 'catalogSeed', ${json(next.catalogSeed)})`
+  : json(next);
+const source = extension
+  ? `jsonb_build_object('catalog',current_config->'catalog','catalogSeed',current_config->'catalogSeed',
+      'catalogArchive',current_config->'catalogArchive') is distinct from ${json({
+        catalog: config.contenido.catalog, catalogSeed: config.contenido.catalogSeed,
+        catalogArchive: config.contenido.catalogArchive ?? null,
+      })}`
+  : `current_config is distinct from ${json(config.contenido)}`;
+const checkLinks = extension ? `
+  if exists (
+    select 1 from public.datos_estudio d cross join lateral (
+      select jsonb_path_query(d.contenido, '$.**.catId') as id
+      union all select jsonb_path_query(d.contenido, '$.**.catalogSource.id')
+    ) ref
+    where d.estudio_id=${literal(study)} and ref.id #>> '{}' in
+      (select value #>> '{}' from jsonb_array_elements(${json(append.map(item => item.id))}))
+  ) then raise exception 'Un documento ya referencia un identificador nuevo'; end if;` : '';
 const output = `begin;
 set local lock_timeout='5s';
 set local statement_timeout='60s';
@@ -48,17 +72,19 @@ do ${delimiter}
 declare
   current_config jsonb;
   current_revision timestamptz;
-  target jsonb := ${json(next)};
+  target jsonb;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(${literal(study)},331));
   select contenido, updated_at into strict current_config, current_revision
-    from public.datos_estudio where estudio_id=${literal(study)} and bloque='config';
+    from public.datos_estudio where estudio_id=${literal(study)} and bloque='config' for update;
+  target := ${target};
   if current_config->'catalogSeed' = target->'catalogSeed' then
     return;
   end if;
   if current_revision is distinct from ${literal(config.updated_at)}::timestamptz
-    or current_config is distinct from ${json(config.contenido)} then
+    or ${source} then
     raise exception 'La revisión de origen cambió. Vuelve a respaldar y comprobar dependencias' using errcode='PT409';
-  end if;
+  end if;${checkLinks}
   perform public.app_guardar_lote(${literal(study)}, jsonb_build_array(
     jsonb_build_object('bloque','config','contenido',target,'base',current_revision)
   ));

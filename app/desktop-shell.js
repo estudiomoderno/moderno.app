@@ -154,7 +154,7 @@ var ModernoDesktopShell=(()=>{
   mounted?.unmount();mounted=null;
   if(content&&position?.parentNode)position.replaceWith(content);
   host?.remove();popups?.remove();host=popups=content=position=null;
-  document.body.classList.remove('reui-shell-live','desktop-shell','office-finance-workspace');
+  document.body.classList.remove('reui-shell-live','desktop-shell','office-finance-workspace','projects-index-workspace');
   notify();
  }
  function refresh(){
@@ -162,6 +162,7 @@ var ModernoDesktopShell=(()=>{
   const app=$('.app');
   if(!app)return;
   document.body.classList.toggle('office-finance-workspace',finance.has(state.view));
+  document.body.classList.toggle('projects-index-workspace',state.view==='proyectos');
   if(!host){
    if(!window.ModernoReuiShell)return;
    content=app.querySelector('.main');

@@ -482,7 +482,7 @@ try:
     group=sidebar.get_by_role('button',name='Proyectos',exact=True)
     if group.get_attribute('aria-expanded')=='false':group.click()
     sidebar.get_by_role('button',name='Ver todos los proyectos',exact=True).click()
-    expect(page.locator('#projects-overview').get_by_role('heading',name='Proyectos',exact=True)).to_be_visible()
+    expect(page.locator('#projects-overview [data-projects-toolbar]')).to_be_visible()
     expect(windows.get_by_role('tab')).to_have_count(open_tabs)
    assert not errors,errors;assert not writes,writes
    print(width,'PASS: tabs, full-width canvas, plan picker, layers, zoom, gallery, shopping and notes',flush=True)
