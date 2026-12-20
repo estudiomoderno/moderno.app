@@ -6636,7 +6636,12 @@ function financeGridComponentData(book){
   const emptyMessage=source.length ? undefined : sales
     ? "Todavía no has emitido ninguna factura."
     : "Registra un gasto y adjunta su factura o justificante para verlo aquí.";
-  return {book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction,emptyMessage};
+  const data={book,rows,currency:state.account?.currency||"EUR",locale:APP_LOCALE(),onAction,emptyMessage};
+  if(book==="expenses" && ModernoExpenseSheet.allowed()){
+    data.statuses=["cobr","pend"].map(key=>({key,label:labels[key][0],tone:labels[key][1]}));
+    data.onStatus=(id,next)=>ModernoExpenseSheet.changeStatus(actionsById.get(id)?.entry,next);
+  }
+  return data;
 }
 function financeInvoiceGrid(book){
   return `<div class="finance-reui-grid-host" data-finance-grid-book="${book}"></div>`;
@@ -11736,7 +11741,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.123";
+const MODERNO_VER="v2.0.124";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14228,7 +14233,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2114">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2125">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2127">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
@@ -14241,9 +14246,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/project-workspace.css?v=2122">
 <script src="/project-workspace.js?v=2107"></script>
 <link rel="stylesheet" href="/brand/moderno-palette.css?v=2112">
-<link rel="stylesheet" href="/brand/neutral-theme.css?v=2111">
+<link rel="stylesheet" href="/brand/neutral-theme.css?v=2127">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<script src="/profile-component.js?v=2126"></script>
+<script src="/profile-component.js?v=2127"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
@@ -14257,7 +14262,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2117">
-<script src="/expense-sheet.js?v=2101"></script>
+<script src="/expense-sheet.js?v=2127"></script>
 <script src="/page-breadcrumbs.js?v=2125"></script>
 <link rel="stylesheet" href="/brand/finance-ui.css?v=2125">
 <script src="/finance-grid.js?v=2125"></script>
@@ -14285,7 +14290,7 @@ shoppingRoomAddEnhance();
 <script src="/project-shopping.js?v=2101"></script>
 <script src="/project-notes.js?v=2114"></script>
 <script src="/project-drive.js?v=2114"></script>
-<script src="/project-finance.js?v=2083"></script>
+<script src="/project-finance.js?v=2127"></script>
 <script src="/project-finance-chat.js?v=2114"></script>
 <script src="/rayon-plans.js?v=2107"></script>
 <script src="/project-studio.js?v=2115"></script>

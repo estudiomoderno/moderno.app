@@ -134,6 +134,7 @@ try:
             sheet = page.get_by_role('dialog', name='Nuevo gasto', exact=True)
             launch.click()
             expect(sheet).to_be_visible()
+            expect(sheet.get_by_text('Marca', exact=True)).to_have_count(0)
             expect(sheet.get_by_role('button', name='Cerrar panel', exact=True)).to_be_visible()
             expect(page.locator('[data-expense-sheet]')).to_have_class('document-action-sheet-host dark' if dark else 'document-action-sheet-host')
             expect(page.locator('#overlay.open')).to_have_count(0)
@@ -202,6 +203,7 @@ try:
             row = page.evaluate('qaExpenses.rows.facturas.contenido.entries[0]')
             assert row['id'] == identifier and row['amount'] == 121 and row['base'] == 100 and row['iva'] == 21 and row['irpf'] == 15, row
             assert row['pid'] == 9001 and row['date'] == '05/12/2026' and row['rec'] == 'mensual' and row['status'] == 'cobr', row
+            assert row['brand'] == 'cm'
             assert row['sup'] == ('Proveedor ficticio creado' if width == 1440 else 'Proveedor ficticio'), row
             assert row['file']['name'] == 'Justificante-ficticio.pdf' and row['file']['size'] == len(invoice_pdf())
             expect(page.get_by_text('Gasto ficticio de verificación', exact=True)).to_be_visible()
@@ -233,12 +235,30 @@ try:
             assert page.evaluate('qaExpenses.saveCalls') == edit_calls + 1
             assert page.evaluate('qaExpenses.uploadPaths.length') == 2
             assert page.evaluate('qaExpenses.rows.facturas.contenido.entries') == [{**row, 'concept': 'Gasto ficticio revisado'}]
+            def status_button(label):
+                return page.get_by_role('button', name='Estado de Gasto ficticio revisado: ' + label, exact=True)
+
+            for before, after, key, pending in [('Pagada', 'Pendiente', 'pend', 106), ('Pendiente', 'Pagada', 'cobr', 0)]:
+                status_button(before).click()
+                page.get_by_role('menuitem', name=after, exact=True).click()
+                expect(status_button(after)).to_have_attribute('data-finance-status-tone', 'danger' if pending else 'success')
+                page.wait_for_function('key => qaExpenses.rows.facturas.contenido.entries[0].status === key', arg=key)
+                for title, count in [('Por pagar', int(bool(pending))), ('Pagadas', int(not pending))]:
+                    expect(page.locator(f'[data-finance-overview] section[aria-label="{title}"]').get_by_text(str(count), exact=True)).to_have_count(1)
+                assert page.evaluate('ModernoProjectFinance.balance(state.entries[0]).pending') == pending
+                assert page.evaluate('ModernoProjectFinance.balance(state.entries[0]).settled') == 106 - pending
+                assert page.evaluate('JSON.parse(localStorage.getItem(LS_KEY)).state.entries') == page.evaluate('qaExpenses.rows.facturas.contenido.entries')
+            saved = page.evaluate('qaExpenses.rows.facturas.contenido.entries[0]')
+            assert len(saved['pagos']) == 1 and saved['pagos'][0]['amount'] == 106
+            assert {k:v for k,v in saved.items() if k != 'pagos'} == {**row, 'concept': 'Gasto ficticio revisado'}
             page.reload(wait_until='load')
-            assert page.evaluate('JSON.parse(localStorage.getItem(LS_KEY)).state.entries') == [{**row, 'concept': 'Gasto ficticio revisado'}]
+            assert page.evaluate('JSON.parse(localStorage.getItem(LS_KEY)).state.entries') == [saved]
             page.evaluate("state.myRole='admin';_accessRole='admin';_accessLoading=false;applySessionUI();showLogin(false);go('contabilidad')")
             page.evaluate("dark => document.body.classList.toggle('dark', dark)", dark)
             expect(page.get_by_text('Gasto ficticio revisado', exact=True)).to_be_visible()
 
+            expect(status_button('Pagada')).to_be_visible()
+            assert page.evaluate('ModernoProjectFinance.balance(state.entries[0]).pending') == 0
             page.evaluate("""url => {
               state.entries[0].file={name:'Foto ficticia.webp',type:'image/webp',data:url};
               window.open=(url, target)=>{window.expenseFullScreen={url,target};};
@@ -266,6 +286,8 @@ try:
             page.evaluate("state.myRole='gestoria';_accessRole='gestoria';render()")
             expect(launch).to_have_count(0)
             assert page.evaluate('ModernoExpenseSheet.open()===false')
+            page.evaluate("ModernoExpenseSheet.changeStatus(state.entries[0], 'pend')")
+            assert page.evaluate("state.entries[0].status === 'cobr'")
             assert not errors, errors
             print(f'{width} × {height}, {"oscuro" if dark else "claro"}: alta, edición del mismo asiento, justificante, imagen, reintento, recarga y permisos', flush=True)
             page.close()

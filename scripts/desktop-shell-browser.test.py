@@ -14,11 +14,11 @@ def check_manrope(locator,size,weight,line_height):
  }""")
  assert style==['"Moderno Manrope", system-ui, sans-serif',size,weight,line_height,True],style
 
-def check_light_navigation(entry, selected=False):
+def check_light_navigation(entry, selected=False, submenu=False):
  expect(entry).to_have_css('box-shadow','none')
  expect(entry).to_have_css('border-width','0px')
  expect(entry).to_have_css('background-color','rgb(240, 245, 252)' if selected else 'rgb(255, 255, 255)')
- expect(entry).to_have_css('color','rgb(0, 102, 255)' if selected else 'rgb(74, 74, 74)')
+ expect(entry).to_have_css('color','rgb(0, 102, 255)' if selected and not submenu else 'rgb(74, 74, 74)')
 
 def check_route_icon(entry, slug, selected=False, dark=False):
  variant='activo' if selected else 'inactivo'
@@ -329,14 +329,14 @@ try:
    if width<768:page.get_by_role('button',name='Abrir menú').click()
    current_projects=menu.get_by_role('button',name='Ver todos los proyectos',exact=True)
    expect(current_projects).to_have_attribute('aria-current','page')
-   check_light_navigation(current_projects,selected=True)
+   check_light_navigation(current_projects,selected=True,submenu=True)
    check_route_icon(projects,'proyectos',selected=True)
    if width==1440:
     menu.get_by_role('button',name='Comprimir menú lateral').click()
     projects.press('Enter')
     current_project_item=page.get_by_role('menuitem',name='Ver todos los proyectos',exact=True)
     expect(current_project_item).to_have_attribute('aria-current','page')
-    check_light_navigation(current_project_item,selected=True)
+    check_light_navigation(current_project_item,selected=True,submenu=True)
     page.keyboard.press('Escape')
     menu.get_by_role('button',name='Desplegar menú lateral').click()
    page.get_by_role('button',name='Secretario').click()
@@ -442,14 +442,16 @@ try:
     check_route_icon(office,'oficina',selected=True,dark=True)
     check_workspace_frame(page,width)
     page.evaluate("document.body.classList.remove('dark')")
+    check_light_navigation(office,selected=True)
+    check_light_navigation(menu.get_by_role('button',name='Agenda',exact=True),selected=True,submenu=True)
     profile.click()
     profile_item=page.get_by_role('menuitem',name='Perfil',exact=True)
     profile_item.click()
     page.wait_for_function("SettingsUI.currentSection()==='cuenta'")
     profile.click()
     expect(profile_item).to_have_attribute('aria-current','page')
-    check_light_navigation(profile_item,selected=True)
-    expect(profile_item.locator('svg')).to_have_css('color','rgb(0, 102, 255)')
+    check_light_navigation(profile_item,selected=True,submenu=True)
+    expect(profile_item.locator('svg')).to_have_css('color','rgb(74, 74, 74)')
     page.keyboard.press('Escape')
    page.evaluate('ModernoDesktopShell.setEnabled(false)')
    expect(header).to_have_count(0)

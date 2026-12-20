@@ -85,6 +85,41 @@ var ModernoExpenseSheet = (() => {
     panel.attachment = { source: file, value };
     return value;
   }
+  const hasManualPayments = row => ModernoProjectFinance.history(row).some(p => p && !p.annulledAt && p.source !== 'expense-status');
+  const withStatus = (entry, status) => ModernoProjectFinance.expenseStatusChange(entry, status,
+    { id: state.sessionUser?.id, name: meName() }, new Date().toISOString(), esToIso(hoyEs()));
+  function changeStatus(entry, status) {
+    if (entry?.kind !== 'out' || !['cobr', 'pend'].includes(status)) return;
+    const owner = fileViewIdentity(), baseline = canon(entry);
+    const current = () => allowed() && owner === fileViewIdentity() && state.view === 'contabilidad' &&
+      byBrand(state.entries).includes(entry) && (!entry.brand || entry.brand === 'both' || wsVisible(entry.brand)) &&
+      canon(entry) === baseline;
+    if (!current()) return;
+    async function apply() {
+      if (!current() || _syncReview) return toast('El gasto ha cambiado o está pendiente de revisión. Revisa su estado.');
+      let updated;
+      try {
+        updated = withStatus(entry, status);
+        if (updated === entry) return;
+        state.entries[state.entries.indexOf(entry)] = updated;
+        await persistEditorCopy();
+      } catch {
+        if (owner !== fileViewIdentity()) return;
+        const index = state.entries.indexOf(updated);
+        if (index >= 0) state.entries[index] = entry;
+        toast('No se pudo cambiar el estado del gasto. Vuelve a intentarlo.');
+        return;
+      }
+      if (owner !== fileViewIdentity()) return;
+      cloudDirty();
+      if (state.view === 'contabilidad') render();
+    }
+    if (status === 'pend' && hasManualPayments(entry)) {
+      return askConfirm('Marcar este gasto como pendiente anulará sus pagos registrados. Se conservarán el historial y los justificantes.',
+        'Anular pagos y marcar pendiente', apply);
+    }
+    return apply();
+  }
   async function save(panel, fields, file) {
     if (!valid(panel) || panel.writing) throw Error('La sesión ha cambiado o el guardado ya está en curso.');
     const requireValid = () => { if (!valid(panel)) throw Error('La sesión ha cambiado.'); };
@@ -105,22 +140,29 @@ var ModernoExpenseSheet = (() => {
         if (!Number.isFinite(amount) || !Number.isFinite(vat) || vat < 0 || irpf !== null && (!Number.isFinite(irpf) || irpf < 0)) throw Error('Revisa el importe y los porcentajes.');
         if (!date) throw Error('Revisa la fecha del gasto.');
         const keepBrand = previous && fields.brand === initial.brand;
-        if (!keepBrand && !wsVisible(fields.brand)) throw Error('Selecciona una marca a la que tengas acceso.');
+        if (previous && !keepBrand && !wsVisible(fields.brand)) throw Error('Selecciona una marca a la que tengas acceso.');
         const keepProject = previous && fields.project === initial.project;
         const project = fields.project === 'none' ? null : projects().find(p => String(p.id) === fields.project);
         if (!keepProject && fields.project !== 'none' && !project) throw Error('Elige un proyecto disponible.');
+        const brand = previous ? (keepBrand ? previous.brand : fields.brand) :
+          [state.brandFilter, project?.brand].find(wsVisible) ?? visibleWsOrder()[0];
+        if (!previous && !brand) throw Error('No hay un espacio disponible para registrar el gasto.');
         if (!['pend', 'cobr'].includes(fields.status) || !['none', 'mensual', 'anual'].includes(fields.recurrence)) throw Error('Revisa el estado y la recurrencia.');
         const totals = breakdown(fields);
         const keepTotals = previous && fields.amount === initial.amount && fields.vat === initial.vat;
         const changes = { concept: fields.concept.trim() || 'Entrada', sup: fields.supplier.trim() || null,
-          pid: keepProject ? previous.pid : project?.id ?? null, brand: keepBrand ? previous.brand : fields.brand, amount,
+          pid: keepProject ? previous.pid : project?.id ?? null, brand, amount,
           base: keepTotals ? previous.base : totals?.base ?? null, iva: keepTotals ? previous.iva : totals?.vatAmount ?? null,
           date: isoToEs(date), vat: keepTotals ? previous.vat : vat, irpf, rec: fields.recurrence === 'none' ? null : fields.recurrence,
           status: fields.status };
         if (previous && ModernoProjectFinance.history(previous).length) {
-          const recorded = ModernoProjectFinance.balance(previous).recorded;
-          if (ModernoProjectFinance.balance({ ...previous, ...changes }).total < recorded) throw Error('El importe no puede ser menor que los movimientos ya registrados.');
-          changes.status = previous.status;
+          const revised = { ...previous, ...changes, status: previous.status };
+          if (fields.status !== previous.status) {
+            if (fields.status === 'pend' && hasManualPayments(previous)) throw Error('Usa el botón de estado del listado para confirmar la anulación de los pagos registrados.');
+            changes.pagos = withStatus(revised, fields.status).pagos;
+          }
+          const balance = ModernoProjectFinance.balance({ ...previous, ...changes });
+          if (balance.total < balance.recorded) throw Error('El importe no puede ser menor que los movimientos ya registrados.');
         }
         const attachment = file ? await upload(panel, file) : previous ? previous.file : null;
         requireValid();
@@ -176,7 +218,7 @@ var ModernoExpenseSheet = (() => {
   }
   function present(panel) {
     const projectOptions = [{ value: 'none', label: 'Sin proyecto' }, ...projects().map(p => ({ value: String(p.id), label: `${p.num} · ${p.name}${p.status === 'Archivado' ? ' · archivado' : ''}` }))];
-    const brands = visibleWsOrder().map(brand => ({ value: brand, label: BRAND[brand].name }));
+    const brands = panel.editing ? visibleWsOrder().map(brand => ({ value: brand, label: BRAND[brand].name })) : [];
     if (panel.editing && !projectOptions.some(option => option.value === panel.props.initial.project)) projectOptions.push({ value: panel.props.initial.project, label: 'Proyecto anterior' });
     if (panel.editing && !brands.some(option => option.value === panel.props.initial.brand)) brands.push({ value: panel.props.initial.brand, label: 'Marca anterior' });
     panel.component.update({ ...panel.props, visible: !panel.selectSupplier, suppliers: supplierNames(), projects: projectOptions, brands });
@@ -212,7 +254,7 @@ var ModernoExpenseSheet = (() => {
     const origin = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
     const panel = { host, origin, id: entry?.id ?? entryId(), editing: !!entry, baseline: entry && canon(entry),
       owner: fileViewIdentity(), study: ESTUDIO_ID, view: state.view };
-    const brand = entry ? entry.brand || 'previous' : wsVisible(state.brandFilter) ? state.brandFilter : visibleWsOrder()[0];
+    const brand = entry ? entry.brand || 'previous' : '';
     const existingAttachment = entry?.file ? {
       name: typeof entry.file === 'string' ? entry.file : entry.file.name || 'Justificante adjunto', size: entry.file.size,
     } : null;
@@ -273,5 +315,5 @@ var ModernoExpenseSheet = (() => {
     if (active && !valid(active)) close(active, false);
     if (preview && !preview.valid()) closePreview(preview, false);
   }
-  return { allowed, open, resume, validate, previewImage };
+  return { allowed, open, resume, validate, previewImage, changeStatus };
 })();
