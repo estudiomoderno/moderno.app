@@ -9,6 +9,7 @@ import {Card,CardContent} from "./vendor/reui/card"
 import {Checkbox} from "./vendor/reui/checkbox"
 import {Input} from "./vendor/reui/input"
 import {InputGroup,InputGroupAddon,InputGroupInput} from "./vendor/reui/input-group"
+import {Separator} from "./vendor/reui/separator"
 import {Textarea} from "./vendor/reui/textarea"
 import {Frame,FrameDescription,FrameFooter,FrameHeader,FramePanel,FrameTitle} from "./vendor/reui/frame"
 import { RelaySheet } from "./licensed/relay-sheet"
@@ -256,6 +257,7 @@ export function ServiceCatalog({rows,sharedChapters,canEdit,currency,cleanNotes,
           </div>
           {canEdit&&<Button onClick={()=>setEditor({item:null})}><PlusIcon aria-hidden="true" />Nueva partida</Button>}
         </FrameHeader>
+        <Separator className="-my-1" />
         <div className="catalog-grid-toolbar flex min-w-0 flex-wrap items-center gap-2 px-2">
           <InputGroup className="min-w-0 flex-1">
             <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>

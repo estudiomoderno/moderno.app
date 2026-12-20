@@ -109,6 +109,22 @@ try:
                 expect(surface).to_have_css("border-radius", "0px")
                 expect(surface).to_have_css("box-shadow", "none")
                 expect(surface).to_have_css("background-color", "rgb(255, 255, 255)")
+            def check_toolbar():
+                divider = catalog.locator('.service-catalog-frame > [data-slot="separator"]')
+                expect(divider).to_be_visible()
+                assert divider.evaluate("""line=>{
+                    const box = line.getBoundingClientRect();
+                    const heading = line.previousElementSibling, toolbar = line.nextElementSibling;
+                    return heading.dataset.slot === 'frame-panel-header' && toolbar.matches('.catalog-grid-toolbar')
+                        && box.top >= heading.getBoundingClientRect().bottom && box.bottom <= toolbar.getBoundingClientRect().top
+                        && box.height === 1 && box.width === toolbar.getBoundingClientRect().width
+                        && getComputedStyle(line).backgroundColor !== 'rgba(0, 0, 0, 0)';
+                }""")
+                for name in ['Filtros', 'Restablecer']:
+                    button = catalog.locator('.catalog-grid-toolbar').get_by_role('button', name=name, exact=False)
+                    expect(button).to_have_css("border-width", "0px")
+                    expect(button).to_have_css("box-shadow", "none")
+            check_toolbar()
             if mobile:
                 expect(catalog.get_by_role("table")).to_have_count(0)
                 chapter = catalog.get_by_role("button", name=first["cat"], exact=False)
@@ -153,6 +169,7 @@ try:
                     page.keyboard.press("Escape")
                     count = sum(row.get(key) == ("revisar" if index == 3 else option) for row in rows)
                     expect(catalog.locator('[data-slot="frame-panel-description"]')).to_contain_text(f" · {count} de {len(rows)} partidas")
+                    check_toolbar()
                     catalog.get_by_role("button", name="Restablecer", exact=True).click()
                 search.fill(first["code"])
 
@@ -350,6 +367,7 @@ try:
 
             page.evaluate("document.body.classList.add('dark')")
             expect(catalog).to_have_class(re.compile(r"\bdark\b"))
+            check_toolbar()
             assert page.evaluate("JSON.stringify(state.quotes)===oldQuote")
             assert not writes and not errors, (writes, errors)
             print(f"{width} px: catálogo, capítulos, detalle y modo oscuro correctos", flush=True)

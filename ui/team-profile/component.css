@@ -113,6 +113,7 @@
 :host(.shopping-list-index-host) .shopping-room-gap {display:grid;place-items:center;border:1px dashed var(--border);border-radius:var(--radius);background:var(--muted);color:var(--muted-foreground);font-size:.875rem}
 .finance-grid-pattern{width:100%}
 .service-catalog-frame {width:100%;min-width:0;font-family:var(--moderno-font-sans)}
+.catalog-grid-toolbar .cn-button {border:0;box-shadow:none}
 .catalog-grid-panel {min-height:0;min-width:0;border:0;border-radius:0;box-shadow:none}
 .catalog-grid-row:has([data-catalog-chapter]) {background:var(--muted)}
 .catalog-scroll-container tr:has(>td:only-child:empty) {display:none}
@@ -406,6 +407,7 @@
 .agenda-table-viewport [data-slot=scroll-area-content]{padding-block-end:var(--agenda-bottom-clearance,env(safe-area-inset-bottom))}
 .agenda-transfer {border:0;box-shadow:none}
 .agenda-transfer:focus-visible {outline:2px solid var(--moderno-action);outline-offset:2px}
+:host(:not(.dark)) [data-agenda-contact-frame] {background-color:var(--moderno-surface)}
 [data-agenda-contact-frame]{
   border-width:var(--agenda-edge-width,1px);
   border-radius:var(--agenda-edge-radius,var(--frame-radius));
