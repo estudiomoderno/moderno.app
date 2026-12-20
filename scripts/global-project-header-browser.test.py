@@ -189,10 +189,10 @@ try:
     expect(page.locator('[data-slot=sidebar-gap]')).to_have_css('width','260px')
    check_project_tabs(page,bar)
 
-   office={'biblioteca':['Oficina','Productos'],'catalogo':['Oficina','Servicios']}
+   office={'biblioteca':['Oficina','Productos']}
    routes=['home','proyectos','workspace','agenda','calendario','mail','plantillas','tutoriales','soporte','utilidades',
            'automatizaciones','integraciones','plugins','ajustes','admin','informes','facturas','contabilidad',
-           'presupuestos','prevision',*office]
+           'presupuestos','prevision','catalogo',*office]
    for view in routes:
     if not page.evaluate('view=>canView(view)',view):continue
     page.evaluate('view=>go(view)',view)

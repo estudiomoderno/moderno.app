@@ -96,8 +96,13 @@ try:
             if office.get_attribute('aria-expanded') == 'false':
                 office.click()
             office_routes = nav.locator('[data-desktop-view=informes], [data-desktop-view=documentos], [data-desktop-view=biblioteca]')
-            expect(office_routes).to_have_text(['Finanzas', 'Documentos', 'Productos'])
-            nav.get_by_role('button', name='Documentos', exact=True).click()
+            expect(office_routes).to_have_text(['Finanzas', 'Productos'])
+            expect(nav.get_by_role('button', name='Documentos', exact=True)).to_have_count(0)
+            drawer = page.get_by_role('dialog', name='Navegación', exact=True)
+            if drawer.is_visible():
+                page.keyboard.press('Escape')
+                expect(drawer).to_be_hidden()
+            page.evaluate("go('documentos')")
             expect(page).to_have_url(origin + '/es/documentos')
             host = page.locator('#office-documents')
             def wait_for_stored_document(name, content=''):

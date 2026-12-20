@@ -5,6 +5,7 @@ var ModernoDesktopShell=(()=>{
  const $=selector=>document.querySelector(selector);
  const desktop=window.matchMedia('(min-width:1100px)');
  const finance=new Set(['informes','facturas','presupuestos','contabilidad','prevision']);
+ const plainOffice=new Set(['agenda','catalogo']);
  const workspaceRoutes=[['workspace','Tareas'],['calendario','Calendario']];
  const resources=[
   ['plantillas','Plantillas'],['tutoriales','Tutoriales'],['documentacion','Documentación'],['soporte','Soporte'],
@@ -17,7 +18,8 @@ var ModernoDesktopShell=(()=>{
  const allowed=view=>!!original(view)&&(view==='documentacion'||canView(view));
  const projectView=()=>['proyecto','estancia'].includes(state.view);
 
- const officeLinks=()=>ModernoRouter.officeLinks(allowed);
+ // Documentos retains its direct route and project links, outside the main menu.
+ const officeLinks=()=>ModernoRouter.officeLinks(view=>view==='documentos'?canView(view):allowed(view));
  function financeRoute(){return officeLinks().find(item=>finance.has(item.view))?.view;}
  const settingsActive=()=>['ajustes','admin'].includes(state.view);
  function settingsButtons(){
@@ -35,7 +37,7 @@ var ModernoDesktopShell=(()=>{
  }
  function officeTrail(){
   const view=state.view, root={label:'Oficina'};
-  if(view==='agenda'||finance.has(view))return [];
+  if(plainOffice.has(view)||finance.has(view))return [];
   const item=officeLinks().find(item=>item.view===view);
   return item?[root,item]:[];
  }
@@ -134,7 +136,7 @@ var ModernoDesktopShell=(()=>{
  }
  function snapshot(){
   const recent=canView('proyecto')?records():[];
-  const officeRoutes = [...officeLinks().map(item=>({...item,current:finance.has(item.view)?finance.has(state.view):item.view===state.view})),
+  const officeRoutes = [...officeLinks().filter(item=>item.view!=='documentos').map(item=>({...item,current:finance.has(item.view)?finance.has(state.view):item.view===state.view})),
    ...sections([['mail','Mail']])];
   return {
    title:title(),home:{view:'home',label:'Secretario',current:state.view==='home'},
@@ -154,13 +156,14 @@ var ModernoDesktopShell=(()=>{
   mounted?.unmount();mounted=null;
   if(content&&position?.parentNode)position.replaceWith(content);
   host?.remove();popups?.remove();host=popups=content=position=null;
-  document.body.classList.remove('reui-shell-live','desktop-shell','office-finance-workspace','projects-workspace');
+  document.body.classList.remove('reui-shell-live','desktop-shell','office-finance-workspace','office-plain-workspace','projects-workspace');
   notify();
  }
  function refresh(){
   if(!internal()){if(host)unmount();return;}
   const app=$('.app');
   if(!app)return;
+  document.body.classList.toggle('office-plain-workspace',plainOffice.has(state.view));
   document.body.classList.toggle('office-finance-workspace',finance.has(state.view));
   document.body.classList.toggle('projects-workspace',state.view==='proyectos'||projectView());
   if(!host){

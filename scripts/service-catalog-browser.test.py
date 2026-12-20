@@ -102,6 +102,13 @@ try:
             catalog = page.locator("[data-service-catalog]")
             expect(catalog.get_by_text("Catálogo de Servicios", exact=True)).to_be_visible(timeout=45000)
             expect(catalog.get_by_text(f"{len({row['cat'] for row in rows})} capítulos · {len(rows)} de {len(rows)} partidas")).to_be_visible()
+            expect(page.get_by_role("navigation", name="Ruta de Oficina")).to_have_count(0)
+            for surface in [page.locator("[data-reui-workspace-frame]"), page.locator("[data-reui-workspace]"),
+                            catalog.locator(".service-catalog-frame"), catalog.locator(".catalog-grid-panel")]:
+                expect(surface).to_have_css("border-width", "0px")
+                expect(surface).to_have_css("border-radius", "0px")
+                expect(surface).to_have_css("box-shadow", "none")
+                expect(surface).to_have_css("background-color", "rgb(255, 255, 255)")
             if mobile:
                 expect(catalog.get_by_role("table")).to_have_count(0)
                 chapter = catalog.get_by_role("button", name=first["cat"], exact=False)

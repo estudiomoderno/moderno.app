@@ -249,7 +249,7 @@ export function ServiceCatalog({rows,sharedChapters,canEdit,currency,cleanNotes,
       i18n={{labels:{selectRow:"Seleccionar partida",expandRow:"Expandir fila",collapseRow:"Contraer fila"}}}
       tableLayout={{dense:true,headerSticky:true,rowBorder:true,cellBorder:true}}
       tableClassNames={{bodyRow:"catalog-grid-row",edgeCell:"first:ps-3 last:pe-3"}}>
-      <Frame className="service-catalog-frame gap-3">
+      <Frame variant="ghost" className="service-catalog-frame gap-3 rounded-none bg-card">
         <FrameHeader className="flex-col items-start gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div><FrameTitle>Catálogo de Servicios</FrameTitle>
             <FrameDescription>{chapters.length} capítulos · {filtered.length} de {rows.length} partidas</FrameDescription>
@@ -269,7 +269,7 @@ export function ServiceCatalog({rows,sharedChapters,canEdit,currency,cleanNotes,
             }} className="catalog-filters-panel w-[28rem] [--filter-field-width:8rem] [--filter-operator-width:10rem] [&_[data-slot=filters-advanced-footer]]:hidden" />
           <Button variant="ghost" onClick={reset} disabled={!search&&query===seed}>Restablecer</Button>
         </div>
-        <FramePanel className="catalog-grid-panel bg-card p-0! shadow-none!">
+        <FramePanel className="catalog-grid-panel bg-card p-0! before:hidden">
           {mobile? <ul className="catalog-mobile-list grid gap-2 p-2" role="list">
             {chapters.map(chapter=><li key={chapter.id}>
               <Card size="sm" className="gap-0 p-0">
