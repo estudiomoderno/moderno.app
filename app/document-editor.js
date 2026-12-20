@@ -246,9 +246,11 @@ window.ModernoDocumentEditor = (() => {
       recipient: asParty(client, client?.fiscal || client?.name || source.client || 'Sin destinatario'),
       dates: [{ label: invoice ? 'Emisión' : 'Fecha de emisión', value: dateText(doc.date) }, { label: invoice ? 'Vencimiento' : 'Válido hasta', value: dateText(invoice ? doc.due : doc.validUntil) }],
       chapters: groups(doc).map(chapter => ({
-        ...chapter, items: chapter.items.filter(item => !item.hidden).map(item => ({
-          ...item, price: fmt(item.price), quantity: item.quantity + ' ' + item.unit,
-        })),
+        ...chapter, items: chapter.items.filter(item => !item.hidden).map(item => {
+          const content = { name: item.name, detail: item.detail };
+          if (descriptiveQuoteLine(kind, doc.lines[item.index])) return content;
+          return { ...content, price: fmt(item.price), quantity: item.quantity + ' ' + item.unit, total: item.total };
+        }),
       })).filter(chapter => chapter.items.length),
       chapterSummary: doc.capSummary, summary: measures(doc, saved),
       payment: ModernoSettingsCore.paymentIban(state.account, account, doc), legend: text(doc.legend), phone: text(account.phone),

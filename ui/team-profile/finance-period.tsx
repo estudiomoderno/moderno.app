@@ -2,11 +2,8 @@ import { useMemo, useState } from "react"
 import { addDays, format, parseISO } from "date-fns"
 import { DateSelector4 } from "./vendor/reui/c-date-selector-4"
 import type { DateSelectorValue } from "./vendor/reui/date-selector"
-import {
-  DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
-} from "./vendor/reui/dropdown-menu"
 
-export type FinancePeriod = {value:string; label:string; years:number[]}
+export type FinancePeriod = {value:string; label:string; locale:string; years:number[]}
 
 function selection(mode: string): DateSelectorValue | undefined {
   const [kind, from, to] = mode.split(":")
@@ -58,13 +55,7 @@ export function FinancePeriodSelector({period,container,onApply}:{
   return (
     <DateSelector4 value={value} label={period.label} container={container}
       minYear={Math.min(year - 10, ...period.years)} maxYear={Math.max(year + 2, ...period.years)}
-      canApply={next => Boolean(periodKey(next))} onApply={apply}>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuLabel>Periodos rápidos</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => onApply("last12")}>Últimos 12 meses</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onApply("all")}>Todo el histórico</DropdownMenuItem>
-      </DropdownMenuGroup>
-    </DateSelector4>
+      locale={period.locale} onPreset={onApply}
+      canApply={next => Boolean(periodKey(next))} onApply={apply} />
   )
 }
