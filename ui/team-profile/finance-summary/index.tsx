@@ -4,7 +4,7 @@ import { FinanceCharts, type ChartProps } from './charts';
 import { FinanceDashboard, type DashboardProps } from '../licensed/finance-dashboard/dashboard';
 import { CashflowForecast, type ForecastProps } from '../licensed/finance-forecast/cashflow-forecast';
 
-function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLDivElement) => void) {
+function surface(host: HTMLElement, onError: () => void) {
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
@@ -14,7 +14,6 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   const content = document.createElement('div');
   frame.append(content);
   sheet.addEventListener('error', onError, { once: true });
-  if (onReady) sheet.addEventListener('load', () => onReady(frame), { once: true });
   shadow.append(sheet, frame);
   const root = createRoot(content, { onUncaughtError: onError });
   const theme = () => {
@@ -44,11 +43,13 @@ export function mount(host: HTMLElement, props: Omit<ChartProps, 'animate'>, onE
 }
 
 export function mountForecast(host: HTMLElement, props: ForecastProps, onError: () => void, refocus: "" | "period" | "month") {
-  const { root, frame, unmount } = surface(host, onError, refocus ? frame => {
-    requestAnimationFrame(() => (props.filterSlot ?? frame).querySelector<HTMLElement>(`[data-finance-forecast-${refocus}]`)?.focus({ preventScroll: true }));
-  } : undefined);
+  const { root, frame, unmount } = surface(host, onError);
   const portal = props.filterSlot?.closest('.style-nova')?.querySelector<HTMLElement>('.reui-portals') ?? document.createElement('div');
   if (!portal.isConnected) frame.append(portal);
   flushSync(() => root.render(<CashflowForecast {...props} container={portal} />));
+  // The toolbar is already mounted. Waiting for the chart CSS can steal focus from the search field.
+  if (refocus && document.activeElement === document.body && host.isConnected) {
+    (props.filterSlot ?? frame).querySelector<HTMLElement>(`[data-finance-forecast-${refocus}]`)?.focus({ preventScroll: true });
+  }
   return { unmount };
 }

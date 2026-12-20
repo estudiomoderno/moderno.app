@@ -163,6 +163,7 @@ try:
             search = page.get_by_role('searchbox', name='Buscar en Finanzas')
             search.press_sequentially('Otra entrada diciembre')
             expect(search).to_be_focused()
+            expect(search).to_have_value('Otra entrada diciembre')
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('800,00 €')
             search.fill('')
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('4.000,00 €')
