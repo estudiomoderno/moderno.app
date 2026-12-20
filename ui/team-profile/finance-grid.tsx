@@ -123,7 +123,7 @@ const GUTTER_END = "pe-4"
 const MOBILE_TRANCHE = 24
 const displayDate = (date: string) => date ? date.split("-").reverse().join("/") : "Sin fecha"
 
-function invoiceOrder(a: FinanceGridRow, b: FinanceGridRow) {
+function documentNumberOrder(a: FinanceGridRow, b: FinanceGridRow) {
   const left = /\d+$/.exec(a.ref.trim())?.[0].replace(/^0+(?=\d)/, "") ?? ""
   const right = /\d+$/.exec(b.ref.trim())?.[0].replace(/^0+(?=\d)/, "") ?? ""
   return left.length - right.length || left.localeCompare(right) ||
@@ -596,7 +596,7 @@ function FinanceGrid({
   const [limit, setLimit] = useState(MOBILE_TRANCHE)
   const [query, setQuery] = useState<FilterQuery>(initialQuery ?? seed)
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? [
-    { id: book === "sales" ? "invoice" : "amount", desc: true },
+    { id: book === "expenses" ? "amount" : "invoice", desc: true },
   ])
   const formatter = useMemo(
     () => new Intl.NumberFormat(locale, { style: "currency", currency }),
@@ -765,7 +765,7 @@ function FinanceGrid({
         ),
         size: 125,
         enableSorting: true,
-        sortFn: book === "sales" ? (a, b) => invoiceOrder(a.original, b.original) : "auto",
+        sortFn: book === "expenses" ? "auto" : (a, b) => documentNumberOrder(a.original, b.original),
         meta: { headerClassName: GUTTER_START, cellClassName: GUTTER_START },
       },
       { id: "date", accessorKey: "date", enableSorting: true },
@@ -924,7 +924,7 @@ function FinanceGrid({
           ) : controls}
           <CardAction className="empty:hidden">
             {mobile && <FinanceSortMenu choices={[
-              ...(book === "sales" ? [["invoice", "Número de factura"], ["date", "Fecha"]] as const : [["invoice", "Fecha"]] as const),
+              ...(book === "expenses" ? [["invoice", "Fecha"]] as const : [["invoice", quotes ? "Número de presupuesto" : "Número de factura"], ["date", "Fecha"]] as const),
               ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
               ["project", "Proyecto"], ["amount", "Importe"],
             ]} sorting={sorting} onChange={table.setSorting} />}

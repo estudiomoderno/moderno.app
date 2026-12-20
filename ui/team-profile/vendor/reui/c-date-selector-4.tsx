@@ -27,11 +27,12 @@ import {
 } from "./dropdown-menu"
 import { ChevronDownIcon, CalendarIcon } from "lucide-react"
 import { es } from "date-fns/locale/es"
-import { de } from "date-fns/locale/de"
+import { it } from "date-fns/locale/it"
+import { pt } from "date-fns/locale/pt"
 import { fr } from "date-fns/locale/fr"
 import { enUS } from "date-fns/locale/en-US"
 
-const locales = { es, de, fr, en: enUS }
+const locales = { es, it, pt, fr, en: enUS }
 
 // Helper function to create i18n config from translations
 function createI18nConfig(
@@ -166,137 +167,47 @@ const translations: Record<string, Partial<DateSelectorI18nConfig>> = {
     placeholder: "Sélectionner une date...",
     rangePlaceholder: "Sélectionner une plage de dates...",
   },
-  de: {
-    selectDate: "Datum auswählen",
-    apply: "Anwenden",
-    cancel: "Abbrechen",
-    clear: "Löschen",
-    today: "Heute",
-    filterTypes: {
-      is: "ist",
-      before: "vor",
-      after: "nach",
-      between: "zwischen",
-    },
-    periodTypes: {
-      day: "Tag",
-      month: "Monat",
-      quarter: "Quartal",
-      halfYear: "Halbjahr",
-      year: "Jahr",
-    },
-    months: [
-      "Januar",
-      "Februar",
-      "März",
-      "April",
-      "Mai",
-      "Juni",
-      "Juli",
-      "August",
-      "September",
-      "Oktober",
-      "November",
-      "Dezember",
-    ],
-    monthsShort: [
-      "Jan",
-      "Feb",
-      "Mär",
-      "Apr",
-      "Mai",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Okt",
-      "Nov",
-      "Dez",
-    ],
-    quarters: ["Q1", "Q2", "Q3", "Q4"],
-    halfYears: ["H1", "H2"],
-    weekdays: [
-      "Sonntag",
-      "Montag",
-      "Dienstag",
-      "Mittwoch",
-      "Donnerstag",
-      "Freitag",
-      "Samstag",
-    ],
-    weekdaysShort: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
-    placeholder: "Datum auswählen...",
-    rangePlaceholder: "Datumsbereich auswählen...",
+  it: {
+    selectDate: "Seleziona data", apply: "Applica", cancel: "Annulla", clear: "Cancella", today: "Oggi",
+    filterTypes: { is: "è", before: "prima di", after: "dopo", between: "tra" },
+    periodTypes: { day: "Giorno", month: "Mese", quarter: "Trimestre", halfYear: "Semestre", year: "Anno" },
+    placeholder: "Seleziona data...", rangePlaceholder: "Seleziona intervallo...",
+  },
+  pt: {
+    selectDate: "Selecionar data", apply: "Aplicar", cancel: "Cancelar", clear: "Limpar", today: "Hoje",
+    filterTypes: { is: "é", before: "antes de", after: "depois de", between: "entre" },
+    periodTypes: { day: "Dia", month: "Mês", quarter: "Trimestre", halfYear: "Semestre", year: "Ano" },
+    placeholder: "Selecionar data...", rangePlaceholder: "Selecionar intervalo...",
   },
 }
 
-// Internationalization configurations
-const i18nConfigs: Record<string, DateSelectorI18nConfig> = {
-  en: DEFAULT_DATE_SELECTOR_I18N,
-  es: createI18nConfig(translations.es),
-  fr: createI18nConfig(translations.fr),
-  de: createI18nConfig(translations.de),
-}
-
-// Language metadata
 const languageMetadata = {
-  en: {
-    label: "English",
-    flag: "🇺🇸",
-    dateFormat: "MM/dd/yyyy",
-    weekStartsOn: 0 as const,
-    ui: {
-      label: "Summary period",
-      hint: "Try: 2025, Q4, 05/10/2025",
-      placeholder: "Select a date",
-    },
-  },
-  es: {
-    label: "Español",
-    flag: "🇪🇸",
-    dateFormat: "dd/MM/yyyy",
-    weekStartsOn: 1 as const,
-    ui: {
-      label: "Periodo del resumen",
-      hint: "Prueba: 2025, T4, 05/10/2025",
-      placeholder: "Seleccionar una fecha",
-    },
-  },
-  fr: {
-    label: "Français",
-    flag: "🇫🇷",
-    dateFormat: "dd/MM/yyyy",
-    weekStartsOn: 1 as const,
-    ui: {
-      label: "Période du résumé",
-      hint: "Essayez: 2025, T4, 05/10/2025",
-      placeholder: "Sélectionner une date",
-    },
-  },
-  de: {
-    label: "Deutsch",
-    flag: "🇩🇪",
-    dateFormat: "dd.MM.yyyy",
-    weekStartsOn: 1 as const,
-    ui: {
-      label: "Berichtszeitraum",
-      hint: "Versuchen Sie: 2025, Q4, 05.10.2025",
-      placeholder: "Datum auswählen",
-    },
-  },
+  es: { title: "Periodo del resumen", presets: "Periodos rápidos", last12: "Últimos 12 meses", all: "Todo el histórico", previous: "Mes anterior", next: "Mes siguiente" },
+  en: { title: "Summary period", presets: "Quick periods", last12: "Last 12 months", all: "All history", previous: "Previous month", next: "Next month" },
+  fr: { title: "Période du résumé", presets: "Périodes rapides", last12: "12 derniers mois", all: "Tout l’historique", previous: "Mois précédent", next: "Mois suivant" },
+  it: { title: "Periodo del riepilogo", presets: "Periodi rapidi", last12: "Ultimi 12 mesi", all: "Tutto lo storico", previous: "Mese precedente", next: "Mese successivo" },
+  pt: { title: "Período do resumo", presets: "Períodos rápidos", last12: "Últimos 12 meses", all: "Todo o histórico", previous: "Mês anterior", next: "Mês seguinte" },
 }
 
-// Language options for the selector
-const languageOptions = Object.entries(languageMetadata).map(
-  ([value, meta]) => ({
-    value,
-    label: meta.label,
-    flag: meta.flag,
+function calendarLabels(language: keyof typeof locales) {
+  if (language === "en") return DEFAULT_DATE_SELECTOR_I18N
+  const labels = translations[language]
+  if (language === "es" || language === "fr") return createI18nConfig(labels)
+  const locale = locales[language]
+  const names = (count: number, options: Intl.DateTimeFormatOptions) => {
+    const formatter = new Intl.DateTimeFormat(locale.code, options)
+    return Array.from({ length: count }, (_, i) =>
+      formatter.format(options.month ? new Date(2023, i, 1) : new Date(2023, 0, i + 1)))
+  }
+  return createI18nConfig({
+    ...labels, months: names(12, { month: "long" }), monthsShort: names(12, { month: "short" }),
+    weekdays: names(7, { weekday: "long" }), weekdaysShort: names(7, { weekday: "short" }),
+    quarters: ["T1", "T2", "T3", "T4"], halfYears: ["S1", "S2"],
   })
-)
+}
 
 export function DateSelector4({
-  value, onApply, canApply, label, minYear, maxYear, container, children,
+  value, onApply, canApply, label, minYear, maxYear, container, locale, onPreset,
 }: {
   value?: DateSelectorValue
   onApply: (next: DateSelectorValue) => void
@@ -305,25 +216,18 @@ export function DateSelector4({
   minYear: number
   maxYear: number
   container?: HTMLElement
-  children?: React.ReactNode
+  locale: string
+  onPreset: (mode: "last12" | "all") => void
 }) {
   const [open, setOpen] = useState(false)
   const [internalValue, setInternalValue] = useState<
     DateSelectorValue | undefined
   >(value)
-  const [currentLanguage, setCurrentLanguage] =
-    useState<keyof typeof languageMetadata>("es")
-
-  // Get current language metadata and i18n config
-  const currentMeta = useMemo(
-    () => languageMetadata[currentLanguage] || languageMetadata.en,
-    [currentLanguage]
-  )
-
-  const currentI18n = useMemo(
-    () => i18nConfigs[currentLanguage] || i18nConfigs.en,
-    [currentLanguage]
-  )
+  const code = locale.split("-")[0]
+  const currentLanguage = Object.hasOwn(locales, code) ? code as keyof typeof locales : "es"
+  const currentMeta = languageMetadata[currentLanguage]
+  const currentI18n = useMemo(() => calendarLabels(currentLanguage), [currentLanguage])
+  const dateFormat = currentLanguage === "en" ? "MM/dd/yyyy" : "dd/MM/yyyy"
 
   useEffect(() => {
     if (open) {
@@ -333,14 +237,14 @@ export function DateSelector4({
 
   const formattedValue = useMemo(
     () =>
-      value ? formatDateValue(value, currentI18n, currentMeta.dateFormat) : "",
-    [value, currentI18n, currentMeta.dateFormat]
+      value ? formatDateValue(value, currentI18n, dateFormat) : "",
+    [value, currentI18n, dateFormat]
   )
 
   const relative = value?.operator === "before" || value?.operator === "after"
   const displayText = relative
     ? currentI18n.filterTypes[value.operator] + " " + formattedValue
-    : formattedValue || label || currentMeta.ui.placeholder
+    : formattedValue || label || currentI18n.placeholder
 
   const handleApply = () => {
     if (!internalValue || !canApply(internalValue)) return
@@ -354,82 +258,59 @@ export function DateSelector4({
   }
 
   return (
-    <div data-reui="c-date-selector-4" className="flex min-w-0 flex-wrap items-center gap-2">
-      <div className="flex justify-end">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="outline"
-                size="sm"
-                data-finance-period-menu
-                className="flex items-center gap-2"
-              >
-                <span>{currentMeta.flag}</span>
-                <span>{currentMeta.label}</span>
-                <ChevronDownIcon />
-              </Button>
-            }
+    <div data-reui="c-date-selector-4" className="flex min-w-0">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger
+          render={
+            <Button variant="outline" className="w-56 justify-start" data-finance-period-trigger
+              aria-label={currentMeta.title + ": " + label} title={label}>
+              <CalendarIcon />
+              <span className="truncate">{displayText}</span>
+            </Button>
+          }
+        />
+        <DialogContent container={container} className="finance-period-dialog max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={false}>
+          <DialogHeader className="flex-row flex-wrap items-center justify-between gap-2">
+            <DialogTitle>{currentMeta.title}</DialogTitle>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={
+                <Button variant="outline" size="sm" data-finance-presets>
+                  {currentMeta.presets}<ChevronDownIcon />
+                </Button>
+              } />
+              <DropdownMenuContent align="end" container={container}>
+                {(["last12", "all"] as const).map(mode => (
+                  <DropdownMenuItem key={mode} onClick={() => { setOpen(false); onPreset(mode) }}>
+                    {currentMeta[mode]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </DialogHeader>
+          <DateSelector
+            value={internalValue}
+            onChange={setInternalValue}
+            showInput={true}
+            i18n={currentI18n}
+            dayDateFormat={dateFormat}
+            weekStartsOn={locales[currentLanguage].options?.weekStartsOn}
+            locale={locales[currentLanguage]}
+            minYear={minYear}
+            maxYear={maxYear}
+            navigationLabels={currentMeta}
           />
-          <DropdownMenuContent align="start" container={container}>
-            {languageOptions.map((lang) => (
-              <DropdownMenuItem
-                key={lang.value}
-                onClick={() =>
-                  setCurrentLanguage(
-                    lang.value as keyof typeof languageMetadata
-                  )
-                }
-                className="flex items-center gap-2"
-              >
-                <span>{lang.flag}</span>
-                <span>{lang.label}</span>
-              </DropdownMenuItem>
-            ))}
-            {children}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="flex min-w-0 grow items-center justify-center">
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger
-            render={
-              <Button variant="outline" className="w-56 justify-start" data-finance-period-trigger
-                aria-label={currentMeta.ui.label + ": " + label} title={label}>
-                <CalendarIcon />
-                <span className="truncate">{displayText}</span>
-              </Button>
-            }
-          />
-          <DialogContent container={container} className="finance-period-dialog max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={false}>
-            <DialogHeader>
-              <DialogTitle>{currentMeta.ui.label}</DialogTitle>
-            </DialogHeader>
-            <DateSelector
-              value={internalValue}
-              onChange={setInternalValue}
-              showInput={true}
-              i18n={currentI18n}
-              dayDateFormat={currentMeta.dateFormat}
-              weekStartsOn={currentMeta.weekStartsOn}
-              locale={locales[currentLanguage]}
-              minYear={minYear}
-              maxYear={maxYear}
-              navigationLabels={currentLanguage === "es" ? { previous: "Mes anterior", next: "Mes siguiente" } : undefined}
+          <DialogFooter>
+            <DialogClose
+              render={
+                <Button variant="outline" onClick={handleCancel}>
+                  {currentI18n.cancel}
+                </Button>
+              }
             />
-            <DialogFooter>
-              <DialogClose
-                render={
-                  <Button variant="outline" onClick={handleCancel}>
-                    {currentI18n.cancel}
-                  </Button>
-                }
-              />
-              <Button disabled={!internalValue || !canApply(internalValue)} onClick={handleApply}>{currentI18n.apply}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+            <Button disabled={!internalValue || !canApply(internalValue)} onClick={handleApply}>{currentI18n.apply}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

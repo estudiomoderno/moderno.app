@@ -57,7 +57,7 @@ ledger = """() => {
 books = [
     ("sales", "facturas", "ventas", "99.443,00 €", "FC-105", "FC-1", 107),
     ("expenses", "contabilidad", "gastos", "99.540,00 €", "Gasto ficticio 1", "Gasto ficticio 105", 105),
-    ("quotes", "presupuestos", "presupuestos", "99.540,00 €", "PS-1", "PS-105", 105),
+    ("quotes", "presupuestos", "presupuestos", "99.540,00 €", "PS-105", "PS-1", 105),
 ]
 
 def assert_workspace_edge(page, viewport, host, width):
@@ -157,6 +157,9 @@ try:
                         expand.click()
                 records = host.locator("[data-finance-record]" if width < 900 else 'tbody tr[data-row-id]')
                 expect(records.first.get_by_text(first, exact=True)).to_be_visible()
+                if book == "quotes":
+                    expect(records.nth(5).get_by_text("PS-100", exact=True)).to_have_count(1)
+                    expect(records.nth(6).get_by_text("PS-99", exact=True)).to_have_count(1)
                 assert records.count() < count, (book, width, records.count())
 
                 if book == "sales":

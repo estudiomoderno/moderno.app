@@ -6791,7 +6791,7 @@ function vInvoice(kind, legacy=false){
           ${d.lines.length?capGroups(d.lines).map(g=>{ const withCaps=capGroups(d.lines).some(x=>x.cap!==CAP_OTROS); const closed=!!(d._capClosed&&d._capClosed[g.cap]); const sub=g.idx.filter(i=>lineOn(d.lines[i])).reduce((s,i)=>s+d.lines[i].qty*d.lines[i].price,0);
             const capOff=g.idx.every(i=>d.lines[i].hidden); const nOff=g.idx.filter(i=>d.lines[i].hidden).length;
             return (withCaps?`<tr class="cap-row ${capOff?"ln-off noprint":""}" onclick="capToggle('${g.cap.replace(/'/g,"\\'")}')" title="Pulsa para ${closed?"desplegar":"encoger"} el capítulo (se imprime completo salvo que esté oculto)"><td class="noprint" style="padding:0"></td><td colspan="4"><span class="noprint cap-arrow">${closed?"▸":"▾"}</span>${g.cap}<span class="cap-meta noprint">${g.idx.length} línea${g.idx.length===1?"":"s"}${nOff?` · ${nOff} oculta${nOff===1?"":"s"}`:""}</span><span class="cap-sub">${fmt(sub)}</span></td><td class="noprint" style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" style="padding:3px 6px;${capOff?"background:var(--ink);color:#fff":""}" title="${capOff?"Volver a incluir todo el capítulo":"Ocultar el capítulo entero: no suma ni se imprime"}" onclick="event.stopPropagation();capToggleHidden('${g.cap.replace(/'/g,"\\'")}')">${ico("ocultar")}</button></td></tr>`:"")
-            + g.idx.map(i=>{ const l=d.lines[i]; return `<tr class="${closed?"cap-hidden":""} ${l.hidden?"ln-off noprint":""}" draggable="true" ondragstart="lineDrag(event,${i})" ondragover="event.preventDefault();this.classList.add('dropbefore')" ondragleave="this.classList.remove('dropbefore')" ondrop="lineDrop(event,${i})" ondragend="this.classList.remove('dragging')"><td class="noprint" title="Arrastra para cambiar el orden" style="width:18px;padding:12px 4px 12px 0;cursor:grab;color:var(--ink-faint)">${ico("arrastrar")}</td><td style="padding:12px 12px 12px 0;line-height:1.45;white-space:normal;word-break:break-word">● ${l.name}${lineDesc(l)?`<div style="font-size:11px;color:var(--ink-soft);margin-top:3px;white-space:pre-line;font-weight:400">${lineDesc(l).replace(/</g,"&lt;")}</div>`:""}${l.cost!=null||l.provider?`<div class="noprint ln-cost" title="Solo lo ves tú">🔒 ${l.cost!=null?`coste ${fmt(l.cost)}/ud · ganancia ${fmt((l.price-l.cost)*l.qty)}${l.cost>0?" · "+Math.round((l.price/l.cost-1)*100)+" %":""}`:""}${l.provider?`${l.cost!=null?" · ":""}👷 ${l.provider}`:""}</div>`:""}</td><td style="text-align:right;white-space:nowrap;padding:12px 10px;color:var(--ink-soft)">${fmt(l.price)}</td><td style="text-align:center;white-space:nowrap;padding:12px 10px">${l.qty} ${unitLabel(l.unit)}</td><td style="white-space:nowrap;padding:12px 0;font-weight:700">${fmt(l.qty*l.price)}</td><td class="noprint" style="width:64px;text-align:right;white-space:nowrap"><button class="btn btn-ghost ${l.hidden?"on":""}" style="padding:3px 6px;${l.hidden?"background:var(--ink);color:#fff":""}" title="${l.hidden?"Volver a incluir esta línea":"Ocultar: no suma ni se imprime (por si el cliente la descarta)"}" onclick="lineToggleHidden(${i})">${ico("ocultar")}</button><button class="btn btn-ghost" style="padding:3px 6px" title="Editar línea" onclick="lineEditModal(${i})">${ico("editar")}</button></td></tr>`; }).join(""); }).join(""):`<tr><td class="noprint"></td><td style="color:var(--ink-faint)">● Añade servicios del catálogo</td><td></td><td></td><td>0,00 €</td></tr>`}
+            + g.idx.map(i=>{ const l=d.lines[i], textOnly=descriptiveQuoteLine(kind,l); return `<tr class="${closed?"cap-hidden":""} ${l.hidden?"ln-off noprint":""}" draggable="true" ondragstart="lineDrag(event,${i})" ondragover="event.preventDefault();this.classList.add('dropbefore')" ondragleave="this.classList.remove('dropbefore')" ondrop="lineDrop(event,${i})" ondragend="this.classList.remove('dragging')"><td class="noprint" title="Arrastra para cambiar el orden" style="width:18px;padding:12px 4px 12px 0;cursor:grab;color:var(--ink-faint)">${ico("arrastrar")}</td><td style="padding:12px 12px 12px 0;line-height:1.45;white-space:normal;word-break:break-word">● ${l.name}${lineDesc(l)?`<div style="font-size:11px;color:var(--ink-soft);margin-top:3px;white-space:pre-line;font-weight:400">${lineDesc(l).replace(/</g,"&lt;")}</div>`:""}${l.cost!=null||l.provider?`<div class="noprint ln-cost" title="Solo lo ves tú">🔒 ${l.cost!=null?`coste ${fmt(l.cost)}/ud · ganancia ${fmt((l.price-l.cost)*l.qty)}${l.cost>0?" · "+Math.round((l.price/l.cost-1)*100)+" %":""}`:""}${l.provider?`${l.cost!=null?" · ":""}👷 ${l.provider}`:""}</div>`:""}</td><td style="text-align:right;white-space:nowrap;padding:12px 10px;color:var(--ink-soft)">${textOnly?"":fmt(l.price)}</td><td style="text-align:center;white-space:nowrap;padding:12px 10px">${textOnly?"":l.qty+" "+unitLabel(l.unit)}</td><td style="white-space:nowrap;padding:12px 0;font-weight:700">${textOnly?"":fmt(l.qty*l.price)}</td><td class="noprint" style="width:64px;text-align:right;white-space:nowrap"><button class="btn btn-ghost ${l.hidden?"on":""}" style="padding:3px 6px;${l.hidden?"background:var(--ink);color:#fff":""}" title="${l.hidden?"Volver a incluir esta línea":"Ocultar: no suma ni se imprime (por si el cliente la descarta)"}" onclick="lineToggleHidden(${i})">${ico("ocultar")}</button><button class="btn btn-ghost" style="padding:3px 6px" title="Editar línea" onclick="lineEditModal(${i})">${ico("editar")}</button></td></tr>`; }).join(""); }).join(""):`<tr><td class="noprint"></td><td style="color:var(--ink-faint)">● Añade servicios del catálogo</td><td></td><td></td><td>0,00 €</td></tr>`}
         </tbody></table>
         ${d.capSummary && capGroups(d.lines).some(g=>g.cap!==CAP_OTROS) ? `<div class="cap-summary"><div class="cs-title">Resumen por capítulos</div><table class="lines cs">${capGroups(d.lines).map(g=>{ const s=g.idx.filter(i=>lineOn(d.lines[i])).reduce((t,i)=>t+d.lines[i].qty*d.lines[i].price,0); const n=g.idx.filter(i=>lineOn(d.lines[i])).length; return n?`<tr><td>${g.cap}</td><td style="text-align:right;color:var(--ink-soft);white-space:nowrap">${n} línea${n===1?"":"s"}</td><td style="text-align:right;white-space:nowrap">${sub?Math.round(s/sub*100):0} %</td><td style="text-align:right;font-weight:700;white-space:nowrap">${fmt(s)}</td></tr>`:""; }).join("")}<tr class="cs-total"><td>Total capítulos</td><td></td><td style="text-align:right">100 %</td><td style="text-align:right;font-weight:900;white-space:nowrap">${fmt(sub)}</td></tr></table></div>` : ""}
         <table class="lines totals" style="margin-top:6px"><tbody>
@@ -7023,7 +7023,7 @@ function vInformes(){
   },0);
   const charts=financeSummaryCharts(range,entries,periodEntries,ventaEstimada().rows);
   const years=[...new Set([...entries.map(entry=>+financeDateISO(entry.date).slice(0,4)).filter(Boolean),new Date().getFullYear()])].sort((a,b)=>b-a);
-  const dashboard={period:{value:range.mode,label:range.label,years},options:[
+  const dashboard={period:{value:range.mode,label:range.label,locale:APP_LOCALE(),years},options:[
     ...(range.mode.startsWith("range:")?[{value:range.mode,label:range.label}]:[]),
     ...years.map(year=>({value:"year:"+year,label:String(year)})),
     {value:"last12",label:"Últimos 12 meses"},{value:"all",label:"Todo el histórico"},
@@ -10714,6 +10714,11 @@ function capGroups(lines){
 }
 function capToggle(cap){ const d=state.draft; if(!d) return; d._capClosed=d._capClosed||{}; d._capClosed[cap]=!d._capClosed[cap]; render(); }
 function capToggleAll(open){ const d=state.draft; if(!d) return; d._capClosed={}; if(!open) capGroups(d.lines).forEach(g=>d._capClosed[g.cap]=true); render(); }
+function descriptiveQuoteLine(kind,line){
+  if(kind!=="presupuesto")return false;
+  return [line.qty??line.q,line.price??line.p].every(value=>value===0||
+    (typeof value==="string"&&value.trim()!==""&&Number(value)===0));
+}
 function lineDesc(l){
   if(!l) return "";
   if(typeof l.desc==="string") return l.desc.trim();
@@ -11732,7 +11737,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.120";
+const MODERNO_VER="v2.0.121";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14240,7 +14245,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/moderno-palette.css?v=2112">
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=2111">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<script src="/profile-component.js?v=2123"></script>
+<script src="/profile-component.js?v=2124"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
@@ -14249,7 +14254,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/document-editor.css?v=2114">
 <script src="/document-pdf.js?v=2027"></script>
 <script src="/document-line-editor.js?v=2102"></script>
-<script src="/document-editor.js?v=2087"></script>
+<script src="/document-editor.js?v=2124"></script>
 <script src="/agenda-grid.js?v=2101"></script>
 <script>ModernoProjectSettings.refresh();ModernoProjectWorkspace.refresh();</script>
 <script src="/header-actions.js?v=205"></script>

@@ -31,6 +31,9 @@ document_setup = """() => {
   const lines=[
     {name:'Demolición controlada',qty:2,price:100,cost:70,provider:'Proveedor privado',cap:'Demolición',desc:description},
     {name:'Línea oculta privada',qty:10,price:800,cap:'Oculto',hidden:true},
+    {name:'Nota de alcance',desc:'Texto de la nota',qty:0,price:0,unit:'m2',cost:739,cap:'Instalaciones'},
+    {name:'Sin cargo',qty:2,price:0,unit:'ud',cap:'Instalaciones'},
+    {name:'Medición pendiente',qty:0,price:12,unit:'ud',cap:'Instalaciones'},
     ...Array.from({length:31},(_,i)=>({name:'Partida '+i,qty:1,price:20,unit:'ud',cap:'Instalaciones',desc:'Detalle de instalación'})),
   ];
   const quote={ref:'PS-0020',brand,client:'Cliente Ficticio',clientIdx:0,projectId:project.id,
@@ -255,6 +258,11 @@ try:
                 assert_single_viewer()
                 expect(first).to_contain_text('Presupuesto')
                 raw, text = download()
+                assert 'Texto de la nota' in text
+                note = next(line for line in text.splitlines() if 'Nota de alcance' in line)
+                assert note.strip() == 'Nota de alcance', note
+                assert '0,00' in next(line for line in text.splitlines() if 'Sin cargo' in line)
+                assert '12,00' in next(line for line in text.splitlines() if 'Medición pendiente' in line)
                 assert raw == pdf_asset()
                 assert all(text.count(f'Detalle{i:03d}') == 1 for i in range(100))
                 assert 'Línea oculta privada' not in text and 'Proveedor privado' not in text and '70,00 €' not in text
@@ -319,6 +327,7 @@ try:
                 assert_single_viewer()
                 expect(first).to_contain_text('Factura')
                 _, invoice = download()
+                assert '0,00' in next(line for line in invoice.splitlines() if 'Nota de alcance' in line)
                 assert 'Vencimiento' in invoice and '782,28' in invoice
                 assert invoice and pdf_asset().startswith(b'%PDF')
                 close.click()

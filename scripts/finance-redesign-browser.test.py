@@ -66,11 +66,11 @@ def assert_fits(locator, width):
 
 def choose_summary_period(summary, label):
     summary = summary.page.locator("#page-route-bar")
+    summary.locator("[data-finance-period-trigger]").click()
     if not label.isdigit():
-        summary.locator("[data-finance-period-menu]").click()
+        summary.locator("[data-finance-presets]").click()
         summary.get_by_role("menuitem", name=label, exact=True).click()
         return
-    summary.get_by_role("button", name=re.compile(r"^Periodo del resumen:")).click()
     summary.get_by_role("tab", name="Año", exact=True).click()
     summary.get_by_role("button", name=label, exact=True).click()
     summary.get_by_role("button", name="Aplicar", exact=True).click()
@@ -84,7 +84,7 @@ def assert_mobile_layout(page, width):
     actions = toolbar.locator(".finance-navbar-actions")
     assert search["height"] >= 44, (width, search, bar)
     if (bar["width"] <= 448
-        or (bar["width"] <= 832 and toolbar.locator("[data-finance-period-trigger]").count())
+        or (bar["width"] <= 672 and toolbar.locator("[data-finance-period-trigger]").count())
         or (bar["width"] <= 672 and toolbar.locator(".finance-ledger-controls").count())):
         assert search["width"] >= bar["width"] - 2, (width, search, bar)
         assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
@@ -232,7 +232,7 @@ try:
             field = "el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).border]"
             assert toolbar.locator("[data-finance-period-trigger]").evaluate(field) == toolbar.get_by_role("search").evaluate(field)
             selector = toolbar.locator('[data-reui="c-date-selector-4"]')
-            expect(selector.locator("[data-finance-period-menu]")).to_contain_text("Español")
+            expect(selector.get_by_role("button")).to_have_count(1)
             if width in (1440, 768, 320):
                 selector.locator("[data-finance-period-trigger]").click()
                 dialog = toolbar.get_by_role("dialog")
@@ -243,6 +243,15 @@ try:
                 )
                 assert_fits(dialog, width)
                 assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+                assert dialog.evaluate("""dialog => {
+                    const groups=[...dialog.querySelectorAll('[data-slot=tabs-list]'),
+                                  dialog.querySelector('[aria-label="Mes anterior"]').parentElement];
+                    return groups.every(group => {
+                        const buttons=Array.from(group.querySelectorAll('button'), b=>b.getBoundingClientRect());
+                        return buttons.length>1 && buttons.slice(1).every((b,i)=>
+                            b.left>=buttons[i].right+4 || b.top>=buttons[i].bottom+4);
+                    });
+                }"""), width
                 dialog.get_by_role("button", name="Cancelar", exact=True).click()
             expect(charts.locator("[data-finance-chart-paid]")).to_have_text("5.630,00 €")
             expect(charts.locator("[data-finance-chart-pending]")).to_have_text("4.050,00 €")
