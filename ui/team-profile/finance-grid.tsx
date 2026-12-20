@@ -41,6 +41,7 @@ import {
 } from "lucide-react"
 
 import { cn } from "cn"
+import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
 import { Calendar } from "./vendor/reui/calendar"
 import {
@@ -137,13 +138,12 @@ function FinanceStatus({item, statuses, onStatus, onAction, book}: {
   const tone = statusColor(book, item.statusTone, item.status)
   const settlement = item.actions?.find(action => action.key === "cobros" || action.key === "pagos")
   const editable = onStatus && statuses
-  const trigger = <Button type="button" variant="ghost" size="sm"
-    className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
+  const trigger = <Badge variant="secondary" data-reui="c-badge-2" className="finance-status-trigger"
     data-finance-status-tone={tone} aria-label={`Estado de ${item.ref}: ${item.statusLabel}`}
-    disabled={!editable && !(settlement && onAction)}
-    onClick={!editable && settlement ? () => onAction?.(item.id, settlement.key) : undefined}>
-    <Dot className="bg-current" />{item.statusLabel}
-  </Button>
+    render={<button type="button" disabled={!editable && !(settlement && onAction)}
+      onClick={!editable && settlement ? () => onAction?.(item.id, settlement.key) : undefined} />}>
+    {item.statusLabel}
+  </Badge>
   if (!editable) return trigger
   return <div className="flex min-w-0 flex-col items-start gap-0.5">
     <DropdownMenu>

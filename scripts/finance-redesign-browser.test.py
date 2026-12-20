@@ -396,7 +396,16 @@ try:
                     status=grid.get_by_text(label,exact=True).first
                     expect(status).to_have_attribute('data-finance-status-tone',tone)
                     expect(status).to_have_css('box-shadow','none')
-                    expect(status).to_have_css('border-top-width','0px')
+                    expect(status).to_have_attribute('data-reui','c-badge-2')
+                    expect(status).to_have_css('border-width','0px')
+                    expect(status).to_have_css('height','20px')
+                    expect(status).to_have_css('font-size','12px')
+                    expect(status.locator(':scope > *')).to_have_count(0)
+                    assert status.evaluate('''el=>{
+                        const css=getComputedStyle(el)
+                        return el.tagName==="BUTTON" && el.classList.contains("bg-secondary")
+                            && parseFloat(css.borderRadius)>0 && parseFloat(css.borderRadius)<10
+                    }'''), label
                 return overview.evaluate("""el=>[getComputedStyle(el).gap,...Array.from(el.children,card=>{
                     const css=getComputedStyle(card)
                     return [css.border,css.borderRadius,css.padding,css.boxShadow]
