@@ -103,8 +103,7 @@
   .finance-quotes > .flt,
   .finance-invoices .flt,
   .finance-accounting .account-toolbar,
-  .finance-accounting .account-date-filter,
-  .finance-forecast .forecast-controls {
+  .finance-accounting .account-date-filter {
     padding: 12px;
     border: 1px solid var(--ui-line);
     border-radius: 14px;
@@ -228,13 +227,12 @@
   .finance-page-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-top: 8px; }
   .finance-heading-note { max-width: 680px; text-align: left; }
   .finance-period { width: 100%; flex-basis: auto; }
-  .finance-period select,.forecast-controls input { width:100%;min-width:0;min-height:44px;font-size:16px; }
+  .finance-period select { width:100%;min-width:0;min-height:44px;font-size:16px; }
   .finance-accounting .acc-row { grid-template-columns: minmax(0, 1fr) auto; }
   .finance-accounting .acc-row > .chip:first-child { display: none; }
   .finance-accounting .account-row-actions { grid-column: 1 / -1; }
   .finance-accounting .account-row-status { grid-column: 1; }
   .finance-accounting .acc-row > :last-child { grid-column: 2; grid-row: 1; }
-  .finance-forecast .forecast-controls label {display:block;min-width:0}
   #page-route-bar .finance-fallback-search {flex:1 1 100%;max-width:none;height:44px}
   #page-route-bar .finance-fallback-search :is(input,button),#page-route-bar .finance-fallback-new,#page-route-bar .finance-fallback-share {height:44px}
 }

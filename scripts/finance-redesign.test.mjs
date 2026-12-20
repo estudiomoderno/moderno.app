@@ -59,7 +59,7 @@ test('sales and expenses use the exact ReUI data grid and Filters composition wi
  const block=html.slice(html.indexOf('function financeGridComponentData('),html.indexOf('function invoiceListHtml()'));
  assert.match(block,/entry\.kind==="out"/);
  assert.match(block,/finance-reui-grid-host/);
- for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridScrollArea','DataGridTableVirtual','Filters','CardHeader','CardContent'])assert.match(component,new RegExp(primitive));
+ for(const primitive of ['DataGrid','DataGridColumnHeader','DataGridScrollArea','DataGridTableVirtual','Filters','InvoiceOverview','CardContent'])assert.match(component,new RegExp(primitive));
  for(const label of ['Factura','Estado','Cliente','Proyecto','Importe \\(con IVA\\)','Total filtrado'])assert.match(component,new RegExp(label));
  assert.match(block,/dueDate:String\(financeDateISO\(row\.e\?\.due/);
  assert.match(component,/folder-simple-star-light\.svg/);
@@ -74,11 +74,10 @@ test('Finance navigation styles cover desktop, tablet, mobile and reduced motion
  assert.match(css,/--finance-assistant-width:\s*0px/);
 });
 
-test('invoice grid copies the supplied Card and filter composition classes exactly',()=>{
+test('invoice grid uses shared cards and toolbar filters without a duplicate header',()=>{
  assert.match(component,/Card className="finance-ledger w-full gap-0 p-0"/);
- assert.match(component,/CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2"/);
- assert.match(component,/CardTitle className="truncate text-sm font-medium"/);
- assert.match(component,/CardDescription className="truncate text-xs tabular-nums"/);
+ assert.doesNotMatch(component,/finance-ledger-header|InvoiceTiles|CardDescription/);
+ assert.match(component,/<InvoiceOverview cards=/);
  assert.match(component,/CardAction className="finance-ledger-controls flex shrink-0 items-center gap-2"/);
  assert.match(component,/variant="advanced"[\s\S]*advancedMode="popover"[\s\S]*advancedAlign="end"/);
  assert.match(component,/createFilterQuery<unknown>\(/);

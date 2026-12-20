@@ -70,12 +70,12 @@ ${marks}`, {mode:0o600});
 await writeFile(new URL('value-faces.tsx', folder), `import { cn } from "cn"
 ${valueFaces}`, {mode:0o600});
 await writeFile(new URL('cashflow-forecast.tsx', folder), `// ReUI Pro Cashflow Trend · Base Nova · licensed Moderno.app end product.
-import { useId } from "react"
+import { useId, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 import { CalendarIcon, ChevronDown } from "lucide-react"
 import { cn } from "cn"
 import { Bar, CartesianGrid, ComposedChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { Button } from "../../vendor/reui/button"
-import { ButtonGroup } from "../../vendor/reui/button-group"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../vendor/reui/dropdown-menu"
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from "../../vendor/reui/frame"
 import { ChartContainer, ChartStyle, ChartTooltip, ChartTooltipContent, type ChartConfig } from "../../finance-summary/chart"
@@ -87,7 +87,7 @@ type Period = { value: string; label: string }
 type ForecastMonth = { key: string; label: string; caption: string; inflow: number; count: number }
 export type ForecastProps = {
   period: Period; options: Period[]; months: ForecastMonth[]; total: number; undated: number; selectedMonth: string;
-  locale: string; format: (value: number) => string; container?: HTMLElement;
+  locale: string; format: (value: number) => string; container?: HTMLElement; filterSlot?: HTMLElement;
   onPeriodChange: (value: string) => void; onMonthChange: (value: string) => void;
 }
 ${chartConfig}
@@ -105,20 +105,18 @@ function ForecastChart({ periods, format, locale }: { periods: ForecastMonth[]; 
 ${columns}  </PlotContext.Provider>
 }
 
-export function CashflowForecast({ period, options, months, total, undated, selectedMonth, format, locale, onPeriodChange, onMonthChange, container }: ForecastProps) {
+export function CashflowForecast({ period, options, months, total, undated, selectedMonth, format, locale, onPeriodChange, onMonthChange, container, filterSlot }: ForecastProps) {
   const chartId = "chart-" + useId().replace(/[^a-zA-Z0-9]/g, "")
   const icons = Object.fromEntries(options.map(option => [option.value, <CalendarIcon aria-hidden="true" />]))
+  const filters = (
+    <div className="finance-forecast-filters flex flex-wrap items-center gap-2">
+      <ChoiceMenu title="Periodo de previsión" value={period.value} options={options} icons={icons} onChange={onPeriodChange} container={container} />
+      <ForecastMonthFilter value={selectedMonth} onChange={onMonthChange} container={container} />
+    </div>
+  )
   return (
-${title}        <div className="flex flex-wrap items-center gap-2">
-          <ButtonGroup aria-label="Periodo de previsión">
-            <ChoiceMenu title="Periodo de previsión" value={period.value} options={options} icons={icons} onChange={onPeriodChange} container={container} />
-          </ButtonGroup>
-          <ForecastMonthFilter value={selectedMonth} onChange={onMonthChange} container={container} />
-        </div>
+${title}        {filterSlot ? createPortal(filters, filterSlot) : filters}
       </FrameHeader>
-      <FramePanel>
-        <slot name="forecast-search" />
-      </FramePanel>
       <FramePanel>
         <ForecastMonthlyTable months={months} total={total} format={format} />
       </FramePanel>

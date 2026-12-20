@@ -49,12 +49,14 @@
 }
 .style-nova { font: inherit; color: inherit; }
 :host(:not(.dark)) [data-finance-kpi-amount] { color: var(--moderno-text); }
-:host(:not(.dark)) :is([data-finance-forecast-period], [data-finance-forecast-month]) {
-  background-color: var(--moderno-field);
-  color: var(--moderno-text);
+:host([data-finance-forecast-cashflow]) [data-slot=frame],
+:host([data-finance-forecast-cashflow]) [data-slot=frame-panel] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
-:host(:not(.dark)) :is([data-finance-forecast-period], [data-finance-forecast-month]):hover {
-  background-color: var(--moderno-hover);
+:host([data-finance-forecast-cashflow]) [data-slot=frame-panel]:has(+ [data-slot=frame-panel]) {
+  border-bottom: 1px solid var(--border);
 }
 
 .finance-chart-surface { aspect-ratio: auto; min-width: 0; }

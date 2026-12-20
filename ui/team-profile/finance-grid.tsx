@@ -41,22 +41,17 @@ import {
 } from "lucide-react"
 
 import { cn } from "cn"
-import { Badge } from "./vendor/reui/badge"
 import { Button } from "./vendor/reui/button"
 import { Calendar } from "./vendor/reui/calendar"
 import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "./vendor/reui/card"
 import { CalendarPortal } from "./calendar-ui/portal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./calendar-ui/dropdown-menu"
 import { InvoiceOverview } from "./finance-insights"
 import { FinanceCardList, FinanceSortMenu, useFinanceMobile } from "./finance-responsive"
-import { InvoiceTiles } from "./licensed/finance-invoice-tiles/card-grid"
 
 export interface FinanceGridRow {
   id: string
@@ -132,27 +127,31 @@ function documentNumberOrder(a: FinanceGridRow, b: FinanceGridRow) {
     a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref) || a.id.localeCompare(b.id)
 }
 
-function FinanceStatus({item, statuses, onStatus}: {
+function FinanceStatus({item, statuses, onStatus, onAction, book}: {
+  book: FinanceGridProps["book"]
+  onAction?: FinanceGridProps["onAction"]
   item: FinanceGridRow
   statuses?: QuoteStatus[]
   onStatus?: FinanceGridProps["onStatus"]
 }) {
-  const tone = statusTones[item.statusTone]
-  const quote = Boolean(statuses)
-  const ordinary = quote || item.statusTone !== "overdue"
-  const badge = <><Dot className={statusDotClass(item.statusTone, quote)} />{item.statusLabel}</>
-  if (!onStatus) return <Badge variant={tone.badge} data-finance-status-ordinary={ordinary || undefined} className="gap-1.5">{badge}</Badge>
+  const tone = statusColor(book, item.statusTone, item.status)
+  const settlement = item.actions?.find(action => action.key === "cobros" || action.key === "pagos")
+  const editable = onStatus && statuses
+  const trigger = <Button type="button" variant="ghost" size="sm"
+    className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
+    data-finance-status-tone={tone} aria-label={`Estado de ${item.ref}: ${item.statusLabel}`}
+    disabled={!editable && !(settlement && onAction)}
+    onClick={!editable && settlement ? () => onAction?.(item.id, settlement.key) : undefined}>
+    <Dot className="bg-current" />{item.statusLabel}
+  </Button>
+  if (!editable) return trigger
   return <div className="flex min-w-0 flex-col items-start gap-0.5">
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="finance-status-trigger h-6 gap-1.5 rounded-full px-2 text-xs"
-        data-finance-status-tone={item.statusTone} data-finance-status-ordinary={ordinary || undefined}
-        aria-label={`Estado de ${item.ref}: ${item.statusLabel}`} />}>
-        {badge}
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={trigger} />
       <DropdownMenuContent align="start" className="min-w-36">
         {statuses?.map(status => <DropdownMenuItem key={status.key} disabled={item.status === status.key}
           onClick={() => onStatus(item.id, status.key)}>
-          <Dot className={statusDotClass(status.tone, quote)} />{status.label}
+          <Dot className={statusDotClass(book, status.tone, status.key)} />{status.label}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -177,7 +176,8 @@ function FinanceRowActions({item, onAction, directDocument = false}: {
   </DropdownMenu>
 }
 
-function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, onClient, statuses}: {
+function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, onClient, statuses, book}: {
+  book: FinanceGridProps["book"]
   item: FinanceGridRow
   format: (amount: number) => string
   onAction?: FinanceGridProps["onAction"]
@@ -201,7 +201,7 @@ function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, on
       </div>
     </div>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-      <FinanceStatus item={item} statuses={statuses} onStatus={onStatus} />
+      <FinanceStatus book={book} onAction={onAction} item={item} statuses={statuses} onStatus={onStatus} />
       <span className="ms-auto wrap-anywhere text-base font-semibold tabular-nums">{format(item.total)}</span>
     </div>
     <div className="finance-document-actions flex min-w-0 flex-wrap items-center gap-1 border-t pt-1.5">
@@ -375,15 +375,15 @@ const SPANISH_DATA_GRID_LABELS = {
   filterClear: "Borrar filtros",
 }
 
-const statusTones = {
-  paid: {badge: "success-light", dot: "bg-(--moderno-success-text)"},
-  partial: {badge: "warning-light", dot: "bg-(--moderno-warning-text)"},
-  overdue: {badge: "destructive-light", dot: "bg-(--moderno-danger-text)"},
-  pending: {badge: "secondary", dot: "bg-(--moderno-muted)"},
-} as const
+function statusColor(book: FinanceGridProps["book"], tone: FinanceGridRow["statusTone"], status: string) {
+  if (status === "none") return "neutral"
+  if (tone === "paid") return "success"
+  if (tone === "overdue" || (book === "expenses" && tone === "pending")) return "danger"
+  return "warning"
+}
 
-function statusDotClass(tone: FinanceGridRow["statusTone"], quote: boolean) {
-  return cn(statusTones[tone].dot, (quote || tone !== "overdue") && "finance-status-dot-ordinary")
+function statusDotClass(book: FinanceGridProps["book"], tone: FinanceGridRow["statusTone"], status: string) {
+  return `finance-dot-${statusColor(book, tone, status)}`
 }
 
 function Dot({ className }: { className: string }) {
@@ -669,7 +669,7 @@ function FinanceGrid({
   const fields = useMemo<FilterField[]>(() => {
     const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
       .map(row => ({ key: row.status, label: row.statusLabel, tone: row.statusTone }))
-    const tones = new Map(statuses.map(status => [status.key, statusDotClass(status.tone, quotes)]))
+    const tones = new Map(statuses.map(status => [status.key, statusDotClass(book, status.tone, status.key)]))
     const reach = (path: string[], context: FilterValueDisplayContext) => {
       const test = TESTS[context.operator.value]
       if (!test || isIncomplete(context.operator.value, context.value)) return null
@@ -711,7 +711,7 @@ function FinanceGrid({
       options: statuses.map((row) => ({
         value: row.key,
         label: row.label,
-        icon: <Dot className={statusDotClass(row.tone, quotes)} />,
+        icon: <Dot className={statusDotClass(book, row.tone, row.key)} />,
       })),
       renderValue: ({ options }) => (
         <StackedTones options={options} empty="cualquier estado" tones={tones} />
@@ -726,7 +726,7 @@ function FinanceGrid({
       options: customers.map(label => ({ value: label, label })),
       data: { advancedStatic: true },
     }]
-  }, [dateFormatter, locale, quotes, quoteStatuses, sourceRows])
+  }, [book, dateFormatter, locale, quotes, quoteStatuses, sourceRows])
 
   const rows = useMemo(
     () => sourceRows.filter((row) => matches(row, query)),
@@ -773,7 +773,7 @@ function FinanceGrid({
         id: "status",
         accessorFn: (row) => row.statusLabel,
         header: ({ column }) => <DataGridColumnHeader title="Estado" column={column} />,
-        cell: ({ row }) => <FinanceStatus item={row.original} statuses={quoteStatuses} onStatus={onStatus} />,
+        cell: ({ row }) => <FinanceStatus book={book} onAction={onAction} item={row.original} statuses={quoteStatuses} onStatus={onStatus} />,
         size: 110,
         enableSorting: true,
       },
@@ -895,6 +895,11 @@ function FinanceGrid({
       >
         Restablecer
       </Button>
+      {mobile && <FinanceSortMenu choices={[
+          ...(book === "expenses" ? [["invoice", "Fecha"]] as const : [["invoice", quotes ? "Número de presupuesto" : "Número de factura"], ["date", "Fecha"]] as const),
+          ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
+          ["project", "Proyecto"], ["amount", "Importe"],
+        ]} sorting={sorting} onChange={table.setSorting} />}
     </CardAction>
   )
 
@@ -909,38 +914,17 @@ function FinanceGrid({
     >
       <Card className="finance-ledger w-full gap-0 p-0" data-finance-ledger={book}
         data-mobile={mobile || undefined} data-compact-ledger={compact || undefined} ref={cardRef}>
-        <CardHeader className="finance-ledger-header flex items-center justify-between gap-3 px-4 py-2">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <CardTitle className="truncate text-sm font-medium">{title}</CardTitle>
-            <CardDescription className="truncate text-xs tabular-nums">
-              {rows.length} de {sourceRows.length} {recordLabel}
-            </CardDescription>
-          </div>
-          {/* Keep popovers in the same shadow root as their trigger, outside the scrolling ledger. */}
-          {filterSlot ? createPortal(
-            <CalendarPortal.Provider value={filterSlot.closest(".style-nova")?.querySelector<HTMLElement>(".reui-portals") ?? filterSlot}>
-              {controls}
-            </CalendarPortal.Provider>, filterSlot
-          ) : controls}
-          <CardAction className="empty:hidden">
-            {mobile && <FinanceSortMenu choices={[
-              ...(book === "expenses" ? [["invoice", "Fecha"]] as const : [["invoice", quotes ? "Número de presupuesto" : "Número de factura"], ["date", "Fecha"]] as const),
-              ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],
-              ["project", "Proyecto"], ["amount", "Importe"],
-            ]} sorting={sorting} onChange={table.setSorting} />}
-          </CardAction>
-        </CardHeader>
-        {book === "sales" ? <div className="shrink-0 px-4 pb-3">
-          <InvoiceTiles cards={cards.map(({title, value, note, count}, index) => ({
-            title, total: value, note, count, tone: index === 1 ? "due" : index === 2 ? "paid" : undefined,
-            overdue: index === 1 && overdueCount > 0,
-          }))} />
-        </div> : <InvoiceOverview cards={cards} highlightTotal={!quotes} />}
+        {filterSlot ? createPortal(
+          <CalendarPortal.Provider value={filterSlot.closest(".style-nova")?.querySelector<HTMLElement>(".reui-portals") ?? filterSlot}>
+            {controls}
+          </CalendarPortal.Provider>, filterSlot
+        ) : controls}
+        <InvoiceOverview cards={cards} highlightTotal={!quotes} />
         <CardContent className="finance-ledger-records relative min-h-0 flex-1 border-y p-0">
           {mobile ? <div ref={mobileViewport} data-finance-records-viewport tabIndex={compact ? undefined : 0} role="region" aria-label={title}
             className="size-full overflow-y-auto overscroll-contain focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
             <FinanceCardList rows={sortedRows.slice(0, limit)} page={0} emptyMessage={emptyMessage} renderRow={item =>
-              <FinanceDocumentSummary item={item} format={formatter.format} onAction={onAction} onProject={onProject}
+              <FinanceDocumentSummary book={book} item={item} format={formatter.format} onAction={onAction} onProject={onProject}
                 onStatus={onStatus} onClient={onClient} statuses={quoteStatuses} />
             } />
             {hasMore && <div ref={nextTranche} className="h-px" aria-hidden="true" />}
