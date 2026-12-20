@@ -48,7 +48,7 @@ try:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
-        for width, height in ((1440, 1000), (820, 900), (390, 844)):
+        for width, height in ((1440, 1000), (1024, 768), (820, 900), (390, 844)):
             page = browser.new_page(viewport={'width': width, 'height': height}, locale='es-ES',
                                     has_touch=width < 901, reduced_motion='reduce')
             errors, writes = [], []
@@ -124,9 +124,12 @@ try:
                 '.finance-navbar-actions button:first-child', '[title=Compartir]']]
             assert all(box['x']>=0 and box['x']+box['width']<=width+1 for box in boxes), boxes
             assert all(abs(box['height']-boxes[0]['height'])<=1 for box in boxes[1:3]), boxes
-            if width>=820:
+            if controls.bounding_box()["width"] > 672:
                 assert all(abs(box['y']-boxes[0]['y'])<=1 for box in boxes), boxes
                 assert all(left['x']+left['width']<right['x'] for left,right in zip(boxes,boxes[1:])), boxes
+            else:
+                assert boxes[0]['width'] >= controls.bounding_box()['width'] - 1
+                assert boxes[1]['y'] > boxes[0]['y'] and boxes[2]['y'] >= boxes[1]['y'], boxes
             if width == 1440:
                 for button in controls.locator('.finance-forecast-filters button').all():
                     expect(button).to_have_css('background-color','rgb(245, 245, 245)')
