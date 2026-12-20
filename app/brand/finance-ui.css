@@ -79,7 +79,7 @@
     background: var(--moderno-hover) !important;
   }
 
-  .finance-overview { padding-block-start: 0; }
+  .finance-overview { width:100%; padding-block-start: 0; }
   .finance-summary-charts { min-width: 0; }
   .finance-summary-charts > p { padding: 12px 0; color: var(--ink-soft); }
 

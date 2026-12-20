@@ -190,16 +190,16 @@ try:
                         assert records.locator("td:first-child > div > div:first-child").all_text_contents()[:9] == [
                             "FC-105", "FC-104", "FC-103", "FC-102", "FC-101", "FC-100", "FC-0100", "FA-100", "FC-99",
                         ]
-                        card.get_by_role("button", name="Filtro avanzado").click()
-                        host.locator('[data-slot="filters-advanced"]').get_by_role("button", name="Seleccionar…", exact=True).click()
-                        page.get_by_text("Cobrada", exact=True).last.click()
+                        page.locator("#page-route-bar").get_by_role("button", name="Filtro avanzado").click()
+                        page.locator('[data-slot="filters-advanced"]').get_by_role("button", name="Seleccionar…", exact=True).click()
+                        page.locator("#page-route-bar").get_by_text("Cobrada", exact=True).click()
                         page.keyboard.press("Escape")
                         page.keyboard.press("Escape")
                         expect(card.locator("[data-finance-filtered-total]")).to_have_text("33.183,00 €")
                         viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
                         expect(records.last.get_by_text("FC-1", exact=True)).to_be_visible()
                         expect(card.locator("[data-finance-filtered-total]")).to_have_text("33.183,00 €")
-                        card.get_by_role("button", name="Restablecer", exact=True).click()
+                        page.locator("#page-route-bar").get_by_role("button", name="Restablecer", exact=True).click()
                         expect(records.first.get_by_text("FC-105", exact=True)).to_be_visible()
 
                 if width < 900:
@@ -214,7 +214,11 @@ try:
                     viewport.evaluate("el=>el.scrollTop=el.scrollHeight")
                 expect(records.last.get_by_text(last, exact=True)).to_be_visible()
                 expect(card.locator("[data-finance-filtered-total]")).to_have_text(amount)
-                expect(card.get_by_role("button", name="Filtro avanzado")).to_be_visible()
+                expect(card).to_have_css("border-top-width", "0px")
+                expect(card).to_have_css("box-shadow", "none")
+                advanced = page.locator("#page-route-bar").get_by_role("button", name="Filtro avanzado")
+                expect(advanced).to_be_visible()
+                expect(advanced).to_have_css("border-top-width", "0px")
                 assert viewport.evaluate("node=>node.scrollHeight>node.clientHeight")
 
             assert page.evaluate("ledgerRecords()===originalLedgerRecords")

@@ -92,14 +92,6 @@ var ModernoPageBreadcrumbs=(()=>{
   const actionLabel=createLabel();
   if(actionLabel){const create=document.createElement('button');create.type='button';create.className='finance-fallback-new';create.textContent='+ '+actionLabel;create.addEventListener('click',createDocument);toolbar.append(create);}
   const send=document.createElement('button');send.type='button';send.className='finance-fallback-share';send.setAttribute('aria-label','Compartir Finanzas');send.title='Compartir';send.textContent='↗';send.addEventListener('click',share);toolbar.append(send);financeBar.append(toolbar);
-  if(state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()){
-   const views=document.createElement('nav');views.className='finance-fallback';views.setAttribute('aria-label','Vistas de presupuestos');
-   for(const [id,label] of [['quotes','Documentos'],['projects','Seguimiento por proyecto']]){
-    const item=document.createElement('button');item.type='button';item.textContent=label;item.setAttribute('aria-pressed',String(id===budgetMode));
-    item.addEventListener('click',()=>selectBudgetMode(id));views.append(item);
-   }
-   financeBar.append(views);
-  }
  }
  function placeFinanceBar(view){
   const main=view.parentElement;
@@ -121,8 +113,13 @@ var ModernoPageBreadcrumbs=(()=>{
     financeComponent=ModernoProfileComponent.mountFinanceToolbar(host,()=>{originalFinance=false;clearFinance();queueMicrotask(safeRefresh);});
    }
   }else placeFinanceBar(view);
+  const dashboard=view.querySelector('[data-finance-summary-dashboard]');
+  const period=dashboard?JSON.parse(dashboard.dataset.financeSummaryDashboard).period:null;
   const props={finance:sections,current:state.view,search:state.financeSearch||'',actionLabel:createLabel(),onNavigate:navigate,onSearch:search,onCreate:createDocument,onShare:share,
-   budgetMode:state.view==='presupuestos'&&state.qView!=='nuevo'&&allowsProjectBudget()?budgetMode:null,onBudgetMode:selectBudgetMode};
+   period,onPeriodChange(value){
+    if(!dashboard?.isConnected||state.view!=='informes'||!canView('informes'))return;
+    state.financeSummaryPeriod=value;render();
+   }};
   if(financeComponent)financeComponent.update(props);else fallbackFinance(sections);
  }
  function safeRefresh(){try{refreshFinance();}catch(error){clearFinance();syncNative(false);enabled=false;if(document.body.classList.contains('desktop-shell'))ModernoDesktopShell.setEnabled(false);console.warn('Ruta superior desactivada; se conserva la navegación original.',error);}}
@@ -134,7 +131,7 @@ var ModernoPageBreadcrumbs=(()=>{
   // The main renderer replaces #view content. Restore focus within the reused toolbar.
   if(focused&&financeBar&&document.activeElement===document.body){
    const replacement=focused.isConnected?focused:financeBar.querySelector(
-    focused.id==='finance-search'?'#finance-search':focused.closest('[aria-label="Vistas de presupuestos"]')?'[aria-pressed="true"]':'[aria-current="page"]'
+    focused.id==='finance-search'?'#finance-search':'[aria-current="page"]'
    );
    replacement?.focus({preventScroll:true});
   }

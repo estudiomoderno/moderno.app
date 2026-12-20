@@ -182,7 +182,7 @@
  [data-projects-toolbar]>[data-slot=toggle-group] {justify-self:start}
 }
 .pw-window-controls {min-width:0}
-.pw-window-controls [role=tab][aria-selected=true] {box-shadow:none}
+.pw-window-controls [role=tab] {border:0;box-shadow:none}
 .pw-home-icon {display:block;flex:none;width:16px;height:16px}
 .pw-home-icon>img {display:block;width:100%;height:100%;object-fit:contain}
 @supports (mask-image:url("")) or (-webkit-mask-image:url("")) {
@@ -223,7 +223,23 @@
 .finance-sections::-webkit-scrollbar {display:none}
 .finance-sections [data-finance-view]::after {content:none}
 .finance-navbar-search {flex:1 1 17rem}
-.finance-subsections {margin-bottom:4px}
+.finance-ledger[data-finance-ledger] {border:0;border-radius:0;box-shadow:none}
+.finance-navbar-controls [data-finance-period-trigger],.finance-ledger-controls .cn-button {
+ background-color:var(--moderno-field);color:var(--moderno-text);box-shadow:none
+}
+.finance-navbar-controls [data-finance-period-trigger] {border-color:var(--moderno-field-border);max-width:100%}
+.finance-navbar-controls [data-finance-period-trigger]:is(:focus,[data-popup-open]) {border-color:var(--moderno-field-focus-border)}
+.finance-ledger-controls .cn-button {border:0}
+.finance-ledger-controls .cn-button:is(:hover,[data-popup-open]):not(:disabled) {background-color:var(--project-selected,var(--moderno-hover))}
+.finance-period-dialog [data-slot=tabs-list] {flex-wrap:wrap;height:auto;max-width:100%}
+.finance-period-dialog [data-slot=tabs] {min-width:0;max-width:100%}
+@container (max-width:42rem) {
+ .finance-navbar-controls:has([data-finance-period-trigger],[data-finance-filters-slot]:not(:empty)) .finance-navbar-search {flex-basis:100%}
+}
+@container (max-width:30rem) {
+ [data-finance-filters-slot] {max-width:100%}
+ .finance-ledger-controls {flex-wrap:wrap}
+}
 .finance-ledger[data-finance-ledger] {height:max(320px,var(--finance-ledger-height,420px))}
 .finance-ledger[data-finance-ledger] > :is(.finance-ledger-header,[data-finance-overview]) {flex-shrink:0}
 .finance-ledger-records > :has(> [data-slot=data-grid-scroll-area]) {height:100%}
@@ -272,8 +288,6 @@
  .finance-navbar-actions>button{min-height:44px}
  .finance-navbar-actions>button:not([title]){height:auto}
  .finance-navbar-actions>button[title]{min-width:44px}
- .finance-subsections{width:100%;height:auto!important;min-height:44px;margin-bottom:3px}
- .finance-subsections button{min-height:38px;min-width:0;white-space:normal;text-wrap:balance}
 
  @container (max-width:28rem) {
   .finance-navbar-controls{display:grid;grid-template-columns:minmax(0,1fr)}
@@ -284,7 +298,7 @@
  .finance-ledger[data-mobile] .finance-ledger-header{flex-direction:column;align-items:stretch;gap:6px;padding:12px}
  .finance-ledger[data-mobile] .finance-ledger-header [data-slot=card-title]{white-space:normal;overflow-wrap:anywhere}
  .finance-ledger[data-mobile] .finance-ledger-controls{flex-wrap:wrap;gap:6px;max-width:100%}
- .finance-ledger[data-mobile] .finance-ledger-controls button{min-height:44px}
+ .finance-ledger-controls .cn-button,.finance-navbar-controls [data-finance-period-trigger]{min-height:44px}
  .finance-ledger[data-mobile] .finance-ledger-controls [data-slot=filter-trigger]{max-width:100%}
  .finance-mobile-filters{max-width:calc(100dvw - 24px)}
  .finance-mobile-filters [data-filter-cell]{min-height:40px}

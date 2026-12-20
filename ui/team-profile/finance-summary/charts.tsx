@@ -23,16 +23,16 @@ export type ChartProps = Summary & {
 };
 
 const flows = {
-  income: { label: 'Ingresos registrados', color: 'var(--chart-1)' },
-  expense: { label: 'Gastos registrados', color: 'var(--chart-2)' },
+  income: { label: 'Ingresos registrados', color: 'var(--moderno-action)' },
+  expense: { label: 'Gastos registrados', color: 'var(--moderno-muted)' },
 } satisfies ChartConfig;
 const trends = {
   incomeTotal: { label: 'Ingresos acumulados', color: flows.income.color },
   expenseTotal: { label: 'Gastos acumulados', color: flows.expense.color },
 } satisfies ChartConfig;
 const receivables = {
-  paid: { label: 'Cobrados', color: 'var(--finance-chart-collected)' },
-  pending: { label: 'Pendientes', color: 'var(--moderno-warning-text)' },
+  paid: { label: 'Cobrados', color: 'var(--moderno-action)' },
+  pending: { label: 'Pendientes', color: 'var(--moderno-muted)' },
 } satisfies ChartConfig;
 const billed = { amount: { label: 'Facturado sin IVA', color: flows.income.color } } satisfies ChartConfig;
 const monthsPerPage = 12;

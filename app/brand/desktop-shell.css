@@ -33,13 +33,16 @@
  html body:not(.portalmode) .app > aside.sidebar::after {
   inset-block:calc(50% - 50dvh)
  }
+ :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],button[aria-label="Buscar proyecto"]) {
+  border:0!important;box-shadow:none!important
+ }
  :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active],
  #moderno-shell-popups [data-slot=dropdown-menu-item][aria-current=page] {
   background-color:var(--moderno-hover)!important;color:var(--moderno-text);font-weight:600;
   /* The floating sidebar explicitly sets shadow-xs! on the active entry. */
   box-shadow:none!important
  }
- :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-slot=sidebar-menu-button],[data-slot=sidebar-menu-sub-button])[data-active]:focus-visible {
+ :is(#moderno-reui-shell,#moderno-shell-popups) :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],button[aria-label="Buscar proyecto"]):focus-visible {
   outline:2px solid var(--moderno-action);outline-offset:-2px
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
