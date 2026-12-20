@@ -191,6 +191,11 @@ try:
             expect(grid.get_by_text("Solo en el otro espacio",exact=True)).to_have_count(0)
             expect(grid.get_by_text("Ángela Estudio",exact=True)).to_be_visible()
             check_agenda_layout(frame, overflowing=False)
+            expect(frame).to_have_css("background-color", "rgb(255, 255, 255)")
+            header = frame.locator('[data-slot="frame-panel-header"]').first
+            expect(header).to_contain_text("Agenda")
+            expect(header).to_contain_text("contactos")
+            assert header.evaluate("""node=>['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'].includes(getComputedStyle(node).backgroundColor)""")
             light = frame.evaluate("element=>getComputedStyle(element).backgroundColor")
             page.evaluate("document.body.classList.add('dark')")
             assert frame.evaluate("element=>getComputedStyle(element).backgroundColor") != light
