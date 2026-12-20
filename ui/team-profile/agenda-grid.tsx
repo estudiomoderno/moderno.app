@@ -258,7 +258,7 @@ export function AgendaGrid({ rows, total, category, categories, search, multiWor
         description={filtered.length!==total ? `${filtered.length} de ${countLabel(total)}` : countLabel(total)}
         actions={<>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button type="button" variant="outline" className={TOOL_BUTTON} aria-label="Importar y exportar contactos" />}>
+              <DropdownMenuTrigger render={<Button type="button" variant="ghost" className={TOOL_BUTTON+" agenda-transfer"} aria-label="Importar y exportar contactos" />}>
                 <DownloadIcon aria-hidden="true" /><span className="max-sm:sr-only">Importar y exportar</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent container={container} align="end">

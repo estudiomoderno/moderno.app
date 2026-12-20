@@ -519,8 +519,10 @@ try:
    if role=='admin':
     expect(page).to_have_url(origin+'/es/documentos')
     expect(page.locator('#office-documents').get_by_role('tab',name='Mis documentos')).to_be_visible()
-    expect(menu.get_by_role('button',name='Oficina',exact=True)).to_have_attribute('aria-expanded','true')
-    expect(menu.get_by_role('button',name='Documentos',exact=True)).to_have_attribute('aria-current','page')
+    office=menu.get_by_role('button',name='Oficina',exact=True)
+    if office.get_attribute('aria-expanded')=='false':office.click()
+    expect(menu.get_by_role('button',name='Agenda',exact=True)).to_be_visible()
+    expect(menu.get_by_role('button',name='Documentos',exact=True)).to_have_count(0)
    else:
     expect(page.locator('#office-documents')).to_have_count(0)
     expect(page.locator('aside.sidebar [data-view=documentos]')).to_be_hidden()

@@ -56,7 +56,11 @@
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
   :is([data-sidebar=menu-button][data-active]:not([data-active=false]),[data-sidebar=menu-sub-button][data-active]:not([data-active=false]),:where(#moderno-shell-popups) [data-slot=dropdown-menu-item][aria-current=page]) {
-  background-color:var(--moderno-selection)!important;color:var(--moderno-selection-text)
+  background-color:var(--moderno-selection)!important;color:var(--moderno-text)
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  [data-sidebar=menu-button][data-active]:not([data-active=false]) {
+  color:var(--moderno-selection-text)
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
   :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) > svg {
@@ -88,13 +92,13 @@
   #moderno-reui-shell [data-slot=sidebar-inset] {padding-inline-start:var(--workspace-frame-inset)}
  }
  #moderno-reui-shell [data-reui-workspace-frame] {background-color:var(--moderno-surface)}
- body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell [data-slot=sidebar-inset] {
+ body:is(.office-finance-workspace,.office-plain-workspace,.projects-workspace) #moderno-reui-shell [data-slot=sidebar-inset] {
   padding:0;background-color:var(--moderno-surface)
  }
- body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell :is([data-reui-workspace-frame],[data-reui-workspace]) {
+ body:is(.office-finance-workspace,.office-plain-workspace,.projects-workspace) #moderno-reui-shell :is([data-reui-workspace-frame],[data-reui-workspace]) {
   border:0;border-radius:0;box-shadow:none;background-color:var(--moderno-surface)
  }
- body:is(.office-finance-workspace,.projects-workspace) #moderno-reui-shell [data-reui-workspace] {margin:0;padding:0}
+ body:is(.office-finance-workspace,.office-plain-workspace,.projects-workspace) #moderno-reui-shell [data-reui-workspace] {margin:0;padding:0}
  #moderno-reui-shell [data-reui-workspace] {
   --workspace-content-inset:calc(var(--spacing,.25rem) * 4);
   margin:0;

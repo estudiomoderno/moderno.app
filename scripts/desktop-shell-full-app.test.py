@@ -372,7 +372,7 @@ try:
      else:
       assert page.locator('#project-window-bar').count()==0,'Las pestañas de proyecto solo deben existir dentro de Proyectos'
      crumb=page.locator('#desktop-header [data-slot=breadcrumb-page]')
-     if view in ['catalogo','biblioteca','documentos']:expect(crumb).to_be_visible()
+     if view in ['biblioteca','documentos']:expect(crumb).to_be_visible()
      else:expect(crumb).to_have_count(0)
      if view in finance:
       sections=page.get_by_role('tablist',name='Secciones de Finanzas',exact=True);sections.wait_for(state='visible')

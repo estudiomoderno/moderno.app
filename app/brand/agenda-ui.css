@@ -17,7 +17,7 @@ body.desktop-shell .contact-toolbar-actions .contact-new:active{border-color:var
 .contact-settings{position:relative}
 .contact-settings>summary{list-style:none}.contact-settings>summary::-webkit-details-marker{display:none}
 .contact-settings-trigger::before,.contact-settings-trigger::after{display:none!important;content:none!important}
-.contact-settings-trigger{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #dedede;border-radius:8px;background:#fff;color:#171717;box-shadow:0 1px 2px #0000000a;cursor:pointer}
+.contact-settings-trigger{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:8px;background:#fff;color:#171717;box-shadow:none;cursor:pointer}
 .contact-settings-trigger:hover,.contact-settings[open]>.contact-settings-trigger{background:#f3f3f3}
 .contact-settings-trigger:focus-visible{outline:2px solid #8b8b8b;outline-offset:2px}
 .agenda-settings-icon,.agenda-action-icon{display:block;width:17px;height:17px;flex:none;background:currentColor;mask:var(--agenda-icon) center/contain no-repeat;-webkit-mask:var(--agenda-icon) center/contain no-repeat}

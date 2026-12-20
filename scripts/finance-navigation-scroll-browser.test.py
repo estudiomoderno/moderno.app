@@ -54,7 +54,7 @@ def check_finance_header(page,width,origin):
  page.evaluate("go('agenda')")
  expect(page.locator('[data-agenda-grid]').get_by_role('heading',name='Agenda',exact=True)).to_be_visible()
  agenda_frame=workspace_frame_style(page)
- assert agenda_frame['edges'][:2]!=['0px','0px'],agenda_frame
+ assert agenda_frame=={'edges':['0px','0px','none'],'background':['rgb(255, 255, 255)']*2},agenda_frame
  page.evaluate("go('informes')")
  bar=page.locator('#moderno-reui-shell [data-reui-workspace] > #page-route-bar')
  mounted_bar=bar.element_handle()

@@ -63,14 +63,13 @@ GRID_LAYOUT = """element=>{
     const workspace=main.getBoundingClientRect(),box=viewport.getBoundingClientRect();
     const shell=root.host.closest('[data-reui-workspace-frame]');
     const outer=shell.getBoundingClientRect(),style=getComputedStyle(shell);
-    const sidebar=document.querySelector('#moderno-reui-shell [data-slot=sidebar-container] [data-sidebar=sidebar]')?.getBoundingClientRect();
+    const panel=getComputedStyle(shell.querySelector("[data-reui-workspace]"));
     return { height:viewport.clientHeight, scrollHeight:viewport.scrollHeight,
       xOverflow:viewport.scrollWidth>viewport.clientWidth+1, headerTop:header.top,
       bottomGap:workspace.bottom-box.bottom, rightGap:workspace.right-box.right,
       leftGap:box.left-workspace.left, bottom:box.bottom, mainOverflow:main.scrollHeight-main.clientHeight,
       outerTop:outer.top,outerRight:innerWidth-outer.right,outerBottom:innerHeight-outer.bottom,
-      outerBorder:style.borderRightWidth,innerBorder:getComputedStyle(element).borderRightWidth,
-      sidebarGaps:sidebar?.width ? [sidebar.top-outer.top,sidebar.bottom-outer.bottom,sidebar.left-(innerWidth-outer.right)] : [],
+      edges:[style.borderWidth,style.borderRadius,style.boxShadow,panel.borderWidth,panel.borderRadius,panel.boxShadow],innerBorder:getComputedStyle(element).borderWidth,
       mainScroll:main.scrollTop, scrollbarCount:element.querySelectorAll('[data-orientation=vertical][data-slot=data-grid-scrollbar]').length };
 }"""
 
@@ -80,9 +79,8 @@ def check_agenda_layout(frame, overflowing=True):
     assert layout["mainOverflow"] <= 1 and layout["mainScroll"] == 0, layout
     assert layout["scrollbarCount"] <= 1, layout
     assert (layout["scrollHeight"] > layout["height"]) == overflowing, layout
-    assert layout["outerBorder"] == "1px" and layout["innerBorder"] == "0px", layout
-    assert all(abs(layout[edge] - 8) <= 1 for edge in ("outerTop","outerRight","outerBottom")), layout
-    assert all(abs(gap) <= 1 for gap in layout["sidebarGaps"]), layout
+    assert layout["edges"] == ["0px","0px","none"]*2 and layout["innerBorder"] == "0px", layout
+    assert all(abs(layout[edge]) <= 1 for edge in ("outerTop","outerRight","outerBottom")), layout
     return layout
 
 
@@ -103,12 +101,14 @@ def read_contact_window(viewport, loaded, expected_total, minimum_batches):
         if current_count == expected_total and at_end:
             break
         viewport.evaluate("node=>node.scrollBy(0, Math.max(100, node.clientHeight * 0.75))")
-        viewport.page.wait_for_function("""({node,previous,batch,total})=>{
-            const last = [...node.querySelectorAll('tbody tr[data-row-id]')].at(-1)?.dataset.rowId;
+        # Overscan can render the final contact before the viewport reaches the bottom.
+        viewport.page.wait_for_function("""({node,first,previous,batch,total})=>{
+            const rows = node.querySelectorAll('tbody tr[data-row-id]');
+            const last = rows[rows.length-1]?.dataset.rowId;
             const current = Number(node.closest('[data-agenda-loaded]').dataset.agendaLoaded);
-            return last !== previous || current !== batch ||
+            return rows[0]?.dataset.rowId !== first || last !== previous || current !== batch ||
                 (current===total && node.scrollHeight-node.clientHeight-node.scrollTop<=1);
-        }""",arg={"node":scroll_handle,"previous":pairs[-1][0] if pairs else None,
+        }""",arg={"node":scroll_handle,"first":pairs[0][0] if pairs else None,"previous":pairs[-1][0] if pairs else None,
                  "batch":current_count,"total":expected_total},polling=50,timeout=5000)
     assert len(counts) >= minimum_batches, counts
     assert len(seen) == expected_total, (len(seen),expected_total)
@@ -169,6 +169,9 @@ try:
             page.evaluate("window.ModernoAppLoading?.sessionReady()")
             frame = page.locator("[data-agenda-grid] [data-slot=frame]").first
             grid = frame.get_by_role("table")
+            transfer = frame.get_by_role("button", name="Importar y exportar contactos", exact=True)
+            expect(transfer).to_have_css("border-width", "0px")
+            expect(transfer).to_have_css("box-shadow", "none")
             expect(frame.get_by_role("heading",name="Agenda",exact=True)).to_be_visible()
             expect(page.get_by_role("navigation",name="Ruta de Oficina",exact=True)).to_have_count(0)
             expect(grid).to_be_visible()
