@@ -13,6 +13,19 @@
 - Cada plan se contrata por estudio, cantidad=1; plazas de usuario se determinan en los **entitlements del backend**, no en la quantity de Stripe.
 - Los dos productos antiguos de prueba **Moderno.app Pro (22 €, IVA incluido)** y **Moderno.app Team (38 € por asiento, IVA incluido)** no se han modificado. No mapearlos a los nuevos planes.
 
+## Actualización comercial — 20-12-2026: se retira Agencia
+
+**Decisión del propietario:** el escaparate de Moderno.app tiene cuatro planes: **Free (0 €), Profesional (19 €/mes o 192 €/año), Estudio (59 €/mes o 588 €/año), Enterprise (precio a medida)**. No ofrecer Agencia.
+
+**Aplicado y comprobado en Stripe sandbox** `acct_1UDKmfDMoeLRgGbP`, `livemode=false`:
+- Producto Agencia `prod_VnmXDeRAwBaonc`: **archivado** (`active=false`, `metadata.catalog_state=retired`).
+- Precio Agencia mensual `price_1UmAydDMoeLRgGbPLyjyYzDk`: **archivado** (`active=false`).
+- Precio Agencia anual `price_1UmAyeDMoeLRgGbPqwGoWGb6`: **archivado** (`active=false`).
+- Antes de archivar se comprobó que no había suscripciones de prueba vinculadas a esos precios. No se canceló ninguna suscripción.
+- **No borrar historial ni reutilizar esos Price IDs**. La tabla histórica inferior refleja los productos originales creados y NO es la oferta comercial vigente. Free y Enterprise no requieren precio fijo de Stripe. Complementos existentes no modificados.
+- Actualizar los selectores y la interfaz de precios en Moderno Prueba para excluir Agencia; este cambio de catálogo **no supone que la interfaz ya esté desplegada**.
+- Cuenta Stripe real `acct_1UDKmXDh440mlJpT` y producción: sin cambios.
+
 ## Catálogo creado, verificado por lectura
 
 | Tipo | Slug comercial | Stripe Product ID | Precio mensual Stripe Price ID | Base €/mes | Precio anual Stripe Price ID | Base €/año |
