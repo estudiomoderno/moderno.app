@@ -101,12 +101,14 @@ def read_contact_window(viewport, loaded, expected_total, minimum_batches):
         if current_count == expected_total and at_end:
             break
         viewport.evaluate("node=>node.scrollBy(0, Math.max(100, node.clientHeight * 0.75))")
-        viewport.page.wait_for_function("""({node,previous,batch,total})=>{
-            const last = [...node.querySelectorAll('tbody tr[data-row-id]')].at(-1)?.dataset.rowId;
+        # Overscan can render the final contact before the viewport reaches the bottom.
+        viewport.page.wait_for_function("""({node,first,previous,batch,total})=>{
+            const rows = node.querySelectorAll('tbody tr[data-row-id]');
+            const last = rows[rows.length-1]?.dataset.rowId;
             const current = Number(node.closest('[data-agenda-loaded]').dataset.agendaLoaded);
-            return last !== previous || current !== batch ||
+            return rows[0]?.dataset.rowId !== first || last !== previous || current !== batch ||
                 (current===total && node.scrollHeight-node.clientHeight-node.scrollTop<=1);
-        }""",arg={"node":scroll_handle,"previous":pairs[-1][0] if pairs else None,
+        }""",arg={"node":scroll_handle,"first":pairs[0][0] if pairs else None,"previous":pairs[-1][0] if pairs else None,
                  "batch":current_count,"total":expected_total},polling=50,timeout=5000)
     assert len(counts) >= minimum_batches, counts
     assert len(seen) == expected_total, (len(seen),expected_total)
