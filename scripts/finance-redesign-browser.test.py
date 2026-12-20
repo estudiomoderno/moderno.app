@@ -381,8 +381,8 @@ try:
                 if output:
                     page.screenshot(path=str(output / "finance-sales-filters-1440.png"), full_page=True)
                 status_filter.click()
-                expect(page.get_by_text("Cobrada en parte", exact=True).last).to_be_visible()
-                expect(page.get_by_text("Cobrada", exact=True).last).to_be_visible()
+                expect(toolbar.get_by_text("Cobrada en parte", exact=True)).to_be_visible()
+                expect(toolbar.get_by_text("Cobrada", exact=True)).to_be_visible()
                 page.keyboard.press("Escape")
                 advanced_filters.get_by_role("button", name="cualquier fecha", exact=True).click()
                 expect(page.locator('[data-slot="calendar"]')).to_be_visible()
@@ -431,7 +431,7 @@ try:
                 expect(quote_filters.locator('[data-slot="filter-static-field"]')).to_have_text(["Estado", "Desde", "Hasta", "Cliente"])
                 status = quote_filters.locator('[data-slot="filter-row"]').first
                 status.get_by_role("button", name="Seleccionar…", exact=True).click()
-                page.get_by_text("Aceptado", exact=True).last.click()
+                toolbar.get_by_text("Aceptado", exact=True).click()
                 page.keyboard.press("Escape")
                 page.keyboard.press("Escape")
                 expect(quotes.get_by_text("PS-0201", exact=True)).to_be_visible()

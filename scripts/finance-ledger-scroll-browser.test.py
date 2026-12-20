@@ -192,7 +192,7 @@ try:
                         ]
                         page.locator("#page-route-bar").get_by_role("button", name="Filtro avanzado").click()
                         page.locator('[data-slot="filters-advanced"]').get_by_role("button", name="Seleccionar…", exact=True).click()
-                        page.get_by_text("Cobrada", exact=True).last.click()
+                        page.locator("#page-route-bar").get_by_text("Cobrada", exact=True).click()
                         page.keyboard.press("Escape")
                         page.keyboard.press("Escape")
                         expect(card.locator("[data-finance-filtered-total]")).to_have_text("33.183,00 €")
