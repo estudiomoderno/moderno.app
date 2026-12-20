@@ -916,7 +916,12 @@ function FinanceGrid({
               {rows.length} de {sourceRows.length} {recordLabel}
             </CardDescription>
           </div>
-          {filterSlot ? createPortal(controls, filterSlot) : controls}
+          {/* Keep popovers in the same shadow root as their trigger, outside the scrolling ledger. */}
+          {filterSlot ? createPortal(
+            <CalendarPortal.Provider value={filterSlot.closest(".style-nova")?.querySelector<HTMLElement>(".reui-portals") ?? filterSlot}>
+              {controls}
+            </CalendarPortal.Provider>, filterSlot
+          ) : controls}
           <CardAction className="empty:hidden">
             {mobile && <FinanceSortMenu choices={[
               ...(book === "sales" ? [["invoice", "Número de factura"], ["date", "Fecha"]] as const : [["invoice", "Fecha"]] as const),

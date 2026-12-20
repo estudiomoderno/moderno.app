@@ -362,7 +362,7 @@ try:
             expect(page.get_by_role("combobox", name="Facturas por página")).to_have_count(0)
             if width in (1440, 320):
                 page.get_by_role("button", name="Filtro avanzado").click()
-                advanced_filters = page.locator('[data-slot="filters-advanced"]')
+                advanced_filters = toolbar.locator('[data-slot="filters-advanced"]')
                 expect(advanced_filters).to_be_visible()
                 if mobile:
                     assert_fits(advanced_filters, width)
@@ -427,7 +427,7 @@ try:
             ) == title_style
             if width == 1440:
                 toolbar.get_by_role("button", name="Filtro avanzado").click()
-                quote_filters = page.locator('[data-slot="filters-advanced"]')
+                quote_filters = toolbar.locator('[data-slot="filters-advanced"]')
                 expect(quote_filters.locator('[data-slot="filter-static-field"]')).to_have_text(["Estado", "Desde", "Hasta", "Cliente"])
                 status = quote_filters.locator('[data-slot="filter-row"]').first
                 status.get_by_role("button", name="Seleccionar…", exact=True).click()
