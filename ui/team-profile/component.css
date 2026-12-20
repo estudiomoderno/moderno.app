@@ -276,7 +276,8 @@
 .finance-status-trigger[data-finance-status-tone] {
  border:0;box-shadow:none;background-color:var(--status-bg);color:var(--status-text);opacity:1
 }
-.finance-status-trigger:not(:disabled):is(:hover,[data-popup-open]) {text-decoration:underline}
+.finance-status-trigger:not(:disabled) {cursor:pointer}
+.finance-status-trigger:focus-visible {outline:2px solid var(--moderno-action);outline-offset:2px}
 .finance-status-trigger[data-finance-status-tone=success],.finance-dot-success {--status-bg:var(--color-green-50);--status-text:var(--color-green-800)}
 .finance-status-trigger[data-finance-status-tone=warning],.finance-dot-warning {--status-bg:var(--color-orange-50);--status-text:var(--color-orange-800)}
 .finance-status-trigger[data-finance-status-tone=danger],.finance-dot-danger {--status-bg:var(--moderno-danger);--status-text:var(--moderno-danger-text)}
@@ -325,7 +326,9 @@
  .finance-mobile-filters [data-filter-cell]{min-height:40px}
  .finance-mobile-filters [data-slot=filter-static-field]{padding-inline:6px}
  .finance-card-list{scroll-margin-block-start:12px}
- .finance-card-list .finance-status-trigger{min-height:44px}
+ /* Keep the 44px touch target without stretching the Base Nova badge. */
+ .finance-card-list .finance-status-trigger {margin-block:12px}
+ .finance-card-list .finance-status-trigger::after {content:"";position:absolute;inset:-12px 0}
 
  .finance-overview-cards,.finance-project-figures{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
