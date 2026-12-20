@@ -811,25 +811,6 @@ function DateSelectorDayPicker({
         : undefined
     : selectedDate
 
-  const handleSelect = (date: Date | DateRange | undefined) => {
-    if (!date) {
-      return
-    }
-
-    if (isRange && "from" in date) {
-      // For range mode
-      if (date.from && !date.to) {
-        // First click - set start date
-        onDayClick(date.from)
-      } else if (date.from && date.to) {
-        // Range selected - set end date
-        onDayClick(date.to)
-      }
-    } else if (!isRange && date instanceof Date) {
-      onDayClick(date)
-    }
-  }
-
   // Create custom DayButton component with hover support
   const CustomDayButton = useCallback(
     (props: ComponentProps<typeof DayButton>) => {
@@ -872,7 +853,8 @@ function DateSelectorDayPicker({
           month={currentMonth}
           mode="range"
           selected={selected as DateRange | undefined}
-          onSelect={handleSelect as (range: DateRange | undefined) => void}
+          // A hovered range is just a preview. Pass the actual clicked date, even in reverse order.
+          onSelect={(_, day) => onDayClick(day)}
           numberOfMonths={isMobile ? 1 : showTwoMonths ? 2 : 1}
           showOutsideDays={true}
           weekStartsOn={weekStartsOn}
@@ -895,7 +877,7 @@ function DateSelectorDayPicker({
           month={currentMonth}
           mode="single"
           selected={selected as Date | undefined}
-          onSelect={handleSelect as (date: Date | undefined) => void}
+          onSelect={day => { if (day) onDayClick(day) }}
           numberOfMonths={isMobile ? 1 : showTwoMonths ? 2 : 1}
           showOutsideDays={true}
           weekStartsOn={weekStartsOn}

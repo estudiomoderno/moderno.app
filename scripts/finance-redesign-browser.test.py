@@ -66,7 +66,12 @@ def assert_fits(locator, width):
 
 def choose_summary_period(summary, label):
     summary = summary.page.locator("#page-route-bar")
+    if not label.isdigit():
+        summary.locator("[data-finance-period-menu]").click()
+        summary.get_by_role("menuitem", name=label, exact=True).click()
+        return
     summary.get_by_role("button", name=re.compile(r"^Periodo del resumen:")).click()
+    summary.get_by_role("tab", name="Año", exact=True).click()
     summary.get_by_role("button", name=label, exact=True).click()
     summary.get_by_role("button", name="Aplicar", exact=True).click()
 
@@ -78,7 +83,9 @@ def assert_mobile_layout(page, width):
     bar = toolbar.locator("[data-finance-navbar-divider]").bounding_box()
     actions = toolbar.locator(".finance-navbar-actions")
     assert search["height"] >= 44, (width, search, bar)
-    if bar["width"] <= 448 or (bar["width"] <= 672 and toolbar.locator("[data-finance-period-trigger], .finance-ledger-controls").count()):
+    if (bar["width"] <= 448
+        or (bar["width"] <= 832 and toolbar.locator("[data-finance-period-trigger]").count())
+        or (bar["width"] <= 672 and toolbar.locator(".finance-ledger-controls").count())):
         assert search["width"] >= bar["width"] - 2, (width, search, bar)
         assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
     else:
@@ -224,6 +231,19 @@ try:
             assert header.evaluate(border) == chart_panels[0].locator('[data-slot="card"]').evaluate(border)
             field = "el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).border]"
             assert toolbar.locator("[data-finance-period-trigger]").evaluate(field) == toolbar.get_by_role("search").evaluate(field)
+            selector = toolbar.locator('[data-reui="c-date-selector-4"]')
+            expect(selector.locator("[data-finance-period-menu]")).to_contain_text("Español")
+            if width in (1440, 768, 320):
+                selector.locator("[data-finance-period-trigger]").click()
+                dialog = toolbar.get_by_role("dialog")
+                expect(dialog.get_by_role("tab", name="Día", exact=True, selected=True)).to_be_visible()
+                expect(dialog.locator("[data-slot=calendar] table")).to_have_count(2 if width == 1440 else 1)
+                expect(dialog.get_by_role("tab")).to_have_text(
+                    ["es", "antes de", "después de", "entre", "Día", "Mes", "Trimestre", "Semestre", "Año"]
+                )
+                assert_fits(dialog, width)
+                assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+                dialog.get_by_role("button", name="Cancelar", exact=True).click()
             expect(charts.locator("[data-finance-chart-paid]")).to_have_text("5.630,00 €")
             expect(charts.locator("[data-finance-chart-pending]")).to_have_text("4.050,00 €")
             expect(chart_panels[3].get_by_role("list", name="Desglose de los proyectos del gráfico")).to_contain_text("8.000,00 €")

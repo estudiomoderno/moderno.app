@@ -6,11 +6,17 @@ import {
   DayPicker,
   getDefaultClassNames,
   type DayButton,
+  type RootProps,
   type Locale,
 } from "react-day-picker"
 
 import { Button, buttonVariants } from "@/registry/bases/base/ui/button"
 import { IconPlaceholder } from "@/app/(create)/components/icon-placeholder"
+
+// Keep the day buttons mounted between pointerdown and click when a range preview updates.
+function CalendarRoot({ className, rootRef, ...props }: RootProps) {
+  return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />
+}
 
 function Calendar({
   className,
@@ -134,16 +140,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return (
-            <div
-              data-slot="calendar"
-              ref={rootRef}
-              className={cn(className)}
-              {...props}
-            />
-          )
-        },
+        Root: CalendarRoot,
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === "left") {
             return (
