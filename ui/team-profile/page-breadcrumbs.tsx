@@ -1,4 +1,5 @@
 import * as React from 'react';
+import {FinancePeriodSelector,type FinancePeriod} from './finance-period';
 import {Button} from './vendor/reui/button';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from './vendor/reui/input-group';
 import {Separator} from './vendor/reui/separator';
@@ -41,12 +42,13 @@ type FinanceToolbarProps={
  onCreate?:()=>boolean|void;
  actionLabel?:string;
  onShare?:()=>void;
- budgetMode?:string|null;
- onBudgetMode?:(value:string)=>void;
+ container?:HTMLElement;
+ period?:FinancePeriod;
+ onPeriodChange?:(value:string)=>void;
 };
 
 const financeIcons={informes:LayoutDashboardIcon,facturas:ReceiptTextIcon,contabilidad:LandmarkIcon,presupuestos:FileTextIcon,prevision:ChartNoAxesCombinedIcon};
-export function FinanceToolbar({finance,current,search='',actionLabel='',onNavigate,onSearch,onCreate,onShare,budgetMode,onBudgetMode}:FinanceToolbarProps){
+export function FinanceToolbar({finance,current,search='',actionLabel='',onNavigate,onSearch,onCreate,onShare,period,onPeriodChange,container}:FinanceToolbarProps){
  const sectionsRef=React.useRef<HTMLDivElement>(null);
  const searchRef=React.useRef<HTMLInputElement>(null);
  // Keep keyboard focus and the selected label visible in the horizontal scroller.
@@ -103,17 +105,13 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
      <InputGroupInput ref={searchRef} id="finance-search" type="search" autoComplete="off" value={search}
       onChange={event=>onSearch?.(event.currentTarget.value)} placeholder="Factura, presupuesto, cliente o proyecto" aria-label="Buscar en Finanzas" />
     </InputGroup>
+    {period&&onPeriodChange&&<FinancePeriodSelector period={period} onApply={onPeriodChange} container={container}/>}
+    <div data-finance-filters-slot="" className="empty:hidden"/>
     <div className="finance-navbar-actions ml-auto flex max-w-full shrink-0 items-center gap-2">
      {actionLabel&&<Button type="button" className="min-w-0 shrink whitespace-normal" onClick={onCreate}><PlusIcon aria-hidden="true" /><span>{actionLabel}</span></Button>}
      <Button type="button" variant="outline" size="icon" aria-label="Compartir Finanzas" title="Compartir" onClick={onShare}><Share2Icon aria-hidden="true" /></Button>
     </div>
    </div>
   </header>
-  {budgetMode && <Tabs value={budgetMode} data-horizontal="" onValueChange={value=>onBudgetMode?.(String(value))}>
-   <TabsList variant="line" aria-label="Vistas de presupuestos" className="finance-subsections max-w-full">
-    <TabsTrigger value="quotes" className="motion-reduce:transition-none motion-reduce:after:transition-none">Documentos</TabsTrigger>
-    <TabsTrigger value="projects" className="motion-reduce:transition-none motion-reduce:after:transition-none">Seguimiento por proyecto</TabsTrigger>
-   </TabsList>
-  </Tabs>}
  </div>;
 }

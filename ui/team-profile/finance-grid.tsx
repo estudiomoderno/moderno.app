@@ -1,5 +1,6 @@
 "use client"
 
+import { createPortal } from "react-dom"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { es } from "date-fns/locale/es"
 import {
@@ -83,6 +84,7 @@ interface FinanceGridProps {
   currency?: string
   locale?: string
   container?: HTMLElement
+  filterSlot?: HTMLElement
   onProject?: (projectId: string) => void
   onAction?: (id: string, action: string) => void
   statuses?: QuoteStatus[]
@@ -567,6 +569,7 @@ function TermReach({ hits, total }: { hits: number | null; total: number }) {
 function FinanceGrid({
   book,
   rows: sourceRows,
+  filterSlot,
   currency = "EUR",
   locale = "es-ES",
   onProject,
@@ -867,6 +870,34 @@ function FinanceGrid({
       {title:book === "sales" ? "Cobradas" : "Pagadas", value:String(paidCount), note:"Documentos liquidados", tone:"success"},
     ]
 
+  const controls = (
+    <CardAction className="finance-ledger-controls flex shrink-0 items-center gap-2">
+      <Filters
+        variant="advanced"
+        advancedMode="popover"
+        advancedAlign="end"
+        fields={fields}
+        labels={quotes ? { ...SPANISH_FILTER_LABELS, showRecords: "Mostrar presupuestos",
+          builderEmptyHint: "Añade un filtro para concretar los presupuestos que quieres ver." } : SPANISH_FILTER_LABELS}
+        operatorLabels={SPANISH_OPERATORS}
+        pathCollapse="start"
+        maxPathSegments={1}
+        className={cn("w-[30rem] [--filter-field-width:8rem] [--filter-operator-width:13rem] [&_[data-slot=filters-advanced-footer]]:hidden",
+          mobile && "finance-mobile-filters",
+          quotes && "max-w-[calc(100vw-1rem)]")}
+        query={query}
+        onQueryChange={applyQuery}
+      />
+      <Button
+        variant="ghost"
+        disabled={query === seed}
+        onClick={() => applyQuery(seed)}
+      >
+        Restablecer
+      </Button>
+    </CardAction>
+  )
+
   return (
     <DataGrid
       table={table}
@@ -885,30 +916,8 @@ function FinanceGrid({
               {rows.length} de {sourceRows.length} {recordLabel}
             </CardDescription>
           </div>
-          <CardAction className="finance-ledger-controls flex shrink-0 items-center gap-2">
-            <Filters
-              variant="advanced"
-              advancedMode="popover"
-              advancedAlign="end"
-              fields={fields}
-              labels={quotes ? { ...SPANISH_FILTER_LABELS, showRecords: "Mostrar presupuestos",
-                builderEmptyHint: "Añade un filtro para concretar los presupuestos que quieres ver." } : SPANISH_FILTER_LABELS}
-              operatorLabels={SPANISH_OPERATORS}
-              pathCollapse="start"
-              maxPathSegments={1}
-              className={cn("w-[30rem] [--filter-field-width:8rem] [--filter-operator-width:13rem] [&_[data-slot=filters-advanced-footer]]:hidden",
-                mobile && "finance-mobile-filters",
-                quotes && "max-w-[calc(100vw-1rem)]")}
-              query={query}
-              onQueryChange={applyQuery}
-            />
-            <Button
-              variant="ghost"
-              disabled={query === seed}
-              onClick={() => applyQuery(seed)}
-            >
-              Restablecer
-            </Button>
+          {filterSlot ? createPortal(controls, filterSlot) : controls}
+          <CardAction className="empty:hidden">
             {mobile && <FinanceSortMenu choices={[
               ...(book === "sales" ? [["invoice", "Número de factura"], ["date", "Fecha"]] as const : [["invoice", "Fecha"]] as const),
               ["status", "Estado"], ["client", book === "expenses" ? "Proveedor" : "Cliente"],

@@ -6905,6 +6905,15 @@ function financeDateISO(value){
 function financeSummaryRange(){
   const now=new Date(),year=now.getFullYear();
   const mode=state.financeSummaryPeriod||("year:"+year);
+  if(typeof mode==="string"&&mode.startsWith("range:")){
+    const [,from,to]=mode.split(":");
+    const display=iso=>iso.split("-").reverse().join("/");
+    if((from||to)&&(!from||financeChartDate(from)===from)&&(!to||financeChartDate(to)===to)&&(!from||!to||from<=to)){
+      const label=!from?"Hasta "+display(to):!to?"Desde "+display(from):from===to?display(from):display(from)+" – "+display(to);
+      return {mode,label,from,to};
+    }
+    return {mode:"year:"+year,label:String(year),from:year+"-01-01",to:year+"-12-31",year};
+  }
   if(mode==="all")return {mode,label:"Todo el histórico",from:"",to:""};
   if(mode==="last12"){
     const start=new Date(year,now.getMonth()-11,1);
@@ -7014,8 +7023,8 @@ function vInformes(){
   },0);
   const charts=financeSummaryCharts(range,entries,periodEntries,ventaEstimada().rows);
   const years=[...new Set([...entries.map(entry=>+financeDateISO(entry.date).slice(0,4)).filter(Boolean),new Date().getFullYear()])].sort((a,b)=>b-a);
-  const sourceLabel=state.brandFilter&&state.brandFilter!=="all"?(BRAND[state.brandFilter]?.name||"Espacio seleccionado"):"Todos los espacios";
-  const dashboard={sourceLabel,period:{value:range.mode,label:range.label},options:[
+  const dashboard={period:{value:range.mode,label:range.label,years},options:[
+    ...(range.mode.startsWith("range:")?[{value:range.mode,label:range.label}]:[]),
     ...years.map(year=>({value:"year:"+year,label:String(year)})),
     {value:"last12",label:"Últimos 12 meses"},{value:"all",label:"Todo el histórico"},
   ],metrics:[
@@ -11723,7 +11732,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.118";
+const MODERNO_VER="v2.0.119";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -14216,7 +14225,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2114">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2121">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2122">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
@@ -14226,12 +14235,12 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/project-cursors.js?v=2066"></script>
 <script src="/reui-app-shell.js?v=2116"></script>
 <script src="/desktop-shell.js?v=2121"></script>
-<link rel="stylesheet" href="/brand/project-workspace.css?v=2121">
+<link rel="stylesheet" href="/brand/project-workspace.css?v=2122">
 <script src="/project-workspace.js?v=2107"></script>
 <link rel="stylesheet" href="/brand/moderno-palette.css?v=2112">
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=2111">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<script src="/profile-component.js?v=2121"></script>
+<script src="/profile-component.js?v=2122"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
@@ -14246,9 +14255,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2117">
 <script src="/expense-sheet.js?v=2101"></script>
-<script src="/page-breadcrumbs.js?v=2117"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2117">
-<script src="/finance-grid.js?v=2114"></script>
+<script src="/page-breadcrumbs.js?v=2122"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2122">
+<script src="/finance-grid.js?v=2122"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work-catalog.js?v=2108"></script>
 <script src="/project-work.js?v=2108"></script>

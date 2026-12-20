@@ -6,9 +6,8 @@
  const sortings=new Map();
  let forecast=null;
  let summary=null;
- let focusSummaryPeriod=false;
  let forecastFocus='';
- const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2114');
+ const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2122');
 
  function clear(){
   if(!mounted)return;
@@ -37,6 +36,7 @@
   if(book){
    const owner=JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.brandFilter]);
    if(owner!==queryOwner){queryOwner=owner;queries.clear();sortings.clear();}
+   data.filterSlot=document.querySelector('#page-route-bar .route-component-host')?.shadowRoot?.querySelector('[data-finance-filters-slot]');
    data.initialQuery=queries.get(book);
    data.onQueryChange=query=>{queries.set(book,query);};
    data.initialSorting=sortings.get(book);
@@ -61,7 +61,7 @@
   const host=document.querySelector('[data-finance-summary-dashboard]');
   if(summary?.host===host)return;
   clearSummary();
-  if(!host||!canView('informes')){focusSummaryPeriod=false;return;}
+  if(!host||!canView('informes'))return;
   const chartsHost=host.querySelector('[data-finance-summary-charts]');
   const entry={host,component:null,dashboard:null};
   summary=entry;
@@ -99,15 +99,8 @@
   loadDashboard().then(module=>{
    if(!current())return;
    const dashboard=JSON.parse(host.dataset.financeSummaryDashboard);
-   const refocus=focusSummaryPeriod;
-   focusSummaryPeriod=false;
    try{
-    entry.dashboard=module.mountDashboard(host,{...dashboard,onPeriodChange:value=>{
-     if(!current()||!dashboard.options.some(option=>option.value===value))return;
-     state.financeSummaryPeriod=value;
-     focusSummaryPeriod=true;
-     render();
-    }},dashboardError,refocus);
+    entry.dashboard=module.mountDashboard(host,{metrics:dashboard.metrics},dashboardError);
    }catch(error){dashboardError();}
    const data=JSON.parse(chartsHost.dataset.financeSummaryCharts);
    chartsHost.replaceChildren();

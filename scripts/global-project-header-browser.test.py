@@ -28,7 +28,9 @@ def check_local_font(page, tab):
  }""")
 
 def check_tab_alignment(bar):
- expect(bar.get_by_role('tab',selected=True)).to_have_css('box-shadow','none')
+ for tab in bar.get_by_role('tab').all():
+  expect(tab).to_have_css('box-shadow','none')
+  expect(tab).to_have_css('border-width','0px')
  geometry=bar.evaluate("""async bar=>{
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

@@ -86,6 +86,7 @@ def choose_period(summary, value):
     if original.count():
         original.select_option(value)
     else:
+        summary = summary.page.locator("#page-route-bar")
         summary.get_by_role("button", name=re.compile(r"^Periodo del resumen:")).click()
         summary.get_by_role("button", name=period_names.get(value, value.removeprefix("year:")), exact=True).click()
         summary.get_by_role("button", name="Aplicar", exact=True).click()
@@ -239,6 +240,20 @@ try:
         )
         page.evaluate("projectChangeSpace('all')")
         assert_summary(summary, **all_2025)
+        trigger = page.locator("#page-route-bar [data-finance-period-trigger]")
+        trigger.click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("tab", name="Mes", exact=True).click()
+        dialog.get_by_text("2025", exact=True).locator("..").get_by_role("button", name="Ago", exact=True).click()
+        dialog.get_by_role("button", name="Aplicar", exact=True).click()
+        expect(trigger).to_have_text("01/08/2025 – 31/08/2025")
+        expect(summary.locator("[data-finance-kpi-amount]")).to_have_text(
+            ["50,00 €", "0,00 €", "30,00 €", "80,00 €", "-30,00 €"]
+        )
+        trigger.click()
+        dialog.get_by_role("button", name="Todo el histórico").click()
+        dialog.get_by_role("button", name="Cancelar").click()
+        expect(trigger).to_have_text("01/08/2025 – 31/08/2025")
         assert page.evaluate("summaryRecords()===originalSummaryRecords")
         assert not errors, errors
         assert not writes, writes

@@ -32,6 +32,17 @@ test('summary period helpers normalize legacy dates without mutating records',()
  const range=context.financeSummaryRange();
  assert.equal(context.financeInRange(legacy.date,range),true);
  assert.equal(context.financeInRange('31/12/2025',range),false);
+ state.financeSummaryPeriod='range:2026-11-19:2026-11-19';
+ assert.equal(context.financeSummaryRange().label,'19/11/2026');
+ assert.equal(context.financeInRange(legacy.date,context.financeSummaryRange()),true);
+ state.financeSummaryPeriod='range:2026-11-20:';
+ assert.equal(context.financeInRange(legacy.date,context.financeSummaryRange()),false);
+ state.financeSummaryPeriod='range::2026-11-19';
+ assert.equal(context.financeInRange(legacy.date,context.financeSummaryRange()),true);
+ for(const invalid of ['range:2026-11-20:2026-11-19','range:2026-02-29:2026-03-01']){
+  state.financeSummaryPeriod=invalid;
+  assert.equal(context.financeSummaryRange().mode,'year:'+new Date().getFullYear());
+ }
  assert.equal(JSON.stringify(legacy),before);
 });
 

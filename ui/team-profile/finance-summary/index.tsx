@@ -8,7 +8,7 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/finance-summary/style.css?v=2114';
+  sheet.href = '/brand/finance-summary/style.css?v=2122';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');
@@ -28,13 +28,9 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   return { root, frame, unmount() { observer.disconnect(); root.unmount(); } };
 }
 
-export function mountDashboard(host: HTMLElement, props: DashboardProps, onError: () => void, refocus: boolean) {
-  const { root, frame, unmount } = surface(host, onError, refocus ? frame => {
-    requestAnimationFrame(() => frame.querySelector<HTMLElement>('[data-finance-period-trigger]')?.focus({ preventScroll: true }));
-  } : undefined);
-  const portal = document.createElement('div');
-  frame.append(portal);
-  flushSync(() => root.render(<FinanceDashboard {...props} container={portal} />));
+export function mountDashboard(host: HTMLElement, props: DashboardProps, onError: () => void) {
+  const { root, unmount } = surface(host, onError);
+  flushSync(() => root.render(<FinanceDashboard {...props} />));
   return { unmount };
 }
 

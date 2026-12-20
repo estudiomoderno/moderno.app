@@ -65,6 +65,7 @@ def assert_fits(locator, width):
 
 
 def choose_summary_period(summary, label):
+    summary = summary.page.locator("#page-route-bar")
     summary.get_by_role("button", name=re.compile(r"^Periodo del resumen:")).click()
     summary.get_by_role("button", name=label, exact=True).click()
     summary.get_by_role("button", name="Aplicar", exact=True).click()
@@ -77,7 +78,7 @@ def assert_mobile_layout(page, width):
     bar = toolbar.locator("[data-finance-navbar-divider]").bounding_box()
     actions = toolbar.locator(".finance-navbar-actions")
     assert search["height"] >= 44, (width, search, bar)
-    if bar["width"] <= 448:
+    if bar["width"] <= 448 or (bar["width"] <= 672 and toolbar.locator("[data-finance-period-trigger], .finance-ledger-controls").count()):
         assert search["width"] >= bar["width"] - 2, (width, search, bar)
         assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
     else:
@@ -188,24 +189,26 @@ try:
             toolbar = page.locator("#page-route-bar")
             divider = toolbar.locator("[data-finance-navbar-divider]")
             expect(divider).to_have_count(1)
-            header = dashboard.locator('[aria-label="Cabecera del resumen financiero"]')
+            expect(dashboard.locator('[aria-label="Cabecera del resumen financiero"]')).to_have_count(0)
+            header = dashboard.locator("[data-finance-kpi]").first
             bar_box, header_box = toolbar.bounding_box(), header.bounding_box()
             line_box = divider.bounding_box()
             sections_box = toolbar.locator(".finance-sections").bounding_box()
             assert line_box["height"] == 1 and abs(line_box["width"] - sections_box["width"]) <= 1, line_box
             search_box = toolbar.get_by_role("search", name="Buscar en Finanzas").bounding_box()
             assert search_box["y"] >= line_box["y"] + line_box["height"], (line_box, search_box)
-            assert abs(header_box["x"] - dashboard.locator("[data-finance-kpi]").first.bounding_box()["x"]) <= 1
-            assert header_box["y"] >= bar_box["y"] + bar_box["height"], (bar_box, header_box)
+            assert abs(header_box["x"] - search_box["x"]) <= 1
+            assert 0 <= header_box["y"] - bar_box["y"] - bar_box["height"] <= 18, (bar_box, header_box)
             assert len({tab.bounding_box()["y"] for tab in sections.get_by_role("tab").all()}) == 1
             if width == 1440:
-                picker = header.get_by_role("button", name=re.compile(r"^Periodo del resumen:"))
-                kpi = dashboard.locator("[data-finance-kpi]").last
-                picker_box, kpi_box = picker.bounding_box(), kpi.bounding_box()
-                assert abs(picker_box["x"] + picker_box["width"] - kpi_box["x"] - kpi_box["width"]) <= 1
+                picker = toolbar.get_by_role("button", name=re.compile(r"^Periodo del resumen:"))
+                picker_box = picker.bounding_box()
+                new_quote = toolbar.get_by_role("button", name="Nuevo presupuesto")
+                assert search_box["x"] + search_box["width"] <= picker_box["x"]
+                assert picker_box["x"] + picker_box["width"] <= new_quote.bounding_box()["x"]
                 search = toolbar.get_by_role("search", name="Buscar en Finanzas")
                 icon = search.get_by_role("button", name="Buscar").locator("svg")
-                controls = [icon, search.get_by_role("searchbox"), toolbar.get_by_role("button", name="Nuevo presupuesto")]
+                controls = [icon, picker, search.get_by_role("searchbox"), toolbar.get_by_role("button", name="Nuevo presupuesto")]
                 centers = [box["y"] + box["height"] / 2 for box in (control.bounding_box() for control in controls)]
                 assert max(centers) - min(centers) <= 1, centers
             charts = page.locator("[data-finance-summary-charts]")
@@ -217,6 +220,10 @@ try:
                 expect(panel.locator("svg.recharts-surface")).to_be_visible()
                 assert_fits(panel, width)
                 assert_fits(panel.locator("svg.recharts-surface"), width)
+            border = "el=>[getComputedStyle(el).border,getComputedStyle(el).boxShadow]"
+            assert header.evaluate(border) == chart_panels[0].locator('[data-slot="card"]').evaluate(border)
+            field = "el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).border]"
+            assert toolbar.locator("[data-finance-period-trigger]").evaluate(field) == toolbar.get_by_role("search").evaluate(field)
             expect(charts.locator("[data-finance-chart-paid]")).to_have_text("5.630,00 €")
             expect(charts.locator("[data-finance-chart-pending]")).to_have_text("4.050,00 €")
             expect(chart_panels[3].get_by_role("list", name="Desglose de los proyectos del gráfico")).to_contain_text("8.000,00 €")
@@ -419,8 +426,8 @@ try:
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
             ) == title_style
             if width == 1440:
-                quotes.get_by_role("button", name="Filtro avanzado").click()
-                quote_filters = quotes.locator('[data-slot="filters-advanced"]')
+                toolbar.get_by_role("button", name="Filtro avanzado").click()
+                quote_filters = page.locator('[data-slot="filters-advanced"]')
                 expect(quote_filters.locator('[data-slot="filter-static-field"]')).to_have_text(["Estado", "Desde", "Hasta", "Cliente"])
                 status = quote_filters.locator('[data-slot="filter-row"]').first
                 status.get_by_role("button", name="Seleccionar…", exact=True).click()
@@ -431,7 +438,7 @@ try:
                 expect(quotes.get_by_text("PS-0202", exact=True)).to_have_count(0)
                 page.evaluate("render()")
                 expect(quotes.get_by_text("PS-0202", exact=True)).to_have_count(0)
-                quotes.get_by_role("button", name="Restablecer", exact=True).click()
+                toolbar.get_by_role("button", name="Restablecer", exact=True).click()
                 expect(quotes.get_by_text("PS-0202", exact=True)).to_be_visible()
                 quotes.get_by_role("button", name="Opciones de PS-0201", exact=True).click()
                 expect(page.get_by_role("menuitem", name="Convertir en factura", exact=True)).to_have_count(0)
@@ -449,24 +456,16 @@ try:
             assert quote_card.evaluate("node=>getComputedStyle(node).backgroundColor") != light_quotes
             page.evaluate("document.body.classList.remove('dark')")
             budget_tabs = page.get_by_role("tablist", name="Vistas de presupuestos")
-            expect(budget_tabs).to_have_attribute("data-variant", "line")
-            documents_tab = budget_tabs.get_by_role("tab", name="Documentos")
-            project_tab = budget_tabs.get_by_role("tab", name="Seguimiento por proyecto")
-            documents_tab.press("ArrowRight")
-            expect(project_tab).to_be_focused()
-            expect(documents_tab).to_have_attribute("aria-selected", "true")
-            page.keyboard.press("Space")
-            expect(project_tab).to_have_attribute("aria-selected", "true")
-            expect(project_tab).to_be_focused()
+            expect(budget_tabs).to_have_count(0)
+            # Direct project tracking links from Secretario remain supported.
+            page.evaluate("ModernoPageBreadcrumbs.selectBudgetMode('projects')")
             budget = page.locator("[data-finance-grid-budget]")
             expect(budget.get_by_text("Venta estimada", exact=True)).to_be_visible()
             for value in ("1.930,00 €", "13.470,00 €"):
                 metric = budget.locator("[data-finance-card-list]").get_by_text(value, exact=True) if mobile else budget.get_by_role("cell", name=value, exact=True)
                 expect(metric).to_have_count(1)
             expect(page.get_by_text("PS-0201", exact=True)).to_have_count(0)
-            page.keyboard.press("ArrowLeft")
-            page.keyboard.press("Enter")
-            expect(documents_tab).to_be_focused()
+            page.evaluate("ModernoPageBreadcrumbs.selectBudgetMode('quotes')")
             expect(page.get_by_text("PS-0201", exact=True)).to_be_visible()
 
             page.locator('[data-finance-view="prevision"]').click()
