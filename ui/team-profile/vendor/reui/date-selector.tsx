@@ -19,7 +19,7 @@ import {
   subMonths,
   type Locale,
 } from "date-fns"
-import type { DateRange, DayButton, Matcher } from "react-day-picker"
+import type { DateRange, DayButton, Matcher, RootProps } from "react-day-picker"
 
 import { useIsMobile } from "./use-mobile"
 import { cn } from "cn"
@@ -784,6 +784,11 @@ interface DateSelectorDayPickerProps {
   className?: string
 }
 
+// Keep the ReUI calendar root mounted while the range preview changes between pointerdown and click.
+function RangeCalendarRoot({ className, rootRef, ...props }: RootProps) {
+  return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />
+}
+
 function DateSelectorDayPicker({
   currentMonth,
   selectedDate,
@@ -869,6 +874,7 @@ function DateSelectorDayPicker({
             nav: "hidden",
           }}
           components={{
+            Root: RangeCalendarRoot,
             DayButton: CustomDayButton,
           }}
         />
