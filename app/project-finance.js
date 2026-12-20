@@ -50,6 +50,27 @@ var ModernoProjectFinance = (() => {
     return { ...row, [key]: updated, status: row.status === 'cobr' ? (row.kind === 'out' ? 'pend' : 'env') : row.status };
   }
 
+  function expenseStatusChange(row, status, author, timestamp, date) {
+    if (row.kind !== 'out' || !['cobr', 'pend'].includes(status)) throw Error('Estado de gasto inválido.');
+    const money = balance(row);
+    if (status === 'cobr') {
+      if (row.status === status) return row;
+      if (!money.pending) return { ...row, status };
+      const paid = movementChange(row, { type: 'add', id: crypto.randomUUID(), amount: money.pending,
+        date, method: 'Otro', note: 'Marcada como pagada desde Gastos' }, author, timestamp);
+      paid.pagos.at(-1).source = 'expense-status';
+      return paid;
+    }
+    // Historical paid expenses may have no breakdown. Keep all receipts and
+    // reversal metadata, including when a partial payment was entered manually.
+    let updated = row.status === status ? row : { ...row, status };
+    history(row).forEach((payment, index) => {
+      if (payment && !payment.annulledAt) updated = movementChange(updated,
+        { type: 'annul', index, reason: 'Cambio a Pendiente desde Gastos' }, author, timestamp);
+    });
+    return updated;
+  }
+
   function shiftMonth(value, month) {
     const [year, baseMonth, day] = value.split('-').map(Number);
     const target = new Date(Date.UTC(year, baseMonth - 1 + month, 1));
@@ -143,6 +164,6 @@ var ModernoProjectFinance = (() => {
       ...rows.map(row => [row.postedAt, row.reference, row.title, row.counterparty, row.channel === 'in' ? 'Ingreso' : 'Gasto', row.status, row.amount]),
     ].map(row => row.map(cell).join(';')).join('\r\n');
   }
-  return { calculate, csv, methods, balance, history, movementChange, changePlan };
+  return { calculate, csv, methods, balance, history, movementChange, expenseStatusChange, changePlan };
 })();
 if (typeof module !== 'undefined') module.exports = ModernoProjectFinance;

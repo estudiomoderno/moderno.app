@@ -56,7 +56,11 @@
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
   :is([data-sidebar=menu-button][data-active]:not([data-active=false]),[data-sidebar=menu-sub-button][data-active]:not([data-active=false]),:where(#moderno-shell-popups) [data-slot=dropdown-menu-item][aria-current=page]) {
-  background-color:var(--moderno-selection)!important;color:var(--moderno-selection-text)
+  background-color:var(--moderno-selection)!important;color:var(--moderno-text)
+ }
+ html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
+  [data-sidebar=menu-button][data-active]:not([data-active=false]) {
+  color:var(--moderno-selection-text)
  }
  html:not(.dark) body:not(.dark,.portalmode) :is(#moderno-reui-shell,#moderno-shell-popups)
   :is([data-sidebar=menu-button],[data-sidebar=menu-sub-button],:where(#moderno-shell-popups) [data-slot=dropdown-menu-item]) > svg {

@@ -72,7 +72,7 @@ export interface FinanceGridRow {
   actions?: {key: string; label: string}[]
 }
 
-type QuoteStatus = { key: string; label: string; tone: FinanceGridRow["statusTone"] }
+type LedgerStatus = { key: string; label: string; tone: FinanceGridRow["statusTone"] }
 
 interface FinanceGridProps {
   book: "sales" | "expenses" | "quotes"
@@ -83,7 +83,7 @@ interface FinanceGridProps {
   filterSlot?: HTMLElement
   onProject?: (projectId: string) => void
   onAction?: (id: string, action: string) => void
-  statuses?: QuoteStatus[]
+  statuses?: LedgerStatus[]
   emptyMessage?: string
   initialQuery?: FilterQuery
   onQueryChange?: (query: FilterQuery) => void
@@ -132,7 +132,7 @@ function FinanceStatus({item, statuses, onStatus, onAction, book}: {
   book: FinanceGridProps["book"]
   onAction?: FinanceGridProps["onAction"]
   item: FinanceGridRow
-  statuses?: QuoteStatus[]
+  statuses?: LedgerStatus[]
   onStatus?: FinanceGridProps["onStatus"]
 }) {
   const tone = statusColor(book, item.statusTone, item.status)
@@ -184,7 +184,7 @@ function FinanceDocumentSummary({item, format, onAction, onProject, onStatus, on
   onProject?: FinanceGridProps["onProject"]
   onStatus?: FinanceGridProps["onStatus"]
   onClient?: FinanceGridProps["onClient"]
-  statuses?: QuoteStatus[]
+  statuses?: LedgerStatus[]
 }) {
   const document = item.actions?.find(action => action.key === "documento")
   return <>
@@ -574,7 +574,7 @@ function FinanceGrid({
   locale = "es-ES",
   onProject,
   onAction,
-  statuses: quoteStatuses,
+  statuses: statusOptions,
   emptyMessage = "Ninguna factura coincide con estos filtros",
   initialQuery,
   onQueryChange,
@@ -667,7 +667,7 @@ function FinanceGrid({
   }, [query, sorting, mobile])
 
   const fields = useMemo<FilterField[]>(() => {
-    const statuses = quoteStatuses ?? Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
+    const statuses = quotes && statusOptions ? statusOptions : Array.from(new Map(sourceRows.map((row) => [row.status, row])).values())
       .map(row => ({ key: row.status, label: row.statusLabel, tone: row.statusTone }))
     const tones = new Map(statuses.map(status => [status.key, statusDotClass(book, status.tone, status.key)]))
     const reach = (path: string[], context: FilterValueDisplayContext) => {
@@ -726,7 +726,7 @@ function FinanceGrid({
       options: customers.map(label => ({ value: label, label })),
       data: { advancedStatic: true },
     }]
-  }, [book, dateFormatter, locale, quotes, quoteStatuses, sourceRows])
+  }, [book, dateFormatter, locale, quotes, statusOptions, sourceRows])
 
   const rows = useMemo(
     () => sourceRows.filter((row) => matches(row, query)),
@@ -773,7 +773,7 @@ function FinanceGrid({
         id: "status",
         accessorFn: (row) => row.statusLabel,
         header: ({ column }) => <DataGridColumnHeader title="Estado" column={column} />,
-        cell: ({ row }) => <FinanceStatus book={book} onAction={onAction} item={row.original} statuses={quoteStatuses} onStatus={onStatus} />,
+        cell: ({ row }) => <FinanceStatus book={book} onAction={onAction} item={row.original} statuses={statusOptions} onStatus={onStatus} />,
         size: 110,
         enableSorting: true,
       },
@@ -829,7 +829,7 @@ function FinanceGrid({
         },
       },
     ],
-    [book, formatter, onAction, onClient, onProject, onStatus, quotes, quoteStatuses]
+    [book, formatter, onAction, onClient, onProject, onStatus, quotes, statusOptions]
   )
 
   const table = useTable({
@@ -925,7 +925,7 @@ function FinanceGrid({
             className="size-full overflow-y-auto overscroll-contain focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
             <FinanceCardList rows={sortedRows.slice(0, limit)} page={0} emptyMessage={emptyMessage} renderRow={item =>
               <FinanceDocumentSummary book={book} item={item} format={formatter.format} onAction={onAction} onProject={onProject}
-                onStatus={onStatus} onClient={onClient} statuses={quoteStatuses} />
+                onStatus={onStatus} onClient={onClient} statuses={statusOptions} />
             } />
             {hasMore && <div ref={nextTranche} className="h-px" aria-hidden="true" />}
           </div> : <DataGridScrollArea className="size-full" role="region" aria-label={title}>

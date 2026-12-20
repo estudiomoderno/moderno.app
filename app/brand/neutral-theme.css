@@ -51,6 +51,12 @@
   background:var(--moderno-selection);
   color:var(--moderno-selection-text);
  }
+ html:not(.dark) body:not(.dark,.portalmode) .sidebar :is(.nav-sub .nav-item,.settings-nav button):is(.active,[aria-current=page]) {
+  color:var(--moderno-text)!important;
+ }
+ html:not(.dark) body:not(.dark,.portalmode) .sidebar .nav-group:has(.nav-sub .nav-item.active) > .nav-head {
+  color:var(--moderno-selection-text);
+ }
  html body.dark:not(.portalmode) .sidebar .nav-item.active * {color:var(--ink)!important}
  html body:not(.portalmode) .sidebar .sb-toggle {background:var(--app-surface);color:var(--ink)}
  html body:not(.portalmode) :is(.study-dropdown,.sidebar-study .settings-switch) summary {background:var(--app-control);color:var(--ink)}

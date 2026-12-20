@@ -111,3 +111,23 @@ test('reparto exacto conserva hitos facturados y ajusta el día al último váli
   assert.deepEqual(finance.changePlan([locked], 1200, {type: 'remove', id: 'old'}, links, identify), {budget: 1200, rows: []});
   assert.equal(locked.invRef, 'FV-FIC');
 });
+
+test('changing expense status covers only the unpaid amount and reverses without losing payment history', () => {
+  const expense = { id: 2, kind: 'out', amount: 121, base: 100, irpf: 15, status: 'pend' };
+  const change = (row, status) => finance.expenseStatusChange(row, status, editor, clock, '2026-03-02');
+  const first = finance.movementChange(expense, { ...movement('1', '48.55'), file: { name: 'Recibo.pdf' } }, editor, clock);
+  const paid = change(first, 'cobr');
+  assert.equal(paid.pagos[1].amount, 57.45);
+  assert.equal(paid.pagos[1].source, 'expense-status');
+  assert.equal(finance.balance(paid).pending, 0);
+  assert.equal(change(paid, 'cobr'), paid);
+  const pending = change(paid, 'pend');
+  assert.equal(finance.balance(pending).pending, 106);
+  assert.equal(pending.pagos[0].file.name, 'Recibo.pdf');
+  assert.ok(pending.pagos.every(p => p.annulledAt && p.annulledBy.id === editor.id));
+  assert.equal(change(pending, 'pend'), pending);
+  assert.equal(change(pending, 'cobr').pagos[2].amount, 106);
+  assert.deepEqual(change({ ...expense, status: 'cobr' }, 'pend'), expense);
+  assert.throws(() => change({ ...expense, kind: 'in' }, 'cobr'), /inválido/);
+  assert.throws(() => change(expense, 'parc'), /inválido/);
+});

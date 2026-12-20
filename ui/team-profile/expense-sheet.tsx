@@ -211,7 +211,7 @@ function ExpenseEditor({ visible, initial, title, existingAttachment, suppliers,
       <dt className="font-medium">Total a pagar</dt><dd className="text-end font-medium">{format(totals.total)}</dd>
     </dl>}
     {select('project', 'Proyecto (opcional)', projects)}
-    {select('brand', 'Marca', brands)}
+    {brands.length > 0 && select('brand', 'Marca', brands)}
     {select('recurrence', 'Recurrencia', recurrence)}
     {select('status', 'Estado', statuses)}
   </RelaySheet>
