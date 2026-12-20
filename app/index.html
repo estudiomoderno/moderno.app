@@ -1016,7 +1016,7 @@ html body:not(.portalmode) #view .account-icon-button.btn{width:28px!important;m
 <script src="/studio-password.js?v=2018"></script>
 <script src="/studio-login.js?v=2021" defer></script>
 <link rel="stylesheet" href="/orders-dashboard.css?v=2114">
-<script src="/workflow-polish.js?v=2087"></script><link rel="stylesheet" href="/workflow-polish.css?v=2114">
+<script src="/workflow-polish.js?v=2125"></script><link rel="stylesheet" href="/workflow-polish.css?v=2125">
 <script src="/client-portal-site.js?v=2101"></script>
 <link rel="stylesheet" href="/client-portal-site.css?v=2114">
 <link rel="stylesheet" href="/brand/controlled-surfaces.css?v=2114">
@@ -6423,7 +6423,6 @@ function vPrevision(){
         ${cashflow.options.map(option=>`<option value="${escape(option.value)}" ${option.value===cashflow.period.value?"selected":""}>${escape(option.label)}</option>`).join("")}
       </select></label>
     </header>
-    <div slot="forecast-search">${WorkflowPolish.forecastControls()}</div>
     <table class="finance-forecast-fallback-table" aria-label="Cobros previstos por mes">
       <thead><tr><th scope="col">Mes</th><th scope="col">Cobros previstos</th></tr></thead>
       <tbody>${cashflow.months.map(month=>`<tr><th scope="row">${escape(month.caption)}</th><td>${fmt(month.inflow)}</td></tr>`).join("")||'<tr><td colspan="2">Sin hitos con fecha prevista en el periodo.</td></tr>'}</tbody>
@@ -6609,7 +6608,7 @@ function financeGridComponentData(book){
   const invoices=sales?invoiceRows():[];
   const invoiceIndexes=new Map(invoices.map((row,index)=>[row,index]));
   const source=sales?byBrand(invoices):byBrand(state.entries||[]).filter(entry=>entry.kind==="out").map(entry=>({kind:"expense",e:entry,ref:entry.concept||"Factura recibida",date:financeDateISO(entry.date),client:entry.sup||entry.client||"Sin proveedor",brand:entry.brand,total:+entry.amount||0,pid:entry.pid||null}));
-  const labels=sales?{cobr:["Cobrada","paid"],parc:["Cobrada en parte","partial"],venc:["Vencida","overdue"],pend:["Pendiente","pending"],none:["Sin estado","pending"]}:{cobr:["Pagada","paid"],parc:["Pagada en parte","partial"],pend:["Pendiente de pago","pending"]};
+  const labels=sales?{cobr:["Cobrada","paid"],parc:["Cobrada en parte","partial"],venc:["Vencida","overdue"],pend:["Pendiente","pending"],none:["Sin estado","pending"]}:{cobr:["Pagada","paid"],parc:["Pagada en parte","partial"],pend:["Pendiente","pending"]};
   const status=row=>sales?(entryStKey(row.e)||"none"):expenseStatus(row.e);
   const actionsById=new Map();
   const rows=source.filter(row=>financeSearchMatch(row.ref,row.client,state.projects.find(project=>project.id===row.pid)?.name)).map((row,index)=>{
@@ -11737,7 +11736,7 @@ document.addEventListener("click",e=>{
 });
 
 /* ============ GUARDADO LOCAL (beta) ============ */
-const MODERNO_VER="v2.0.121";
+const MODERNO_VER="v2.0.122";
 
 /* ============ AUTENTICACIÓN REAL — Supabase Auth (Google OAuth) ============
    Pega aquí los dos valores de tu proyecto (Supabase → Settings → API).
@@ -13795,7 +13794,6 @@ function updateSearchScope(){
     clearSearchTexts(state);
     ModernoBrands.resetSearch();
     OrdersDashboard.resetSearch();
-    WorkflowPolish.forecastState().q='';
   }
   lastSearchScope=scope;
 }
@@ -14230,7 +14228,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 }
 </style>
 <link rel="stylesheet" href="/brand/reui-app-shell.css?v=2114">
-<link rel="stylesheet" href="/brand/desktop-shell.css?v=2122">
+<link rel="stylesheet" href="/brand/desktop-shell.css?v=2125">
 <link rel="stylesheet" href="/brand/agenda-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/mail-ui.css?v=2114">
 <link rel="stylesheet" href="/brand/project-dock.css?v=2083">
@@ -14245,7 +14243,7 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <link rel="stylesheet" href="/brand/moderno-palette.css?v=2112">
 <link rel="stylesheet" href="/brand/neutral-theme.css?v=2111">
 <link rel="stylesheet" href="/brand/header-actions.css?v=204">
-<script src="/profile-component.js?v=2124"></script>
+<script src="/profile-component.js?v=2125"></script>
 <script src="/reui-shared-surfaces.js?v=2101"></script>
 <script src="/projects-overview.js?v=2086"></script>
 <script src="/unsaved-changes.js?v=2087"></script>
@@ -14260,9 +14258,9 @@ try{ if(location.hash==="#") history.replaceState({},"",location.pathname||"/");
 <script src="/header-actions.js?v=205"></script>
 <link rel="stylesheet" href="/brand/page-breadcrumbs.css?v=2117">
 <script src="/expense-sheet.js?v=2101"></script>
-<script src="/page-breadcrumbs.js?v=2122"></script>
-<link rel="stylesheet" href="/brand/finance-ui.css?v=2122">
-<script src="/finance-grid.js?v=2122"></script>
+<script src="/page-breadcrumbs.js?v=2125"></script>
+<link rel="stylesheet" href="/brand/finance-ui.css?v=2125">
+<script src="/finance-grid.js?v=2125"></script>
 <link rel="stylesheet" href="/brand/calendar-ui.css?v=365112">
 <script src="/project-work-catalog.js?v=2108"></script>
 <script src="/project-work.js?v=2108"></script>

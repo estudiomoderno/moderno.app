@@ -8,7 +8,7 @@ function surface(host: HTMLElement, onError: () => void, onReady?: (frame: HTMLD
   const shadow = host.attachShadow({ mode: 'open' });
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = '/brand/finance-summary/style.css?v=2122';
+  sheet.href = '/brand/finance-summary/style.css?v=2125';
   const frame = document.createElement('div');
   frame.className = 'style-nova';
   const content = document.createElement('div');
@@ -45,10 +45,10 @@ export function mount(host: HTMLElement, props: Omit<ChartProps, 'animate'>, onE
 
 export function mountForecast(host: HTMLElement, props: ForecastProps, onError: () => void, refocus: "" | "period" | "month") {
   const { root, frame, unmount } = surface(host, onError, refocus ? frame => {
-    requestAnimationFrame(() => frame.querySelector<HTMLElement>(`[data-finance-forecast-${refocus}]`)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => (props.filterSlot ?? frame).querySelector<HTMLElement>(`[data-finance-forecast-${refocus}]`)?.focus({ preventScroll: true }));
   } : undefined);
-  const portal = document.createElement('div');
-  frame.append(portal);
+  const portal = props.filterSlot?.closest('.style-nova')?.querySelector<HTMLElement>('.reui-portals') ?? document.createElement('div');
+  if (!portal.isConnected) frame.append(portal);
   flushSync(() => root.render(<CashflowForecast {...props} container={portal} />));
   return { unmount };
 }

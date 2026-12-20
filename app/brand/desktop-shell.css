@@ -131,7 +131,7 @@
  }
  #moderno-reui-shell [data-reui-workspace]>.main>#view {min-width:0;max-width:100%}
  html body.reui-shell-live #moderno-reui-shell .main:has(.finance-ledger-page) {
-  padding-bottom:0;
+  padding-bottom:0!important;
  }
  html body.reui-shell-live.desktop-shell #moderno-reui-shell .main {font-family:var(--moderno-font-sans)}
  #desktop-header [data-reui-project-actions] {min-width:min-content}

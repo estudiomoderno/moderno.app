@@ -110,10 +110,34 @@ try:
                 expect(tooltip).to_contain_text('diciembre de 2026')
                 expect(tooltip).to_contain_text('4.000,00 €')
 
-            picker = host.get_by_role('button', name=re.compile('^Periodo de previsión:'))
+            toolbar = page.locator('#page-route-bar')
+            expect(page.get_by_role('searchbox')).to_have_count(1)
+            expect(page.locator('#forecast-search')).to_have_count(0)
+            for panel in host.locator('[data-slot=frame], [data-slot=frame-panel]').all():
+                for prop in ['border-left-width', 'border-right-width', 'border-radius']:
+                    expect(panel).to_have_css(prop, '0px')
+                expect(panel).to_have_css('box-shadow','none')
+            controls = toolbar.locator('.finance-navbar-controls')
+            expect(controls.locator('[data-finance-forecast-period]')).to_be_visible()
+            boxes = [controls.locator(selector).bounding_box() for selector in [
+                '[role=search]', '[data-finance-forecast-period]', '[data-finance-forecast-month]',
+                '.finance-navbar-actions button:first-child', '[title=Compartir]']]
+            assert all(box['x']>=0 and box['x']+box['width']<=width+1 for box in boxes), boxes
+            assert all(abs(box['height']-boxes[0]['height'])<=1 for box in boxes[1:3]), boxes
+            if width>=820:
+                assert all(abs(box['y']-boxes[0]['y'])<=1 for box in boxes), boxes
+                assert all(left['x']+left['width']<right['x'] for left,right in zip(boxes,boxes[1:])), boxes
+            if width == 1440:
+                for button in controls.locator('.finance-forecast-filters button').all():
+                    expect(button).to_have_css('background-color','rgb(245, 245, 245)')
+                    expect(button).to_have_css('border-top-width','0px')
+                    expect(button).to_have_css('box-shadow','none')
+                    button.hover()
+                    expect(button).to_have_css('background-color','rgb(236, 236, 236)')
+            picker = toolbar.get_by_role('button', name=re.compile('^Periodo de previsión:'))
             picker.focus()
             page.keyboard.press('Enter')
-            host.get_by_role('menuitemradio', name='2026', exact=True).click()
+            toolbar.get_by_role('menuitemradio', name='2026', exact=True).click()
             expect(picker).to_have_text('2026')
             expect(picker).to_be_focused()
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('4.000,00 €')
@@ -121,20 +145,21 @@ try:
             expect(table.get_by_role('row', name=re.compile('noviembre de 2026.*0,00'))).to_be_visible()
             expect(table.get_by_text('enero de 2027', exact=True)).to_have_count(0)
             assert table.evaluate('e=>Math.abs(e.getBoundingClientRect().right-e.getRootNode().host.getBoundingClientRect().right)<48')
-            expect(host.get_by_role('button', name='Ver detalle de cobros')).to_have_count(0)
-            month_picker = host.get_by_role('button', name=re.compile('^Mes de previsión:'))
+            expect(toolbar.get_by_role('button', name='Ver detalle de cobros')).to_have_count(0)
+            month_picker = toolbar.get_by_role('button', name=re.compile('^Mes de previsión:'))
             month_picker.click()
-            host.get_by_text('2026', exact=True).last.locator('..').get_by_role('button', name=re.compile('^nov')).click()
-            host.get_by_role('button', name='Aplicar', exact=True).click()
+            toolbar.get_by_text('2026', exact=True).last.locator('..').get_by_role('button', name=re.compile('^nov')).click()
+            toolbar.get_by_role('button', name='Aplicar', exact=True).click()
             expect(month_picker).to_have_text('noviembre de 2026')
             expect(table.locator('tbody tr')).to_have_count(1)
             expect(table.get_by_role('row', name=re.compile('noviembre de 2026.*0,00'))).to_be_visible()
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('0,00 €')
             month_picker.click()
-            host.get_by_role('button', name='Todos los meses', exact=True).click()
+            toolbar.get_by_role('button', name='Todos los meses', exact=True).click()
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('4.000,00 €')
-            search = page.get_by_role('searchbox', name='Buscar pago previsto')
-            search.fill('Otra entrada diciembre')
+            search = page.get_by_role('searchbox', name='Buscar en Finanzas')
+            search.press_sequentially('Otra entrada diciembre')
+            expect(search).to_be_focused()
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('800,00 €')
             search.fill('')
             expect(host.locator('[data-finance-forecast-total]')).to_have_text('4.000,00 €')

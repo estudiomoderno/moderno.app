@@ -7,7 +7,9 @@
  let forecast=null;
  let summary=null;
  let forecastFocus='';
- const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2122');
+ const loadDashboard=()=>import('/brand/finance-summary/charts.js?v=2125');
+
+ const filterSlot=()=>document.querySelector('#page-route-bar .route-component-host')?.shadowRoot?.querySelector('[data-finance-filters-slot]');
 
  function clear(){
   if(!mounted)return;
@@ -36,7 +38,7 @@
   if(book){
    const owner=JSON.stringify([ESTUDIO_ID,state.sessionUser?.id,state.brandFilter]);
    if(owner!==queryOwner){queryOwner=owner;queries.clear();sortings.clear();}
-   data.filterSlot=document.querySelector('#page-route-bar .route-component-host')?.shadowRoot?.querySelector('[data-finance-filters-slot]');
+   data.filterSlot=filterSlot();
    data.initialQuery=queries.get(book);
    data.onQueryChange=query=>{queries.set(book,query);};
    data.initialSorting=sortings.get(book);
@@ -131,7 +133,7 @@
    const data=JSON.parse(host.dataset.financeForecastCashflow);
    const refocus=forecastFocus;
    forecastFocus='';
-   entry.component=module.mountForecast(host,{...data,format:fmt,locale:APP_LOCALE(),onPeriodChange:value=>{
+   entry.component=module.mountForecast(host,{...data,filterSlot:filterSlot(),format:fmt,locale:APP_LOCALE(),onPeriodChange:value=>{
     if(!current()||value===data.period.value||!data.options.some(option=>option.value===value))return;
     forecastFocus='period';
     WorkflowPolish.forecastChange('period',value);

@@ -167,29 +167,18 @@ try:
                              ("Importe de facturas", "Por cobrar", "Cobradas")]
                     expect(tiles[0]).to_contain_text(amount)
                     expect(tiles[1]).to_contain_text("vencidas")
-                    for tile, tone in zip(tiles[1:], ("due", "paid")):
-                        expect(tile.locator("[data-finance-invoice-tile-amount]")).to_have_attribute("data-tone", tone)
-                    if width in (1440, 820):
-                        positions = [tile.locator("[data-finance-invoice-tile-amount]").bounding_box()["y"] for tile in tiles]
-                        assert max(positions) - min(positions) < 1, positions
-                        assert tiles[0].locator("[data-finance-invoice-tile-amount]").evaluate(
-                            "node=>node.getBoundingClientRect().height<=parseFloat(getComputedStyle(node).lineHeight)+1"
-                        )
                     if width == 1440:
-                        colored_amounts = [tile.locator("[data-finance-invoice-tile-amount]") for tile in tiles]
-                        colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
-                        assert set(colors) == {"rgb(74, 74, 74)"}, colors
+                        positions = [tile.locator('h3').bounding_box()["y"] for tile in tiles]
+                        assert max(positions) - min(positions) < 1, positions
                         paid_status = records.get_by_text("Cobrada", exact=True).first
                         overdue_status = records.get_by_text("Vencida", exact=True).first
-                        expect(paid_status).to_have_css("color", "rgb(74, 74, 74)")
-                        expect(paid_status).to_have_css("background-color", "rgb(245, 245, 245)")
-                        assert overdue_status.evaluate("node=>getComputedStyle(node).color") != colors[0]
-                        page.evaluate("document.body.classList.add('dark')")
-                        expect(host).to_have_class(re.compile(r"\bdark\b"))
-                        dark_colors = [value.evaluate("node=>getComputedStyle(node).color") for value in colored_amounts]
-                        assert dark_colors != colors and len(set(dark_colors)) == 3, dark_colors
-                        expect(paid_status).to_have_css("color", dark_colors[2])
-                        page.evaluate("document.body.classList.remove('dark')")
+                        expect(records.get_by_text("Pendiente", exact=True).first).to_have_attribute("data-finance-status-tone","warning")
+                        expect(paid_status).to_have_attribute("data-finance-status-tone","success")
+                        expect(overdue_status).to_have_attribute("data-finance-status-tone","danger")
+                        for dark in (True, False):
+                            page.evaluate("dark=>document.body.classList.toggle('dark',dark)",dark)
+                            expect(host).to_have_class(re.compile(r"\bdark\b") if dark else re.compile(r"^(?!.*\bdark\b)"))
+                            assert paid_status.evaluate("el=>getComputedStyle(el).color") != overdue_status.evaluate("el=>getComputedStyle(el).color")
                         assert records.locator("td:first-child > div > div:first-child").all_text_contents()[:9] == [
                             "FC-105", "FC-104", "FC-103", "FC-102", "FC-101", "FC-100", "FC-0100", "FA-100", "FC-99",
                         ]

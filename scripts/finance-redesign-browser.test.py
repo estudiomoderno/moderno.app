@@ -85,7 +85,8 @@ def assert_mobile_layout(page, width):
     assert search["height"] >= 44, (width, search, bar)
     if (bar["width"] <= 448
         or (bar["width"] <= 672 and toolbar.locator("[data-finance-period-trigger]").count())
-        or (bar["width"] <= 672 and toolbar.locator(".finance-ledger-controls").count())):
+        or (bar["width"] <= 672 and toolbar.locator(".finance-ledger-controls").count())
+        or (bar["width"] <= 672 and toolbar.locator(".finance-forecast-filters").count())):
         assert search["width"] >= bar["width"] - 2, (width, search, bar)
         assert actions.bounding_box()["y"] >= search["y"] + search["height"], width
     else:
@@ -356,8 +357,11 @@ try:
             search.fill("")
             expect(grid.get_by_text("F-0102", exact=True)).to_be_visible()
             if width in (1440, 320):
-                grid.get_by_role("button", name="Opciones de F-0101", exact=True).click()
-                page.get_by_role("menuitem", name="Cobros", exact=True).click()
+                if width == 1440:
+                    grid.get_by_role("button", name="Estado de F-0101: Cobrada en parte", exact=True).click()
+                else:
+                    grid.get_by_role("button", name="Opciones de F-0101", exact=True).click()
+                    page.get_by_role("menuitem", name="Cobros", exact=True).click()
                 settlement = page.frame_locator(".project-settlement-frame")
                 expect(settlement.get_by_role("heading", name="Cobros de F-0101", exact=True)).to_be_visible()
                 settlement.get_by_role("button", name="Cerrar panel", exact=True).click()
@@ -376,18 +380,28 @@ try:
             expect(grid.locator('button:has(img[src*="folder-simple-star-light.svg"])').first).to_be_visible()
             expect(grid.get_by_text("Acciones", exact=True)).to_have_count(0)
             expect(page.get_by_role("region", name="Por cobrar", exact=True)).to_be_visible()
-            title_style = page.locator('[data-slot="card-title"]').evaluate(
+            title_style = page.locator('[data-finance-overview] h3').first.evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
             )
             assert "Moderno Manrope" in title_style["family"], title_style
             assert title_style["size"] == "13px", title_style
             assert title_style["weight"] == "500", title_style
             assert title_style["fontStyle"] == "normal", title_style
-            assert title_style["lineHeight"] == "17.875px", title_style
-            description_style = page.locator('[data-slot="card-description"]').evaluate(
-                "element=>{const style=getComputedStyle(element);return {size:style.fontSize,weight:style.fontWeight,lineHeight:style.lineHeight}}"
-            )
-            assert description_style == {"size": "12px", "weight": "400", "lineHeight": "16px"}, description_style
+            def check_ledger(statuses):
+                ledger=page.locator('[data-finance-ledger]')
+                expect(ledger.locator('[data-slot=card-header]')).to_have_count(0)
+                overview=ledger.locator('[data-finance-overview]')
+                expect(overview.locator('section')).to_have_count(3)
+                for label,tone in statuses.items():
+                    status=grid.get_by_text(label,exact=True).first
+                    expect(status).to_have_attribute('data-finance-status-tone',tone)
+                    expect(status).to_have_css('box-shadow','none')
+                    expect(status).to_have_css('border-top-width','0px')
+                return overview.evaluate("""el=>[getComputedStyle(el).gap,...Array.from(el.children,card=>{
+                    const css=getComputedStyle(card)
+                    return [css.border,css.borderRadius,css.padding,css.boxShadow]
+                })]""")
+            card_style=check_ledger({"Cobrada en parte":"warning"})
             expect(page.get_by_role("combobox", name="Facturas por página")).to_have_count(0)
             if width in (1440, 320):
                 page.get_by_role("button", name="Filtro avanzado").click()
@@ -426,7 +440,7 @@ try:
             page.locator('[data-finance-view="contabilidad"]').click()
             page.wait_for_function("state.view==='contabilidad'")
             expect(page.get_by_text("Factura de iluminación", exact=False).first).to_be_visible()
-            expect(grid.get_by_text("Pendiente de pago", exact=True)).to_be_visible()
+            assert check_ledger({"Pendiente":"danger","Pagada":"success"}) == card_style
             if mobile:
                 assert_mobile_layout(page, width)
                 expect(grid.get_by_text("Proveedor ficticio", exact=True)).to_be_visible()
@@ -451,7 +465,8 @@ try:
             expect(quotes.get_by_text("Convertido en Factura", exact=True)).to_be_visible()
             expect(quotes.get_by_role("combobox", name="Presupuestos por página")).to_have_count(0)
             expect(quotes.get_by_role("region", name="Aceptados")).to_contain_text("14.520,00")
-            assert quotes.locator('[data-slot="card-title"]').evaluate(
+            assert check_ledger({"Pendiente":"warning","Aceptado":"success","Rechazado":"danger"}) == card_style
+            assert quotes.locator('[data-finance-overview] h3').first.evaluate(
                 "element=>{const style=getComputedStyle(element);return {family:style.fontFamily,size:style.fontSize,weight:style.fontWeight,fontStyle:style.fontStyle,lineHeight:style.lineHeight}}"
             ) == title_style
             if width == 1440:

@@ -103,7 +103,7 @@ export function FinanceToolbar({finance,current,search='',actionLabel='',onNavig
       <InputGroupButton onClick={()=>searchRef.current?.focus()}><SearchIcon aria-hidden="true" />Buscar</InputGroupButton>
      </InputGroupAddon>
      <InputGroupInput ref={searchRef} id="finance-search" type="search" autoComplete="off" value={search}
-      onChange={event=>onSearch?.(event.currentTarget.value)} placeholder="Factura, presupuesto, cliente o proyecto" aria-label="Buscar en Finanzas" />
+      onChange={event=>onSearch?.(event.currentTarget.value)} placeholder={current==="prevision"?"Cobro previsto, cliente o proyecto":"Factura, presupuesto, cliente o proyecto"} aria-label="Buscar en Finanzas" />
     </InputGroup>
     {period&&onPeriodChange&&<FinancePeriodSelector period={period} onApply={onPeriodChange} container={container}/>}
     <div data-finance-filters-slot="" className="empty:hidden"/>
