@@ -18,6 +18,7 @@ jobs:
           node historico/build.mjs
           php -l dist-historico/index.php
           php historico/test.php
+          bash historico/http-test.sh
           cd dist-historico
           zip -q ../historico-privado.zip index.php .htaccess
       - uses: actions/upload-artifact@v4
