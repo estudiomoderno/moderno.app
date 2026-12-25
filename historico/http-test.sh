@@ -53,12 +53,13 @@ async function check(path,status,data,expected){
  assert.equal(res.statusCode,status,path);
  if(res.headers['set-cookie'])cookie=res.headers['set-cookie'].at(-1).split(';')[0];
  let text='';res.on('data',x=>text+=x);res.on('end',()=>resolve(text))});
- req.on('error',reject);req.end(data?new URLSearchParams({session_token:data}).toString():undefined)});
+ req.on('error',reject);req.end(data?new URLSearchParams(data.match(/[\s\S]{1,1024}/g).map(s=>['parts[]',s])).toString():undefined)});
  if(expected)assert.ok(body.includes(expected),path);
 }
 await check('/',200,null,'Histórico privado');
 await check('/acceso',401,'a'.repeat(64)+'\r\n');
 await check('/acceso',401,'a'.repeat(16385));
+await check('/acceso',403,'a'.repeat(20000)+'.bbb.ccc');
 await check('/acceso',403,'a'.repeat(1200)+'.bbb.ccc');
 await check('/acceso',403,'b'.repeat(64));
 await check('/es/proyectos',403);
