@@ -24,17 +24,26 @@ const PUBLIC_KEY = '@@PUBLISHABLE@@';
 function verifyOwner(string $token): bool {
     if (!preg_match('/^[A-Za-z0-9._-]{40,8192}$/D',$token)) stopRequest(401);
     if (!function_exists('curl_init')) stopRequest(503);
-    $curl = curl_init('https://cgqtylvaapwbuwqvpjtb.supabase.co/auth/v1/user');
+    $curl = curl_init(AUTH.'/auth/v1/user');
     curl_setopt_array($curl,[
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
         CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>9,
-        CURLOPT_HTTPHEADER=>['apikey: '.PUBLIC_KEY,'Authorization: Bearer '.$token]
+        CURLOPT_USERAGENT=>'Moderno-Historico/1.1', CURLOPT_HTTPGET=>true,
+        CURLOPT_HTTPHEADER=>['Accept: application/json','apikey: '.PUBLIC_KEY,'Authorization: Bearer '.$token]
     ]);
     $body = curl_exec($curl);
     $code=curl_getinfo($curl,CURLINFO_HTTP_CODE);
     if ($body===false || !$code) stopRequest(504);
-    if ($code===401 || $code===403) stopRequest(401);
+    if ($code===401 || $code===403) {
+        $reason=json_decode($body,true);
+        $tag=match($reason['error_code']??''){
+            'bad_jwt'=>'JWT','session_not_found'=>'SES','session_expired'=>'EXP','user_not_found'=>'USR',
+            default=>is_array($reason)?'AUTH':'HTTP'
+        };
+        header('X-Historico: '.$tag.'-'.$code);
+        stopRequest(401);
+    }
     if ($code!==200 || !is_string($body)) stopRequest(502);
     $user=json_decode($body,true);
     if(!is_array($user)||empty($user['id'])||empty($user['email'])) stopRequest(502);
@@ -61,7 +70,9 @@ if ($method==='POST') {
     $_SESSION=[];
     if ($path==='/salir') {session_destroy();stopRequest(204);}
     $token=file_get_contents('php://input',false,null,0,8193);
+    header('X-Historico: FORM');
     if (!$token || !verifyOwner($token)) stopRequest(401);
+    header_remove('X-Historico');
     if (!session_regenerate_id(true)) stopRequest(503);
     $_SESSION=['owner'=>true,'until'=>time()+900];
     stopRequest(204);
@@ -76,7 +87,7 @@ if (!$ok) {
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Histórico privado · Moderno.app</title>
 <style>body{font:16px system-ui;color:#20242a;margin:15vh auto;max-width:340px;padding:24px}button,input{border-radius:8px;font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;margin:8px 0}button{color:white;background:#0d6dff;border:none;cursor:pointer}p{color:#555}</style>
-<h1>Moderno.app</h1><p>Histórico privado del estudio</p>
+<h1>Moderno.app</h1><p>Acceso al histórico privado del estudio</p>
 <button id="google">Continuar con Google</button>
 <form id="login"><label>Correo<input type=email required autocomplete=username id=email></label><label>Contraseña<input type=password required autocomplete=current-password id=pass></label><button>Entrar</button></form>
 <p role=status id=msg></p>
@@ -86,11 +97,16 @@ const auth=window.supabase.createClient(<?=json_encode(AUTH)?>,<?=json_encode(PU
 const statusLine=document.querySelector('#msg');
 async function enter(session){
  if(!session)return;
+ statusLine.textContent='Comprobando la sesión…';
+ const {data:verified,error}=await auth.getUser(session.access_token);
+ if(error||!verified?.user){statusLine.textContent='Google ha vuelto, pero la sesión no es válida (CLIENTE-'+(error?.status||0)+').';return}
+ 
  const r=await fetch('/acceso',{method:'POST',body:session.access_token,credentials:'same-origin',referrerPolicy:'strict-origin',headers:{'Content-Type':'text/plain;charset=UTF-8'},redirect:'error'});
  if(r.status===204){location.replace('/');return}
  const notices={400:'No se pudo validar el origen de la solicitud.',401:'La sesión no se ha podido validar. Vuelve a entrar.',403:'Acceso denegado. Selecciona la cuenta autorizada en Google.',502:'El servicio de acceso devolvió una respuesta inesperada.',503:'El servidor no pudo iniciar la sesión privada.',504:'No se pudo conectar con el servicio de acceso.'};
- statusLine.textContent=(notices[r.status]||'Error al iniciar sesión.')+' ('+r.status+')';
- if(r.status===401||r.status===403)await auth.signOut({scope:'local'});
+ const tag=r.headers.get('X-Historico')||'WEB';
+ statusLine.textContent=(notices[r.status]||'Error al iniciar sesión.')+' ('+r.status+'-'+tag+')';
+ if(r.status===403)await auth.signOut({scope:'local'});
 }
 function failed(){statusLine.textContent='No se ha podido iniciar sesión.'}
 auth.getSession().then(({data})=>enter(data.session)).catch(failed);
