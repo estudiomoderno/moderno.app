@@ -1,0 +1,114 @@
+<?php
+declare(strict_types=1);
+// Only the frozen front end is packaged. No service credentials, mailer or customer records.
+function ownerAccepted($user): bool {
+    return is_array($user) && ($user['role'] ?? '') === 'authenticated'
+        && ($user['is_anonymous'] ?? false) === false
+        && is_string($user['email'] ?? null)
+        && hash_equals('20b2ff6a33c3651de50a4eb1ee554c4deaf86a113f6b085629c80ef70d790505',hash('sha256',strtolower($user['email'])))
+        && is_string($user['email_confirmed_at'] ?? null)
+        && strtotime($user['email_confirmed_at']) > 0
+        && !empty($user['id']) && empty($user['deleted_at'])
+        && empty($user['banned_until']);
+}
+function allowedSession(array $state, int $now): bool {
+    return ($state['owner'] ?? false) === true && ($state['until'] ?? 0) > $now;
+}
+function stopRequest(int $code): never {
+    http_response_code($code);
+    exit;
+}
+const BASE = 'https://historico.moderno.app';
+const AUTH = 'https://auth.moderno.app';
+const PUBLIC_KEY = '@@PUBLISHABLE@@';
+function verifyOwner(string $token): bool {
+    if (!preg_match('/^[A-Za-z0-9._-]{40,8192}$/D',$token)) return false;
+    $curl = curl_init(AUTH.'/auth/v1/user');
+    curl_setopt_array($curl,[
+        CURLOPT_FOLLOWLOCATION=>false, CURLOPT_RETURNTRANSFER=>true,
+        CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+        CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>9,
+        CURLOPT_HTTPHEADER=>['apikey: '.PUBLIC_KEY,'Authorization: Bearer '.$token]
+    ]);
+    $body = curl_exec($curl);
+    return curl_getinfo($curl,CURLINFO_HTTP_CODE) === 200 && is_string($body)
+        && ownerAccepted(json_decode($body,true));
+}
+if (PHP_SAPI === 'cli') return;
+ini_set('display_errors','0');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, private');
+header('Referrer-Policy: no-referrer');
+header('X-Robots-Tag: noindex, nofollow');
+header('Content-Security-Policy: frame-ancestors \'none\'; base-uri \'self\'');
+if (($_SERVER['HTTP_HOST']??'') !== 'historico.moderno.app' || ($_SERVER['HTTPS']??'') !== 'on') stopRequest(403);
+$path = explode('?',$_SERVER['REQUEST_URI'],2)[0];
+$method = $_SERVER['REQUEST_METHOD'];
+ini_set('session.use_strict_mode','1');
+ini_set('session.use_only_cookies','1');
+session_name('__Host-ArchivoModerno');
+session_set_cookie_params(['path'=>'/','domain'=>'','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+if (!session_start()) stopRequest(503);
+if ($method==='POST') {
+    if (($_SERVER['HTTP_ORIGIN']??'')!==BASE || !in_array($path,['/acceso','/salir'],true)) stopRequest(403);
+    $_SESSION=[];
+    if ($path==='/salir') {session_destroy();stopRequest(204);}
+    $token=file_get_contents('php://input',false,null,0,8193);
+    if (!$token || !verifyOwner($token)) stopRequest(403);
+    if (!session_regenerate_id(true)) stopRequest(503);
+    $_SESSION=['owner'=>true,'until'=>time()+900];
+    stopRequest(204);
+}
+if (!in_array($method,['GET','HEAD'],true)) stopRequest(405);
+$ok=allowedSession($_SESSION,time());
+session_write_close();
+if (!$ok) {
+    if ($path!=='/' && $path!=='/index.html') stopRequest(403);
+    header('Content-Type: text/html; charset=utf-8');
+    ?>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histórico privado · Moderno.app</title>
+<style>body{font:16px system-ui;color:#20242a;margin:15vh auto;max-width:340px;padding:24px}button,input{border-radius:8px;font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;margin:8px 0}button{color:white;background:#0d6dff;border:none;cursor:pointer}p{color:#555}</style>
+<h1>Moderno.app</h1><p>Histórico privado del estudio</p>
+<button id="google">Continuar con Google</button>
+<form id="login"><label>Correo<input type=email required autocomplete=username id=email></label><label>Contraseña<input type=password required autocomplete=current-password id=pass></label><button>Entrar</button></form>
+<p role=status id=msg></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const auth=window.supabase.createClient(<?=json_encode(AUTH)?>,<?=json_encode(PUBLIC_KEY)?>).auth;
+const statusLine=document.querySelector('#msg');
+async function enter(session){
+ if(!session)return;
+ const r=await fetch('/acceso',{method:'POST',body:session.access_token,credentials:'same-origin'});
+ if(r.status===204){location.replace('/');return}
+ await auth.signOut({scope:'local'});statusLine.textContent='Acceso denegado. Utiliza la cuenta autorizada.';
+}
+function failed(){statusLine.textContent='No se ha podido iniciar sesión.'}
+auth.getSession().then(({data})=>enter(data.session)).catch(failed);
+document.querySelector('#google').onclick=()=>auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}}).catch(failed);
+document.querySelector('#login').onsubmit=async e=>{
+ e.preventDefault();
+ try{const {data,error}=await auth.signInWithPassword({email:document.querySelector('#email').value,password:document.querySelector('#pass').value});
+ if(error)throw error;await enter(data.session)}catch{failed()}
+};
+</script></html>
+<?php
+    exit;
+}
+if (!preg_match('~^/[a-zA-Z0-9._ /@%-]*$~D',$path) || str_contains($path,'..') || str_starts_with($path,'/api/')) stopRequest(404);
+$files=@@INDEX@@;
+$key=rawurldecode($path);
+if ($key==='/' || $key==='/index.php' || !str_contains(basename($key),'.')) $key='/index.html';
+if (!isset($files[$key])) stopRequest(404);
+[$offset,$size,$type]=$files[$key];
+header('Content-Type: '.$type);
+if ($method==='HEAD') exit;
+$f=fopen(__FILE__,'rb');
+if (!$f || fseek($f,__COMPILER_HALT_OFFSET__+$offset)!==0) stopRequest(503);
+while ($size>0) {
+    $chunk=fread($f,min($size,65536));
+    if (!$chunk) break;
+    echo $chunk;
+    $size-=strlen($chunk);
+}
+__halt_compiler();
