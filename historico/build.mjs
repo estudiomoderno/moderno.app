@@ -19,7 +19,7 @@ function walk(dir){
    key=html.match(/const SUPABASE_ANON_KEY = "(sb_publishable_[\w-]+)"/)?.[1];
    assert.ok(key&&html.includes('const SUPABASE_URL = "https://auth.moderno.app"'));
    assert.ok(html.includes('sb.auth.onAuthStateChange('));
-   html=html.replace('sb.auth.onAuthStateChange(', "sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){fetch('/salir',{method:'POST',keepalive:true}).finally(()=>location.replace('/'))}else if(event==='TOKEN_REFRESHED'&&session){fetch('/acceso',{method:'POST',body:session.access_token}).then(r=>{if(r.status!==204)location.replace('/')})}});\n  sb.auth.onAuthStateChange(");
+   html=html.replace('sb.auth.onAuthStateChange(', "sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){fetch('/salir',{method:'POST',keepalive:true}).finally(()=>location.replace('/'))}else if(event==='TOKEN_REFRESHED'&&session){fetch('/acceso',{method:'POST',body:new URLSearchParams({session_token:session.access_token})}).then(r=>{if(r.status!==204)location.replace('/')})}});\n  sb.auth.onAuthStateChange(");
    html=html.replace('<title>Moderno App</title>','<title>Histórico privado · Moderno.app</title>');
    bytes=Buffer.from(html);
   }
