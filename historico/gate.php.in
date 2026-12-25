@@ -23,7 +23,7 @@ const AUTH = 'https://auth.moderno.app';
 const PUBLIC_KEY = '@@PUBLISHABLE@@';
 function verifyOwner(string $token): bool {
     $len=strlen($token);
-    if ($len<40 || $len>16384) {header('X-Historico: LENGTH');stopRequest(401);}
+    if ($len<40 || $len>65536 || ($len>16384 && substr_count($token,'.')!==2)) {header('X-Historico: '.($len<40?'SHORT':'LONG'));stopRequest(401);}
     if (strspn($token,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-')!==$len) {header('X-Historico: FORMAT');stopRequest(401);}
     if (!function_exists('curl_init')) stopRequest(503);
     $curl = curl_init(AUTH.'/auth/v1/user');
@@ -71,7 +71,13 @@ if ($method==='POST') {
     if (($_SERVER['HTTP_ORIGIN']??'')!==BASE || !in_array($path,['/acceso','/salir'],true)) stopRequest(400);
     $_SESSION=[];
     if ($path==='/salir') {session_destroy();stopRequest(204);}
-    $token=$_POST['session_token'] ?? file_get_contents('php://input',false,null,0,16385);
+    $token=$_POST['session_token'] ?? null;
+    if (isset($_POST['parts'])) {
+        $parts=$_POST['parts'];
+        if (!is_array($parts)||count($parts)>70) stopRequest(400);
+        foreach ($parts as $part) if(!is_string($part)||strlen($part)>1024) stopRequest(400);
+        $token=implode('',$parts);
+    }
     header('X-Historico: FORM');
     if (!is_string($token) || !$token || !verifyOwner($token)) stopRequest(401);
     header_remove('X-Historico');
@@ -89,7 +95,7 @@ if (!$ok) {
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Histórico privado · Moderno.app</title>
 <style>body{font:16px system-ui;color:#20242a;margin:15vh auto;max-width:340px;padding:24px}button,input{border-radius:8px;font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;margin:8px 0}button{color:white;background:#0d6dff;border:none;cursor:pointer}p{color:#555}</style>
-<h1>Moderno.app</h1><p>Histórico privado de Moderno.app</p>
+<h1>Moderno.app</h1><p>Histórico privado · Estudio Moderno</p>
 <button id="google">Continuar con Google</button>
 <form id="login"><label>Correo<input type=email required autocomplete=username id=email></label><label>Contraseña<input type=password required autocomplete=current-password id=pass></label><button>Entrar</button></form>
 <p role=status id=msg></p>
@@ -103,7 +109,11 @@ async function enter(session){
  const {data:verified,error}=await auth.getUser(session.access_token);
  if(error||!verified?.user){statusLine.textContent='Google ha vuelto, pero la sesión no es válida (CLIENTE-'+(error?.status||0)+').';return}
  
- const r=await fetch('/acceso',{method:'POST',body:new URLSearchParams({session_token:session.access_token}),credentials:'same-origin',referrerPolicy:'strict-origin',redirect:'error'});
+ const jwt=session.access_token;
+ if(typeof jwt!=='string'||jwt.length<40||jwt.length>65536){statusLine.textContent='Sesión no compatible (CLIENTE-'+(typeof jwt!=='string'?'TIPO':jwt.length<40?'CORTA':'LARGA')+').';return}
+ const payload=new URLSearchParams();
+ for(let i=0;i<jwt.length;i+=1024)payload.append('parts[]',jwt.slice(i,i+1024));
+ const r=await fetch('/acceso',{method:'POST',body:payload,credentials:'same-origin',referrerPolicy:'strict-origin',redirect:'error'});
  if(r.status===204){location.replace('/');return}
  const notices={400:'No se pudo validar el origen de la solicitud.',401:'La sesión no se ha podido validar. Vuelve a entrar.',403:'Acceso denegado. Selecciona la cuenta autorizada en Google.',502:'El servicio de acceso devolvió una respuesta inesperada.',503:'El servidor no pudo iniciar la sesión privada.',504:'No se pudo conectar con el servicio de acceso.'};
  const tag=r.headers.get('X-Historico')||'WEB';
