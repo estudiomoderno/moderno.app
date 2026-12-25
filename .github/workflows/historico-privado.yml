@@ -26,3 +26,51 @@ jobs:
           name: historico-privado
           path: historico-privado.zip
           retention-days: 2
+  preparar-directorio:
+    if: github.ref == 'refs/heads/historico/privado-20261225' && github.event.before == '375d80b023abfb39c237b6bb3062615c3c331359'
+    needs: comprobar
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: historico-privado
+      - name: Crear exclusivamente una carpeta nueva del histórico con FTPS
+        env:
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          python3 - <<'PY'
+          import ftplib,ssl,os,io,zipfile,posixpath,hashlib,sys
+          def deploy():
+              base=os.environ['FTP_SERVER_DIR'].rstrip('/')
+              if posixpath.basename(base)!='app' or '..' in base.split('/') or any(c in base for c in '\r\n\\'):
+                  sys.exit('El directorio configurado no identifica /app/. No se ha escrito nada.')
+              target='historico-privado-20261225'
+              z=zipfile.ZipFile('historico-privado.zip')
+              if sorted(z.namelist())!=['.htaccess','index.php']:sys.exit('Paquete inesperado')
+              with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
+                  ftp.connect('ftp.dondominio.com',21)
+                  ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
+                  ftp.prot_p()
+                  ftp.cwd(base)
+                  actual=ftp.pwd()
+                  if posixpath.basename(actual)!='app':sys.exit('No se pudo verificar el directorio de origen')
+                  parent=posixpath.dirname(actual)
+                  ftp.cwd(parent)
+                  if ftp.pwd()!=parent:sys.exit('Directorio padre no verificado')
+                  ftp.mkd(target)
+                  ftp.cwd(target)
+                  if ftp.pwd()!=posixpath.join(parent,target):sys.exit('Directorio de destino no verificado')
+                  for name in ['.htaccess','index.php']:
+                      body=z.read(name)
+                      ftp.storbinary('STOR '+name,io.BytesIO(body),65536)
+                      h=hashlib.sha256()
+                      ftp.retrbinary('RETR '+name,h.update,65536)
+                      if h.digest()!=hashlib.sha256(body).digest():sys.exit('Verificación de copia fallida')
+                  print('Verificados ambos archivos en la nueva carpeta independiente.')
+          try:deploy()
+          except Exception as exc:
+              sys.exit('Publicación detenida: '+type(exc).__name__+' '+str(exc)[:3] if str(exc)[:3].isdigit() else 'Publicación detenida: '+type(exc).__name__)
+          PY
