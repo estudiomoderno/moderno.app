@@ -22,8 +22,9 @@ const BASE = 'https://historico.moderno.app';
 const AUTH = 'https://auth.moderno.app';
 const PUBLIC_KEY = '@@PUBLISHABLE@@';
 function verifyOwner(string $token): bool {
-    if (!preg_match('/^[A-Za-z0-9._-]{40,8192}$/D',$token)) return false;
-    $curl = curl_init(AUTH.'/auth/v1/user');
+    if (!preg_match('/^[A-Za-z0-9._-]{40,8192}$/D',$token)) stopRequest(401);
+    if (!function_exists('curl_init')) stopRequest(503);
+    $curl = curl_init('https://cgqtylvaapwbuwqvpjtb.supabase.co/auth/v1/user');
     curl_setopt_array($curl,[
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
@@ -31,14 +32,20 @@ function verifyOwner(string $token): bool {
         CURLOPT_HTTPHEADER=>['apikey: '.PUBLIC_KEY,'Authorization: Bearer '.$token]
     ]);
     $body = curl_exec($curl);
-    return curl_getinfo($curl,CURLINFO_HTTP_CODE) === 200 && is_string($body)
-        && ownerAccepted(json_decode($body,true));
+    $code=curl_getinfo($curl,CURLINFO_HTTP_CODE);
+    if ($body===false || !$code) stopRequest(504);
+    if ($code===401 || $code===403) stopRequest(401);
+    if ($code!==200 || !is_string($body)) stopRequest(502);
+    $user=json_decode($body,true);
+    if(!is_array($user)||empty($user['id'])||empty($user['email'])) stopRequest(502);
+    if(!ownerAccepted($user)) stopRequest(403);
+    return true;
 }
 if (PHP_SAPI === 'cli') return;
 ini_set('display_errors','0');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store, private');
-header('Referrer-Policy: no-referrer');
+header('Referrer-Policy: strict-origin');
 header('X-Robots-Tag: noindex, nofollow');
 header('Content-Security-Policy: frame-ancestors \'none\'; base-uri \'self\'');
 if (($_SERVER['HTTP_HOST']??'') !== 'historico.moderno.app' || ($_SERVER['HTTPS']??'') !== 'on') stopRequest(403);
@@ -50,11 +57,11 @@ session_name('__Host-ArchivoModerno');
 session_set_cookie_params(['path'=>'/','domain'=>'','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
 if (!session_start()) stopRequest(503);
 if ($method==='POST') {
-    if (($_SERVER['HTTP_ORIGIN']??'')!==BASE || !in_array($path,['/acceso','/salir'],true)) stopRequest(403);
+    if (($_SERVER['HTTP_ORIGIN']??'')!==BASE || !in_array($path,['/acceso','/salir'],true)) stopRequest(400);
     $_SESSION=[];
     if ($path==='/salir') {session_destroy();stopRequest(204);}
     $token=file_get_contents('php://input',false,null,0,8193);
-    if (!$token || !verifyOwner($token)) stopRequest(403);
+    if (!$token || !verifyOwner($token)) stopRequest(401);
     if (!session_regenerate_id(true)) stopRequest(503);
     $_SESSION=['owner'=>true,'until'=>time()+900];
     stopRequest(204);
@@ -79,9 +86,11 @@ const auth=window.supabase.createClient(<?=json_encode(AUTH)?>,<?=json_encode(PU
 const statusLine=document.querySelector('#msg');
 async function enter(session){
  if(!session)return;
- const r=await fetch('/acceso',{method:'POST',body:session.access_token,credentials:'same-origin'});
+ const r=await fetch('/acceso',{method:'POST',body:session.access_token,credentials:'same-origin',referrerPolicy:'strict-origin',headers:{'Content-Type':'text/plain;charset=UTF-8'},redirect:'error'});
  if(r.status===204){location.replace('/');return}
- await auth.signOut({scope:'local'});statusLine.textContent='Acceso denegado. Utiliza la cuenta autorizada.';
+ const notices={400:'No se pudo validar el origen de la solicitud.',401:'La sesión no se ha podido validar. Vuelve a entrar.',403:'Acceso denegado. Selecciona la cuenta autorizada en Google.',502:'El servicio de acceso devolvió una respuesta inesperada.',503:'El servidor no pudo iniciar la sesión privada.',504:'No se pudo conectar con el servicio de acceso.'};
+ statusLine.textContent=(notices[r.status]||'Error al iniciar sesión.')+' ('+r.status+')';
+ if(r.status===401||r.status===403)await auth.signOut({scope:'local'});
 }
 function failed(){statusLine.textContent='No se ha podido iniciar sesión.'}
 auth.getSession().then(({data})=>enter(data.session)).catch(failed);
